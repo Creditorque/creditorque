@@ -1,6 +1,6 @@
 # Design 02 — `p2_research_validation`: the validation engine
 
-Status: draft v0.3 (20261120), first implementation; v0.2 revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common` · Used by: p1, p3, p4 (replay), p5
+Status: draft v0.4 (20261120), PBO rule per ADR-0007; v0.3 first implementation; v0.2 revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common` · Used by: p1, p3, p4 (replay), p5
 
 ## In plain words
 
@@ -259,16 +259,25 @@ Each check returns `PASS`, `WARN` or `FAIL` with a one-line reason and the offen
 | Verdict | Rule |
 |---|---|
 | `PASS` | No bias FAIL, DSR ≥ 0.95, and PBO < 0.5 (or not assessed, stated in the report) |
-| `INCONCLUSIVE` | No bias FAIL, and DSR in [0.80, 0.95) or PBO in [0.5, 0.6) |
-| `REJECT` | Any bias FAIL, or DSR < 0.80, or PBO ≥ 0.6 |
+| `INCONCLUSIVE` | No bias FAIL, and DSR in [0.80, 0.95), or PBO in [0.5, 0.6), or PBO ≥ 0.6 while the in-sample winner is profitable out of sample in more than half the splits |
+| `REJECT` | Any bias FAIL, or DSR < 0.80, or PBO ≥ 0.6 with the in-sample winner profitable out of sample in at most half the splits (or unknown), or any statistic undefined |
+
+*v0.4 (ADR-0007):* a high PBO alone no longer rejects. PBO asks whether picking the in-sample best
+helps; when every variant is good, the answer is "no" without anything being wrong. What separates
+"selection added nothing" from "selection picks losers" is whether the picked strategy holds up
+out of sample, so that is the second condition.
 
 ```mermaid
 flowchart TD
     Start["Bias checks + statistics"] --> F{"Any bias check FAIL?"}
     F -->|yes| RJ["REJECT"]
-    F -->|no| Q{"DSR < 0.80<br/>or PBO ≥ 0.6?"}
+    F -->|no| Q{"DSR < 0.80?"}
     Q -->|yes| RJ
-    Q -->|no| D{"DSR ≥ 0.95 and<br/>PBO < 0.5 or not assessed?"}
+    Q -->|no| H{"PBO ≥ 0.6?"}
+    H -->|yes| W{"In-sample winner profitable<br/>out of sample in more<br/>than half the splits?"}
+    W -->|no or unknown| RJ
+    W -->|yes| IN
+    H -->|no| D{"DSR ≥ 0.95 and<br/>PBO < 0.5 or not assessed?"}
     D -->|yes| PS["PASS"]
     D -->|no| IN["INCONCLUSIVE"]
 ```
@@ -335,7 +344,9 @@ process: issuers with deteriorating fundamentals exit with a −60 % final retur
 
 **Measured, first run (20261120).** Cases 1, 2, 3 and 5 match on all 5 seeds. Case 4 is REJECTED on
 2 of 5 seeds by the PBO ≥ 0.6 rule although its selected variant is profitable out of sample in
-every split; the analysis and a proposed rule change are in ADR-0007 (proposed, not applied).
+every split; the analysis and a rule change are in ADR-0007. **After ADR-0007 (accepted
+20261120):** those two seeds get INCONCLUSIVE, the other three PASS; case 4 is no longer rejected on
+any seed, but 2 of 25 verdicts still differ from the pre-registered expectations, which stay as written.
 Case 5's PBO expectation was wrong as written: on a single noise family PBO has mean 0.5 but
 standard deviation 0.13 to 0.20, so "[0.4, 0.6]" holds for the mean over seeds, not for one run.
 Case 6: the false positive rate is 4.6 % to 6.2 % in five of six cells and 7.2 % (36 of 500) in
@@ -393,6 +404,7 @@ alternatives, a decision record.
 | DSR ≥ 0.95 to PASS | With one trial, DSR is PSR(0), and PSR(0) ≥ 0.95 is a one-sided test at 5 %: the familiar error rate, and the one case 6 measures. A false PASS is costlier than a false REJECT, because a rejected idea can be retested with more data while a passed one gets built on. | Case 6 shows the false positive rate above 7 % or power below 80 %. |
 | DSR < 0.80 to REJECT, INCONCLUSIVE between | Below 0.80 the odds that the result beats luck are under 4 to 1; between 0.80 and 0.95 the evidence is real but not enough. A third verdict avoids forcing a weak result into PASS or REJECT. | Convention; revisit only with case 6 evidence, never after seeing a real result. |
 | PBO < 0.5 to PASS, ≥ 0.6 to REJECT | 0.5 is what pure noise produces: if the in-sample winner is random, it lands below the out-of-sample median half the time. PASS needs better than a coin flip; the 0.1 margin to REJECT was meant to cover the spread of PBO on noise. **Corrected by measurement (v0.3):** that spread is a standard deviation of 0.13 to 0.20 for one family, so 0.1 does not cover it, and a family of equally good variants also sits near 0.5. See ADR-0007. | Triggered: case 5's spread is wider than 0.4 to 0.6, and case 4 is rejected on 2 of 5 seeds. |
+| PBO ≥ 0.6 rejects only if the winner is profitable out of sample in ≤ half the splits (ADR-0007) | PBO measures whether selection helps, not whether the selected strategy works. A selected strategy that is profitable out of sample in most splits is not overfit even when the choice among variants was arbitrary. "Half" is the coin-flip line: a noise winner is profitable in about 50 % of splits. Missing evidence defaults to REJECT. | A noise family whose winner is profitable in > 50 % of splits often enough to give false INCONCLUSIVEs that later become PASS, or a family-level calibration study (case 6 extended) showing a false PASS rate above nominal. |
 | `S = 16` blocks for PBO | A trade-off: more blocks give more split combinations, fewer give longer blocks that keep serial structure. C(16, 8) = 12,870 combinations is enough for a stable share; with 240 months each block is 15 months. S = 8 (70 combinations) and S = 24 are reported to show whether the answer depends on S. | PBO changes by more than 0.1 between S = 8 and S = 24. |
 | PBO "not assessed" when median correlation > 0.95 | When candidates are near copies, which one wins is arbitrary, so PBO ≈ 0.5 regardless of skill. Reporting 0.5 would look like evidence of overfitting when it is evidence of nothing. | Case 4 shows PBO informative even for highly correlated families. |
 | Two trial counts (family and project-wide) | A family stops one parameter sweep from penalizing an unrelated claim; but a researcher who tries four families and reports the best has made four tries. Showing both makes the second kind of selection visible. | Never; it is disclosure, not a rule change. |

@@ -6,7 +6,7 @@
 - PBO 0.22 < 0.5
 
 Hypothesis: Quality, 18-month average  
-Module: `p2_demo` · family `case4` · commit `6b603a7` (dirty)
+Module: `p2_demo` · family `case4` · commit `34c1baa` (dirty)
 
 ## Bias checks
 

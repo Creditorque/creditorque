@@ -88,7 +88,9 @@ def evaluate_strategy(
             alt = _pbo(fam_ret, s)
             sens[s] = alt.pbo if alt else None
 
-    verdict = decide(checks, dsr=test.dsr, pbo=pbo_value)
+    assessed = pbo is not None and pbo.status == "assessed"
+    winner_pos = float(np.mean(pbo.oos_sharpe > 0)) if assessed else None
+    verdict = decide(checks, dsr=test.dsr, pbo=pbo_value, winner_oos_positive=winner_pos)
     if verdict.verdict == "PASS" and test_project.dsr < DSR_PASS:
         verdict.reasons.append(
             "passes at family level only: DSR with project-wide "
@@ -133,7 +135,7 @@ def evaluate_strategy(
     if pbo is not None and pbo.status == "assessed":
         counts, edges = np.histogram(pbo.logits, bins=20)
         series["pbo_logit_hist"] = {"counts": counts.tolist(), "edges": np.round(edges, 4).tolist()}
-        series["pbo_winner_oos_positive"] = float(np.mean(pbo.oos_sharpe > 0))
+        series["pbo_winner_oos_positive"] = winner_pos
     return Evaluation(trial, verdict, checks, metrics, _family_rows(ledger, family_id), series)
 
 

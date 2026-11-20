@@ -5,7 +5,7 @@
 - survivorship: 100.0% of eligible-then-exited entity-dates missing from the strategy universe
 
 Hypothesis: High-yield quintile earns its carry  
-Module: `p2_demo` · family `case2` · commit `6b603a7` (dirty)
+Module: `p2_demo` · family `case2` · commit `34c1baa` (dirty)
 
 ## Bias checks
 

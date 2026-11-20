@@ -5,9 +5,9 @@
  "module": "p2_demo",
  "hypothesis": "Next month's fundamentals rank issuers",
  "params": {},
- "registered_at": "2026-11-20T04:22:00.613867+00:00",
- "reported_at": "2026-11-20T04:22:07.820034+00:00",
- "git_commit": "6b603a77ebc8754a82f62747f9edba3f2858080c",
+ "registered_at": "2026-11-20T10:06:23.579368+00:00",
+ "reported_at": "2026-11-20T10:06:31.245062+00:00",
+ "git_commit": "34c1baa72f4def4a183a0956de20dc5f150a9bc9",
  "git_dirty": true,
  "verdict": "REJECT",
  "reasons": [

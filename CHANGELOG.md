@@ -10,6 +10,9 @@ Version format: `<compact timestamp>_v<semver>` (US Eastern).
   Markdown reports, synthetic credit panel, demo cases 1–6 (`python -m p2_research_validation.run`).
 - First demo results in `reports/p2_demo/`: cases 1, 2, 3, 5 match on 5 seeds; case 4 rejected on
   2 of 5 seeds by the PBO rule (ADR-0007 proposed, not applied).
+- ADR-0007 accepted: PBO ≥ 0.6 rejects only when the in-sample winner also fails out of sample;
+  otherwise INCONCLUSIVE. Case 4 is now PASS on 3 seeds and INCONCLUSIVE on 2; the demo summary
+  lists every verdict that differs from its pre-registered expectation.
 - `CLAUDE.md`: repository research rules (point in time, one referee, trial accounting, LLM caching).
 - Claude Code skills: `release`, `validate`, `llm-extract`, `fetch-public-data`.
 - Claude Code agents: `quant-reviewer` (methodology review), `release-auditor` (pre-release audit).

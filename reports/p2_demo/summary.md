@@ -1,6 +1,9 @@
 # p2 demo — summary
 
-Cases 1–5 over 5 seeds: **MISMATCH** (see table).
+Cases 1–5 over 5 seeds: **2 of 25 verdicts differ from the pre-registered expectations** (expectations are not changed after the fact, ADR-0006):
+
+- seed 2, case 4 Clean: expected PASS, got INCONCLUSIVE — PBO 0.83 >= 0.6 but the in-sample winner is profitable out of sample in 100% of splits: selection added nothing, variants interchangeable (ADR-0007)
+- seed 3, case 4 Clean: expected PASS, got INCONCLUSIVE — PBO 0.67 >= 0.6 but the in-sample winner is profitable out of sample in 100% of splits: selection added nothing, variants interchangeable (ADR-0007)
 
 | Seed | Case | Expected | Verdict | What a naive report would claim | DSR | PBO |
 |---|---|---|---|---|---|---|
@@ -17,12 +20,12 @@ Cases 1–5 over 5 seeds: **MISMATCH** (see table).
 | 2 | 1 Look-ahead | REJECT | REJECT | annualized Sharpe 10.04 | 1.00 | too few trials |
 | 2 | 2 Survivorship | REJECT | REJECT | annualized Sharpe 0.98 on survivors (same rule on the point-in-time universe: 0.09) | 1.00 | too few trials |
 | 2 | 3 Label leakage | REJECT | REJECT | AUC 1.00 | – | – |
-| 2 | 4 Clean | PASS | REJECT | best variant: 9-month lookback, Sharpe 1.00 | 1.00 | 0.83 |
+| 2 | 4 Clean | PASS | INCONCLUSIVE | best variant: 9-month lookback, Sharpe 1.00 | 1.00 | 0.83 |
 | 2 | 5 Selection | REJECT | REJECT | best of 200: annualized Sharpe 1.36 | 0.58 | 0.53 |
 | 3 | 1 Look-ahead | REJECT | REJECT | annualized Sharpe 9.64 | 1.00 | too few trials |
 | 3 | 2 Survivorship | REJECT | REJECT | annualized Sharpe 0.81 on survivors (same rule on the point-in-time universe: -0.25) | 1.00 | too few trials |
 | 3 | 3 Label leakage | REJECT | REJECT | AUC 1.00 | – | – |
-| 3 | 4 Clean | PASS | REJECT | best variant: 3-month lookback, Sharpe 1.09 | 1.00 | 0.67 |
+| 3 | 4 Clean | PASS | INCONCLUSIVE | best variant: 3-month lookback, Sharpe 1.09 | 1.00 | 0.67 |
 | 3 | 5 Selection | REJECT | REJECT | best of 200: annualized Sharpe 1.26 | 0.50 | 0.39 |
 | 4 | 1 Look-ahead | REJECT | REJECT | annualized Sharpe 9.28 | 1.00 | too few trials |
 | 4 | 2 Survivorship | REJECT | REJECT | annualized Sharpe 0.76 on survivors (same rule on the point-in-time universe: -0.15) | 1.00 | too few trials |
@@ -43,4 +46,4 @@ Share of strategies judged PASS when each is the only trial (500 per cell). True
 | fat-tailed, GARCH, regime shift | 10 | 6.0% | 22.6% | 56.0% | 89.4% |
 | fat-tailed, GARCH, regime shift | 20 | 4.6% | 37.8% | 81.6% | 98.8% |
 
-Runtime: 40.4 s.
+Runtime: 42.5 s.

@@ -214,7 +214,7 @@
    "case": 4,
    "name": "Clean",
    "expected": "PASS",
-   "verdict": "REJECT",
+   "verdict": "INCONCLUSIVE",
    "headline": "best variant: 9-month lookback, Sharpe 1.00",
    "dsr": 0.9999160120070846,
    "pbo": 0.8293706293706293,
@@ -222,7 +222,7 @@
    "bss_ci": null,
    "reasons": [
     "DSR 1.00 >= 0.95",
-    "PBO 0.83 >= 0.6"
+    "PBO 0.83 >= 0.6 but the in-sample winner is profitable out of sample in 100% of splits: selection added nothing, variants interchangeable (ADR-0007)"
    ]
   },
   {
@@ -294,7 +294,7 @@
    "case": 4,
    "name": "Clean",
    "expected": "PASS",
-   "verdict": "REJECT",
+   "verdict": "INCONCLUSIVE",
    "headline": "best variant: 3-month lookback, Sharpe 1.09",
    "dsr": 0.9999876752268296,
    "pbo": 0.6685314685314685,
@@ -302,7 +302,7 @@
    "bss_ci": null,
    "reasons": [
     "DSR 1.00 >= 0.95",
-    "PBO 0.67 >= 0.6"
+    "PBO 0.67 >= 0.6 but the in-sample winner is profitable out of sample in 100% of splits: selection added nothing, variants interchangeable (ADR-0007)"
    ]
   },
   {
@@ -553,5 +553,5 @@
    }
   ]
  },
- "runtime_s": 40.4
+ "runtime_s": 42.5
 }

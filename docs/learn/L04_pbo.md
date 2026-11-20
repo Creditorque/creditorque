@@ -105,6 +105,9 @@ variant chosen in-sample was profitable out of sample in 100 % of splits. When a
 good, the in-sample winner is just one of several good ones, and it lands below the median of the
 others about half the time. The pre-registered rule "PBO ≥ 0.6 → REJECT" rejected a real effect.
 The fix is proposed in ADR-0007: also require that the chosen strategy fails out of sample.
+*Update 20261120:* ADR-0007 accepted and applied. Those two seeds now get INCONCLUSIVE ("selection
+added nothing"), not REJECT. They do not get PASS: a high PBO can still tell you the choice among
+variants was arbitrary, and that is worth saying.
 
 **3. I had half-known this.** Section 6 of this note already said near-identical candidates give
 PBO ≈ 0.5 regardless of skill, and the design added a "low variety" cut-off at correlation 0.95.

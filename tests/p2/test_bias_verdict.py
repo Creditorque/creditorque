@@ -75,3 +75,19 @@ def test_heavily_smoothed_returns_are_rejected_not_passed():
     t = st.sharpe_test(r)
     assert t.t_eff <= 1 or not np.isfinite(t.dsr)
     assert decide([], dsr=t.dsr, pbo=None).verdict == "REJECT"
+
+
+def test_high_pbo_rejects_only_when_winner_fails_out_of_sample():
+    # ADR-0007: interchangeable good variants -> INCONCLUSIVE, not REJECT.
+    good = decide([], dsr=0.99, pbo=0.7, winner_oos_positive=1.0)
+    assert good.verdict == "INCONCLUSIVE"
+    assert "selection added nothing" in good.reasons[-1]
+    assert decide([], dsr=0.99, pbo=0.7, winner_oos_positive=0.5).verdict == "REJECT"
+    assert decide([], dsr=0.99, pbo=0.7, winner_oos_positive=0.2).verdict == "REJECT"
+    # Missing evidence about the winner: stay on the conservative side.
+    assert decide([], dsr=0.99, pbo=0.7).verdict == "REJECT"
+    # The winner share never rescues a low DSR or a NaN.
+    assert decide([], dsr=0.5, pbo=0.7, winner_oos_positive=1.0).verdict == "REJECT"
+    assert decide([], dsr=0.99, pbo=0.7, winner_oos_positive=float("nan")).verdict == "REJECT"
+    # Below the reject threshold the winner share changes nothing.
+    assert decide([], dsr=0.99, pbo=0.3, winner_oos_positive=0.0).verdict == "PASS"

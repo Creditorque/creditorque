@@ -288,3 +288,16 @@ now stated in the caption.
 Learned: when every node in a layer gets the same edge, draw one edge to a group box; a single
 group box doesn't widen the layout the way one box per layer did.
 Tags: docs
+
+## 20261120T0130 — ADR-0007 accepted: a high PBO alone no longer rejects
+Context: case 4 (all-good 8-variant family) was REJECTed on 2 of 5 seeds by "PBO ≥ 0.6".
+Decision: the project owner accepted ADR-0007. REJECT on PBO now also needs the in-sample winner
+to be profitable out of sample in at most half the CSCV splits; otherwise INCONCLUSIVE ("selection
+added nothing"). Missing evidence about the winner keeps the old REJECT. Supersedes the PBO line of
+ADR-0006's rule; case 4's pre-registered expectation (PASS) is left as written.
+Result (5 seeds): case 4 seeds 0, 1, 4 PASS (PBO 0.22, 0.19, 0.46); seeds 2, 3 INCONCLUSIVE (PBO
+0.83, 0.67, winner profitable in 100 % of splits). Cases 1, 2, 3, 5 unchanged (REJECT). 2 of 25
+verdicts still differ from expectations; `reports/p2_demo/summary.md` now lists them by name.
+Learned: a rule that only ever moves a result from REJECT to INCONCLUSIVE is cheap to adopt
+after the fact; one that could create a PASS would not be.
+Tags: decision, fix

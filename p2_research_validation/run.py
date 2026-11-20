@@ -71,16 +71,24 @@ def main(seeds: int = 5, out: Path = OUT) -> dict:
     }
     (out / "summary.json").write_text(json.dumps(summary, indent=1, default=str) + "\n")
 
+    misses = [r for r in rows if r["verdict"] != r["expected"]]
     md = [
         "# p2 demo — summary",
         "",
         f"Cases 1–5 over {seeds} seeds: "
         + (
             "**all verdicts match the pre-registered expectations**."
-            if summary["all_match"]
-            else "**MISMATCH** (see table)."
+            if not misses
+            else f"**{len(misses)} of {len(rows)} verdicts differ from the pre-registered "
+            "expectations** (expectations are not changed after the fact, ADR-0006):"
         ),
         "",
+        *[
+            f"- seed {r['seed']}, case {r['case']} {r['name']}: expected {r['expected']}, "
+            f"got {r['verdict']} — {r['reasons'][-1]}"
+            for r in misses
+        ],
+        *([""] if misses else []),
         "| Seed | Case | Expected | Verdict | What a naive report would claim | DSR | PBO |",
         "|---|---|---|---|---|---|---|",
     ]

@@ -1,6 +1,6 @@
 # 0007 — PBO rejects only when the selected strategy fails out of sample
 
-Status: proposed    Date: 20261119T2319 ET
+Status: accepted 20261120 (proposed 20261119T2319 ET) · Supersedes the PBO line of ADR-0006's verdict rule
 
 ## Context
 ADR-0006 pre-registered the verdict rule "REJECT if PBO ≥ 0.6". The first full p2 demo run
@@ -32,10 +32,15 @@ in 100 %.
    interchangeable". PASS still needs PBO < 0.5 or "not assessed".
 
 ## Decision
-Proposed: option 3. Not applied until accepted. Until then the demo reports case 4 against the
-ADR-0006 rule, and its mismatch stays visible in `reports/p2_demo/summary.md`.
+Option 3, accepted by the project owner on 20261120. Implemented in `p2_research_validation/verdict.py`
+(`WINNER_OOS_FAIL_SHARE = 0.5`); when the winner's out-of-sample share is unknown, a high PBO still
+rejects. Case 4's pre-registered expectation (PASS) is **not** changed: on the two seeds where PBO
+is high it now gets INCONCLUSIVE, and `reports/p2_demo/summary.md` lists both as mismatches.
 
 ## Consequences
+- Option 3 cannot turn a REJECT into a PASS through PBO: its best outcome is INCONCLUSIVE. A family
+  of interchangeable good variants therefore needs a separate argument (or a family where selection
+  matters) to reach PASS.
 - This changes a pre-registered rule after seeing results, which ADR-0006 exists to prevent. What
   makes it defensible: the results are synthetic demo results whose purpose is to test the
   referee; no real strategy has been judged yet; and the reason is a property of PBO derived
