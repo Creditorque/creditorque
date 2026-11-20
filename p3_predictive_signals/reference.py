@@ -83,13 +83,16 @@ def draw(c: pd.DataFrame, size: int = SIZE, seed: int = SEED) -> pd.DataFrame:
     return pd.concat(parts).sample(frac=1, random_state=seed).reset_index(drop=True)
 
 
-def label(rows: pd.DataFrame, texts: list[str], model: str, workers: int = 4) -> pd.DataFrame:
-    """One ``claude -p`` call per filing with ``model``; columns accn, label, quote, note, ok."""
+def label(rows: pd.DataFrame, texts: list[str], model: str, workers: int = 4,
+          limits: list[int] | None = None) -> pd.DataFrame:  # fmt: skip
+    """One ``claude -p`` call per filing with ``model``; columns accn, label, quote, note, ok.
+    ``limits`` gives the excerpt length per filing (default ``labels.LLM_CHARS``)."""
     cache = llm.load_cache(TASK)
 
     def one(i: int) -> dict:
         r = rows.iloc[i]
-        res = llm.call(TASK, VERSION, GUIDE, TEMPLATE.format(text=L.llm_text(texts[i])), SCHEMA,
+        x = L.llm_text(texts[i], limits[i] if limits else L.LLM_CHARS)
+        res = llm.call(TASK, VERSION, GUIDE, TEMPLATE.format(text=x), SCHEMA,
                        input_ref=f"{r['accn']}:{model}", model=model, cache=cache)  # fmt: skip
         o = res.output or {}
         return {"accn": r["accn"], "label": o.get("label", "unclear") if res.ok else "unclear",
@@ -144,3 +147,89 @@ def quote_reason(quote: str, text: str) -> str:
     if L._norm(quote.translate(_TYPO)) in L._norm(text.translate(_TYPO)):
         return "typographic"
     return "not_verbatim"
+
+
+# Audit of the final labels (ADR-0021, ADR-0022): strata and sizes, same seed for every draw.
+AUDIT = {"rule": 15, "jev_pos": 15, "jev_neg": 30, "filtered": 30, "recall": 30}
+RECALL_CHARS = 12_000  # a non-candidate has no phrase to centre on: the start, twice as long
+RECALL_ITEMS = r"\b(?:8\.01|7\.01)\b"
+RECALL_DAYS = 92  # "the following 3 months"
+
+
+def recall_stratum(index: pd.DataFrame, candidate_accns: set[str]) -> pd.DataFrame:
+    """Item 8.01 or 7.01 8-Ks followed within ``RECALL_DAYS`` by a 424B2 or 424B5 of the same
+    issuer; column ``candidate`` marks those the full-text search found."""
+    k = index[(index["form"] == "8-K") & index["items"].fillna("").str.contains(RECALL_ITEMS)]
+    p = index.loc[index["form"].isin(["424B2", "424B5"]), ["cik", "filed"]]
+    m = k[["cik", "accn", "filed"]].merge(p.rename(columns={"filed": "pf"}), on="cik")
+    near = (m["pf"] > m["filed"]) & (m["pf"] <= m["filed"] + pd.Timedelta(days=RECALL_DAYS))
+    s = k[k["accn"].isin(set(m.loc[near, "accn"]))].drop_duplicates("accn").copy()
+    s["candidate"] = s["accn"].isin(candidate_accns)
+    return s.sort_values("accn").reset_index(drop=True)
+
+
+def audit_draw(c: pd.DataFrame, jev: pd.DataFrame, stratum: pd.DataFrame,
+               seed: int = SEED) -> pd.DataFrame:  # fmt: skip
+    """The audit sample: columns stratum, cik, accn, docs (``None`` for the recall stratum,
+    whose documents are found later). ``c`` carries ``group``; pools are sorted by accn first."""
+    one = c.drop_duplicates("accn").sort_values("accn")
+    jv = jev[jev["ok"]].sort_values("accn")
+    pools = {
+        "rule": one[one["group"] == "rule"], "jev_pos": jv[jv["is_event"]],
+        "jev_neg": jv[~jv["is_event"]], "filtered": one[one["group"] == "filtered"],
+        "recall": stratum[~stratum["candidate"]].assign(docs=None),
+    }  # fmt: skip
+    parts = [pools[k].sample(min(n, len(pools[k])), random_state=seed).assign(stratum=k)
+             for k, n in AUDIT.items()]  # fmt: skip
+    return pd.concat(parts)[["stratum", "cik", "accn", "docs"]].reset_index(drop=True)
+
+
+def _share(k: int, n: int) -> dict:
+    lo, hi = wilson(k, n)
+    return {"k": k, "n": n, "share": round(k / n, 3) if n else None,
+            "ci": [round(max(lo, 0.0), 3), round(min(hi, 1.0), 3)]}  # fmt: skip
+
+
+def audit_score(s: pd.DataFrame, stratum_size: int, stratum_events: int) -> dict:
+    """Expectations L1, L2 (the gate) and L4, Jev's miss share, and recall in the stratum.
+
+    ``s`` has ``stratum`` and ``ref`` (``agree`` of the two agents). A positive counts as right
+    only when both agents say event; for the negative strata an agreed event is a miss and a
+    disagreement is reported beside it. Recall = stratum events found / (found + missed), where
+    missed = miss share x non-candidates in the stratum, its interval from the share's.
+    """
+
+    def k(st, lab):
+        return int(((s["stratum"] == st) & (s["ref"] == lab)).sum())
+
+    def n(st):
+        return int((s["stratum"] == st).sum())
+
+    rule, pos = (
+        _share(k("rule", "event"), n("rule")),
+        _share(k("rule", "event") + k("jev_pos", "event"), n("rule") + n("jev_pos")),
+    )
+    out = {
+        "by_stratum": {st: s.loc[s["stratum"] == st, "ref"].value_counts().to_dict()
+                       for st in AUDIT},
+        "L1_rule_precision": rule | {"held": rule["k"] == rule["n"]},
+        "jev_precision": _share(k("jev_pos", "event"), n("jev_pos")),
+        "L2_gate_precision": pos | {"held": (pos["share"] or 0) >= 0.9},
+        "jev_neg_missed": _share(k("jev_neg", "event"), n("jev_neg"))
+        | {"disagreed": k("jev_neg", "unclear")},
+        "L4_filtered_events": _share(k("filtered", "event"), n("filtered"))
+        | {"disagreed": k("filtered", "unclear"), "held": k("filtered", "event") <= 2},
+    }  # fmt: skip
+    miss = _share(k("recall", "event"), n("recall"))
+    est = [round(x * stratum_size) for x in (miss["share"] or 0, *miss["ci"])]
+
+    def rec(m):
+        return round(stratum_events / (stratum_events + m), 3) if stratum_events + m else None
+
+    out["recall_stratum"] = {
+        "non_candidates": stratum_size, "candidate_events": stratum_events,
+        "missed_share": miss | {"disagreed": k("recall", "unclear")},
+        "missed_estimate": est[0], "missed_ci": est[1:],
+        "recall": rec(est[0]), "recall_ci": [rec(est[2]), rec(est[1])],
+    }  # fmt: skip
+    return out

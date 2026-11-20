@@ -1,6 +1,8 @@
 # Design 04 — `p3_predictive_signals`: call and refinancing event prediction
 
-Status: v0.5 (20261120T1440): the classifier for the 7,100 LLM-route filings is chosen on a
+Status: v0.6 (20261120T1630): event table and issuer-quarter labels built (event rate 12.9 %,
+L3 holds) and the label audit run: the gate holds (28 of 30 positives, 0.933), L1 does not
+(rule 13 of 15), L4 holds; labels may feed a model (§3). v0.5 (20261120T1440): the classifier for the 7,100 LLM-route filings is chosen on a
 two-agent reference set of 150 ([ADR-0023](../decisions/0023-p3-reference-labels-and-classifier-choice.md)).
 v0.4 (20261120T1415): candidates cut to one notice document per filing and a keyword
 pre-filter before the LLM ([ADR-0022](../decisions/0022-p3-one-notice-document-and-llm-prefilter.md));
@@ -106,6 +108,18 @@ refinancing filing is accepted inside the event window.
    Labels are not used for modelling until the precision of the 30 positives is at least 0.9,
    counting agent disagreements as errors. ADR-0022 adds a stratum of 30 filtered-out
    candidates (expectation L4: at most 2 are events).
+   Result (`--step audit`, `reports/p3/audit/summary.json`; agents agree on 117 of 120): rule
+   13 of 15 (L1 wrong: one new convertible issue filed under Item 8.01, one earnings release
+   recounting past redemptions), Jev positives 15 of 15, gate 28 of 30 = 0.933 [0.787, 0.982]
+   (holds); Jev negatives 1 agreed event of 30 plus 1 disagreement; filtered 0 of 30 plus 2
+   disagreements (L4 holds); recall stratum (19,347 non-candidate 8-Ks, excerpt 12,000
+   characters from the start) 0 of 30 events, so missed at most about 2,200 against 1,012
+   events found, recall in [0.31, 1.0]: the bound is too wide to say much.
+4. **Labels** (`--step labels`, `reports/p3/labels/summary.json`): 7,311 event rows (rule 2,205,
+   Jev 5,106; a Jev label applies to every co-registrant of its filing), 6,940 filings, 916
+   issuers. 30,500 issuer-quarters (61 decisions, 2011-05-15 to 2026-05-15, 500 issuers each),
+   3,938 labelled 1: 12.9 % (L3 holds; rule events alone give 5.6 %). By year from 8.6 % (2023)
+   to 20.9 % (2020).
 
 **Candidate volume and document sizes** (`--step candidates` and `--step docstats`, 20261120;
 reports in `reports/p3/candidates/` and `reports/p3/docstats/`).

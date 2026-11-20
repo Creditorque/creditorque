@@ -242,3 +242,56 @@ def test_quote_reason_separates_failure_kinds():
     assert R.quote_reason("notes will be called", text) == "not_verbatim"
     assert R.quote_reason("", text) == "empty"
     assert R.quote_reason("word " * 41, text) == "over_limit"
+
+
+def test_events_table_rule_or_jev_yes_applies_to_every_coregistrant():
+    from p3_predictive_signals.run import events_table
+
+    c = pd.DataFrame({
+        "cik": [1, 2, 3, 4, 5, 6], "accn": ["a", "b", "b", "c", "d", "e"],
+        "filed": ["2020-01-02"] * 6, "fetched": [True, True, True, True, True, False],
+        "rule": [True, False, False, False, False, True],
+        "to_llm": [False, True, True, True, False, False],
+    })  # fmt: skip
+    jev = pd.DataFrame({"accn": ["b", "c"], "is_event": [True, False]})
+    ev = events_table(c, jev)
+    assert sorted(zip(ev["cik"], ev["source"], strict=True)) == [
+        (1, "rule"),
+        (2, "jev"),
+        (3, "jev"),
+    ]
+    assert (ev["available_at"] > pd.Timestamp("2020-01-02", tz="UTC")).all()
+
+
+def test_recall_stratum_needs_801_or_701_and_prospectus_within_92_days():
+    from p3_predictive_signals.reference import recall_stratum
+
+    d = pd.Timestamp
+    idx = pd.DataFrame({
+        "cik": [1, 1, 1, 2, 2, 3],
+        "accn": ["a", "b", "p1", "c", "p2", "e"],
+        "form": ["8-K", "8-K", "424B2", "8-K", "424B5", "8-K"],
+        "items": ["8.01", "2.02", None, "7.01,9.01", None, "8.01"],
+        "filed": [d("2020-01-01"), d("2020-01-01"), d("2020-03-01"), d("2020-01-01"),
+                  d("2020-05-01"), d("2020-01-01")],
+    })  # fmt: skip
+    s = recall_stratum(idx, {"a"})
+    assert list(s["accn"]) == ["a"] and bool(s["candidate"].iloc[0])  # c: 121 days; e: none
+
+
+def test_audit_score_counts_disagreement_as_error_and_bounds_recall():
+    from p3_predictive_signals.reference import audit_score
+
+    ref = ["event"] * 14 + ["unclear"] + ["event"] * 15
+    ref += ["not_event"] * 28 + ["event", "unclear"] + ["event"] * 3 + ["not_event"] * 57
+    st = ["rule"] * 15 + ["jev_pos"] * 15 + ["jev_neg"] * 30 + ["filtered"] * 30 + ["recall"] * 30
+    out = audit_score(pd.DataFrame({"stratum": st, "ref": ref}), 1000, 100)
+    assert out["L1_rule_precision"]["k"] == 14 and not out["L1_rule_precision"]["held"]
+    assert (
+        out["L2_gate_precision"]["share"] == round(29 / 30, 3) and out["L2_gate_precision"]["held"]
+    )
+    assert out["jev_neg_missed"]["k"] == 1 and out["jev_neg_missed"]["disagreed"] == 1
+    assert out["L4_filtered_events"]["k"] == 3 and not out["L4_filtered_events"]["held"]
+    r = out["recall_stratum"]
+    assert r["missed_estimate"] == 0 and r["recall"] == 1.0
+    assert r["recall_ci"][0] < 1.0 == r["recall_ci"][1]

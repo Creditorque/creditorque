@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 13 · Did not work: 9 · Mixed: 11 · Caught before it mattered: 11
+Worked: 14 · Did not work: 9 · Mixed: 12 · Caught before it mattered: 11
 
 ## Gist: worked
 
@@ -23,6 +23,7 @@ Worked: 13 · Did not work: 9 · Mixed: 11 · Caught before it mattered: 11
 - **F42** The event definition is clear enough that two different models give the same answer on almost every filing, so the reference set can score cheaper classifiers; two thirds of the LLM route are events.
 - **F43** The cheapest classifier was also the most accurate here, and a strict quote check, not model judgment, caused the Claude candidates' lower recall.
 - **F44** Choosing the classifier on a labelled sample first turned a 7-hour subscription job into a few-minute, $0.38 run whose error rate was already measured.
+- **F45** The event is common enough to model and rare enough to be informative, and its rate moves with the rate cycle: high in the 2020-21 refinancing wave, low after rates rose.
 
 ## Gist: did not work
 
@@ -389,3 +390,19 @@ Worked: 13 · Did not work: 9 · Mixed: 11 · Caught before it mattered: 11
 - Tried: ADR-0023's chosen classifier on every LLM-route filing, one decision call each, threshold 0.5, excerpt offsets kept as the source span.
 - Result: 7,100 labelled, 0 failures, 4,865 events (68.5 %; reference sample 65 %); 9.1 M input tokens, $0.38, a few minutes. 722 filings have p between 0.3 and 0.7.
 - Evidence: `reports/p3/classify/summary.json`, `reports/p3/compare/report.md`, `docs/decisions/0023-p3-reference-labels-and-classifier-choice.md`
+
+### F45 · 20261120T1532 · p3 — One issuer-quarter in eight is followed by an announced redemption or tender
+
+**Outcome: Worked.** The event is common enough to model and rare enough to be informative, and its rate moves with the rate cycle: high in the 2020-21 refinancing wave, low after rates rose.
+
+- Tried: ADR-0021 labels: rule events plus Jev events as one event table, issuer-quarter rows 45 days after quarter end, label 1 if an event is announced in the next 182 days.
+- Result: 30,500 issuer-quarters (61 decisions, 2011-2026), 3,938 labelled 1 = 12.9 % (L3: 5-40 %, holds); rule events alone 5.6 %; by year 8.6 % (2023) to 20.9 % (2020).
+- Evidence: `reports/p3/labels/summary.json`, `docs/decisions/0021-p3-event-labels-and-text-source.md`
+
+### F46 · 20261120T1532 · p3 — Label audit: the gate holds, the rule misses its own expectation
+
+**Outcome: Mixed.** The labels may feed a model, but the rule is the noisier labeller: an item test cannot see a new issue filed under Item 8.01 or an earnings release recounting past redemptions.
+
+- Tried: ADR-0021/0022 audit: Opus 5.5 and Fable 5.2 label 120 filings in five strata (15 rule events, 15 Jev events, 30 Jev non-events, 30 filtered out, 30 non-candidate 8-Ks before a debt prospectus).
+- Result: Agreement 117 of 120. Gate 28 of 30 = 0.933 (holds); rule 13 of 15 (L1 wrong); Jev 15 of 15; Jev non-events 1 miss of 30; filtered 0 of 30 (L4 holds); recall stratum 0 of 30, recall interval 0.31-1.0.
+- Evidence: `reports/p3/audit/summary.json`, `docs/journal.md`

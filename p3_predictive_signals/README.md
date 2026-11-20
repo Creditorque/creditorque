@@ -9,14 +9,17 @@ Design: [04](../docs/design/04_p3_predictive_signals.md). Learning note: [L07](.
 Event labels pre-registered ([ADR-0021](../docs/decisions/0021-p3-event-labels-and-text-source.md),
 amended by [ADR-0022](../docs/decisions/0022-p3-one-notice-document-and-llm-prefilter.md)):
 8-K redemption, call and tender notices found by EDGAR full-text search, rules first, one LLM
-call for the rest, an agent audit before any model. Features, models and the p2 report are next.
+call for the rest, an agent audit before any model. Labels built (event rate 12.9 %) and audited
+(gate 0.933, holds). Features, models and the p2 report are next.
 
 Reproduce: `uv run python -m p3_predictive_signals.run --step candidates` (search, download the
 matched documents, apply the rule; reports the LLM calls the next step needs, makes none).
 `--step reference` labels 150 LLM-route filings by two agents (ADR-0023; 300 `claude -p`
 calls). `--step compare` scores Jev, Haiku and Sonnet on that set and picks the classifier
 (`reports/p3/compare/report.md`, with the quote-check analysis); `--step classify` runs Jev on
-all LLM-route filings (`reports/p3/classify/summary.json`). `--step docstats` reports the size of the downloaded documents (cache only); the counts and
+all LLM-route filings (`reports/p3/classify/summary.json`). `--step labels` merges rule and Jev
+events and builds the issuer-quarter labels (L3); `--step audit` has two agents label 120
+filings in five strata (about 240 `claude -p` calls) and reports the gate, L1, L4 and recall. `--step docstats` reports the size of the downloaded documents (cache only); the counts and
 sizes are in design 04 §3. Needs `SEC_USER_AGENT` in `.env`; downloads are cached under `data/raw/edgar/`.
 
 | Module | What |

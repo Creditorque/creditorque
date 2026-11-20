@@ -1,0 +1,116 @@
+{
+ "step": "audit",
+ "sample": 120,
+ "seed": 20261120,
+ "labellers": {
+  "opus": {
+   "not_event": 89,
+   "event": 31,
+   "failed": 0
+  },
+  "fable": {
+   "not_event": 89,
+   "event": 29,
+   "unclear": 2,
+   "failed": 0
+  }
+ },
+ "agreement": 0.975,
+ "recall_stratum_filings": 21375,
+ "recall_excerpt_chars": 12000,
+ "by_stratum": {
+  "rule": {
+   "event": 13,
+   "not_event": 2
+  },
+  "jev_pos": {
+   "event": 15
+  },
+  "jev_neg": {
+   "not_event": 28,
+   "unclear": 1,
+   "event": 1
+  },
+  "filtered": {
+   "not_event": 28,
+   "unclear": 2
+  },
+  "recall": {
+   "not_event": 30
+  }
+ },
+ "L1_rule_precision": {
+  "k": 13,
+  "n": 15,
+  "share": 0.867,
+  "ci": [
+   0.621,
+   0.963
+  ],
+  "held": false
+ },
+ "jev_precision": {
+  "k": 15,
+  "n": 15,
+  "share": 1.0,
+  "ci": [
+   0.796,
+   1.0
+  ]
+ },
+ "L2_gate_precision": {
+  "k": 28,
+  "n": 30,
+  "share": 0.933,
+  "ci": [
+   0.787,
+   0.982
+  ],
+  "held": true
+ },
+ "jev_neg_missed": {
+  "k": 1,
+  "n": 30,
+  "share": 0.033,
+  "ci": [
+   0.006,
+   0.167
+  ],
+  "disagreed": 1
+ },
+ "L4_filtered_events": {
+  "k": 0,
+  "n": 30,
+  "share": 0.0,
+  "ci": [
+   0.0,
+   0.114
+  ],
+  "disagreed": 2,
+  "held": true
+ },
+ "recall_stratum": {
+  "non_candidates": 19347,
+  "candidate_events": 1012,
+  "missed_share": {
+   "k": 0,
+   "n": 30,
+   "share": 0.0,
+   "ci": [
+    0.0,
+    0.114
+   ],
+   "disagreed": 0
+  },
+  "missed_estimate": 0,
+  "missed_ci": [
+   0,
+   2206
+  ],
+  "recall": 1.0,
+  "recall_ci": [
+   0.314,
+   1.0
+  ]
+ }
+}

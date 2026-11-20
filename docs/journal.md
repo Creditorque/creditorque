@@ -987,3 +987,31 @@ the ADR-0021 audit draws its LLM positives and negatives from these labels.
 Next:     merge rule events (2,075 filings) and Jev events into the event table, build the
 issuer-quarter labels, check L3 (event rate 5–40 %), then the audit (L1, L2, L4).
 Tags:     p3, experiment, data
+
+## 20261120T1532 — p3 labels built (12.9 %) and audited: the gate holds, the rule is less precise than expected
+Context:  ADR-0021's event table and issuer-quarter labels, then its two-agent audit with
+ADR-0022's filtered stratum. Approved: about 240 `claude -p` calls (Opus 5.5, Fable 5.2, the
+ADR-0023 guide). Choices made in code before the run: the LLM positives are Jev positives; a Jev
+label applies to every co-registrant of its filing; the recall stratum is drawn from the
+universe issuers' filing index (Item 8.01 or 7.01 8-Ks followed within 92 days by a 424B2 or
+424B5), and since a non-candidate has no phrase to centre on, its excerpt is the first 12,000
+characters of the 8-K body and its EX-99 exhibits.
+Tried:    `--step labels` (no LLM), then `--step audit` (seed 20261120, 120 filings, 2 already
+labelled in the reference set and read from the cache).
+Result:   labels: 7,311 event rows (rule 2,205, Jev 5,106), 30,500 issuer-quarters over 61
+decisions, 3,938 labelled 1 = 12.9 % (L3 holds; rule events alone 5.6 %); by year 8.6 % (2023)
+to 20.9 % (2020). Audit: agreement 117 of 120. Rule 13 of 15 (L1 wrong); Jev positives 15 of
+15; gate 28 of 30 = 0.933 [0.787, 0.982] (L2 holds); Jev negatives 1 agreed miss of 30 plus 1
+disagreement; filtered 0 of 30 plus 2 disagreements (L4 holds); recall stratum 0 of 30, recall
+interval [0.31, 1.0] (`reports/p3/audit/summary.json`, `reports/p3/labels/summary.json`).
+Diagnosis: the two rule errors are cases the item test cannot see: a new convertible issue filed
+under Item 8.01 (not 1.01 or 2.03), and an earnings release (Item 2.02) that recounts
+redemptions already done. Neither is a judgement error of the rule's phrase window.
+Learned: the expected 25–40 % event rate (said in conversation, not registered) was too high:
+with 500 issuers per decision, about one in eight quarters is followed by an announced
+redemption or tender. The rule, written to need no LLM, is the weaker labeller (0.867 against
+Jev's 15 of 15); excluding earnings releases is a candidate fix and would need its own record.
+With 30 rows the recall stratum cannot tell 1.0 from 0.31; only a larger draw would.
+Next:     features from point-in-time fundamentals, then the logistic baseline and shallow trees
+through p2; the rule's precision is a known label-noise source stated in the report.
+Tags:     p3, experiment, failure

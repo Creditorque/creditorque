@@ -1,0 +1,115 @@
+{
+ "step": "labels",
+ "data_end": "2026-11-20 04:59:59+00:00",
+ "horizon_days": 182,
+ "event_rows": 7311,
+ "event_filings": 6940,
+ "event_issuers": 916,
+ "events_by_source": {
+  "jev": 5106,
+  "rule": 2205
+ },
+ "decisions": 61,
+ "first_decision": "2011-05-15 21:00:00+00:00",
+ "last_decision": "2026-05-15 21:00:00+00:00",
+ "issuers": 1169,
+ "rows": 30500,
+ "events": 3938,
+ "rate": 0.129,
+ "issuers_ever_labelled": 605,
+ "by_year": {
+  "2011": {
+   "rows": 1500,
+   "events": 154,
+   "rate": 0.103
+  },
+  "2012": {
+   "rows": 2000,
+   "events": 313,
+   "rate": 0.157
+  },
+  "2013": {
+   "rows": 2000,
+   "events": 284,
+   "rate": 0.142
+  },
+  "2014": {
+   "rows": 2000,
+   "events": 240,
+   "rate": 0.12
+  },
+  "2015": {
+   "rows": 2000,
+   "events": 196,
+   "rate": 0.098
+  },
+  "2016": {
+   "rows": 2000,
+   "events": 240,
+   "rate": 0.12
+  },
+  "2017": {
+   "rows": 2000,
+   "events": 296,
+   "rate": 0.148
+  },
+  "2018": {
+   "rows": 2000,
+   "events": 196,
+   "rate": 0.098
+  },
+  "2019": {
+   "rows": 2000,
+   "events": 303,
+   "rate": 0.151
+  },
+  "2020": {
+   "rows": 2000,
+   "events": 419,
+   "rate": 0.209
+  },
+  "2021": {
+   "rows": 2000,
+   "events": 377,
+   "rate": 0.189
+  },
+  "2022": {
+   "rows": 2000,
+   "events": 215,
+   "rate": 0.107
+  },
+  "2023": {
+   "rows": 2000,
+   "events": 171,
+   "rate": 0.086
+  },
+  "2024": {
+   "rows": 2000,
+   "events": 190,
+   "rate": 0.095
+  },
+  "2025": {
+   "rows": 2000,
+   "events": 242,
+   "rate": 0.121
+  },
+  "2026": {
+   "rows": 1000,
+   "events": 102,
+   "rate": 0.102
+  }
+ },
+ "rule_events_only": {
+  "rows": 30500,
+  "events": 1713,
+  "rate": 0.056
+ },
+ "L3": {
+  "bounds": [
+   0.05,
+   0.4
+  ],
+  "rate": 0.129,
+  "held": true
+ }
+}

@@ -8,6 +8,11 @@ reference: 150 LLM-route filings labelled by two agents (ADR-0023); 300 ``claude
 compare: Sonnet and Haiku (Batches API) and Jev (decision endpoint) on the same 150, scored
 against the reference; picks the classifier by ADR-0023's rule. Needs both API keys in ``.env``.
 classify: Jev on every LLM-route filing (7,100), with the excerpt offsets as source spans.
+audit: two agents (Opus, Fable) label 120 filings in five strata (ADR-0021, ADR-0022): the
+gate L2 and expectations L1 and L4, Jev's misses, and recall in the debt-prospectus stratum.
+About 240 ``claude -p`` calls and the recall stratum's documents from EDGAR.
+labels: rule events plus Jev events as one event table, then issuer-quarter labels (ADR-0021)
+and the L3 check of the event rate. No network, no LLM call.
 
 Data go to ``data/p3/``; reports to ``reports/p3/<step>/summary.json`` (counts only).
 """
@@ -21,7 +26,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pandas as pd
 
 from common.env import ROOT, load_env
-from common.fetch.edgar import filing_document, sec_fetcher
+from common.fetch.edgar import filing_document, filing_exhibits, sec_fetcher
 from common.fetch.http import FetchError
 from common.store import data_root, read_table
 from p3_predictive_signals import labels as L
@@ -316,12 +321,111 @@ def classify_step() -> dict:
     return out
 
 
+def audit_step() -> dict:
+    """Agent audit of the final labels; the gate decides whether they may feed a model."""
+    load_env()
+    f = sec_fetcher()
+    c = pd.read_parquet(p3_dir() / "candidates.parquet")
+    c = c[c["fetched"]].reset_index(drop=True)
+    c["group"] = group(c)
+    jev = pd.read_parquet(p3_dir() / "llm_labels.parquet")
+    ev = pd.read_parquet(p3_dir() / "events.parquet")
+    index = pd.read_parquet(data_root() / "p3_candidate_index.parquet")
+    index = index[index["cik"].isin(set(read_table("universe")["cik"].astype(int)))]
+    st = R.recall_stratum(index, set(c["accn"]))
+    s = R.audit_draw(c, jev, st)
+
+    def docs(r) -> list[str]:
+        if r.docs is not None:
+            return list(r.docs)
+        ex = filing_exhibits(f, int(r.cik), r.accn)
+        main = ex.get("8-K") or index.loc[index["accn"] == r.accn, "primary_doc"].iloc[0]
+        return [main] + [v for t, v in sorted(ex.items()) if t.startswith("EX-99")]
+
+    s["docs"] = [docs(r) for r in s.itertuples()]
+    texts = [L.filing_text(f, int(r.cik), r.accn, r.docs) for r in s.itertuples()]
+    limits = [R.RECALL_CHARS if x == "recall" else L.LLM_CHARS for x in s["stratum"]]
+    d = p3_dir() / "audit"
+    d.mkdir(exist_ok=True)
+    s.to_parquet(d / "sample.parquet")
+    lab = {}
+    for m in R.LABELLERS:
+        lab[m] = R.label(s, texts, m, limits=limits)
+        lab[m].to_parquet(d / f"labels_{m}.parquet")
+    a, b = (lab[m]["label"] for m in R.LABELLERS)
+    s["ref"] = R.agree(a, b).to_numpy()
+    s[["stratum", "cik", "accn", "ref"]].to_parquet(d / "ref.parquet")
+    found = int(st.loc[st["candidate"], "accn"].isin(set(ev["accn"])).sum())
+    out = {
+        "step": "audit", "sample": len(s), "seed": R.SEED,
+        "labellers": {m: lab[m]["label"].value_counts().to_dict()
+                      | {"failed": int((~lab[m]["ok"]).sum())} for m in R.LABELLERS},
+        "agreement": round(float((a.values == b.values).mean()), 3),
+        "recall_stratum_filings": len(st), "recall_excerpt_chars": R.RECALL_CHARS,
+        **R.audit_score(s, int((~st["candidate"]).sum()), found),
+    }  # fmt: skip
+    write_report("audit", out)
+    return out
+
+
+FIRST_QUARTER = "2011-01-01"  # ADR-0021: rows from 2011Q1
+
+
+def events_table(c: pd.DataFrame, jev: pd.DataFrame) -> pd.DataFrame:
+    """One row per (filing, issuer) that is an event: by rule, or by Jev on the LLM route.
+    Jev labels one row per filing; its answer applies to every co-registrant of that filing."""
+    c = c[c["fetched"]]
+    jev_yes = set(jev.loc[jev["is_event"], "accn"])
+    ev = c[c["rule"] | (c["to_llm"] & c["accn"].isin(jev_yes))].copy()
+    ev["source"] = ev["rule"].map({True: "rule", False: "jev"})
+    ev["available_at"] = L.events_available_at(ev["filed"])
+    return ev[["cik", "accn", "filed", "source", "available_at"]].reset_index(drop=True)
+
+
+def _rate(p: pd.DataFrame) -> dict:
+    return {
+        "rows": len(p),
+        "events": int(p["label"].sum()),
+        "rate": round(float(p["label"].mean()), 3),
+    }
+
+
+def labels_step() -> dict:
+    """Event table and issuer-quarter labels; L3: event rate between 5 % and 40 % (ADR-0021)."""
+    c = pd.read_parquet(p3_dir() / "candidates.parquet")
+    jev = pd.read_parquet(p3_dir() / "llm_labels.parquet")
+    ev = events_table(c, jev)
+    ev.to_parquet(p3_dir() / "events.parquet")
+    data_end = L.events_available_at(pd.Series([c["filed"].max()])).iloc[0]
+    universe = read_table("universe")
+    panel = L.build_labels(universe, ev, FIRST_QUARTER, data_end)
+    panel.to_parquet(p3_dir() / "labels.parquet")
+    rule_only = L.build_labels(universe, ev[ev["source"] == "rule"], FIRST_QUARTER, data_end)
+    year = panel["decision_at"].dt.year
+    rate = float(panel["label"].mean())
+    out = {
+        "step": "labels", "data_end": data_end, "horizon_days": L.HORIZON.days,
+        "event_rows": len(ev), "event_filings": int(ev["accn"].nunique()),
+        "event_issuers": int(ev["cik"].nunique()),
+        "events_by_source": {k: int(v) for k, v in ev["source"].value_counts().items()},
+        "decisions": int(panel["decision_at"].nunique()),
+        "first_decision": panel["decision_at"].min(), "last_decision": panel["decision_at"].max(),
+        "issuers": int(panel["cik"].nunique()), **_rate(panel),
+        "issuers_ever_labelled": int(panel.groupby("cik")["label"].max().sum()),
+        "by_year": {int(y): _rate(d) for y, d in panel.groupby(year)},
+        "rule_events_only": _rate(rule_only),
+        "L3": {"bounds": [0.05, 0.40], "rate": round(rate, 3), "held": 0.05 <= rate <= 0.40},
+    }  # fmt: skip
+    write_report("labels", out)
+    return out
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument(
         "--step",
         default="candidates",
-        choices=["candidates", "docstats", "reference", "compare", "classify"],
+        choices=["candidates", "docstats", "reference", "compare", "classify", "audit", "labels"],
     )
     args = ap.parse_args()
     out = {
@@ -330,6 +434,8 @@ def main() -> None:
         "reference": reference_step,
         "compare": compare_step,
         "classify": classify_step,
+        "audit": audit_step,
+        "labels": labels_step,
     }[args.step]()
     print(json.dumps(out, indent=1, default=str))
 
