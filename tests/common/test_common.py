@@ -8,7 +8,7 @@ import zipfile
 import pandas as pd
 import pytest
 
-from common import calendar, store, universe, xbrl
+from common import calendar, cusip_map, store, universe, xbrl
 from common.fetch import fred, prices
 from common.pit import AVAILABLE_AT
 
@@ -157,11 +157,17 @@ def test_total_debt_uses_latest_period_known_and_fallback():
             (1, "LongTermDebt", "2020-06-30", 200e6, "2020-08-01"),  # not yet known on 2020-06-30
             (2, "LongTermDebtNoncurrent", "2020-03-31", 300e6, "2020-05-01"),
             (2, "DebtCurrent", "2020-03-31", 50e6, "2020-05-01"),
+            (3, "LongTermNotesPayable", "2020-03-31", 700e6, "2020-05-01"),  # fallback tags
+            (3, "NotesPayableCurrent", "2020-03-31", 20e6, "2020-05-01"),
+            (4, "DebtAndCapitalLeaseObligations", "2020-03-31", 900e6, "2020-05-01"),
+            (4, "LongTermNotesPayable", "2020-03-31", 1e6, "2020-05-01"),  # total tag wins
         ]
     )
     d = universe.total_debt_as_of(universe.debt_facts(facts), ts("2020-06-30 21:00"))
     assert d.loc[1, "total_debt"] == 100e6
     assert d.loc[2, "total_debt"] == 350e6
+    assert d.loc[3, "total_debt"] == 720e6
+    assert d.loc[4, "total_debt"] == 900e6
 
 
 def test_total_debt_falls_back_to_latest_complete_period():
@@ -253,3 +259,48 @@ def test_prices_parse_stamps_close_time(tmp_path):
     df = prices.parse(p, "ABC", ts("2024-06-01"))
     assert df["date"].iloc[0] == pd.Timestamp("2024-01-02")
     assert df[AVAILABLE_AT].iloc[0] == pd.Timestamp("2024-01-02 21:00", tz="UTC")
+
+
+# ---- issuer CUSIP -> CIK ----
+
+
+def test_name_normalization():
+    assert cusip_map.norm("ALPHA PETROLEUM CORP /DE/") == "ALPHA PETROLEUM"
+    assert cusip_map.norm("ALPHA & BETA Co") == cusip_map.norm("ALPHA AND BETA CO")
+    assert cusip_map.norm("GAMMA INTL MACHS") != cusip_map.norm("GM")
+    # Share-class descriptors that 13F filers append are cut off.
+    raws = [
+        "ALPHA ORD",
+        "ALPHA INCORPORATED COMMON STOCK USD0.05",
+        "Alpha Inc Com.Stk. USD0.05",
+        "ALPHA INC CL A",
+        "ALPHA CORP-W/I",
+        "ALPHA INC NPV",
+        "ALPHA INC CAPITAL STOCK",
+    ]
+    for raw in raws:
+        assert cusip_map.norm(raw) == "ALPHA", raw
+
+
+def test_cusip_map_vote_ignores_stray_names_and_drops_unclear_cusips():
+    names = pd.DataFrame(
+        {
+            "issuer_cusip": ["000001", "000001", "000002", "000002", "000003", "000003"],
+            "name": [
+                "ALPHA CORP",
+                "DELTA INC",
+                "BETA INC",
+                "EPSILON INC",
+                "ZETA FUNDING",
+                "ALPHA CORP",
+            ],
+            "n": [990, 10, 50, 50, 500, 2],
+        }
+    )
+    ciks = pd.DataFrame(
+        {"cik": [1, 2, 3, 4], "name": ["Alpha Corp", "DELTA, INC.", "Beta Inc", "Epsilon Inc"]}
+    )
+    m = cusip_map.build(names, ciks, {"000001", "000002", "000003"})
+    # 000001: stray name outvoted. 000002: tie, dropped. 000003: a subsidiary reported under its
+    # own unmatched name must not go to the parent named in 2 stray reports.
+    assert m.set_index("issuer_cusip")["cik"].to_dict() == {"000001": 1}

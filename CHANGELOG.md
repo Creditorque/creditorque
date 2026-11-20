@@ -8,6 +8,8 @@ Version format: `<compact timestamp>_v<semver>` (US Eastern).
   market series (Treasury, Moody's Aaa/Baa), daily price snapshots, SEC company-facts bulk →
   `xbrl_facts` (first-reported flag), monthly top-500-by-debt universe, security master
   (`python -m common.run`). ADR-0010: bond data plan C.
+- Real bond returns (ADR-0011): open-source TRACE monthly panel → `bond_returns`; issuer CUSIP →
+  CIK by name through SEC Form 13F data sets (`issuer_cusip_map`, 65 % of universe-months).
 - p2 validation engine: experiment ledger, walk-forward and purged k-fold splits with leak
   re-check, PSR / DSR / PBO (CSCV) / Benjamini–Hochberg / Brier skill, bias checks (look-ahead in
   features and execution, survivorship, label leakage, implausible IC), verdict rules, JSON and

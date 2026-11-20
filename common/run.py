@@ -1,7 +1,7 @@
 """Fetch public data and build the point-in-time tables.
 
     uv run python -m common.run                # all steps, in order
-    uv run python -m common.run --step fred    # one step: fred, edgar, universe, master, prices
+    uv run python -m common.run --step fred    # one step (see STEPS)
 
 EDGAR steps need ``SEC_USER_AGENT`` in ``.env``. Raw downloads are cached per day under
 ``data/raw/``; tables are written to ``data/pit/``; each run appends to ``data/fetch_log.jsonl``.
@@ -10,12 +10,13 @@ EDGAR steps need ``SEC_USER_AGENT`` in ``.env``. Raw downloads are cached per da
 from __future__ import annotations
 
 import argparse
+import zipfile
 
 import pandas as pd
 
-from common import store, universe, xbrl
+from common import bonds, cusip_map, store, universe, xbrl
 from common.calendar import decision_times
-from common.fetch import edgar, fred, prices
+from common.fetch import edgar, form13f, fred, osbap, prices
 from common.pit import AVAILABLE_AT
 
 UNIVERSE_START = "2010-01-01"
@@ -78,12 +79,37 @@ def step_prices() -> None:
     print(f"no price data: {len(missing)} tickers")
 
 
+def step_bonds() -> None:
+    """OSBAP monthly bond panel -> bond_returns (ADR-0011)."""
+    path = osbap.monthly_main()
+    with zipfile.ZipFile(path) as z:
+        member = next(m for m in z.namelist() if m.endswith(".parquet"))
+        panel = z.extract(member, path.parent / "extracted")
+    _write("bond_returns", bonds.normalize(panel))
+
+
+def step_cusip_map() -> None:
+    """Issuer CUSIP -> CIK by name, via 13F data sets and SEC submissions names."""
+    names = form13f.issuer_names()
+    sub_dirs = sorted((store.data_root() / "raw" / "edgar" / "submissions").iterdir())
+    ciks = cusip_map.cik_names(sub_dirs[-1])
+    wanted = set(store.read_table("bond_returns", ["issuer_cusip"])["issuer_cusip"])
+    m = cusip_map.build(names, ciks, wanted)
+    print(
+        f"mapped {m['cik'].nunique()} of {ciks['cik'].nunique()} CIKs to "
+        f"{m['issuer_cusip'].nunique()} issuer CUSIPs"
+    )
+    _write("issuer_cusip_map", m)
+
+
 STEPS = {
     "fred": step_fred,
     "edgar": step_edgar,
     "universe": step_universe,
     "master": step_master,
     "prices": step_prices,
+    "bonds": step_bonds,
+    "cusip_map": step_cusip_map,
 }
 
 

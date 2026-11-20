@@ -19,7 +19,29 @@ from common.calendar import ET
 from common.pit import AVAILABLE_AT
 
 PERIODIC_FORMS = {"10-K", "10-Q", "10-K/A", "10-Q/A"}
-DEBT = ["LongTermDebt", "LongTermDebtNoncurrent", "LongTermDebtCurrent", "DebtCurrent"]
+# Debt tags in priority order. Filers use different tags for the same quantity (one large
+# issuer tags only LongTermNotesPayable), so each part is a fallback list.
+DEBT_TOTAL = [  # includes the current portion
+    "LongTermDebt",
+    "DebtAndCapitalLeaseObligations",
+    "DebtLongtermAndShorttermCombinedAmount",
+    "LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities",
+]
+DEBT_NONCURRENT = [
+    "LongTermDebtNoncurrent",
+    "LongTermDebtAndCapitalLeaseObligations",
+    "LongTermNotesPayable",
+    "LongTermNotesAndLoans",
+    "UnsecuredLongTermDebt",
+    "SeniorLongTermNotes",
+]
+DEBT_CURRENT = [
+    "LongTermDebtCurrent",
+    "DebtCurrent",
+    "LongTermDebtAndCapitalLeaseObligationsCurrent",
+    "NotesPayableCurrent",
+]
+DEBT = DEBT_TOTAL + DEBT_NONCURRENT + DEBT_CURRENT
 CONCEPTS = {
     "us-gaap": DEBT
     + [

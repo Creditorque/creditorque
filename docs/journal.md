@@ -464,3 +464,31 @@ Equity-based factors are therefore survivorship-exposed, as Design 01 §10 expec
 Fix: decision times included the unfinished current month (20 Nov); now only complete months.
 Tags: data, finding, fix
 
+## 20261120T0745 — Real bond returns added (ADR-0011)
+
+Downloaded the open-source TRACE monthly panel (1.17 GB; Aug 2002 – Mar 2025; 1.86 M bond-months,
+53,389 bonds, 7,839 issuers; 1,520 default-event months). Linked issuer CUSIPs to CIKs by name via
+SEC Form 13F data sets (2013–2025, 41,655 issuer CUSIPs) and SEC current + former names.
+Failure, then fix: a "drop if a CUSIP matches two CIKs" rule gave 29 % coverage. Several of the
+largest issuers were dropped because 13F filers sometimes type a wrong name beside a CUSIP. A weighted vote
+(winner needs ≥ 80 % of reports) gave 65 % of universe-months; spot checks correct,
+including issuers matched through a former name.
+Timing found in the data dictionary: `ret_vw` starts up to 5 sessions before month end, so a
+month-end decision would earn days it could not trade. p1 uses `ret_vw_bgn`.
+Tags: data, decision, failure, fix
+
+## 20261120T0720 — Review fixes: stricter bond match; universe missed issuers with other debt tags
+
+Code review: the vote divided by matched reports only, so a subsidiary reported under its own
+(unmatched) name could go to its parent named in two stray reports. Now the share is over all
+reports for the CUSIP, and share-class words are stripped from 13F names. Coverage fell from 65 %
+to 54 % of universe-months (822 CIKs): the cost of not guessing.
+Found while checking the drop: one of the largest corporate borrowers was not in the universe at
+all. It tags debt only as `LongTermNotesPayable`; the universe read four tags. Debt now comes from
+ranked fallback lists (total, noncurrent, current). Candidates rose from 4,508 to 4,844; the
+smallest member from Aug 2010 on now has \$1.0 B of debt (was \$435 M), so the universe before this
+fix was missing large issuers, not adding small ones.
+Learned: a universe has to be checked against names you know should be in it, not only for
+internal consistency.
+Tags: review, fix, failure, data
+

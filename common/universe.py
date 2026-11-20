@@ -11,7 +11,7 @@ from __future__ import annotations
 import pandas as pd
 
 from common.pit import AVAILABLE_AT, as_of
-from common.xbrl import DEBT, MIN_EVER_DEBT
+from common.xbrl import DEBT, DEBT_CURRENT, DEBT_NONCURRENT, DEBT_TOTAL, MIN_EVER_DEBT
 
 N_ISSUERS = 500
 STALE_AFTER = pd.DateOffset(months=15)
@@ -24,20 +24,24 @@ def debt_facts(facts: pd.DataFrame) -> pd.DataFrame:
     return d[cols].assign(concept=d["concept"].astype(str)).sort_values(AVAILABLE_AT)
 
 
+def _first(k: pd.DataFrame, tags: list[str]) -> pd.Series:
+    """Per row, the value of the first tag in ``tags`` that is reported."""
+    return k[tags].bfill(axis=1).iloc[:, 0]
+
+
 def total_debt_as_of(debt: pd.DataFrame, t: pd.Timestamp) -> pd.DataFrame:
     """Total debt per issuer at its latest balance-sheet date with a complete total known at ``t``.
 
-    ``LongTermDebt`` (which includes the current portion) when reported; otherwise
-    ``LongTermDebtNoncurrent`` plus ``LongTermDebtCurrent`` (or ``DebtCurrent``) of the same date.
+    The first reported total tag (``DEBT_TOTAL``, which includes the current portion); otherwise
+    the first noncurrent tag plus the first current tag (0 if none) of the same date.
     Balance sheets older than 15 months at ``t`` are ignored.
     """
     known = as_of(debt, t).groupby(["cik", "concept", "period_end"]).tail(1)
     k = known.pivot_table(
         index=["cik", "period_end"], columns="concept", values="value", aggfunc="last"
     ).reindex(columns=DEBT)
-    current = k["LongTermDebtCurrent"].fillna(k["DebtCurrent"]).fillna(0.0)
-    total = k["LongTermDebt"].fillna(k["LongTermDebtNoncurrent"] + current).dropna()
-    total = total.reset_index(name="total_debt")
+    parts = _first(k, DEBT_NONCURRENT) + _first(k, DEBT_CURRENT).fillna(0.0)
+    total = _first(k, DEBT_TOTAL).fillna(parts).dropna().reset_index(name="total_debt")
     fresh = total["period_end"] > (t - STALE_AFTER).tz_localize(None)
     return total[fresh].groupby("cik").tail(1).set_index("cik")[["total_debt", "period_end"]]
 

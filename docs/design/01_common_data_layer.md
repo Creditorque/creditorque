@@ -244,8 +244,9 @@ alternatives, a decision record.
 ## 13. Prototype v0.3: what was built and what differs
 
 Built: `env.py`, `store.py`, `calendar.py`, `fetch/{http,fred,prices,edgar}.py`, `xbrl.py`,
-`universe.py`, `run.py` (`uv run python -m common.run [--step …]`). Plan C (ADR-0010): no
-`bond_panel`.
+`universe.py`, `bonds.py`, `cusip_map.py`, `fetch/{osbap,form13f}.py`, `run.py`
+(`uv run python -m common.run [--step …]`). Bonds: plan C (ADR-0010) plus the open-source TRACE
+panel as `bond_returns` and `issuer_cusip_map` (ADR-0011).
 
 | Draft said | Prototype does | Why |
 |---|---|---|
@@ -255,8 +256,11 @@ Built: `env.py`, `store.py`, `calendar.py`, `fetch/{http,fred,prices,edgar}.py`,
 | `security_master` with validity intervals | Current ticker, name and SIC per CIK, as of retrieval | Free sources give current tickers only; exited issuers often have none (coverage is reported) |
 | Bulk submissions archive | Per-company submissions for universe members only | About 1,000 requests instead of a 1.6 GB file |
 | Eligible if a periodic filing in the last 15 months | Also needs a complete debt total (`LongTermDebt`, or noncurrent + current of the same date) from a balance sheet at most 15 months old | An issuer that keeps filing but stopped tagging debt would otherwise be ranked on years-old debt |
+| Total debt from `LongTermDebt`, else noncurrent + current | Ranked fallback tag lists for total, noncurrent and current debt (`xbrl.DEBT_*`) | Filers tag the same quantity differently; one of the largest issuers used only `LongTermNotesPayable` and was missing from the universe |
 | Candidates: every filer with debt | Issuers whose reported debt reached \$100 M at least once | Smaller table; an issuer below that can't rank in the top 500. The build reports months where the cut could bind |
 | Prices from one public source | Yahoo's public chart endpoint, daily, dated snapshots | A second source showed a bot check; that check is not bypassed |
+| `bond_panel` from ETF holdings (plan A) | `bond_returns` from the open-source TRACE panel (monthly, Aug 2002 – Mar 2025); `available_at` = next trading day 09:00 ET after the month end | Real traded returns at no cost (ADR-0011). Forward return is `ret_vw_bgn`, which starts after the decision |
+| Issuer CUSIP to CIK (not planned) | Name match through Form 13F data sets and SEC current and former names; a CIK wins a CUSIP only with ≥ 80 % of all reports for it; share-class words are stripped from names | No free official CUSIP–CIK table. Stray names typed by 13F filers made a "single match" rule drop large issuers (29 % coverage). Counting all reports keeps a subsidiary's bonds from going to its parent; coverage 54 % |
 | Unadjusted closes plus splits | Split- and dividend-adjusted closes only; `available_at` is valid for return ratios, not price levels | The free endpoint returns adjusted series. Market cap from these levels uses later splits (look-ahead `assert_no_look_ahead` can't see) |
 
 ## 12. Glossary
@@ -283,5 +287,8 @@ Built: `env.py`, `store.py`, `calendar.py`, `fetch/{http,fred,prices,edgar}.py`,
 | Cache key / hash | A fixed-length fingerprint of the inputs, used to look up a stored result | Same question → same stored answer |
 | Data plan A / B / C | The three candidate sources for bond-level history (Design 00 §8, D1) | Which bond data we can actually get |
 | ETF holdings file | A fund's published list of the bonds it holds, with prices and weights, as of a date | A bond fund's shopping list, published daily or monthly |
+| CUSIP / issuer CUSIP | 9-character bond identifier; its first 6 characters identify the issuer | A bond's ID number; the first part names the company |
+| Form 13F | Quarterly report of US equity holdings by large investment managers | Big funds' holdings lists, which also name each security's issuer |
+| TRACE | FINRA's reporting system for US corporate bond trades | The official record of bond trades |
 | Snapshot membership | The universe stored as one list of members per month end | Each month's list is what we knew that month |
 | tz-aware UTC | Timestamps stored with an explicit time zone, normalized to UTC | Every time carries its time zone, so no mix-ups |

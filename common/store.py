@@ -31,6 +31,8 @@ REQUIRED = {
     ],
     "security_master": ["cik", "ticker", "name", "sic", "retrieved_at"],
     "universe": ["decision_at", "cik", "total_debt", "rank", AVAILABLE_AT],
+    "bond_returns": ["cusip", "issuer_cusip", "date", "ret_vw_bgn", "ig", AVAILABLE_AT],
+    "issuer_cusip_map": ["cik", "issuer_cusip", "matched_name"],
 }
 
 

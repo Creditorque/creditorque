@@ -17,3 +17,7 @@ EDGAR steps need `SEC_USER_AGENT` (name and contact) in `.env`.
 | `fetch/edgar.py` | Company-facts bulk archive; per-company submissions (`security_master`) |
 | `xbrl.py` | Company facts → `xbrl_facts` (first-reported flag, restatements as rows) |
 | `universe.py` | Top 500 issuers by debt at each month end (`universe`) |
+| `bonds.py` | Open-source TRACE monthly panel → `bond_returns` (ADR-0011) |
+| `cusip_map.py` | Issuer CUSIP → CIK by name (`issuer_cusip_map`) |
+| `fetch/osbap.py`, `fetch/form13f.py` | Bond panel download; 13F issuer names |
+

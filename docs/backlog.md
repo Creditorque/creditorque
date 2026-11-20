@@ -35,5 +35,7 @@ PASS as a lead to re-test until the first two signal rows below are done.
 | Row-count change above 20 % only warns | Design 01 §9 | Automated runs (p5) |
 | LLM wrapper `common/llm.py` | Design 01 §7 | p3 text features or p4 |
 | Bond issuers without stock (utility operating companies, finance subsidiaries) have no ticker: 68 of 500 current members, 571 of 946 exited. Map each to its listed parent, or score them on fundamentals only | First data run | p1 coverage: issuers without equity get no momentum, risk or market-leverage scores |
-| Real bond returns: Open Source Bond Asset Pricing (monthly bond returns from TRACE, 2002–2024). Check the license; match CUSIP issuers to CIK by name; run p1 on it beside plan C (ADR-0011) | User question, 20261120 | After p1 v0 works end to end |
+| Hand-audit 50 random issuer-CUSIP matches; report precision | ADR-0011 | Before a p1 bond-level result is reported |
+| Unmatched bond issuers (46 % of universe-months): stockless subsidiaries mostly; try parent links or prospectus CUSIPs | ADR-0011 | Coverage limits p1 breadth |
+| Bond panel ends 2025-03; refresh when the authors publish a new vintage | ADR-0011 | Comparison with plan C after 2025 |
 
