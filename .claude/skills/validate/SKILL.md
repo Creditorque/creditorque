@@ -19,17 +19,25 @@ Every backtest in this repo is judged here. The judge is deterministic statistic
 
 ## Steps
 
-1. **Register the trial first**, before looking at results: `ledger.log_trial(...)`. Count it even if
-   the run crashes or is abandoned — undercounting trials inflates DSR.
-2. **Bias checks** on the feature matrix and universe. Any look-ahead or label-leak failure → verdict
-   `REJECT (bias)`; stop, do not compute performance statistics.
-3. **Out-of-sample returns** from time-ordered splits only (purge window = label horizon; embargo ≥ 1% of sample or one rebalancing period, whichever is larger). Costs on.
-4. **Statistics:** annualized Sharpe, PSR, DSR using the number of trials *in this research run*
-   (for p5: every hypothesis the agent proposed, implemented or not), PBO from CSCV with S=16 blocks
-   (report sensitivity at S=8 and 24), BH-adjusted p-values when several signals are tested together.
-5. **Verdict rules:** `PASS` if DSR ≥ 0.95 and PBO < 0.5 and no bias failure; `INCONCLUSIVE` if
-   DSR in [0.80, 0.95) or PBO in [0.5, 0.6); otherwise `REJECT` with the failing criterion named.
-6. **Write** the report to `reports/validation/<trial_id>.{md,json}` and the verdict back to the ledger.
-7. **Tell the user** the verdict first, then the three numbers that drove it, then caveats.
+1. **Register every trial first**, before looking at results:
+   `Ledger().register(family_id, module, hypothesis, params, seed=..., data_range=...)`. Use the
+   default ledger (`data/ledger/`); a temporary ledger makes N = 1 and its verdicts don't count.
+   Register failed and abandoned trials too (`ledger.fail` / `ledger.abandon`). When every
+   variant of the family is registered, call `ledger.close_family(family_id)`: verdicts on an
+   open family are capped at INCONCLUSIVE.
+2. **Run and judge:** `evaluate_strategy(result, trial_id, ledger, reference_universe)` or
+   `evaluate_signal(result, trial_id, ledger)`. It runs the bias checks, completes the trial,
+   and computes DSR (family N and project-wide N), PBO and the verdict. Costs must be on; a
+   zero-cost run is capped and labelled.
+3. **Verdict rules** are in Design 02 §5.5 (with ADR-0007, 0008 and 0009); don't restate them.
+   In short: any bias FAIL rejects; PASS needs DSR ≥ 0.95 at family and project level, PBO < 0.5
+   (or the ADR-0007 exception), and no caps. Waivers only lift checks that lacked an input, and
+   need a written reason.
+4. **Write** the report with `report.write_report(evaluation, reports/validation/)`.
+5. **Tell the user** the verdict first, then the three numbers that drove it, then caveats.
 
-Never re-run with tweaked parameters to flip a verdict without logging each re-run as a new trial.
+Signal verdicts are uncalibrated in p2 v1 (docs/backlog.md): treat a signal PASS as a lead to
+re-test, not a result.
+
+Never re-run with tweaked parameters to flip a verdict without registering each re-run as a new
+trial.

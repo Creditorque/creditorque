@@ -1,6 +1,6 @@
 # Design 02 — `p2_research_validation`: the validation engine
 
-Status: draft v0.8 (20261120), ADR-0009 applied; v0.7 quant review 2 fixes; v0.6 ADR-0008 applied; v0.5 review fixes (quant review 1); v0.4 PBO rule per ADR-0007; v0.3 first implementation; v0.2 revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common` · Used by: p1, p3, p4 (replay), p5
+Status: prototype v1 (20261120): strategies validated, signal verdicts uncalibrated (open items in [backlog](../backlog.md)); v0.8 ADR-0009 applied; v0.7 quant review 2 fixes; v0.6 ADR-0008 applied; v0.5 review fixes (quant review 1); v0.4 PBO rule per ADR-0007; v0.3 first implementation; v0.2 revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common` · Used by: p1, p3, p4 (replay), p5
 
 ## In plain words
 
@@ -279,7 +279,7 @@ Each check returns `PASS`, `WARN` or `FAIL` with a one-line reason and the offen
 | Label leakage (splits) | Recompute, from the splits actually used and the label panel, whether any training row's label interval overlaps its test fold or the embargo. The audit embargo is the largest of the caller's embargo, the caller's horizon and the longest label in the data *(v0.5; v0.7: cannot be shrunk)* | FAIL |
 | Out-of-fold predictions | Each prediction row lies in the test set of the split its `fold` names, no row is tested twice, and every tested row has exactly one prediction *(v0.5; coverage v0.7)* | FAIL |
 | Return gaps | A missing value inside the return series span *(v0.7)*: dropping losing periods looks like a data gap | FAIL |
-| Costs | Net above gross in any period → FAIL; gross − net differs from `2 × turnover × one_way_bps` → WARN (caps); no `one_way_bps` → not checked (caps) *(v0.7)*. The verdict is computed on net returns, which nothing else ties to the weights. | FAIL / WARN |
+| Costs | Net above gross in any period → FAIL; reported turnover below the turnover implied by the weights → WARN (caps, v1, review 3); gross − net differs from `2 × turnover × one_way_bps` → WARN (caps); no `one_way_bps` → not checked (caps) *(v0.7)*. The verdict is computed on net returns, which nothing else ties to the weights. | FAIL / WARN |
 | Label leakage (timing) | `label_start < decision_at` for any row (a label may start at the decision, never before it) | FAIL |
 | Implausible skill | Out-of-fold cross-sectional IC of a single feature with forward return > 0.3 in absolute value | WARN |
 | Delay canary | p2 re-derives gross returns with every trade filled one period later; the delayed Sharpe keeps less than 40 % of the on-time Sharpe *(v0.6, ADR-0008 item 8: needs no caller timestamps)* | WARN (caps) |
@@ -469,6 +469,10 @@ the p2 report, so a reader can see how large an effect the engine can detect.
 
 - Returns smoothed at lags beyond 1 pass at about 8 % to 9 % at true Sharpe 0, against a nominal
   5 % (ADR-0009 item 4; §8).
+- The delay canary only sees a leak concentrated in the first period; a leak spread over a
+  later window, stamped at decision time, passes (quant review 3).
+- Signal verdicts are uncalibrated: the bootstrap resamples dates only, and on persistent scores
+  zero-skill signals clear the interval 5–6.5 % against a nominal 2.5 % (quant review 3).
 - For signals, Benjamini–Hochberg runs within the family only; the project-wide count binds for
   strategies (ADR-0009 item 2) but not yet for signals. Raised for the next review.
 

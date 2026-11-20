@@ -291,6 +291,17 @@ def check_return_gaps(returns: pd.Series) -> CheckResult:
     return CheckResult(name, PASS, f"{last - first + 1} consecutive periods, none missing")
 
 
+def weights_turnover(weights: pd.DataFrame) -> float | None:
+    """Total one-way turnover implied by the weights: half the summed absolute weight changes
+    between decisions (entering from cash at the first decision is not counted)."""
+    if weights is None or weights.empty:
+        return None
+    wide = weights.pivot_table(
+        index="decision_at", columns="entity_id", values="weight", fill_value=0.0
+    ).sort_index()
+    return float(wide.diff().abs().sum(axis=1).sum() / 2)
+
+
 def check_costs(result: StrategyResult, tol: float = 1e-8) -> CheckResult:
     """Net returns must not exceed gross in any period, and gross minus net must equal the
     cost the cost model implies for the reported turnover. The verdict is computed on net
@@ -304,6 +315,17 @@ def check_costs(result: StrategyResult, tol: float = 1e-8) -> CheckResult:
     bps = result.cost_model.get("one_way_bps") if result.cost_model else None
     if bps is None:
         return _missing(name, "cost model has no 'one_way_bps'; costs not re-derived")
+    # Turnover is the caller's number too: tie it to the weights (review 3). Totals are
+    # compared, so the convention for which period a trade is booked in does not matter.
+    derived = weights_turnover(result.weights)
+    if derived is not None and float(result.turnover.sum()) < 0.99 * derived:
+        return CheckResult(
+            name,
+            WARN,
+            f"reported turnover {float(result.turnover.sum()):.2f} is below the "
+            f"{derived:.2f} implied by the weights",
+            1,
+        )
     # One-way turnover is half the traded notional; each traded unit pays one_way_bps.
     implied = (2 * result.turnover * bps / 1e4).reindex(net.index).fillna(0.0)
     err = float((gap.fillna(0.0) - implied).abs().max())

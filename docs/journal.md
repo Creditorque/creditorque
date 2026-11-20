@@ -409,3 +409,22 @@ before calling p2 done.
 Learned: writing the bounds down first is what made a failed fix a clean result instead of a
 search for a window that passes.
 Tags: decision, experiment, failure
+
+## 20261120T0630 — Quant review 3; p2 declared a prototype and closed
+
+Review 3 confirmed the ADR-0009 code and reproduced every demo and calibration number. It found
+two blockers:
+- **B1, strategies:** turnover was the caller's number. Understating it ×0.05 turned a REJECT
+  (DSR 0.78) into a PASS (DSR 0.99). Fixed: reported turnover below the turnover implied by the
+  weights now WARNs and caps. `turnover_ann` comes from the weights.
+- **B2, signals:** one-trial families give m = 1 in BH. The date-only bootstrap is also
+  overconfident: zero-skill signals clear the interval 5–6.5 % against 2.5 % nominal.
+  Not fixed. Decision (the user asked for a prototype, not a perfect system): p2 v1 is done for
+  strategies, and signal verdicts are labelled uncalibrated. B2 and the review's non-blocking
+  items (ledger provenance in reports, caller-supplied survivorship reference, canary blind to
+  spread-out leaks, unchecked `data_range`) are in `docs/backlog.md`.
+Also: the item-4 smoothing numbers are now reproducible (`smoothing_test`), and they reproduced
+exactly. The `validate` skill is updated to the real API. The demo writes a chart dashboard.
+Learned: three reviews each found a new "the caller says so" input. A referee for a prototype
+needs a stopping rule too, so the remaining ones are listed and dated, not chased.
+Tags: review, decision, cut

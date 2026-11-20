@@ -35,6 +35,10 @@ Version format: `<compact timestamp>_v<semver>` (US Eastern).
   open families are capped at INCONCLUSIVE. The pre-registered flat-window fix for smoothed
   returns failed its test; Bartlett is kept and the 8–9 % false positive rate on smoothed returns
   is a documented limit.
+- p2 prototype v1 (quant review 3): turnover is checked against the weights; the smoothing test is
+  reproducible (`python -m p2_research_validation.smoothing_test`); the demo writes
+  `reports/p2_demo/dashboard.html` (charts); `validate` skill updated to the current API.
+  Signal verdicts are uncalibrated; open items moved to `docs/backlog.md`.
 - `CLAUDE.md`: repository research rules (point in time, one referee, trial accounting, LLM caching).
 - Claude Code skills: `release`, `validate`, `llm-extract`, `fetch-public-data`.
 - Claude Code agents: `quant-reviewer` (methodology review), `release-auditor` (pre-release audit).

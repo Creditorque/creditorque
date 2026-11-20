@@ -198,6 +198,9 @@ def evaluate_strategy(
     verdict.reasons.extend(waiver_notes)
 
     gross = result.gross_returns.dropna()
+    # From the weights when there are any, not the caller's number (review 3).
+    traded = bias.weights_turnover(result.weights)
+    turnover_ann = traded / len(r) * q if traded is not None else float(result.turnover.mean() * q)
     metrics = {
         "sharpe_per_period": test.sharpe,
         "sharpe_ann": st.annualize(test.sharpe, q, r),  # Lo (2002) eta(q), for display
@@ -230,7 +233,7 @@ def evaluate_strategy(
         "pbo_dropped_rows": pbo.dropped_rows if pbo else None,
         "pbo_median_corr": pbo.median_corr if pbo else None,
         "degradation_slope": pbo.degradation_slope if pbo and pbo.status == "assessed" else None,
-        "turnover_ann": float(result.turnover.mean() * q) if len(result.turnover) else None,
+        "turnover_ann": turnover_ann,
         "cost_model": result.cost_model,
     }
     equity = (1 + r).cumprod()

@@ -1,7 +1,8 @@
 """Reproduce the p2 demo: ``uv run python -m p2_research_validation.run``.
 
 Runs demo cases 1-5 for five seeds and the referee calibration study (case 6), writes one
-validation report per case (seed 0) and a summary to ``reports/p2_demo/``.
+validation report per case (seed 0), a summary and ``dashboard.html`` (charts) to
+``reports/p2_demo/``.
 """
 
 from __future__ import annotations
@@ -12,7 +13,7 @@ import shutil
 import time
 from pathlib import Path
 
-from . import demo
+from . import dashboard, demo
 from .report import write_report
 
 OUT = Path("reports/p2_demo")
@@ -155,6 +156,7 @@ def main(seeds: int = 5, out: Path = OUT) -> dict:
         "",
     ]
     (out / "summary.md").write_text("\n".join(md))
+    dashboard.build(out)
     for r in rows:
         if r["seed"] == 0:
             print(f"case {r['case']} {r['name']:<14} {r['verdict']:<12} {r['headline']}")

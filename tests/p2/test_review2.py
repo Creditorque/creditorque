@@ -43,6 +43,8 @@ def _closed_ledger():
 def test_fabricated_net_returns_fail_the_cost_check(noise):
     assert check_costs(noise).status == PASS
     assert check_costs(replace(noise, returns=noise.gross_returns + 0.004)).status == FAIL
+    understated = replace(noise, turnover=noise.turnover * 0.05)  # review 3: cost check agreed
+    assert check_costs(understated).status == WARN  # with itself; turnover now comes from weights
     wrong_bps = replace(noise, cost_model={"one_way_bps": 5.0})
     assert check_costs(wrong_bps).status == WARN
 
