@@ -1,0 +1,59 @@
+# Validation report — p1_bonds_composite.w0.025_sn0_sk1
+
+**Verdict: REJECT**
+
+- survivorship: 19.2% of eligible-then-exited entity-dates missing from the strategy universe
+
+Hypothesis: Q5 − Q1 of the composite earns a positive net return on real bond excess returns (winsor 0.025, sector-neutral False, skip True)  
+Module: `p1_systematic_credit` · family `p1_bonds_composite` · commit `214cc92`
+
+## Bias checks
+
+| Check | Status | Reason |
+|---|---|---|
+| return gaps | PASS | 175 consecutive periods, none missing |
+| look-ahead (features) | PASS | all 35349 feature rows available at decision time |
+| look-ahead (execution) | PASS | gross returns reproduce with a one-period execution lag |
+| costs | PASS | net = gross − turnover × 30.0 bps one way |
+| survivorship | FAIL | 19.2% of eligible-then-exited entity-dates missing from the strategy universe |
+| implausible skill | PASS | largest mean rank IC 0.08 |
+| delay canary | PASS | one period of extra delay keeps 129% of the per-period Sharpe |
+
+## Metrics
+
+| Metric | Value |
+|---|---|
+| sharpe_per_period | -0.204 |
+| sharpe_ann | -0.730 |
+| sharpe_ann_sqrt_q | -0.707 |
+| gross_sharpe_ann | 0.369 |
+| T | 175 |
+| T_nan_dropped | 0 |
+| pbo_matrix_rows | 175 |
+| pbo_matrix_rows_unaligned | 0 |
+| T_eff | 175.000 |
+| rho1 | 0.049 |
+| skew | -0.844 |
+| kurtosis | 7.037 |
+| psr0 | 0.002 |
+| sr0 | 0.132 |
+| dsr | 0.000 |
+| dsr_project | 0.000 |
+| n_trials | 8 |
+| family_closed | True |
+| provisional | False |
+| zero_cost | False |
+| n_trials_project | 24 |
+| var_sr | 0.008 |
+| var_sr_source | family |
+| pbo | 0.131 |
+| pbo_status | assessed |
+| pbo_S | 16 |
+| pbo_dropped_rows | 15 |
+| pbo_median_corr | 0.669 |
+| degradation_slope | -1.075 |
+| turnover_ann | 6.143 |
+
+## Family
+
+8 trials registered, 8 completed. All registered trials count toward N.
