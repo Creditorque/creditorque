@@ -1,10 +1,11 @@
 """Daily equity and ETF prices from Yahoo's public chart endpoint, stored as dated snapshots.
 
 ``close`` is split-adjusted, ``adj_close`` also dividend-adjusted, both as of ``retrieved_at``:
-a 2015 row is divided by splits (and dividends) that happened later. ``available_at`` = trading
-date 16:00 ET is therefore correct only for **ratios** of ``adj_close`` (returns, momentum,
-volatility). Price *levels* (market cap, price floors) are not point in time: use them only with
-``retrieved_at`` in mind, or rebuild unadjusted prices from split history (docs/backlog.md).
+a 2015 row is divided by splits (and dividends) that happened later, so their levels are not
+point in time; use them for **ratios** (returns, momentum, volatility). ``close_raw`` is the price
+as traded that day: ``close`` times every later split ratio, from the split events the endpoint
+returns with the series. Later splits only undo an adjustment made after the fact, so the
+result is the price printed on that date; use it for levels (market cap).
 Delisted tickers are usually missing at this source (Design 01 §10: coverage is reported).
 """
 
@@ -24,7 +25,27 @@ URL = (
 )
 GENERIC_UA = "credit-lab-research/0.1"
 START = pd.Timestamp("2005-01-01", tz="UTC")
-COLUMNS = ["ticker", "date", "close", "adj_close", "volume", "retrieved_at", AVAILABLE_AT]
+COLUMNS = [
+    "ticker",
+    "date",
+    "close",
+    "close_raw",
+    "adj_close",
+    "volume",
+    "retrieved_at",
+    AVAILABLE_AT,
+]
+
+
+def _later_splits(r: dict, dates: pd.Series) -> pd.Series:
+    """Product of split ratios (numerator / denominator) with ex-date after each date."""
+    factor = pd.Series(1.0, index=dates.index)
+    for ev in (r.get("events") or {}).get("splits", {}).values():
+        ex = pd.Timestamp(ev["date"], unit="s", tz="UTC").tz_convert(ET).normalize()
+        ratio = ev["numerator"] / ev["denominator"]
+        if ratio > 0:
+            factor[dates < ex.tz_localize(None)] *= ratio
+    return factor
 
 
 def parse(path, ticker: str, retrieved_at: pd.Timestamp) -> pd.DataFrame:
@@ -43,6 +64,7 @@ def parse(path, ticker: str, retrieved_at: pd.Timestamp) -> pd.DataFrame:
             "volume": quote["volume"],
         }
     ).dropna(subset=["close", "adj_close"])
+    df["close_raw"] = df["close"] * _later_splits(r, df["date"])
     df["retrieved_at"] = retrieved_at
     df[AVAILABLE_AT] = closes_at(df["date"])
     return df[COLUMNS]

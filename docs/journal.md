@@ -504,3 +504,25 @@ said 65 % bond coverage; the reviewed figure is 54 %.
 Open milestones follow Design 00 §7: M4 p1, M5 p4, M6 p3, M7 p5, M8 site and v1.0.0. Design 00
 open decision D1 marked closed (ADR-0010, ADR-0011).
 Tags: release, decision
+
+## 20261120T0930 — p1 v0 built; CUSIP audit; expectations pre-registered before any backtest
+
+Hand audit of 50 random issuer CUSIP → CIK links: 5 wrong (10 %). Two came from former names
+dropped long before the 13F period (a 1990s name of an unrelated company), two from CUSIPs
+matched to two CIKs sharing a name (old and new company), one from a new company that took an
+old company's exact name. Two rules fixed the first two kinds: former names count only if in use
+on or after 2013, and a CUSIP matched to more than one CIK is dropped. A fresh sample of 50 (not
+the one the rules were made on) had 0 wrong (95 % upper bound on the error rate about 6 %). Linked
+CIKs fell from 822 to 729.
+Prices gain `close_raw` (as-traded), rebuilt from the split events in the cached responses;
+market cap uses it.
+p1 v0 code: two panels (bonds, plan C), sector-neutral scores, quintile long–short, flat 30 bps
+cost, 24 trials in four families. Found before running: the plan C hedge ratio is ~0 for most
+issuers (median 0.000), so plan C returns barely differ across issuers — ADR-0010's "wrong if".
+Not tuned; recorded as an expectation. Expectations are in Design 03 §12 and committed before any
+backtest result was computed.
+Code review before the run: missing EBITDA was scored as the worst leverage (50×), pushing
+issuers with missing filings into the short leg; now it stays missing. Also fixed: momentum was
+missing for the first year (computed from the decision grid instead of the full price history),
+and the bond plan's last month was dropped.
+Tags: data, fix, decision, pre-registration

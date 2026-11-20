@@ -259,9 +259,58 @@ def test_prices_parse_stamps_close_time(tmp_path):
     df = prices.parse(p, "ABC", ts("2024-06-01"))
     assert df["date"].iloc[0] == pd.Timestamp("2024-01-02")
     assert df[AVAILABLE_AT].iloc[0] == pd.Timestamp("2024-01-02 21:00", tz="UTC")
+    assert df["close_raw"].iloc[0] == 10.0  # no splits: as traded
+
+
+def test_close_raw_undoes_later_splits_only(tmp_path):
+    days = ["2020-08-27", "2020-08-28", "2020-08-31"]
+    t = [int(pd.Timestamp(d + " 14:30", tz="UTC").timestamp()) for d in days]
+    ex = int(pd.Timestamp("2020-08-31 13:30", tz="UTC").timestamp())
+    r = {
+        "timestamp": t,
+        "indicators": {
+            "quote": [{"close": [125.0, 124.8, 129.0], "volume": [1, 1, 1]}],
+            "adjclose": [{"adjclose": [121.0, 120.9, 125.0]}],
+        },
+        "events": {"splits": {str(ex): {"date": ex, "numerator": 4.0, "denominator": 1.0}}},
+    }
+    p = tmp_path / "x.json"
+    p.write_text(json.dumps({"chart": {"result": [r]}}))
+    df = prices.parse(p, "ABC", ts("2024-06-01"))
+    # Before the ex-date the as-traded price was 4x the split-adjusted one; from it on, equal.
+    assert df["close_raw"].tolist() == [500.0, 499.2, 129.0]
 
 
 # ---- issuer CUSIP -> CIK ----
+
+
+def test_cusip_shared_by_two_ciks_is_dropped():
+    names = pd.DataFrame(
+        {"issuer_cusip": ["111111", "222222"], "name": ["ALPHA CORP", "BETA INC"], "n": [10, 10]}
+    )
+    ciks = pd.DataFrame({"cik": [1, 2, 3], "name": ["ALPHA INC", "ALPHA CORP /NEW/", "BETA"]})
+    m = cusip_map.build(names, ciks, {"111111", "222222"})
+    assert m["issuer_cusip"].tolist() == ["222222"] and m["cik"].tolist() == [3]
+
+
+def test_former_names_dropped_before_13f_period(tmp_path):
+    sub = {
+        "name": "NEWCO INC",
+        "formerNames": [
+            {
+                "name": "OLDCO INC",
+                "from": "1995-01-01T00:00:00.000Z",
+                "to": "1998-01-01T00:00:00.000Z",
+            },
+            {
+                "name": "MIDCO INC",
+                "from": "2001-01-01T00:00:00.000Z",
+                "to": "2016-01-01T00:00:00.000Z",
+            },
+        ],
+    }
+    (tmp_path / "42.json").write_text(json.dumps(sub))
+    assert set(cusip_map.cik_names(tmp_path)["name"]) == {"NEWCO INC", "MIDCO INC"}
 
 
 def test_name_normalization():

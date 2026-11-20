@@ -15,7 +15,16 @@ from common.pit import AVAILABLE_AT
 
 REQUIRED = {
     "macro_series": ["series_id", "obs_date", "value", AVAILABLE_AT],
-    "prices": ["ticker", "date", "close", "adj_close", "volume", "retrieved_at", AVAILABLE_AT],
+    "prices": [
+        "ticker",
+        "date",
+        "close",
+        "close_raw",
+        "adj_close",
+        "volume",
+        "retrieved_at",
+        AVAILABLE_AT,
+    ],
     "xbrl_facts": [
         "cik",
         "concept",

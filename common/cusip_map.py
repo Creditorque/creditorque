@@ -3,7 +3,8 @@
 Names come from SEC Form 13F data sets (issuer CUSIP -> names it was reported under) and from
 each CIK's submissions index (current and former names). Both sides are normalized the same way;
 an issuer CUSIP is assigned to a CIK only when at least 80 % of all 13F reports for that CUSIP
-carry a name matching that CIK; otherwise it is dropped rather than guessed.
+carry a name matching that CIK, and that CIK is the only one matched; otherwise it is dropped
+rather than guessed.
 Subsidiaries without listed stock (utility operating companies, finance arms) rarely appear in
 13F filings, so they mostly stay unmatched; the match rate is reported.
 """
@@ -17,6 +18,9 @@ from pathlib import Path
 import pandas as pd
 
 MIN_SHARE = 0.8
+# Former names dropped before the first 13F data set (Q4 2013) cannot be the name in any report
+# used here; matching them linked CUSIPs to an unrelated company of the same old name (audit).
+NAME_IN_USE_SINCE = "2013-01-01"
 DESCRIPTORS = {
     "COM",
     "COMMON",
@@ -123,13 +127,17 @@ def norm(name: str) -> str:
 
 
 def cik_names(submissions_dir: Path) -> pd.DataFrame:
-    """(cik, name): current and former names from saved submissions indexes."""
+    """(cik, name): current names and former names still in use on or after NAME_IN_USE_SINCE."""
     rows = []
     for p in submissions_dir.glob("*.json"):
         sub = json.loads(p.read_text())
         cik = int(p.stem)
-        names = [sub.get("name")] + [f.get("name") for f in sub.get("formerNames") or []]
-        rows += [(cik, n) for n in names if n]
+        former = [
+            f.get("name")
+            for f in sub.get("formerNames") or []
+            if (f.get("to") or "9999")[:10] >= NAME_IN_USE_SINCE
+        ]
+        rows += [(cik, n) for n in [sub.get("name"), *former] if n]
     return pd.DataFrame(rows, columns=["cik", "name"])
 
 
@@ -150,4 +158,7 @@ def build(issuer_names: pd.DataFrame, ciks: pd.DataFrame, wanted: set[str]) -> p
     votes = m.groupby(["issuer_cusip", "cik"]).agg(n=("n", "sum"), matched_name=("key", "first"))
     votes["share"] = votes["n"] / total.reindex(votes.index.get_level_values(0)).to_numpy()
     win = votes[votes["share"] >= MIN_SHARE].reset_index()
+    # Two CIKs sharing one CUSIP's name (an old and a new company, or a spun-off namesake) cannot
+    # be told apart by name; in the audit one of the two was wrong each time, so drop both.
+    win = win[~win["issuer_cusip"].duplicated(keep=False)]
     return win[["cik", "issuer_cusip", "matched_name", "share"]]

@@ -1,6 +1,6 @@
 # Design 03 — `p1_systematic_credit`: multi-factor credit scoring and backtest
 
-Status: draft v0.2 (20261119T2122), revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common`, `p2` · Used by: p5 (backtest harness)
+Status: prototype v0 (20261120T0930); draft v0.2 (20261119T2122) revised after self-critique rounds 1–3 ([reviews](reviews/README.md)); §12 holds what v0 changed and its pre-registered expectations · Depends on: `common`, `p2` · Used by: p5 (backtest harness)
 
 ## In plain words
 
@@ -179,8 +179,52 @@ returns a `StrategyResult`, so a p5 hypothesis is evaluated by the same code pat
 
 ## 11. Open decisions
 
-- D1 (Thu 23:00): plan A, B or C.
-- Duration terciles vs optimizer for duration neutrality in the minimum version (proposal: terciles).
+- D1: decided, plan C plus real bond returns (ADR-0010, ADR-0011).
+- Duration neutrality: v0 uses excess returns over duration-matched Treasuries instead of
+  duration terciles (§12).
+
+## 12. Prototype v0: as built, deviations, pre-registered expectations
+
+Built: `data.py` (decision grid, sectors, TTM fundamentals), `factors.py`, `panel.py` (two plans,
+cached in `data/p1/`), `scoring.py`, `backtest.py`, `run.py`
+(`uv run python -m p1_systematic_credit.run`). Decisions 2010-08 onward; bond plan to 2025-02
+(its next month is the panel's last), plan C to the latest complete month.
+
+| Draft said | v0 does | Why |
+|---|---|---|
+| One `CreditPanel`, same factors for A/B and C | Two panels with their own value, momentum and low-risk factors; quality (XBRL) is shared. Bonds: relative spread, spread change, duration. Plan C: market leverage, 12-month equity return, equity volatility | Each plan uses the market data it has. The bond plan needs no stock, so issuers without listed equity (22 % of its rows) stay in |
+| Universe of ~500 | Universe minus financials (SIC 6000–6799): about 380 per month; scored 171–303 per month after data needs | Debt / EBITDA and interest coverage do not describe a bank's or a REIT's credit, so the quality group would rank business models, not credit |
+| Quintiles within duration terciles | Plain quintiles; bond returns are excess over duration-matched Treasuries (`ret_vw_bgn − tret`) | Taking out the Treasury return removes the rate-duration exposure the terciles were for; plan C has no duration |
+| Costs IG 20 / HY 50 bps | Flat 30 bps one way | p2 re-derives costs from one rate. 75 % of bond-plan issuers are IG: 0.75 × 20 + 0.25 × 50 = 27, rounded up |
+| Rating-bucket return for plan C | One IG credit return (LQD − IEF) for every issuer | No free ratings history. A common term cancels in a dollar-neutral long–short, so only the issuer term matters |
+| 40 % recovery for defaults with no price | Bonds: the panel's default-event returns. Plan C: last price before the next fill; no recovery rule | Exit reasons are not parsed (backlog). A held position with no next return is booked at 0; its share is reported |
+| Price levels | As-traded close (`close_raw`) × cover-page shares for market cap | Split-adjusted levels mix units across splits (fixed in `common`) |
+
+**Weights and timing.** Q5 long, Q1 short, each leg equal weight summing to ±1, reset monthly
+(drift ignored). Decided at month end 21:00 UTC; plan C fills at the next close; bond returns
+start with the first trade of the next month (`ret_vw_bgn`). Bond characteristics come from the
+latest month known at the decision (the month before). Turnover includes entering both legs.
+
+**Known before running.** The plan C hedge ratio (naive Merton) is near zero for most issuers:
+median 0.000, 99th percentile 0.07, above 0.05 for 2 % of rows. Plan C issuer returns therefore
+differ little from one another, which is the "wrong if" condition in ADR-0010.
+
+**Pre-registered expectations** (committed before any backtest result was computed; thresholds
+are p2's and unchanged):
+
+1. **Bonds, composite (8 variants):** mean net Q5 − Q1 return positive, annual net Sharpe between
+   0 and 0.8. Verdict most likely INCONCLUSIVE or REJECT: with 24 p1 trials plus earlier ledger
+   trials, a DSR ≥ 0.95 needs a Sharpe well above that range.
+2. **Bonds, groups:** value (relative spread) has the highest gross return, and the most risk;
+   low risk (short duration) positive on excess returns; quality alone close to zero or
+   negative in returns, since safer issuers pay lower spreads; momentum (spread tightening) weak.
+3. **Plan C:** long–short returns small because of the hedge ratio, so net returns near zero or
+   negative after costs; expected REJECT. Plan C may also fail p2's survivorship check because
+   exited issuers often have no current ticker and so no prices. If plan C and bonds disagree in
+   the sign of the baseline composite, plan C is reported as failed (ADR-0011), not tuned.
+4. **Data:** held bond positions with no next-month return below 10 %.
+
+An acceptable outcome is every trial REJECT or INCONCLUSIVE; it is reported as such.
 
 ## Why these choices
 
@@ -204,7 +248,7 @@ alternatives, a decision record.
 | 40 % recovery for a default with no price | Long-run average recovery on senior unsecured bonds is close to 40 %, and it is the market's standard assumption in CDS pricing. Using a price when one exists keeps the assumption rare. | Defaults with prices show a very different recovery in this sample. |
 | 8 pre-declared composite variants | PBO needs at least 4 completed trials; 8 lets it work while keeping N small and declared before running, so the variants cannot be chosen after the results. | Never after results are seen. |
 
-## 12. Glossary
+## 13. Glossary
 
 | Term | Definition | Plain language |
 |---|---|---|
@@ -241,6 +285,11 @@ alternatives, a decision record.
 | Merton model | Model treating equity as a call option on the firm's assets, giving default probability from equity value and volatility | Reading credit risk from the stock price |
 | Short-term reversal | Tendency of the most recent month's return to partly reverse the next month | Last month's jump often gives some back |
 | Bid–ask spread | Gap between the price dealers pay and the price they charge | The cost of a round trip, paid on every trade |
+| Hedge ratio (debt to equity) | % change in debt value per 1 % change in equity value; in Merton, (E / D)(1 − Δ) / Δ with Δ = N(d1) | How much a company's bonds move when its stock moves |
+| Naive Merton (Bharath–Shumway) | Merton distance to default with debt volatility set to 0.05 + 0.25 × equity volatility instead of solved for | A quick version of reading default risk from the stock |
+| Duration-matched Treasury return | Return of a Treasury position with the same duration as the bond | What the bond would have earned from rate moves alone |
+| Long–short (dollar neutral) | Long one portfolio and short another of equal size | Bet on the gap between best and worst, not on the market |
+| Pre-registration | Writing down expected results and success criteria before running | Calling the shot before taking it |
 | CDS (credit default swap) | Contract paying the loss on a borrower's default in exchange for a regular premium | Insurance against a company not paying its debt |
 
 DSR, PBO and walk-forward are defined in the [Design 02 glossary](02_p2_validation_engine.md#12-glossary).
