@@ -946,3 +946,26 @@ of the noise; the hard group is new-issue 8-Ks, split about evenly. With 96 agre
 recall is measured to about ±0.07.
 Next:     `--step compare` once both API keys are in `.env` (300 batch requests, 150 Jev calls).
 Tags:     p3, experiment, decision
+
+## 20261120T1459 — p3 classifier comparison: Jev clears both bars and is chosen
+Context:  ADR-0023's comparison on the 147 agreed reference filings (96 events): Haiku 5.5 and
+Sonnet 5.5 through the Message Batches API with the ADR-0021 prompt and quote check, Jev
+(`typesafe/jev-1.13`) through OpenRouter's decision endpoint with one yes/no question,
+threshold 0.5 (fixed in code before the run). Same 6,000-character excerpt for all.
+Tried:    one Jev test call, then 2 batches of 150 and 150 Jev calls; no failure.
+Result:   precision / recall (Wilson 95 %): Jev 0.979 [0.927, 0.994] / 0.979 [0.927, 0.994];
+Sonnet 0.976 [0.918, 0.994] / 0.865 [0.782, 0.919]; Haiku 0.910 [0.826, 0.956] / 0.740
+[0.644, 0.817]. Choice by the rule: Jev. L6 (Sonnet clears both) holds; L7 (Jev misses the
+precision bar) is wrong. Cost of the 150: Jev about $0.008 (197k input tokens), so about
+$0.40 for the 7,100; the two batches used 281k input tokens each.
+Diagnosis (no rescoring, the choice does not depend on it): every Claude miss is a filing the
+model called an event whose quote failed the check: over 40 words (Haiku 10 of 25, Sonnet 11 of
+13) or not verbatim (typographic apostrophes, small edits). The quote check, not the model's
+judgment, cost the Claude candidates their recall.
+Learned: a classifier trained for decisions, given the same definition, matched two frontier
+models' agreed labels on 144 of 147 filings for about a fortieth of Sonnet's batch cost. A
+verbatim-quote check with a word limit rejects correct answers; if Claude labels are used later
+(the audit), the check needs typographic normalisation and a longer limit, in a new record.
+Next:     the full Jev run on the 7,100 (above the 200-call line: waits for approval), storing
+the excerpt offsets as the source span (ADR-0023); then events, labels and the ADR-0021 audit.
+Tags:     p3, experiment, decision

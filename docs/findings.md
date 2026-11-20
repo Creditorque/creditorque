@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 11 · Did not work: 9 · Mixed: 11 · Caught before it mattered: 11
+Worked: 12 · Did not work: 9 · Mixed: 11 · Caught before it mattered: 11
 
 ## Gist: worked
 
@@ -21,6 +21,7 @@ Worked: 11 · Did not work: 9 · Mixed: 11 · Caught before it mattered: 11
 - **F30** A missing section on the control issuer would bias the false-alarm baseline; coverage of the replay pair matters more than the overall rate.
 - **F32** A merge rule in a view can be wrong and fixed later; a merge written into the store cannot.
 - **F42** The event definition is clear enough that two different models give the same answer on almost every filing, so the reference set can score cheaper classifiers; two thirds of the LLM route are events.
+- **F43** The cheapest classifier was also the most accurate here, and a strict quote check, not model judgment, caused the Claude candidates' lower recall.
 
 ## Gist: did not work
 
@@ -371,3 +372,11 @@ Worked: 11 · Did not work: 9 · Mixed: 11 · Caught before it mattered: 11
 - Tried: ADR-0023: 150 LLM-route filings stratified by route, labelled independently by Opus 5.5 and Fable 5.2 from one guide on the classifier excerpt, as the reference for choosing the classifier.
 - Result: Agreement 0.98 (expectation L5: at least 0.85). Agreed: 96 events, 51 non-events, 3 unclear; new-issue 8-Ks split 29 of 60, tender-only 48 of 56, other 19 of 31.
 - Evidence: `docs/decisions/0023-p3-reference-labels-and-classifier-choice.md`, `reports/p3/reference/summary.json`
+
+### F43 · 20261120T1459 · p3 — A decision model matches the agent reference set best and costs least
+
+**Outcome: Worked.** The cheapest classifier was also the most accurate here, and a strict quote check, not model judgment, caused the Claude candidates' lower recall.
+
+- Tried: ADR-0023: Haiku 5.5 and Sonnet 5.5 (Batches API, ADR-0021 prompt and quote check) and Jev (OpenRouter decision endpoint, threshold 0.5) on 147 agreed reference filings.
+- Result: Precision / recall: Jev 0.979 / 0.979, Sonnet 0.976 / 0.865, Haiku 0.910 / 0.740. Jev chosen; about $0.40 for the 7,100. Every Claude miss was a correct call whose quote failed the verbatim, 40-word check. L6 held, L7 was wrong.
+- Evidence: `docs/decisions/0023-p3-reference-labels-and-classifier-choice.md`, `reports/p3/compare/summary.json`

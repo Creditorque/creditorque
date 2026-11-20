@@ -1,0 +1,65 @@
+{
+ "step": "compare",
+ "reference": {
+  "event": 96,
+  "not_event": 51,
+  "unclear": 3
+ },
+ "scores": {
+  "haiku": {
+   "scored": 147,
+   "events": 96,
+   "tp": 71,
+   "fp": 7,
+   "fn": 25,
+   "precision": 0.91,
+   "precision_ci": [
+    0.826,
+    0.956
+   ],
+   "recall": 0.74,
+   "recall_ci": [
+    0.644,
+    0.817
+   ],
+   "failed": 0
+  },
+  "sonnet": {
+   "scored": 147,
+   "events": 96,
+   "tp": 83,
+   "fp": 2,
+   "fn": 13,
+   "precision": 0.976,
+   "precision_ci": [
+    0.918,
+    0.994
+   ],
+   "recall": 0.865,
+   "recall_ci": [
+    0.782,
+    0.919
+   ],
+   "failed": 0
+  },
+  "jev": {
+   "scored": 147,
+   "events": 96,
+   "tp": 94,
+   "fp": 2,
+   "fn": 2,
+   "precision": 0.979,
+   "precision_ci": [
+    0.927,
+    0.994
+   ],
+   "recall": 0.979,
+   "recall_ci": [
+    0.927,
+    0.994
+   ],
+   "failed": 0
+  }
+ },
+ "choice": "jev"
+}

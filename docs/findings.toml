@@ -473,3 +473,14 @@ result = "Agreement 0.98 (expectation L5: at least 0.85). Agreed: 96 events, 51 
 outcome = "worked"
 gist = "The event definition is clear enough that two different models give the same answer on almost every filing, so the reference set can score cheaper classifiers; two thirds of the LLM route are events."
 evidence = ["docs/decisions/0023-p3-reference-labels-and-classifier-choice.md", "reports/p3/reference/summary.json"]
+
+[[finding]]
+id = "F43"
+date = "20261120T1459"
+area = "p3"
+title = "A decision model matches the agent reference set best and costs least"
+tried = "ADR-0023: Haiku 5.5 and Sonnet 5.5 (Batches API, ADR-0021 prompt and quote check) and Jev (OpenRouter decision endpoint, threshold 0.5) on 147 agreed reference filings."
+result = "Precision / recall: Jev 0.979 / 0.979, Sonnet 0.976 / 0.865, Haiku 0.910 / 0.740. Jev chosen; about $0.40 for the 7,100. Every Claude miss was a correct call whose quote failed the verbatim, 40-word check. L6 held, L7 was wrong."
+outcome = "worked"
+gist = "The cheapest classifier was also the most accurate here, and a strict quote check, not model judgment, caused the Claude candidates' lower recall."
+evidence = ["docs/decisions/0023-p3-reference-labels-and-classifier-choice.md", "reports/p3/compare/summary.json"]
