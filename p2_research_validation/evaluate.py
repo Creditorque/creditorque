@@ -14,7 +14,7 @@ import pandas as pd
 from . import bias
 from . import stats as st
 from .contracts import SignalResult, StrategyResult
-from .ledger import Ledger
+from .ledger import Ledger, returns_hash
 from .verdict import DSR_PASS, Verdict, decide
 
 PBO_S = 16
@@ -31,8 +31,24 @@ class Evaluation:
     series: dict = field(default_factory=dict)
 
 
+def _open_trial(ledger: Ledger, trial_id: str, returns: pd.Series | None) -> dict:
+    """The trial being judged. A failed or abandoned trial cannot be revived; a completed one
+    is judged only on the exact series stored when it completed."""
+    trial = ledger.trial(trial_id)
+    if trial["status"] in ("fail", "abandon"):
+        raise ValueError(f"trial {trial_id} ended as '{trial['status']}' and cannot be evaluated")
+    if trial["status"] == "complete" and returns is not None:
+        stored = ledger.stored_returns_hash(trial_id)
+        if stored != returns_hash(returns):
+            raise ValueError(
+                f"returns for trial {trial_id} differ from those stored when it completed; "
+                "register a new trial instead"
+            )
+    return trial
+
+
 def _pbo(matrix: pd.DataFrame, S: int) -> st.PBOResult | None:
-    m = matrix.dropna().to_numpy()
+    m = matrix.sort_index().dropna().to_numpy()
     if m.shape[0] < 2 * S:
         return None
     return st.pbo_cscv(m, S=S)
@@ -53,15 +69,16 @@ def evaluate_strategy(
     ledger: Ledger,
     reference_universe: pd.DataFrame | None = None,
 ) -> Evaluation:
-    trial = ledger.trial(trial_id)
+    raw = result.returns.sort_index()
+    r = raw.dropna()
+    trial = _open_trial(ledger, trial_id, r)
     family_id = trial["family_id"]
     q = result.periods_per_year
-    r = result.returns.dropna()
 
     checks = [
         bias.check_look_ahead(result.features),
         bias.check_execution(result),
-        bias.check_survivorship(result.universe, reference_universe),
+        bias.check_survivorship(bias.traded_universe(result), reference_universe),
         bias.check_ic(result.features, result.asset_returns),
     ]
 
@@ -104,6 +121,9 @@ def evaluate_strategy(
         "sharpe_ann_sqrt_q": st.annualize(test.sharpe, q),
         "gross_sharpe_ann": st.annualize(st.sharpe(gross), q),
         "T": test.t,
+        "T_nan_dropped": int(raw.isna().sum()),
+        "pbo_matrix_rows": int(fam_ret.dropna().shape[0]),
+        "pbo_matrix_rows_unaligned": int(fam_ret.shape[0] - fam_ret.dropna().shape[0]),
         "T_eff": test.t_eff,
         "rho1": test.rho1,
         "skew": test.skew,
@@ -149,8 +169,12 @@ def _horizon_periods(labels: pd.DataFrame) -> int:
 def evaluate_signal(
     result: SignalResult, trial_id: str, ledger: Ledger, seed: int = 0
 ) -> Evaluation:
-    trial = ledger.trial(trial_id)
-    checks = [bias.check_look_ahead(result.features), *bias.check_label_leakage(result)]
+    trial = _open_trial(ledger, trial_id, None)
+    checks = [
+        bias.check_look_ahead(result.features),
+        *bias.check_label_leakage(result),
+        bias.check_out_of_fold(result),
+    ]
 
     keys = ["decision_at", "entity_id"]
     df = result.predictions.merge(result.labels[[*keys, "label"]], on=keys).reset_index(drop=True)

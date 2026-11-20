@@ -13,6 +13,11 @@ Version format: `<compact timestamp>_v<semver>` (US Eastern).
 - ADR-0007 accepted: PBO ≥ 0.6 rejects only when the in-sample winner also fails out of sample;
   otherwise INCONCLUSIVE. Case 4 is now PASS on 3 seeds and INCONCLUSIVE on 2; the demo summary
   lists every verdict that differs from its pre-registered expectation.
+- p2 quant review 1 fixes: a ledger trial ends exactly once (locked check); failed or abandoned
+  trials cannot be evaluated; completed trials are judged only on the stored returns (hash);
+  missing feature timestamps FAIL; survivorship is checked on the scored entities; new
+  out-of-fold prediction check; audit embargo defaults to the label horizon. ADR-0008 proposes
+  the verdict-rule changes from the same review.
 - `CLAUDE.md`: repository research rules (point in time, one referee, trial accounting, LLM caching).
 - Claude Code skills: `release`, `validate`, `llm-extract`, `fetch-public-data`.
 - Claude Code agents: `quant-reviewer` (methodology review), `release-auditor` (pre-release audit).

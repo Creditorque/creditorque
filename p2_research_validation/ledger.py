@@ -3,6 +3,9 @@
 Append-only JSONL. A trial is registered *before* it runs, so crashed and abandoned trials
 still count toward N. Returns of completed trials are kept as parquet next to the ledger;
 they feed the variance of Sharpe ratios (DSR) and the trial matrix (PBO).
+
+A trial ends exactly once (complete, fail or abandon); the complete event stores a hash of
+the returns so a later evaluation can prove it judges the same series.
 """
 
 from __future__ import annotations
@@ -41,6 +44,16 @@ def config_hash(params: dict) -> str:
     return hashlib.sha256(json.dumps(params, sort_keys=True, default=str).encode()).hexdigest()[:16]
 
 
+TERMINAL = ("complete", "fail", "abandon")
+
+
+def returns_hash(returns: pd.Series) -> str:
+    """Content hash of a return series (index and values)."""
+    r = returns.sort_index()
+    h = hashlib.sha256(pd.util.hash_pandas_object(r, index=True).to_numpy().tobytes())
+    return h.hexdigest()[:16]
+
+
 @dataclass(frozen=True)
 class FamilyTrial:
     trial_id: str
@@ -59,15 +72,36 @@ class Ledger:
     # -- writing ------------------------------------------------------------------------
 
     def _append(self, event: dict) -> None:
+        """Append one event. The state check runs under the same lock as the write, so two
+        processes cannot both register an id or both end a trial."""
         self.root.mkdir(parents=True, exist_ok=True)
         event = {"at": datetime.now(UTC).isoformat(), **event}
         line = json.dumps(event, sort_keys=True, default=str) + "\n"
-        with open(self.path, "a", encoding="utf-8") as f:
+        with open(self.path, "a+", encoding="utf-8") as f:
             fcntl.flock(f, fcntl.LOCK_EX)
             try:
+                f.seek(0)
+                evs = [json.loads(x) for x in f if x.strip()]
+                self._check_transition(
+                    event, [e for e in evs if e["trial_id"] == event["trial_id"]]
+                )
+                f.seek(0, 2)
                 f.write(line)
             finally:
                 fcntl.flock(f, fcntl.LOCK_UN)
+
+    @staticmethod
+    def _check_transition(event: dict, history: list[dict]) -> None:
+        tid, kind = event["trial_id"], event["event"]
+        if kind == "register":
+            if history:
+                raise ValueError(f"trial {tid} already registered")
+            return
+        if not any(e["event"] == "register" for e in history):
+            raise KeyError(f"trial {tid} was not registered before running")
+        ended = [e["event"] for e in history if e["event"] in TERMINAL]
+        if ended:
+            raise ValueError(f"trial {tid} already ended ({ended[0]}); the ledger is append-only")
 
     def register(
         self,
@@ -81,8 +115,6 @@ class Ledger:
     ) -> str:
         """Record a trial before it runs. Returns its id."""
         trial_id = trial_id or uuid.uuid4().hex[:12]
-        if trial_id in self._events_by_trial():
-            raise ValueError(f"trial {trial_id} already registered")
         commit, dirty = git_state()
         params = params or {}
         self._append(
@@ -107,11 +139,12 @@ class Ledger:
     ) -> None:
         """Record a finished trial. ``returns`` (per period) are stored for DSR and PBO;
         signal trials without a return series pass None."""
-        self._require_registered(trial_id)
-        path = None
+        self._check_transition({"trial_id": trial_id, "event": "complete"}, self._history(trial_id))
+        path = digest = None
         if returns is not None:
+            digest = returns_hash(returns)
             self.returns_dir.mkdir(parents=True, exist_ok=True)
-            path = self.returns_dir / f"{trial_id}.parquet"
+            path = self.returns_dir / f"{trial_id}-{digest}.parquet"  # content-addressed
             returns.rename("returns").to_frame().to_parquet(path)
         self._append(
             {
@@ -119,15 +152,14 @@ class Ledger:
                 "trial_id": trial_id,
                 "metrics": metrics or {},
                 "returns_path": str(path) if path else None,
+                "returns_hash": digest,
             }
         )
 
     def fail(self, trial_id: str, reason: str) -> None:
-        self._require_registered(trial_id)
         self._append({"event": "fail", "trial_id": trial_id, "reason": reason})
 
     def abandon(self, trial_id: str, reason: str) -> None:
-        self._require_registered(trial_id)
         self._append({"event": "abandon", "trial_id": trial_id, "reason": reason})
 
     # -- reading ------------------------------------------------------------------------
@@ -144,10 +176,12 @@ class Ledger:
             out.setdefault(e["trial_id"], []).append(e)
         return out
 
-    def _require_registered(self, trial_id: str) -> None:
-        evs = self._events_by_trial().get(trial_id, [])
-        if not any(e["event"] == "register" for e in evs):
-            raise KeyError(f"trial {trial_id} was not registered before running")
+    def _history(self, trial_id: str) -> list[dict]:
+        return self._events_by_trial().get(trial_id, [])
+
+    def stored_returns_hash(self, trial_id: str) -> str | None:
+        done = [e for e in self._history(trial_id) if e["event"] == "complete"]
+        return done[-1].get("returns_hash") if done else None
 
     def trial(self, trial_id: str) -> dict:
         """The register event of a trial, merged with its latest status."""

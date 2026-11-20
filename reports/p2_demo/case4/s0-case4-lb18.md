@@ -6,7 +6,7 @@
 - PBO 0.22 < 0.5
 
 Hypothesis: Quality, 18-month average  
-Module: `p2_demo` · family `case4` · commit `34c1baa` (dirty)
+Module: `p2_demo` · family `case4` · commit `60f7acb` (dirty)
 
 ## Bias checks
 
@@ -26,6 +26,9 @@ Module: `p2_demo` · family `case4` · commit `34c1baa` (dirty)
 | sharpe_ann_sqrt_q | 1.190 |
 | gross_sharpe_ann | 1.383 |
 | T | 240 |
+| T_nan_dropped | 0 |
+| pbo_matrix_rows | 240 |
+| pbo_matrix_rows_unaligned | 0 |
 | T_eff | 240.000 |
 | rho1 | -0.070 |
 | skew | 0.382 |

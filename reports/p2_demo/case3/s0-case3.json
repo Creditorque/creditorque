@@ -5,9 +5,9 @@
  "module": "p2_demo",
  "hypothesis": "Nearest neighbours predict default",
  "params": {},
- "registered_at": "2026-11-20T10:06:24.040100+00:00",
- "reported_at": "2026-11-20T10:06:31.246435+00:00",
- "git_commit": "34c1baa72f4def4a183a0956de20dc5f150a9bc9",
+ "registered_at": "2026-11-20T10:12:18.871472+00:00",
+ "reported_at": "2026-11-20T10:12:26.073197+00:00",
+ "git_commit": "60f7acbd99361d18ad790a0b97e2d8280ff681aa",
  "git_dirty": true,
  "verdict": "REJECT",
  "reasons": [
@@ -46,6 +46,12 @@
    "status": "FAIL",
    "reason": "364800 training rows overlap the test labels and 0 sit in the embargo, in 5 of 5 folds",
    "n_offending": 364800
+  },
+  {
+   "name": "out-of-fold predictions",
+   "status": "PASS",
+   "reason": "all 91200 predictions come from their fold's test set",
+   "n_offending": 0
   }
  ],
  "family": [

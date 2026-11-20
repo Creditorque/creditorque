@@ -31,3 +31,33 @@ def test_duplicate_registration_rejected(tmp_path):
     led.register("fam", "p1", "x", trial_id="t1")
     with pytest.raises(ValueError):
         led.register("fam", "p1", "x", trial_id="t1")
+
+
+def test_a_trial_ends_once_and_revived_or_altered_trials_are_refused(tmp_path):
+    import numpy as np
+    import pandas as pd
+    import pytest
+
+    from p2_research_validation.contracts import StrategyResult
+    from p2_research_validation.evaluate import evaluate_strategy
+    from p2_research_validation.ledger import Ledger
+
+    led = Ledger(tmp_path)
+    idx = pd.date_range("2000-01-31", periods=60, freq="ME")
+    r = pd.Series(np.random.default_rng(0).normal(0, 0.01, 60), index=idx)
+    t = led.register("f", "p1", "h", trial_id="a")
+    led.complete(t, r)
+    with pytest.raises(ValueError, match="already ended"):
+        led.complete(t, r * 2)
+    with pytest.raises(ValueError, match="already ended"):
+        led.abandon(t, "changed my mind")
+    with pytest.raises(ValueError, match="already registered"):
+        led.register("f", "p1", "h", trial_id="a")
+    empty = pd.DataFrame()
+    other = StrategyResult(r + 0.01, r + 0.01, pd.Series(dtype=float), empty, empty, empty)
+    with pytest.raises(ValueError, match="differ from those stored"):
+        evaluate_strategy(other, t, led)
+    dead = led.register("f", "p1", "h2", trial_id="b")
+    led.fail(dead, "crashed")
+    with pytest.raises(ValueError, match="cannot be evaluated"):
+        evaluate_strategy(other, dead, led)

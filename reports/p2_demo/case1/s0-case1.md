@@ -5,7 +5,7 @@
 - look-ahead (features): 96000 feature rows available after decision (median 31 days 00:00:00)
 
 Hypothesis: Next month's fundamentals rank issuers  
-Module: `p2_demo` · family `case1` · commit `34c1baa` (dirty)
+Module: `p2_demo` · family `case1` · commit `60f7acb` (dirty)
 
 ## Bias checks
 
@@ -25,6 +25,9 @@ Module: `p2_demo` · family `case1` · commit `34c1baa` (dirty)
 | sharpe_ann_sqrt_q | 8.979 |
 | gross_sharpe_ann | 9.606 |
 | T | 240 |
+| T_nan_dropped | 0 |
+| pbo_matrix_rows | 240 |
+| pbo_matrix_rows_unaligned | 0 |
 | T_eff | 240.000 |
 | rho1 | 0.049 |
 | skew | 0.216 |

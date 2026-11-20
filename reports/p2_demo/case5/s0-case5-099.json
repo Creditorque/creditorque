@@ -7,9 +7,9 @@
  "params": {
   "i": 99
  },
- "registered_at": "2026-11-20T10:06:28.188826+00:00",
- "reported_at": "2026-11-20T10:06:31.247320+00:00",
- "git_commit": "34c1baa72f4def4a183a0956de20dc5f150a9bc9",
+ "registered_at": "2026-11-20T10:12:23.065941+00:00",
+ "reported_at": "2026-11-20T10:12:26.074071+00:00",
+ "git_commit": "60f7acbd99361d18ad790a0b97e2d8280ff681aa",
  "git_dirty": true,
  "verdict": "REJECT",
  "reasons": [
@@ -22,6 +22,9 @@
   "sharpe_ann_sqrt_q": 1.6371930460882596,
   "gross_sharpe_ann": 1.6371930460882596,
   "T": 60,
+  "T_nan_dropped": 0,
+  "pbo_matrix_rows": 60,
+  "pbo_matrix_rows_unaligned": 0,
   "T_eff": 60.0,
   "rho1": -0.15435611901221558,
   "skew": 0.605855528418285,

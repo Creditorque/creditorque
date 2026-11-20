@@ -247,6 +247,8 @@ def pbo_cscv(
 def benjamini_hochberg(pvalues, q: float = 0.10) -> tuple[np.ndarray, np.ndarray]:
     """Benjamini–Hochberg FDR control. Returns (rejected mask, adjusted p-values)."""
     p = np.asarray(pvalues, dtype=float)
+    if not np.isfinite(p).all() or ((p < 0) | (p > 1)).any():
+        raise ValueError("p-values must be finite and in [0, 1]; an untested hypothesis is p = 1")
     m = len(p)
     order = np.argsort(p)
     ranked = p[order] * m / np.arange(1, m + 1)

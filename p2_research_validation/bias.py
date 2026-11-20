@@ -24,10 +24,15 @@ class CheckResult:
 
 
 def check_look_ahead(features: pd.DataFrame) -> CheckResult:
-    """FAIL if any feature row became available after its decision time."""
+    """FAIL if any feature row became available after its decision time, or has no
+    availability time at all (unknown availability cannot be shown to be point in time)."""
     name = "look-ahead (features)"
     if features is None or features.empty:
         return CheckResult(name, WARN, "no feature panel supplied; not checked")
+    missing = features["feature_available_at"].isna() | features["decision_at"].isna()
+    if missing.any():
+        n = int(missing.sum())
+        return CheckResult(name, FAIL, f"{n} feature rows have no availability or decision time", n)
     bad = features["feature_available_at"] > features["decision_at"]
     n = int(bad.sum())
     if n:
@@ -80,6 +85,15 @@ def check_execution(result: StrategyResult, tol: float = 1e-8) -> CheckResult:
     )
 
 
+def traded_universe(result: StrategyResult) -> pd.DataFrame:
+    """The (decision_at, entity_id) pairs the strategy actually scored: the feature panel if
+    supplied, else the declared universe. The declared universe alone is a claim, not evidence."""
+    keys = ["decision_at", "entity_id"]
+    if result.features is not None and not result.features.empty:
+        return result.features[keys].drop_duplicates()
+    return result.universe
+
+
 def check_survivorship(universe: pd.DataFrame, reference: pd.DataFrame | None) -> CheckResult:
     """Compare the strategy's universe with the point-in-time reference.
 
@@ -129,7 +143,11 @@ def check_label_leakage(result: SignalResult) -> list[CheckResult]:
     if not result.splits:
         out.append(CheckResult("label leakage (splits)", WARN, "no splits supplied; not checked"))
         return out
-    rep = check_splits(labels, result.splits, result.embargo)
+    # The audit embargo defaults to the label horizon; the caller cannot switch it off.
+    embargo = result.embargo if result.embargo is not None else result.label_horizon
+    if embargo is None:
+        embargo = (labels["label_end"] - labels["label_start"]).max()
+    rep = check_splits(labels, result.splits, embargo)
     if rep.leaked:
         out.append(
             CheckResult(
@@ -173,3 +191,36 @@ def check_ic(features: pd.DataFrame, asset_returns: pd.DataFrame | None) -> Chec
     if abs(worst) > IMPLAUSIBLE_IC:
         return CheckResult(name, WARN, f"feature '{worst_col}' has mean rank IC {worst:.2f}", 1)
     return CheckResult(name, PASS, f"largest mean rank IC {worst:.2f}")
+
+
+def check_out_of_fold(result: SignalResult) -> CheckResult:
+    """Every prediction must come from the test set of the split named in its ``fold`` column,
+    and each labelled row may be tested at most once. Otherwise clean splits prove nothing
+    about the predictions."""
+    name = "out-of-fold predictions"
+    if not result.splits:
+        return CheckResult(name, WARN, "no splits supplied; not checked")
+    keys = ["decision_at", "entity_id"]
+    pos = result.labels[keys].reset_index(drop=True).reset_index(names="pos")
+    pred = result.predictions.merge(pos, on=keys, how="left")
+    unmatched = int(pred["pos"].isna().sum())
+    owner = np.full(len(pos), -1)
+    times = np.zeros(len(pos), dtype=int)
+    for k, (_, test_idx) in enumerate(result.splits):
+        idx = np.asarray(test_idx)
+        owner[idx] = k
+        times[idx] += 1
+    p = pred["pos"].dropna().astype(int).to_numpy()
+    fold = pred.loc[pred["pos"].notna(), "fold"].to_numpy()
+    wrong = int((owner[p] != fold).sum())
+    multi = int((times[p] > 1).sum())
+    n = unmatched + wrong + multi
+    if n:
+        return CheckResult(
+            name,
+            FAIL,
+            f"{wrong} predictions not in their fold's test set, {multi} rows tested more than "
+            f"once, {unmatched} without a label row",
+            n,
+        )
+    return CheckResult(name, PASS, f"all {len(pred)} predictions come from their fold's test set")

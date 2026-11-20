@@ -23,6 +23,7 @@ Status: proposed | accepted | superseded by NNNN    Date: YYYYMMDDTHHMM ET
 | [0005](0005-p5-expression-language.md) | p5 hypotheses in a restricted expression language (D3) | proposed |
 | [0006](0006-pre-registration.md) | Pre-register thresholds, expectations and success criteria | accepted |
 | [0007](0007-pbo-reject-needs-oos-failure.md) | PBO rejects only when the selected strategy fails out of sample | accepted (supersedes the PBO line of 0006) |
+| [0008](0008-harden-verdict-against-careless-callers.md) | Harden the verdict against careless callers (quant review 1) | proposed |
 | D1 | Bond-level data source (plan A / B / C) | open, due Thu 23:00 |
 | D2 | p4 sectors | open |
 | D4 | p3 text source | open |

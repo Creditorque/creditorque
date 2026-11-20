@@ -1,6 +1,6 @@
 # Design 02 — `p2_research_validation`: the validation engine
 
-Status: draft v0.4 (20261120), PBO rule per ADR-0007; v0.3 first implementation; v0.2 revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common` · Used by: p1, p3, p4 (replay), p5
+Status: draft v0.5 (20261120), review fixes (quant review 1); v0.4 PBO rule per ADR-0007; v0.3 first implementation; v0.2 revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common` · Used by: p1, p3, p4 (replay), p5
 
 ## In plain words
 
@@ -117,14 +117,18 @@ Append-only JSONL at `data/ledger/ledger.jsonl`, written under a file lock. Each
 | Event | Fields |
 |---|---|
 | `register` | `trial_id`, `family_id`, `module`, `hypothesis` (one sentence), `params`, `data_range`, `git_commit`, `git_dirty`, `config_hash`, `seed`, `created_at` |
-| `complete` | `trial_id`, `metrics` (Sharpe, T, skew, kurtosis, …), `returns_path` |
+| `complete` | `trial_id`, `metrics` (Sharpe, T, skew, kurtosis, …), `returns_path`, `returns_hash` |
 | `fail` / `abandon` | `trial_id`, `reason` |
 
 - **Register before running.** A trial is registered before its results exist, so an abandoned
   or crashed run is still counted. `evaluate_*` refuses a trial that was not registered first.
+- **A trial ends once.** `complete`, `fail` and `abandon` are terminal; a second one is refused
+  (checked under the same lock as the write). A failed or abandoned trial cannot be evaluated
+  later, and a completed one is evaluated only on returns whose hash matches the one stored
+  at completion. Otherwise a caller could swap in a better series without adding a trial. *(v0.5)*
 - **Family.** `family_id` groups the trials that compete for the same claim (a parameter sweep,
   one p5 run). N for the Deflated Sharpe is the number of registered trials in the family, of any
-  status. Returns of completed trials are stored at `data/ledger/returns/<trial_id>.parquet` and
+  status. Returns of completed trials are stored at `data/ledger/returns/<trial_id>-<hash>.parquet` and
   feed both the variance of Sharpe ratios (DSR) and the trial matrix (PBO).
 - The ledger is not committed (it lives in `data/`); each report embeds the family summary it used
   (N, statuses, Sharpe of every trial), so the evidence ships with the report.
@@ -245,11 +249,12 @@ Each check returns `PASS`, `WARN` or `FAIL` with a one-line reason and the offen
 
 | Check | Rule | Status on violation |
 |---|---|---|
-| Look-ahead (features) | `feature_available_at <= decision_at` for every feature row (`common.pit.assert_no_look_ahead`) | FAIL |
+| Look-ahead (features) | `feature_available_at <= decision_at` for every feature row (`common.pit.assert_no_look_ahead`); a missing timestamp counts as a violation *(v0.5)* | FAIL |
 | Look-ahead (execution) | Each period's return comes from weights decided before the period starts (`decision_at < period_start`, with execution at `next_trading_close`) | FAIL |
-| Survivorship | Compare the strategy's universe at each decision with `common.universe.universe_as_of`. Entities eligible then and later exited but missing from the strategy universe: share > 1 % | FAIL |
+| Survivorship | Compare the entities the strategy actually scored (its feature panel; the declared universe only when no features are supplied) at each decision with `common.universe.universe_as_of`. Entities eligible then and later exited but missing: share > 1 % | FAIL |
 | Survivorship (no reference) | Sample longer than 3 years and zero entities ever exit | WARN |
-| Label leakage (splits) | Recompute, from `fold` and the label panel, whether any training row's label interval overlaps its test fold or the embargo | FAIL |
+| Label leakage (splits) | Recompute, from the splits actually used and the label panel, whether any training row's label interval overlaps its test fold or the embargo. The audit embargo defaults to the label horizon when the caller gives none *(v0.5)* | FAIL |
+| Out-of-fold predictions | Each prediction row lies in the test set of the split its `fold` names, and no row is tested twice *(v0.5)* | FAIL |
 | Label leakage (timing) | `label_start < decision_at` for any row (a label may start at the decision, never before it) | FAIL |
 | Implausible skill | Out-of-fold cross-sectional IC of a single feature with forward return > 0.3 in absolute value | WARN |
 | Delay canary (stretch) | Re-run with features lagged one extra period; Sharpe falls by more than 60 % | WARN |
@@ -412,6 +417,7 @@ alternatives, a decision record.
 | Fallback variance `1/(T − 1)` with fewer than 5 trials | A variance estimated from n values has a relative standard error of √(2/(n − 1)): 82 % with 4 trials. Below 5 trials the cross-sectional estimate is too noisy, so the null sampling variance is used. | Never in principle; the cut-off of 5 is a convention. |
 | Benjamini–Hochberg at q = 0.10 | With 30 hypotheses, controlling the chance of any false discovery (Bonferroni, 0.05 / 30 ≈ 0.0017 each) leaves almost no power. Exploratory research can tolerate 10 % of its discoveries being false because each one is re-checked (holdout, p2 verdict). | Results are used directly for decisions without a further check (then use a stricter q). |
 | Embargo = label horizon | The dependence between neighbouring rows comes from overlapping labels and persistent features; the label horizon bounds the first and is a conservative guess for the second. Too long only costs training rows. | Measured feature autocorrelation decays much faster than the horizon. |
+| Survivorship checked on the scored entities, not the declared universe | The declared universe is a claim the caller makes; the feature panel is what was ranked. Quant review 1 showed a survivors-only strategy passing by declaring the honest universe. | A strategy that legitimately scores a narrower set than it can trade (then check the weights too). |
 | Survivorship FAIL at more than 1 % missing exits | Some mismatch is identifier noise (CIK changes, mergers). Above 1 % the gap is systematic, and missing exits are the bad ones (defaults), so even a small share biases returns upward. | The universe reconciliation shows identifier noise alone exceeds 1 %. |
 | WARN when a single feature's IC > 0.3 | Published single-factor monthly ICs are usually below 0.1. An IC above 0.3 is much more likely to be a leak than a discovery, but not certainly, so it warns rather than fails. | Never as a FAIL; the level is a convention. |
 | PBO sensitivity at S = 24: sample combinations | C(24, 12) = 2,704,156 splits is too many to enumerate cheaply; a seeded random sample of 20,000 estimates the same share to within about ±0.007 (95 %). Changed in this pass (§5.3). | Runtime allows full enumeration. |

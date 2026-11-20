@@ -301,3 +301,25 @@ verdicts still differ from expectations; `reports/p2_demo/summary.md` now lists 
 Learned: a rule that only ever moves a result from REJECT to INCONCLUSIVE is cheap to adopt
 after the fact; one that could create a PASS would not be.
 Tags: decision, fix
+
+## 20261120T0215 — Quant review 1 of p2: four blockers, p2 not done
+Context: the quant-reviewer agent reviewed p2 line by line and checked claims by running code.
+Result: 4 blockers, 6 should-fix items, 7 minor ones. The common thread is that every demo case
+gets honest metadata from the caller, so the demo never tested a careless or adversarial caller.
+Verified failures included:
+- a survivors-only strategy got PASS by declaring the honest universe;
+- case 1 got PASS (annualized Sharpe 8.98) once its feature timestamps were set to the decision date;
+- a completed trial was re-evaluated with a different, better series and got PASS without adding a trial;
+- `decide([])` returned PASS;
+- PBO on pure noise averages 0.60 with N = 5, because a tie at the median counts as overfit.
+Fixed now (they enforce rules Design 02 already states): the ledger ends a trial once, under a
+lock; failed/abandoned trials can't be revived; completed trials are judged only on the stored
+returns (hash); NaT feature timestamps FAIL; survivorship is checked on scored entities; new
+out-of-fold check; the audit embargo defaults to the label horizon; `decide()` needs a statistic;
+BH refuses NaN; dropped rows are reported. 6 regression tests, 46 total pass; the demo is
+unchanged (case 4: 3 PASS, 2 INCONCLUSIVE).
+Open: the rule changes are in ADR-0008 (proposed). The review also questions ADR-0007, accepted an
+hour earlier: its REJECT branch may almost never fire, and its own falsification test should have
+run first. That test is item 9 of ADR-0008.
+Learned: a referee tested only on honest inputs has shown only that it agrees with honest inputs.
+Tags: review, failure, fix

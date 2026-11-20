@@ -91,3 +91,60 @@ def test_high_pbo_rejects_only_when_winner_fails_out_of_sample():
     assert decide([], dsr=0.99, pbo=0.7, winner_oos_positive=float("nan")).verdict == "REJECT"
     # Below the reject threshold the winner share changes nothing.
     assert decide([], dsr=0.99, pbo=0.3, winner_oos_positive=0.0).verdict == "PASS"
+
+
+def test_missing_availability_time_fails():
+    d = pd.to_datetime(["2020-01-31", "2020-02-29"])
+    f = pd.DataFrame(
+        {"decision_at": d, "entity_id": [1, 1], "feature_available_at": [d[0], pd.NaT]}
+    )
+    assert check_look_ahead(f).status == FAIL
+
+
+def test_survivorship_uses_what_was_scored_not_the_declared_universe():
+    from p2_research_validation.bias import traded_universe
+
+    panel = sy.make_panel(n_issuers=60, n_months=48, seed=2)
+    alive_at_end = set(panel.universe.loc[panel.universe["exit_at"].isna(), "entity_id"])
+    s = panel.quality.rename(columns={"period_end": "decision_at", "x": "score"})
+    s = s.merge(panel.universe[["decision_at", "entity_id"]])
+    survivors = s[s["entity_id"].isin(alive_at_end)]
+    feats = survivors.assign(feature_available_at=survivors["decision_at"])
+    w = sy.quintile_weights(survivors)
+    net, gross, to = sy.backtest(w, panel.returns, 0.0)
+    # Declares the honest point-in-time universe but scored survivors only.
+    res = StrategyResult(net, gross, to, w, panel.universe, feats, asset_returns=panel.returns)
+    assert check_survivorship(res.universe, panel.universe).status == PASS  # the old blind spot
+    assert check_survivorship(traded_universe(res), panel.universe).status == FAIL
+
+
+def test_decide_needs_a_statistic_and_bh_refuses_nan():
+    import numpy as np
+    import pytest
+
+    from p2_research_validation.stats import benjamini_hochberg
+
+    with pytest.raises(ValueError):
+        decide([])
+    with pytest.raises(ValueError):
+        benjamini_hochberg([0.01, np.nan, 0.5])
+
+
+def test_in_sample_predictions_fail_the_out_of_fold_check():
+    import numpy as np
+
+    from p2_research_validation.bias import check_out_of_fold
+    from p2_research_validation.contracts import SignalResult
+
+    d = pd.date_range("2020-01-31", periods=10, freq="ME")
+    labels = pd.DataFrame(
+        {"decision_at": d, "entity_id": 1, "label": 0, "label_start": d, "label_end": d}
+    )
+    splits = [(np.arange(5), np.arange(5, 10))]
+    oof = labels[["decision_at", "entity_id"]].iloc[5:].assign(score=0.1, ref=0.1, fold=0)
+    ins = labels[["decision_at", "entity_id"]].assign(score=0.1, ref=0.1, fold=0)
+    mk = lambda p: SignalResult(  # noqa: E731
+        predictions=p, labels=labels, features=None, task="t", reference_model="r", splits=splits
+    )
+    assert check_out_of_fold(mk(oof)).status == PASS
+    assert check_out_of_fold(mk(ins)).status == FAIL

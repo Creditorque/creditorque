@@ -5,7 +5,7 @@
 - label leakage (splits): 364800 training rows overlap the test labels and 0 sit in the embargo, in 5 of 5 folds
 
 Hypothesis: Nearest neighbours predict default  
-Module: `p2_demo` · family `case3` · commit `34c1baa` (dirty)
+Module: `p2_demo` · family `case3` · commit `60f7acb` (dirty)
 
 ## Bias checks
 
@@ -14,6 +14,7 @@ Module: `p2_demo` · family `case3` · commit `34c1baa` (dirty)
 | look-ahead (features) | PASS | all 91200 feature rows available at decision time |
 | label leakage (timing) | PASS | every label starts at or after its decision |
 | label leakage (splits) | FAIL | 364800 training rows overlap the test labels and 0 sit in the embargo, in 5 of 5 folds |
+| out-of-fold predictions | PASS | all 91200 predictions come from their fold's test set |
 
 ## Metrics
 

@@ -37,6 +37,8 @@ def decide(
     skill interval (``bss_low``) instead of DSR. ``pbo=None`` means not assessed.
     ``winner_oos_positive`` is the share of PBO splits in which the in-sample winner's
     out-of-sample Sharpe is > 0; when it is missing a high PBO rejects (the conservative side)."""
+    if dsr is None and bss_low is None:
+        raise ValueError("decide() needs dsr (strategies) or bss_low (signals)")
     fails = [c for c in checks if c.status == FAIL]
     if fails:
         return Verdict(REJECT, [f"{c.name}: {c.reason}" for c in fails])
