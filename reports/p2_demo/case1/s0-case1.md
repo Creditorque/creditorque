@@ -5,7 +5,7 @@
 - look-ahead (features): 96000 feature rows available after decision (median 31 days 00:00:00)
 
 Hypothesis: Next month's fundamentals rank issuers  
-Module: `p2_demo` · family `case1` · commit `60d3977` (dirty)
+Module: `p2_demo` · family `case1` · commit `5a0f238`
 
 ## Bias checks
 

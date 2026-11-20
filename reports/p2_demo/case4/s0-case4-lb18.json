@@ -7,10 +7,10 @@
  "params": {
   "lookback": 18
  },
- "registered_at": "2026-11-20T10:26:02.192734+00:00",
- "reported_at": "2026-11-20T10:26:09.041283+00:00",
- "git_commit": "60d3977c72d41b8ac8c2ef2606acfc012064497e",
- "git_dirty": true,
+ "registered_at": "2026-11-20T10:28:45.707633+00:00",
+ "reported_at": "2026-11-20T10:28:52.364220+00:00",
+ "git_commit": "5a0f238ba7dc12633736f949d6b74628cdf36041",
+ "git_dirty": false,
  "verdict": "PASS",
  "reasons": [
   "DSR 1.00 >= 0.95",

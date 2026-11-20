@@ -5,10 +5,10 @@
  "module": "p2_demo",
  "hypothesis": "High-yield quintile earns its carry",
  "params": {},
- "registered_at": "2026-11-20T10:26:01.390050+00:00",
- "reported_at": "2026-11-20T10:26:09.040373+00:00",
- "git_commit": "60d3977c72d41b8ac8c2ef2606acfc012064497e",
- "git_dirty": true,
+ "registered_at": "2026-11-20T10:28:44.858445+00:00",
+ "reported_at": "2026-11-20T10:28:52.363277+00:00",
+ "git_commit": "5a0f238ba7dc12633736f949d6b74628cdf36041",
+ "git_dirty": false,
  "verdict": "REJECT",
  "reasons": [
   "survivorship: 100.0% of eligible-then-exited entity-dates missing from the strategy universe"
