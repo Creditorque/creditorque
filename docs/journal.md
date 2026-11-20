@@ -492,3 +492,15 @@ Learned: a universe has to be checked against names you know should be in it, no
 internal consistency.
 Tags: review, fix, failure, data
 
+
+## 20261120T0725 — Releases tagged for M0–M3; milestones M4–M8 opened
+
+Tagged the four finished milestones on the commits that closed them: `20261119T2030_v0.1.0`
+(scaffold, 13dab9b), `20261119T2301_v0.2.0` (design, 6b603a7), `20261120T0619_v0.3.0` (p2
+prototype v1, f71251c), `20261120T0725_v0.4.0` (common prototype v0.3, this release). The first
+three tags were added afterwards, on the existing commits; no history was changed. CHANGELOG
+"Unreleased" was split into these versions. Correction found while splitting: the CHANGELOG still
+said 65 % bond coverage; the reviewed figure is 54 %.
+Open milestones follow Design 00 §7: M4 p1, M5 p4, M6 p3, M7 p5, M8 site and v1.0.0. Design 00
+open decision D1 marked closed (ADR-0010, ADR-0011).
+Tags: release, decision

@@ -209,7 +209,7 @@ Estimates, re-measured at each module's pilot and recorded in the journal.
 
 | ID | Decision | Options | Owner / deadline | Affects |
 |---|---|---|---|---|
-| D1 | Bond-level data source | A: ETF holdings history · B: public trade data · C: issuer-level model | Thu 23:00 | p1 targets and value factor; p3 unaffected |
+| D1 | Bond-level data source | **Decided:** C, issuer-level model ([ADR-0010](../decisions/0010-d1-issuer-level-credit-panel.md)), plus real bond returns from a public trade panel ([ADR-0011](../decisions/0011-real-bond-returns-osbap.md)) | Closed | p1 targets and value factor; p3 unaffected |
 | D2 | p4 sectors | Telecom/cable + one other high-leverage sector | Fri | p4, p3 text features |
 | D3 | p5 hypothesis form | Restricted expression DSL (recommended) vs free Python in a sandbox | Before p5 | p5 safety and evaluation cost |
 | D4 | p3 text source | 10-Q/10-K MD&A liquidity section (free, reliable) vs earnings-call transcripts (partial coverage) | Before p3 | p3 stretch scope |

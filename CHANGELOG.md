@@ -4,12 +4,26 @@ Version format: `<compact timestamp>_v<semver>` (US Eastern).
 
 ## Unreleased
 
+- Nothing yet.
+
+## 20261120T0725_v0.4.0 — common data layer (milestone M3)
+
 - `common` prototype v0.3: NYSE calendar, cached rate-limited fetcher with fetch log, FRED
   market series (Treasury, Moody's Aaa/Baa), daily price snapshots, SEC company-facts bulk →
   `xbrl_facts` (first-reported flag), monthly top-500-by-debt universe, security master
   (`python -m common.run`). ADR-0010: bond data plan C.
 - Real bond returns (ADR-0011): open-source TRACE monthly panel → `bond_returns`; issuer CUSIP →
-  CIK by name through SEC Form 13F data sets (`issuer_cusip_map`, 65 % of universe-months).
+  CIK by name through SEC Form 13F data sets (`issuer_cusip_map`, 54 % of universe-months from 2010-08 to 2025-03; a CIK wins a CUSIP
+  only with ≥ 80 % of all its 13F reports).
+- Debt totals read ranked fallback tag lists (total, noncurrent + current), so issuers that tag
+  debt differently are no longer left out; the smallest universe member rose from $0.4B to $1.0B.
+- Decision times cover complete months only; the unfinished current month is excluded.
+- `docs/data_sources.md`: every external source with its access terms and citation.
+- Known limits (in `docs/backlog.md`): stockless issuers have no prices; CUSIP matches not yet
+  hand-audited; price levels are split-adjusted as of retrieval; bond panel ends 2025-03.
+
+## 20261120T0619_v0.3.0 — p2 validation engine prototype v1 (milestone M2)
+
 - p2 validation engine: experiment ledger, walk-forward and purged k-fold splits with leak
   re-check, PSR / DSR / PBO (CSCV) / Benjamini–Hochberg / Brier skill, bias checks (look-ahead in
   features and execution, survivorship, label leakage, implausible IC), verdict rules, JSON and
@@ -45,6 +59,9 @@ Version format: `<compact timestamp>_v<semver>` (US Eastern).
   reproducible (`python -m p2_research_validation.smoothing_test`); the demo writes
   `reports/p2_demo/dashboard.html` (charts); `validate` skill updated to the current API.
   Signal verdicts are uncalibrated; open items moved to `docs/backlog.md`.
+
+## 20261119T2301_v0.2.0 — design and tooling (milestone M1)
+
 - `CLAUDE.md`: repository research rules (point in time, one referee, trial accounting, LLM caching).
 - Claude Code skills: `release`, `validate`, `llm-extract`, `fetch-public-data`.
 - Claude Code agents: `quant-reviewer` (methodology review), `release-auditor` (pre-release audit).
@@ -56,8 +73,9 @@ Version format: `<compact timestamp>_v<semver>` (US Eastern).
 - Design documents gain a "Why these choices" table: first-principles rationale and revisit
   condition for each choice. p3 calibration switched to Platt scaling by default; p2 samples
   S = 24 PBO splits; p5 states what a 36-month holdout can show.
+- Engineering journal, decision records (ADR-0001..0006) and learning notes in `docs/`.
 
-## 20261119T2030_v0.1.0
+## 20261119T2030_v0.1.0 — scaffold (milestone M0)
 
 - Repository scaffold: five module packages, shared `common` package, site and report folders.
 - `common.pit`: as-of filtering helper and look-ahead guard for point-in-time data.

@@ -7,7 +7,7 @@ deny() {
   exit 0
 }
 echo "$cmd" | grep -qE 'git[^|;&]*push[^|;&]*(--force|-f( |$)| \+[^ ]|--mirror|--delete|filter-branch)' \
-  && deny "History-rewriting push is blocked in this repo: history is shared with reviewers."
+  && deny "History-rewriting push is blocked in this repo: pushed history must not be rewritten."
 echo "$cmd" | grep -qE 'git[^|;&]*(filter-branch|filter-repo|rebase)' \
   && deny "History rewrites are blocked in this repo; ask the user first."
 echo "$cmd" | grep -qE 'git[^|;&]*commit[^|;&]*(--no-verify|-n( |$))' \
