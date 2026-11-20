@@ -66,13 +66,13 @@ Python ≥ 3.11. Dependencies are managed with [uv](https://docs.astral.sh/uv/).
 | Path | Purpose | Status |
 |---|---|---|
 | `common/` | Shared point-in-time data layer: fetchers, universe, bond returns, as-of storage | prototype v0.3 |
-| `p1_systematic_credit/` | Multi-factor scoring, portfolio construction, backtest, attribution | planned |
+| `p1_systematic_credit/` | Multi-factor scoring, portfolio construction, backtest, attribution | prototype v0 |
 | `p2_research_validation/` | Experiment ledger, time-series CV, DSR / PBO, bias checks | prototype v1 |
 | `p3_predictive_signals/` | Call / refinancing event prediction from structured + text features | planned |
 | `p4_knowledge_layer/` | Bitemporal issuer / theme / event graph, thesis objects, proactive alerts | planned |
 | `p5_autonomous_research/` | Generator–judge separated hypothesis loop on top of p1–p4 | planned |
 | `site/` | Static site (precomputed JSON + client-side charts) | scaffold |
-| `reports/` | Per-module analysis reports (`p2_demo/` so far) | — |
+| `reports/` | Per-module analysis reports (`p2_demo/`, `p1/`) | — |
 | `data/` | Raw and processed data — **not committed** (see `data/README.md`) | — |
 | `tests/` | Unit tests | — |
 | `docs/design/` | Design documents: shared contracts (00) and one per module (01–07) | 00–02 match the code; 03–07 draft |
@@ -95,7 +95,7 @@ each finished one is a tagged release (see `CHANGELOG.md`) and a closed GitHub m
 | M1 Design | Design documents 00–07, self-critique rounds, learning notes, ADR-0001..0006 | done | `20261119T2301_v0.2.0` |
 | M2 p2 validation engine | Ledger, splits, DSR / PBO, bias checks, verdicts; three quant reviews | done (prototype v1) | `20261120T0619_v0.3.0` |
 | M3 common data layer | Universe of the 500 largest debt issuers per month (2010-08 on), fundamentals, prices, real bond returns | done (prototype v0.3) | `20261120T0725_v0.4.0` |
-| M4 p1 systematic credit | Four factor groups, quintile backtest on modelled and real bond returns, p2 report | next | — |
+| M4 p1 systematic credit | Four factor groups, quintile backtest on modelled and real bond returns, p2 report | v0 done: all 24 trials REJECT (no significant gross edge; costs make it negative) | — |
 | M5 p4 knowledge layer | 30 issuers with sourced facts, thesis objects, one replayed alert | planned | — |
 | M6 p3 predictive signals | Event labels, GBM, calibration, decile hit rate | planned | — |
 | M7 p5 autonomous research | One run of 30 hypotheses, funnel, run log | planned | — |

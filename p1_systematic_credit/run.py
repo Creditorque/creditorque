@@ -151,7 +151,7 @@ def write_summary(results, panels, grids) -> None:
                 "net ret %/yr": 1200 * net.mean(),
                 "DSR": m["dsr"],
                 "DSR project": m["dsr_project"],
-                "PBO": m["pbo"],
+                "PBO": m["pbo"] if m["pbo"] is not None else m["pbo_status"],
                 "turnover/yr": m["turnover_ann"],
                 "missing ret": backtest.missing_return_share(res.weights, rets, grids[plan]),
                 "names/leg": res.weights.groupby("decision_at").size().median() / 2,

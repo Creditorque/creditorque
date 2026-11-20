@@ -226,6 +226,17 @@ are p2's and unchanged):
 
 An acceptable outcome is every trial REJECT or INCONCLUSIVE; it is reported as such.
 
+**Results (run at 214cc92; [summary](../../reports/p1/summary.md)).** All 24 trials REJECT. Bond
+composite gross Sharpe 0.14–0.48, net −0.41 to −1.23 (turnover 5–6.6× a year one way); plan C
+long–short uncorrelated with the bond one (0.00) and with 11× less cross-sectional dispersion, so
+plan C fails as a proxy (ADR-0010 "wrong if"). The bond REJECT rests on returns: the best gross
+Sharpe (0.48 over 14.6 years, t ≈ 1.8) is not significant even before costs, and DSR ≈ 0. p2's
+survivorship check also fails the bond plan, but that measures data coverage, not selection:
+exited issuers are scored in 82 % of their months, survivors in 88.5 %, with no drop near the
+exit; the check compares with an absolute 1 % (backlog). For plan C the check is right: 65 % of
+exited issuers have no current ticker, against 14 % of survivors. Simplifications recorded in
+ADR-0012. Scorecard against the expectations: journal 20261120T1000; review: 20261120T1030.
+
 ## Why these choices
 
 Each choice below is argued from what is fundamentally true about the problem, not from habit.

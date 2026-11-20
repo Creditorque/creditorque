@@ -526,3 +526,41 @@ issuers with missing filings into the short leg; now it stays missing. Also fixe
 missing for the first year (computed from the decision grid instead of the full price history),
 and the bond plan's last month was dropped.
 Tags: data, fix, decision, pre-registration
+
+## 20261120T1000 — p1 v0 results: all 24 trials REJECT
+
+Run at 214cc92 (pre-registration committed first). Every trial is REJECT; the first reason p2
+gives is survivorship, and without it the DSR (≈ 0 everywhere) would reject anyway.
+
+| Pre-registered (Design 03 §12) | Outcome |
+|---|---|
+| 1. Bonds composite: net Sharpe 0 to 0.8; verdict INCONCLUSIVE or REJECT | **Wrong on returns, right on verdict.** Gross Sharpe 0.14–0.48 (all 8 positive) but net −0.41 to −1.23: one-way turnover 5.2–6.6× a year at 30 bps costs about 3.1–3.9 % a year, against a gross spread of about 0.4 % a year |
+| 2. Bond groups: value highest gross, low risk positive, quality ≤ 0, momentum weak | Value Q5 − Q1 +1.2 %/yr (highest), low risk +0.6, quality −1.4 (as expected: safer issuers pay less), momentum +1.0 gross but 9.7× turnover, so the worst net. Mostly right |
+| 3. Plan C near zero, REJECT; may fail survivorship | **Right.** Gross Sharpe −0.18 to −0.34; cross-sectional std of issuer returns 0.0015 vs 0.0169 for bonds; issuer rank correlation with bond returns 0.16; long–short correlation 0.00. Survivorship 74 % missing. ADR-0010's "wrong if" is met: plan C fails as a proxy |
+| 4. Missing next-month bond returns below 10 % | Right: 3–5 % |
+
+Survivorship, looked at closer. Bonds: issuers that later exit are scored in 82 % of their
+eligible months, survivors in 88.5 %, and the share does not fall near the exit (80 % in the last
+6 months). That is mostly data coverage (fundamentals or bond trades missing), not selection on
+outcome; p2's rule compares the exited-missing share with an absolute 1 %, not with the
+survivors' coverage. Plan C: 26 % vs 83 %, a real survivorship bias from current-only tickers.
+Changing the p2 rule needs an ADR and approval; not done.
+Learned: at monthly rebalancing a quintile sort on noisy monthly scores trades its whole book
+every two months; in credit, costs decide the result before the factor does. Missed: Design 03
+needed a learning note before building (CLAUDE.md); not written yet (backlog).
+Evidence: reports/p1/summary.md, reports/p1/validation/, ledger families p1_bonds_*, p1_planc_*.
+Tags: experiment, failure, result
+
+## 20261120T1030 — Quant review of p1 v0: verdicts hold, the explanation was wrong
+
+No leakage found; all 24 REJECTs stand (best bond gross Sharpe 0.48 over 14.6 years, t ≈ 1.8: no
+significant edge even before costs). Correction: the first summary said the REJECTs were "first
+driven by survivorship". For bonds the survivorship FAIL measures data coverage (exited issuers
+scored 80–81 % of months at any distance to exit, survivors 88 %), and the rule's absolute 1 %
+cannot tell coverage from selection; for plan C it is real (65 % of exited issuers lack a current
+ticker, 14 % of survivors). Turnover is genuine, not a bug: the momentum group's month-to-month
+rank correlation is 0.67, the composite's 0.86, and monthly quintiles with no buffer churn 25 %
+of Q5 a month. The review also asked why duration terciles, per-rating costs and the exit rule
+were dropped without a decision record: they were in Design 03 §12 before the run, and are now
+in ADR-0012. Follow-ups in the backlog (p1 section).
+Tags: review, failure, decision

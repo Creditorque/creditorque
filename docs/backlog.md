@@ -37,3 +37,15 @@ PASS as a lead to re-test until the first two signal rows below are done.
 | Unmatched bond issuers (46 % of universe-months): stockless subsidiaries mostly; try parent links or prospectus CUSIPs | ADR-0011 | Coverage limits p1 breadth |
 | Bond panel ends 2025-03; refresh when the authors publish a new vintage | ADR-0011 | Comparison with plan C after 2025 |
 | TTM needs the prior-year YTD fact in exactly the same month; 52/53-week fiscal calendars that cross a month boundary lose TTM values | p1 code review | Quality coverage matters (report coverage per field) |
+
+## p1 systematic credit (prototype v0, 20261120)
+
+| Item | Source | Urgent when |
+|---|---|---|
+| p2 survivorship check compares exited-missing share with an absolute 1 %; with survivors also 11.5 % unscored it measures coverage. Compare exited vs survivor coverage, or restrict the reference to entity-dates with data. Needs an ADR | p1 v0 quant review | Before any bond-plan PASS could count |
+| Point-in-time tickers (plan C drops 65 % of exited issuers vs 14 % of survivors) and point-in-time SIC | p1 v0 quant review | Before any plan C rerun |
+| Exit rule (Design 03 §6.6): last price or 40 % recovery for positions with no next return, plus its unit test | ADR-0012 | Before a strategy with Q1 shorts is judged again |
+| Duration terciles and per-rating costs (needs per-name costs in p2's cost check) | ADR-0012 | Next p1 family |
+| Turnover: Q5 churns 25 % a month; a rank buffer or quarterly rebalance as a new pre-registered family. Gross t ≈ 1.8 at best, so "no gross edge" may be the finding | p1 v0 quant review | If the gross edge is worth pursuing |
+| No borrow cost on the short bond leg | p1 v0 quant review | Any long–short result near PASS |
+| Learning note for factor investing in credit (written before building, per CLAUDE.md; missed) | p1 v0 | Before p1 v1 |
