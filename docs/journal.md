@@ -96,3 +96,86 @@ the other; a rule stated twice needs a check that both say the same thing. Rende
 before committing catches layout claims that the source text cannot show.
 Next: three rounds of self-critique of the design, each with a different lens.
 Tags: failure, fix, process
+
+## 20261119T2122 — Self-critique round 1: statistical validity
+Context: the design passed review for internal consistency; the next question is whether, built
+exactly as written, it could still certify a false result or reject a true one.
+Tried: re-read every method assuming a perfect implementation. [Round 1](design/reviews/round_1_statistical_validity.md).
+Result: 6 findings, 5 major. The most important: nothing tested the referee itself. A validation
+engine that rejects everything would pass all five demo cases. Added a calibration study (false
+positive rate on noise ≤ 5 %, power at three true Sharpe levels). Also: selection across trial
+families was uncounted (DSR now shown at family and project level); smoothed bond prices inflate
+Sharpe (autocorrelation adjustment); exits mid-period must be booked, not dropped; beating the
+overall event rate is trivial for refinancing events (naive history baseline instead).
+Learned: "it rejects the cheaters" is only half a test. A test also needs its error rates measured:
+how often it passes noise, and how often it catches a real effect of a given size.
+Next: round 2, feasibility.
+Tags: decision, process
+
+## 20261119T2122 — Self-critique round 2: feasibility
+Context: about 18 working hours, free data, an LLM behind a subscription CLI.
+Tried: estimated request and call volumes per module. [Round 2](design/reviews/round_2_feasibility.md).
+Result: 6 findings, 1 blocking: classifying every 8-K with the LLM would be tens of thousands of
+calls; standard redemption notices are now labelled by rule and only the ambiguous remainder goes to
+the LLM. p4 extraction budgeted at ~840 calls (one combined schema per section). SEC bulk archives
+replace thousands of API calls. A subtle one: free price sources drop delisted tickers, which
+reintroduces survivorship bias through the equity factors; coverage is now reported by exit status.
+Learned: data availability can undo a methodological safeguard. The universe was point in time,
+but the prices behind it would not have been.
+Next: round 3, steering risk.
+Tags: decision, process
+
+## 20261119T2122 — Self-critique round 3: steering risk
+Context: assume results may have been steered, and look for choices that could follow the results.
+Tried: listed every place where a choice could follow the results. [Round 3](design/reviews/round_3_steering_risk.md).
+Result: 5 findings. Thresholds and expectations are now pre-registered in committed documents
+([ADR-0006](decisions/0006-pre-registration.md)); the referee is also calibrated on fat-tailed,
+regime-shifting returns; p3's audit could not measure recall as designed (missed events never become
+candidates), so it now samples non-candidates where misses are likely; the p4 replay event is chosen
+by a written rule and compared with a control issuer; each module states in advance what an
+acceptable negative result looks like (Design 00 §1.1).
+Learned: the credibility of a result depends on what was fixed before it was seen. Git history can
+prove that, if the rules are committed first.
+Next: learning notes that build intuition for these concepts; then build p2.
+Tags: decision, process
+
+## 20261119T2127 — Learning notes that evolve with the build
+Context: the methods here (DSR, PBO, purged cross-validation, point-in-time data) are easy to
+apply mechanically and hard to apply well. Intuition has to be built deliberately and corrected
+by contact with real results.
+Tried: `docs/learn/`: a concept map that reads bottom-up from foundations, and four notes for
+the validation engine (L01 point in time, L02 selection bias and DSR, L03 purging and embargo,
+L04 PBO). Each has an intuition-first explanation, the precise definition, a worked example with
+computed numbers, common mistakes, check-yourself questions, and a section to be filled in during
+the build with what the implementation actually taught.
+Result: the L02 table, computed from the formula, made the selection effect concrete. The best of
+200 pure-noise strategies over 5 years shows an annualized Sharpe of 1.25, and a naive test calls it
+99.7 % significant; deflated for 200 tries, it is 50 %. Over 20 years the same luck buys only 0.62.
+Learned: sample length is as strong a defence against selection bias as counting trials.
+Next: build p2 against Design 02; fill section 8 of L02–L04 with what the build shows.
+Tags: process
+
+## 20261119T2131 — Reviewing the self-critique: it had errors of its own
+Context: an independent check of the three critique rounds and the new learning notes, before commit.
+Tried: every number recomputed; every new claim tested against the rest of the design.
+Result: all worked-example numbers were correct, but 11 issues were found, several introduced by the
+critique itself:
+- Round 1 claimed a referee that rejects everything passes cases 1–5; it fails case 4. The real
+  gap is narrower: cases 1–5 cannot test the statistical thresholds. Case 6 stays.
+- Case 6's "false positive rate ≤ 5 %" at a nominal 5 % would fail about half the time from
+  sampling error alone over 500 draws. Now ≤ 7 %, the upper end of the sampling range.
+- Case 4 required PBO < 0.5 from 8 near-identical variants, but near-identical candidates give
+  PBO ≈ 0.5 regardless of skill (my own L04 note says so). Case 4's variants now differ in how
+  much true signal they capture, and PBO is "not assessed (low variety)" when family returns
+  have median correlation above 0.95.
+- Round 3 said a 30-document miss rate "bounds recall"; it does not without the stratum size.
+  Recall is now an interval from estimated missed events.
+- Lo's autocorrelation correction changes annualization, not the per-period Sharpe the tests use.
+  Tests now use an effective sample size instead.
+- Smaller: "base rate" left in four places after the switch to the naive history model; walk-forward
+  needs no embargo; fiscal Q4 rows at 45 days use TTM through Q3; T not divisible by S.
+Learned: a fix written quickly is a new claim and needs the same scrutiny. Two of the errors
+contradicted my own learning notes, so writing the notes did build the intuition, but I had not yet
+applied it to my own design text.
+Next: commit; build p2.
+Tags: failure, fix, process

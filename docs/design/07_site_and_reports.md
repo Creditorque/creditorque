@@ -1,6 +1,6 @@
 # Design 07 — `site/` and `reports/`: static site and report exports
 
-Status: draft v0.1 (20261119T2110) · Depends on: report JSON from every module
+Status: draft v0.2 (20261119T2122), revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: report JSON from every module
 
 ## 1. Purpose
 

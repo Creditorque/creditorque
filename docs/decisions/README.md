@@ -21,6 +21,7 @@ Status: proposed | accepted | superseded by NNNN    Date: YYYYMMDDTHHMM ET
 | [0003](0003-conservative-available-at.md) | Choose the later timestamp when availability is ambiguous | accepted |
 | [0004](0004-equal-weight-composite.md) | Equal-weight factor composite, no fitted weights | proposed |
 | [0005](0005-p5-expression-language.md) | p5 hypotheses in a restricted expression language (D3) | proposed |
+| [0006](0006-pre-registration.md) | Pre-register thresholds, expectations and success criteria | accepted |
 | D1 | Bond-level data source (plan A / B / C) | open, due Thu 23:00 |
 | D2 | p4 sectors | open |
 | D4 | p3 text source | open |

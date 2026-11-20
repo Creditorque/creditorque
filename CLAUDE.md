@@ -54,7 +54,11 @@ text — never bypass the hook.
 
 - Design documents live in `docs/design/` (one per module). Update the design document in the same
   commit as any change to a contract, method or scope it describes.
-- Diagrams are Mermaid, never ASCII art. Every design document ends with a glossary
+- Learning notes live in `docs/learn/` (intuition, worked example, check-yourself questions).
+  Before building a module, write or update the notes it relies on; while building, add what the
+  implementation and results taught to the note's section 8 and its revision log. Never rewrite a
+  note to hide an earlier misunderstanding.
+- Diagrams are Mermaid, never ASCII art; layered diagrams read bottom-up (foundation at the bottom). Every design document ends with a glossary
   (term | definition | plain language); add new jargon to it when you introduce it.
 
 ## Journal and decisions (the build's evolution is a deliverable)

@@ -1,6 +1,6 @@
 # Design 00 — Platform overview and shared contracts
 
-Status: draft v0.1 (20261119T2110) · Applies to: all modules
+Status: draft v0.2 (20261119T2122), revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Applies to: all modules
 
 This document fixes the decisions that more than one module depends on: layering, time
 conventions, identifiers, the data shapes passed between modules, and the build order. Each
@@ -60,6 +60,19 @@ p4 → p3 is drawn separately as a file dependency.
 **Why p2 sits under p1 and p3:** p2 defines the contracts (`StrategyResult`, `SignalResult`,
 ledger trial) that the higher modules produce. The higher modules depend on p2; p2 never
 depends on them. This is what makes "one referee" enforceable rather than a convention.
+
+### 1.1 What each module must answer
+
+Each module states its question and, before any results exist, what a negative answer looks like.
+A negative answer, reported clearly, is an acceptable outcome; an unanswered question is not.
+
+| Module | Question | Success | Acceptable negative result |
+|---|---|---|---|
+| p2 | Does the referee separate real effects from artifacts? | Demo verdicts as specified; false positive rate ≤ 7 % at a nominal 5 %; published power curve | — (p2 must work; its failure blocks everything) |
+| p1 | Do transparent credit factors earn excess returns net of costs? | PASS, or INCONCLUSIVE with clear diagnostics | REJECT with the reason (e.g. costs eat the spread) |
+| p3 | Can call / refinancing events be predicted better than a naive history model? | Positive BSS lower bound vs the naive model, calibrated | No skill beyond size and history, stated with the interval |
+| p4 | Would the knowledge layer have raised a useful, sourced alert ahead of a real event? | Alert before the event with quotes; fewer alerts on the control issuer | No earlier warning than public news; extraction precision still measured |
+| p5 | Can an automated loop search for factors without inflating its own results? | Complete funnel; N counted; holdout reported once | Nothing survives the holdout, which is shown as the funnel |
 
 ## 2. Time conventions
 
@@ -157,13 +170,26 @@ database server, no web backend. Additional packages need a stated reason in the
 
 | Order | Module | Minimum version done when | Cut first if late |
 |---|---|---|---|
-| 1 | p2 | Four demo cases judged correctly; 200-trial simulation deflated; tests green | CPCV, LLM look-ahead experiment |
+| 1 | p2 | Demo cases 1–5 judged as specified; referee calibration (case 6) meets its rates; tests green | CPCV, LLM look-ahead experiment |
 | 2 | common | EDGAR + FRED fetchers with fetch log; universe table | Price fetcher (use a cached snapshot) |
 | 3 | p1 | 500 names, four factor groups, quintile backtest, p2 report | Optimizer, text factor |
 | 4 | p4 | 30 issuers extracted, bitemporal store, thesis objects, one replayed alert | Theme linkage, interactive graph |
 | 5 | p3 | Event labels, structured features, GBM, calibration and decile hit rate | Text features, regime split |
 | 6 | p5 | One run of 30 hypotheses, funnel, run log | Point-in-time re-run of discovery |
 | 7 | site | Overview + five module pages from report JSON | Interactive charts → static PNG |
+
+### 7.1 Budgets
+
+Estimates, re-measured at each module's pilot and recorded in the journal.
+
+| Module | External calls | Estimate | Runtime target |
+|---|---|---|---|
+| common | SEC bulk archives (2 files) + per-filer API for updates; FRED ~30 series | < 2,000 requests | < 1 h first fetch, cached after |
+| p2 | none (synthetic) | 0 | demo + calibration study < 10 min |
+| p1 | none beyond common | 0 | full backtest < 5 min |
+| p3 | LLM on ambiguous label candidates; stretch text features | a few hundred calls | labels < 2 h first run |
+| p4 | LLM extraction, 30 issuers | ~840 calls | ~70 min at 4 parallel calls |
+| p5 | LLM: generator, implementer, critic for 30 hypotheses | ~90 calls | < 1 h |
 
 ## 8. Open decisions
 

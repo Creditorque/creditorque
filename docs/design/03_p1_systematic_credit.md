@@ -1,6 +1,6 @@
 # Design 03 — `p1_systematic_credit`: multi-factor credit scoring and backtest
 
-Status: draft v0.1 (20261119T2110) · Depends on: `common`, `p2` · Used by: p5 (backtest harness)
+Status: draft v0.2 (20261119T2122), revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common`, `p2` · Used by: p5 (backtest harness)
 
 ## 1. Purpose
 
@@ -75,7 +75,9 @@ All inputs read through `common.pit.as_of` at `decision_at`; each factor row car
 | Low risk | Equity volatility | 12-month daily return volatility | − |
 
 TTM values sum the latest four quarterly XBRL values available at `decision_at`, using
-first-reported values (Design 01 §4). Missing inputs leave the factor missing for that issuer;
+first-reported values (Design 01 §4). Fiscal fourth quarters are not filed separately: Q4 is
+derived as annual (10-K) minus the first three quarters, and is available only from the 10-K's
+acceptance time. Missing inputs leave the factor missing for that issuer;
 an issuer needs at least three of the four groups to receive a composite.
 
 **Standardization.** Within each sector at each date: winsorize at the 1st / 99th percentile,
@@ -107,6 +109,13 @@ This is a modelling assumption, not observed bond returns, and every plan C repo
 ### 6.5 Timing
 Decision at month-end 21:00 UTC; fill at the next trading close; the period return runs from
 that close to the next month's fill. p2's execution check (Design 02 §5.4) verifies this alignment.
+
+### 6.6 Exits during a holding period
+An issuer that defaults, is acquired or stops trading mid-period keeps its weight until the exit,
+and the portfolio books the exit return (the last available price, or the recovery assumption of
+40 % of par for a default with no price). Dropping exiting issuers silently from the return
+calculation is survivorship bias inside the backtest, even when the universe itself is correct.
+A unit test covers this case.
 
 ## 7. Trials and validation
 
@@ -152,6 +161,8 @@ returns a `StrategyResult`, so a p5 hypothesis is evaluated by the same code pat
   concepts per field, and the coverage rate per field is reported.
 - Costs are flat assumptions by rating bucket; no size or liquidity dependence.
 - 500 names over roughly 2012–2025 gives limited breadth for small-cap high-yield behaviour.
+- Evaluated bond prices (plan A) are smoothed; Sharpe ratios are reported with the
+  autocorrelation adjustment (Design 02 §5.3).
 
 ## 11. Open decisions
 

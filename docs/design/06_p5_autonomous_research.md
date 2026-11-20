@@ -1,6 +1,6 @@
 # Design 06 — `p5_autonomous_research`: generator–judge hypothesis loop
 
-Status: draft v0.1 (20261119T2110) · Depends on: `common`, `p1` (backtest harness), `p2`, `p4`
+Status: draft v0.2 (20261119T2122), revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common`, `p1` (backtest harness), `p2`, `p4`
 
 ## 1. Purpose
 
@@ -63,7 +63,8 @@ not as arbitrary Python.
 
 - **Fields:** only the catalog of point-in-time features exposed by p1 (`leverage`,
   `interest_coverage`, `fcf_to_debt`, `equity_mom_12_1`, `equity_vol_12m`, `spread`, …), each with
-  `feature_available_at` already computed.
+  `feature_available_at` already computed. The catalog depends on data plan D1: under plan C there
+  is no issuer spread, so spread fields are absent and the generator is told so.
 - **Operators:** arithmetic, `lag(x, k)` with `k ≥ 0`, `delta(x, k)`, `zscore_sector`, `rank`,
   `winsorize`, `clip`. No operator can reference the future: there is no negative lag, and the
   interpreter has no access to returns.

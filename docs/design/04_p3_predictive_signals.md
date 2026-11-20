@@ -1,6 +1,6 @@
 # Design 04 — `p3_predictive_signals`: call and refinancing event prediction
 
-Status: draft v0.1 (20261119T2110) · Depends on: `common`, `p2`; reads p4 outputs as files
+Status: draft v0.2 (20261119T2122), revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common`, `p2`; reads p4 outputs as files
 
 ## 1. Purpose
 
@@ -10,7 +10,7 @@ labels come from public SEC filings, so this module works under every data plan 
 
 The questions the module answers, each with a stated test:
 
-1. Is there predictive skill beyond the base rate? (Brier skill score with block-bootstrap interval)
+1. Is there predictive skill beyond a naive history model (issuer size and past events)? (Brier skill score with block-bootstrap interval)
 2. Are the probabilities calibrated? (calibration curve, event rate by decile)
 3. Does skill hold in both low-rate and high-rate regimes? (split evaluation)
 4. Does text add information beyond structured features? (nested model comparison, stretch)
@@ -31,7 +31,9 @@ baseline are the right size), price-based trading of the signal.
 ## 3. Unit of observation and label
 
 - **Unit:** issuer-quarter. `decision_at` = 45 days after each calendar quarter end, 21:00 UTC,
-  so the quarter's 10-Q is usually available (features still check `available_at`).
+  so the quarter's 10-Q is usually available (features still check `available_at`). Fiscal Q4 is
+  the exception: the 10-K is due 60–90 days after year end, so at 45 days Q4 rows use the TTM
+  through Q3.
 - **Event:** within `(decision_at, decision_at + 182 days]`, at least one of:
   1. An 8-K whose text announces a redemption, tender offer or call of notes
      (Item 8.01 or 7.01 with a redemption notice, or an exhibit press release saying so).
@@ -60,11 +62,22 @@ refinancing filing is accepted inside the event window.
 **Label construction.**
 1. Candidate filings: form type filter, then a keyword screen (`redeem`, `redemption`, `tender
    offer`, `notes due`, `refinanc`, `repay`) on the relevant section.
-2. Each candidate is classified by `common.llm.call` with schema
+2. **Rules first, LLM for the ambiguous rest.** 8-K exhibits that contain a standard
+   "notice of redemption" or "conditional notice of full redemption" phrase are labelled by rule.
+   Volume check: 500 issuers × 12 years produce tens of thousands of 8-Ks; after the form and
+   keyword filters a few thousand candidates remain, and the rule handles most of them. Only the
+   remainder (expected: a few hundred) goes to the LLM. Each LLM-classified candidate is labelled by
+   `common.llm.call` with schema
    `{is_event: bool, event_type: enum, instrument: str, quote: str}`. The quote is verified
    against the document; unverified items are dropped.
-3. **Precision audit:** a random sample of 60 classified candidates (30 positive, 30 negative),
-   labeled by hand, reported as precision and recall of the pipeline vs the hand labels.
+3. **Audit:** a random sample of 60 classified candidates (30 positive, 30 negative), labeled
+   by hand, gives precision. Recall cannot be measured from candidates alone, because events the
+   keyword filter missed never become candidates. So the audit adds 30 non-candidate 8-Ks from
+   issuers that filed a debt prospectus within the following 3 months (where a missed redemption
+   notice is most likely), read by hand. The miss rate in that stratum, with its 95 % upper bound
+   (0 misses in 30 still allows up to about 10 %), times the stratum's size estimates the missed
+   events; recall = TP / (TP + missed) is reported as an interval, not a point. The interval may be
+   wide; it is reported as is, and the sample grows to 60 if time allows.
    Labels are not used for modelling until the audit shows precision ≥ 0.9.
 
 ## 4. Features
@@ -103,15 +116,19 @@ flowchart LR
 - **Main:** `sklearn.ensemble.HistGradientBoostingClassifier`, shallow trees (max depth 3),
   early stopping on an inner validation block at the end of the training window.
 - **Calibration:** isotonic regression fit on the inner validation block, applied to the test block.
-- **Base-rate model (the "no skill" reference):** event frequency in the training fold.
+- **Reference models.** Two "no skill" references, both fit on the training fold:
+  (1) the overall event frequency, and (2) a **naive history model**: event frequency by debt-size
+  decile and by "had an event in the past 24 months". Large issuers refinance often, so beating the
+  overall frequency is easy and uninformative; skill is claimed only against the naive history
+  model. BSS in the verdict uses reference (2).
 
 All hyperparameter choices are listed in the config and registered in the ledger; each
 configuration actually run is a trial.
 
 ## 6. Validation (through p2 `evaluate_signal`)
 
-- Splits: purged walk-forward, expanding window, 4-quarter test blocks, purge and embargo = 6 months.
-- Metrics: Brier score and Brier skill vs base rate (95 % moving-block bootstrap), log loss, AUC,
+- Splits: purged walk-forward, expanding window, 4-quarter test blocks, 6-month purge (walk-forward trains only on the past, so no embargo applies).
+- Metrics: Brier score and Brier skill vs the naive history model (95 % moving-block bootstrap), log loss, AUC,
   calibration curve (10 bins), event rate by predicted-probability decile.
 - Regime split: report the same metrics for test blocks in 2012–2021 (low rates) and 2022 onward
   (high rates).

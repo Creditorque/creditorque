@@ -63,6 +63,8 @@ Python ≥ 3.11. Dependencies are managed with [uv](https://docs.astral.sh/uv/).
 | `tests/` | Unit tests | — |
 | `docs/design/` | Design documents: shared contracts (00) and one per module (01–07) | draft |
 | `docs/journal.md`, `docs/decisions/` | Engineering journal (tried, failed, learned) and decision records | ongoing |
+| `docs/design/reviews/` | Self-critique rounds of the design, with findings and changes | ongoing |
+| `docs/learn/` | Learning notes: intuition and worked examples for the methods used | ongoing |
 
 Start with [`docs/design/00_overview.md`](docs/design/00_overview.md) for the contracts between
 modules, then the module documents.

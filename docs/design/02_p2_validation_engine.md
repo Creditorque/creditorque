@@ -1,6 +1,6 @@
 # Design 02 — `p2_research_validation`: the validation engine
 
-Status: draft v0.1 (20261119T2110) · Depends on: `common` · Used by: p1, p3, p4 (replay), p5
+Status: draft v0.2 (20261119T2122), revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common` · Used by: p1, p3, p4 (replay), p5
 
 ## 1. Purpose
 
@@ -25,7 +25,7 @@ Three ways a research result goes wrong, and the p2 component that catches each:
 | Sharpe, PSR, DSR, PBO (CSCV), Benjamini–Hochberg | Minimum track record length |
 | Bias checks: look-ahead, survivorship, label leakage | Delay canary (re-run with features lagged one extra period) |
 | Verdict rules and report (Markdown + JSON) | LLM look-ahead test (original vs masked text) |
-| Four demo cases + 200-trial selection simulation | |
+| Five demo cases (incl. 200-trial selection) + referee calibration study (case 6) | |
 
 **Non-goals:** a backtesting engine (p1 owns portfolio simulation), model training (p3), plotting
 beyond the report's static charts.
@@ -72,7 +72,7 @@ class SignalResult:
     labels: pd.DataFrame          # decision_at, entity_id, label, label_start, label_end
     features: pd.DataFrame        # feature panel with feature_available_at
     task: Literal["binary", "continuous"]
-    base_rate_model: str          # what "no skill" means, e.g. "training-fold event frequency"
+    reference_model: str          # what "no skill" means, e.g. "naive history: size decile × past events"
 ```
 
 `fold` in `SignalResult.predictions` is the out-of-sample fold that produced the prediction; p2
@@ -161,7 +161,8 @@ and the report says so. The formula is undefined at `N = 1` (Φ⁻¹(0) = −∞
 **Probability of Backtest Overfitting** via CSCV (Bailey, Borwein, López de Prado, Zhu, 2017).
 Input: matrix `M` of per-period returns, `T` rows × `N` trials (the family).
 
-1. Split the rows into `S` contiguous blocks of equal size (default `S = 16`).
+1. Split the rows into `S` contiguous blocks of equal size (default `S = 16`). When `T` is not a
+   multiple of `S`, the oldest `T mod S` rows are dropped and the report says how many.
 2. For each of the `C(S, S/2)` ways to choose half the blocks as in-sample (IS), the rest are
    out-of-sample (OOS).
 3. Pick the trial `n*` with the highest IS Sharpe. Compute its OOS Sharpe rank `r` among the `N`
@@ -180,13 +181,30 @@ flowchart LR
 
 The report also gives the regression slope of OOS Sharpe on IS Sharpe (performance degradation)
 and PBO at `S = 8` and `S = 24` as a sensitivity check. PBO needs `N ≥ 4` completed trials;
-otherwise it is reported as "not assessed".
+otherwise it is reported as "not assessed". It is also "not assessed (low variety)" when the median
+pairwise correlation of the family's returns exceeds 0.95: when candidates barely differ, which one
+wins is arbitrary and PBO sits near 0.5 regardless of skill (L04). Both thresholds are pre-registered.
+
+**Two trial counts.** Families stop a sweep from inflating N for an unrelated claim, but they
+also let selection across families go uncounted (a researcher can try four families and report
+the best). Every report therefore shows DSR twice: with the family's N (used for the verdict) and
+with the project-wide N (all trials in the ledger, used as a disclosed stress test). A result that
+passes only at family level is labelled so.
+
+**Autocorrelation.** Monthly returns built from evaluated (matrix-priced) bond prices are smoothed,
+which makes volatility look lower and Sharpe higher. Two corrections, because the per-period
+Sharpe itself is unchanged by autocorrelation; what is wrong is how much independent information
+the sample holds and how it scales to a year:
+- **Tests:** when the first-order autocorrelation ρ₁ exceeds 0.1, PSR and DSR use an effective
+  sample size `T_eff = T · (1 − ρ₁) / (1 + ρ₁)` (AR(1) approximation) in place of `T`.
+- **Display:** the annualized Sharpe uses Lo's (2002) factor `η(q)` with `q = 12` and all 11 lags,
+  instead of `√12`.
 
 **Multiple testing.** When a module tests several distinct hypotheses (p5, p3 feature groups),
 p-values `1 − PSR(0)` are adjusted with Benjamini–Hochberg at FDR `q = 0.10`.
 
-**Signals (binary events).** Brier skill score against the base-rate model,
-`BSS = 1 − Brier_model / Brier_base`, with a 95 % moving-block bootstrap interval
+**Signals (binary events).** Brier skill score against the caller's reference model (for p3, the
+naive history model), `BSS = 1 − Brier_model / Brier_reference`, with a 95 % moving-block bootstrap interval
 (block = label horizon). Also AUC, calibration curve (10 bins), and event rate by score decile.
 
 ### 5.4 Bias checks
@@ -227,7 +245,10 @@ For signals, DSR is replaced by the lower end of the BSS bootstrap interval > 0 
 BH-adjusted p-value when several signals are tested together.
 
 These thresholds are conventions, not laws; they are fixed before any demo case is run and
-recorded in the report so a reader can apply different ones.
+recorded in the report so a reader can apply different ones. **Pre-registration:** thresholds,
+demo expectations (§8) and each module's success criteria (Design 00 §1.1) live in committed
+config and documents before the first real run; every report cites the commit it ran on, so the
+git history shows the rules were not moved after the results were seen.
 
 ## 6. Report
 
@@ -276,11 +297,17 @@ process: issuers with deteriorating fundamentals exit with a −60 % final retur
 | 1 Look-ahead | Feature uses next month's fundamentals, timestamp kept honest | Look-ahead (features) FAIL | REJECT |
 | 2 Survivorship | Universe = issuers still alive at the end of the sample | Survivorship FAIL | REJECT |
 | 3 Leakage | Model trained with shuffled k-fold on 12-month overlapping labels | Label leakage (splits) FAIL | REJECT |
-| 4 Clean | True signal, walk-forward, costs on, 8-variant family | All checks PASS | PASS |
-| 5 Selection | 200 pure-noise strategies, 60 months; best annualized Sharpe ≈ 1.2 | DSR ≈ 0.5, PBO ≥ 0.5 | REJECT |
+| 4 Clean | True signal, walk-forward, costs on; 8-variant family whose variants capture the true signal to different degrees (different lookbacks, only some matching its horizon), so selection has something real to find | All checks PASS; PBO well below 0.5 | PASS |
+| 5 Selection | 200 pure-noise strategies, 60 months; best annualized Sharpe ≈ 1.2 | DSR ≈ 0.5; PBO in [0.4, 0.6] | REJECT (on DSR) |
+| 6 Calibration of the referee | 500 noise strategies and 500 strategies at each of three true Sharpe levels (0.3, 0.6, 1.0), each judged alone; repeated with a second generator (Student-t returns, volatility clustering, one regime shift) so the thresholds are not tuned to the engine's own Gaussian world | Share judged PASS | Noise: ≤ 7 % PASS (nominal 5 %; 7 % is the upper end of the 95 % sampling range for 500 draws); true Sharpe 1.0 over 20 years: ≥ 80 % PASS (power) |
 
 Cases 1–3 also print the headline Sharpe they would have reported, next to the verdict. The
-acceptance test for p2 is that all five verdicts match this table across 5 seeds.
+acceptance test for p2 is that cases 1–5 match this table across 5 seeds, and case 6 meets its
+rates. Case 6 validates the validator. Cases 1–5 are weak at this: a referee that rejects
+everything fails only case 4, and cases 1–3 are caught by bias checks, not by the statistics. Only a
+measured false positive rate and power show that the statistical thresholds are neither too loose
+nor too strict. The power curve (PASS rate against true Sharpe and sample length) is published in
+the p2 report, so a reader can see how large an effect the engine can detect.
 
 ## 9. Tests
 

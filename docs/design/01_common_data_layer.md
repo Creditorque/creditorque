@@ -1,6 +1,6 @@
 # Design 01 — `common`: point-in-time data layer
 
-Status: draft v0.1 (20261119T2110) · Depends on: nothing · Used by: every module
+Status: draft v0.2 (20261119T2122), revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: nothing · Used by: every module
 
 ## 1. Purpose
 
@@ -146,6 +146,10 @@ def next_trading_close(t: pd.Timestamp) -> pd.Timestamp       # execution time f
 - **Prices:** each pull is a snapshot with `snapshot_id` and `retrieved_at`. Adjusted closes are
   treated as known at `retrieved_at` (they change retroactively); signals use unadjusted closes
   plus splits where it matters.
+- **Bulk files first.** The SEC publishes nightly bulk archives of all company facts and all
+  submissions indexes. Universe construction needs fundamentals for several thousand candidate
+  filers; one bulk download replaces thousands of API calls and removes rate-limit risk. Per-company
+  API calls are used only for updates and for filing documents.
 - **Idempotency:** a request whose raw file exists is not re-sent. `--refresh` overrides for
   endpoints that change (submissions index).
 
@@ -193,6 +197,10 @@ that exit stay in history up to `exit_at` — this is what prevents survivorship
 - Acceptance time is when the SEC received the filing; dissemination can lag by minutes. Daily
   and monthly decisions are unaffected.
 - XBRL coverage starts in 2009–2011 depending on filer size; earlier history is not available.
+- Free price sources often drop tickers after delisting, so the issuers that defaulted or were
+  acquired, exactly the ones that matter for survivorship, may lack equity history. Every run
+  reports price coverage split by exit status (still listed / exited); if coverage of exited
+  issuers is materially lower, equity-based factors are flagged as survivorship-exposed in the report.
 - The price source is a public endpoint without a service-level guarantee; snapshots make runs
   reproducible but not independently verifiable.
 - Exit reasons inferred from filings miss private-market restructurings that produce no 8-K.

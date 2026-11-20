@@ -1,6 +1,6 @@
 # Design 05 — `p4_knowledge_layer`: bitemporal facts, theses and alerts
 
-Status: draft v0.1 (20261119T2110) · Depends on: `common`, `p2` (replay evaluation) · Feeds: p3, p5
+Status: draft v0.2 (20261119T2122), revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common`, `p2` (replay evaluation) · Feeds: p3, p5
 
 ## 1. Purpose
 
@@ -118,6 +118,13 @@ flowchart LR
    duplicates across filings merged into one entity with several facts.
 6. **Write facts** with `recorded_at` = document acceptance time.
 
+**LLM budget.** One combined schema per section (metrics, instruments, commitments and events
+in a single call) rather than one call per task. Window: the 24 months before the replay date or
+the latest filing. Per issuer that is about 2 10-Ks, 6 10-Qs and 10 8-Ks; with 3, 2 and 1 sections
+respectively that is about 28 calls, so about 840 calls for 30 issuers. At an assumed 20 seconds
+per call and 4 calls in parallel, about 70 minutes. The 5-issuer pilot measures the real latency
+and the budget is re-estimated before scaling.
+
 Rollout: 5 issuers first, inspect, fix templates (bumping `template_version`), then the rest in
 batches of 10. All calls cached, so a template fix re-runs only the affected task.
 
@@ -152,8 +159,12 @@ measured against the market event.
 
 ## 7. Historical replay (acceptance demo)
 
-Pick one past credit event for an issuer in scope (e.g. a downgrade, a distressed exchange or a
-missed deleveraging target), chosen from public information before running anything. Replay:
+The event is chosen by a rule written down before any replay runs, not by browsing for a case
+where the system looks good: the earliest public credit event (a distressed exchange, a default, or a
+missed public deleveraging target) among in-scope issuers within a stated window. A **control
+issuer** from the same sector with no such event over the same window is replayed the same way;
+its alerts are the false-alarm baseline. Without the control, an alert stream that fires on
+everything would look prescient. Replay:
 for each filing date in the 24 months before the event, run extraction and alerts on documents
 known at that date only. Output: a timeline of alerts with dates and quotes, and the lead time
 between the first relevant alert and the event.
@@ -207,7 +218,7 @@ context) and `reports/p4/` (site).
 
 - D2: the two sectors (proposal: telecom/cable plus one other sector with high leverage and
   frequent refinancing).
-- Which past event to replay (chosen from public information before the replay is run).
+- The replay window and event-selection rule (written down before the replay is run).
 
 ## 13. Glossary
 
