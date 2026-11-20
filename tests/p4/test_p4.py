@@ -177,3 +177,43 @@ def test_llm_failure_retried_once_then_recorded(tmp_path, monkeypatch):
     r = llm.call("t", "1", "s", "p", {}, "ref")
     assert not r.ok and len(n) == 2 and "boom" in n[1]
     assert llm.call("t", "1", "s", "p", {}, "ref").cached  # failure cached, not re-sent
+
+
+# Precision sample (ADR-0014) ---------------------------------------------------------------
+
+
+def test_wilson_known_values_and_bounds():
+    from p4_knowledge_layer import precision
+
+    lo, hi = precision.wilson(28, 30)  # L09 §4 worked example
+    assert round(lo, 3) == 0.787 and round(hi, 3) == 0.982
+    lo, hi = precision.wilson(30, 30)
+    assert hi == pytest.approx(1.0) and round(lo, 3) == 0.886
+    assert precision.wilson(0, 0) == (0.0, 1.0)
+
+
+def test_draw_excludes_pilot_and_caps_per_kind():
+    from p4_knowledge_layer import precision
+
+    items = pd.DataFrame({"kind": ["metrics"] * 50 + ["events"] * 5,
+                          "cik": [1] * 10 + [2] * 40 + [2] * 5})  # fmt: skip
+    s = precision.draw(items, {1}, per_kind=30)
+    assert (s["cik"] != 1).all() and s["kind"].value_counts().to_dict() == {
+        "metrics": 30,
+        "events": 5,
+    }
+    assert s.equals(precision.draw(items, {1}, per_kind=30))  # fixed seed
+
+
+def test_combine_and_score_disagreement_is_unclear():
+    from p4_knowledge_layer import precision
+
+    sheet = pd.DataFrame({"n": [1, 2, 3, 4], "kind": ["metrics"] * 4})
+    a = pd.DataFrame({"n": [1, 2, 3, 4], "label": ["correct", "wrong", "correct", "Correct"]})
+    b = pd.DataFrame({"n": [1, 2, 3, 4], "label": ["correct", "wrong", "wrong", "correct"]})
+    agreed, agreement = precision.combine(sheet, a, b)
+    assert agreement == 0.75 and list(agreed["label"]) == ["correct", "wrong", "unclear", "correct"]
+    row = precision.score(agreed).set_index("kind").loc["metrics"]
+    assert (row["labelled"], row["correct"], row["unclear"]) == (3, 2, 1)
+    with pytest.raises(ValueError):
+        precision.combine(sheet, a.assign(label="maybe"), b)

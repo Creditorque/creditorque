@@ -63,7 +63,8 @@ PASS as a lead to re-test until the first two signal rows below are done.
 
 | Item | Source | Urgent when |
 |---|---|---|
-| Hand-labelled precision on ≥ 30 items per type from non-pilot issuers, labelled by someone who did not tune the template; Wilson intervals | Design 05 §8, F27 | Before any accuracy claim |
+| A person labels a subset of the agent-labelled sample (ADR-0014 "wrong if": > 10 % disagreement) | ADR-0014 | Before quoting precision as an audit outside this repo |
+| Extraction errors seen in the precision sample: lender-side facilities as own debt, net debt to capitalisation as net leverage, unsupported `secured`, computed sums | Precision report | If a replay alert rests on one of these fields |
 | Two issuers' 10-Qs still have no liquidity section found (12 of 171 10-Qs); 8 of 112 10-K sections missed | Full run, design 05 §5.2 | If either issuer becomes the replay event or control |
 | 28 sections cut at 60,000 characters (21 are 8-Ks with long press releases) | Full run | If a replay alert depends on text past the cut |
 | 8-Ks with items 2.02 / 7.01 only, and amended 10-K/A, 10-Q/A, are not extracted | Design 05 §5 | If replay misses a fact first stated there |

@@ -341,3 +341,14 @@ result = "10-Q sections 140 → 159 of 171, 10-K 102 → 104 of 112; all of the 
 outcome = "worked"
 gist = "A missing section on the control issuer would bias the false-alarm baseline; coverage of the replay pair matters more than the overall rate."
 evidence = ["p4_knowledge_layer/sections.py", "reports/p4/full/summary.md"]
+
+[[finding]]
+id = "F31"
+date = "20261120T0950"
+area = "p4"
+title = "Precision labelled by two independent LLM agents"
+tried = "No person labels in this prototype (ADR-0014). 30 kept items per kind from the 25 non-pilot issuers, seed fixed; two Opus agents labelled each row from a written guide and the quote with its context only; a row is scored where both agree, a disagreement counts as unclear."
+result = "Agreement 90 % of rows. Precision 0.939 on 98 agreed rows (Wilson 0.873 to 0.972): commitments 23/23, debt instruments 19/21, events 23/25, metrics 27/29. 22 unclear; floor 0.767 if all were wrong. Errors: a lender-side facility as own debt, net debt to capitalisation as net leverage, unsupported secured flag, value from outside the quote, a computed sum, wrong event type."
+outcome = "mixed"
+gist = "Precision looks high where labellers agree, but a fifth of the sample is unclear and the labellers are machines; the floor is reported beside the point estimate."
+evidence = ["reports/p4/precision/summary.md", "docs/decisions/0014-p4-precision-labelled-by-agents.md"]

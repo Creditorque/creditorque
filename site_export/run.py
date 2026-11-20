@@ -65,7 +65,7 @@ MODULES = [
         "id": "p4",
         "name": "Knowledge layer",
         "milestone": "M5",
-        "status": "in progress: extraction done for 30 issuers (4,143 facts, template v3)",
+        "status": "in progress: 30 issuers extracted (4,143 facts), agent-labelled precision 0.94",
         "summary": "Facts extracted from filings with source spans; issuer pages and alerts.",
         "design": "docs/design/05_p4_knowledge_layer.md",
         "reproduce": "uv run python -m p4_knowledge_layer.run --step full",

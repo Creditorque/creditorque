@@ -12,6 +12,9 @@ Issuers, bonds, covenants, ratings, macro themes, market events and investment t
 Issuer, pilot and replay rules: [ADR-0013](../docs/decisions/0013-p4-issuers-and-replay-rule.md).
 Extraction pilot on five issuers, template `section_facts` v3: [report](../reports/p4/pilot/summary.md).
 Extraction at scale, 30 issuers, 24 months before the replay event: [report](../reports/p4/full/summary.md).
+Precision on 120 sampled items, labelled by two LLM agents (ADR-0014): [report](../reports/p4/precision/summary.md).
+`--step sample` writes the labelling sheet to `data/p4/labels/`; `--step precision` scores
+`labels_a.csv` and `labels_b.csv` there.
 
 Reproduce: `uv run python -m p4_knowledge_layer.run --step full` (`--dry-run` lists documents and
 calls without any LLM call; `--step pilot` reruns the pilot) (needs `SEC_USER_AGENT` in

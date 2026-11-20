@@ -1,6 +1,6 @@
 # L09 — LLM extraction you can audit
 
-Version 0.3 · Used by: p4, p3 · Design: [05 §5](../design/05_p4_knowledge_layer.md) · Skill: `llm-extract`
+Version 0.4 · Used by: p4, p3 · Design: [05 §5](../design/05_p4_knowledge_layer.md) · Skill: `llm-extract`
 
 ## 1. The question
 
@@ -141,6 +141,13 @@ check did not convert. After the fix: 71 of 4,143, mostly face value versus carr
 quote failure rate rose from 0 of 136 on the pilot to 81 of 4,224 (1.9 %) on documents the
 prompt was not tuned on, which is the honest number.
 
+**6. With no person to label, two labellers that disagree are worth more than one that is
+sure.** Two LLM agents labelled 120 items independently and agreed on 90 % of rows. Scoring only
+agreed rows gives 0.939 (Wilson 0.873 to 0.972); counting all 22 unclear rows as wrong gives
+0.767. The truth is somewhere in between, and the gap is the price of not having a person.
+The errors they agreed on are of the kind no quote check finds: whose debt it is, what a ratio
+is called, a flag set without support.
+
 ## 9. Revision log
 
 | Version | Date | Change |
@@ -148,6 +155,7 @@ prompt was not tuned on, which is the honest number.
 | 0.1 | 20261120 | First version, written before building p4 |
 | 0.2 | 20261120 | Section 8 from the extraction pilot (templates v1–v3) |
 | 0.3 | 20261120 | Section 8 point 5 from the 30-issuer run |
+| 0.4 | 20261120 | Section 8 point 6 from the agent-labelled precision sample |
 
 ## References
 

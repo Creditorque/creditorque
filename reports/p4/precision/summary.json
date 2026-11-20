@@ -1,0 +1,60 @@
+{
+ "step": "precision",
+ "template": "p4_section_facts v3",
+ "labellers": "two independent LLM agents (ADR-0014), not people",
+ "per_kind": 30,
+ "seed": 20261120,
+ "agreement": 0.9,
+ "table": [
+  {
+   "kind": "commitments",
+   "labelled": 23,
+   "correct": 23,
+   "precision": 1.0,
+   "wilson_lo": 0.857,
+   "wilson_hi": 1.0,
+   "unclear": 7,
+   "blank": 0
+  },
+  {
+   "kind": "debt_instruments",
+   "labelled": 21,
+   "correct": 19,
+   "precision": 0.905,
+   "wilson_lo": 0.711,
+   "wilson_hi": 0.973,
+   "unclear": 9,
+   "blank": 0
+  },
+  {
+   "kind": "events",
+   "labelled": 25,
+   "correct": 23,
+   "precision": 0.92,
+   "wilson_lo": 0.75,
+   "wilson_hi": 0.978,
+   "unclear": 5,
+   "blank": 0
+  },
+  {
+   "kind": "metrics",
+   "labelled": 29,
+   "correct": 27,
+   "precision": 0.931,
+   "wilson_lo": 0.78,
+   "wilson_hi": 0.981,
+   "unclear": 1,
+   "blank": 0
+  },
+  {
+   "kind": "all",
+   "labelled": 98,
+   "correct": 92,
+   "precision": 0.939,
+   "wilson_lo": 0.873,
+   "wilson_hi": 0.972,
+   "unclear": 22,
+   "blank": 0
+  }
+ ]
+}

@@ -645,3 +645,20 @@ overall rate. My cost estimate used the pilot median, not the mean section lengt
 Next:     hand-labelled precision sample on non-pilot issuers; entity resolution; theses and alert
 rules; replay plus masked replay and control.
 Tags:     experiment, fix
+
+## 20261120T0950 — p4 precision, labelled by agents because no person will label
+Context:  Design 05 §8 asked for hand labels by someone who did not tune the template. The user
+will not label; the assistant tuned the template and must not grade it.
+Tried:    ADR-0014: 30 kept items per kind (seed 20261120) from the 25 non-pilot issuers, sheet
+with quote and 400 characters of context each side (`--step sample`); two independent Opus
+agents (the extractor is Sonnet), each reading only the guide and the sheet; a row is scored
+only where both agree. Dropped the design's "or 10 %" clause: interval width depends on n.
+Result:   agreement 90 %. 0.939 on 98 agreed rows (Wilson 0.873 to 0.972); by kind 1.00, 0.905,
+0.92, 0.931 (commitments, debt, events, metrics). 22 unclear; floor 0.767
+([report](../reports/p4/precision/summary.md)). Six errors both labellers agreed on, none of
+which a quote check could catch: whose facility it is, which ratio, a flag without support.
+Learned: two machine labellers bound each other's noise, not their shared blind spots; report the
+floor next to the estimate. Precision of about 0.9 means roughly one fact in ten that an alert
+rests on may be wrong, so alerts must show the quote.
+Next:     entity resolution, theses and alert rules, replay with masked and control runs.
+Tags:     experiment, decision (ADR-0014)

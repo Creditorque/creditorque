@@ -33,7 +33,7 @@ when could we have known it.
 | Thesis objects with premises and falsifiers | Macro theme linkage (several themes) |
 | Alert rules: premise breach, commitment missed, contradiction | Peer contagion alerts |
 | One historical replay of a real past event | Point-in-time replay of several events |
-| Extraction accuracy table on a hand-labeled sample | |
+| Extraction accuracy table on an agent-labelled sample (ADR-0014) | |
 
 **Non-goals:** a graph database server, real-time ingestion, sentiment scores without a source quote.
 
@@ -163,7 +163,7 @@ Measured cost: median 5.8 s per call; 14 calls in 24 s wall time with 4 in paral
 call at list price. The §5 budget (840 calls) is therefore about 25 minutes and $30, not 70
 minutes. The inspection was done by the assistant while tuning, on the same items, so it is a
 training-set check and is not reported as accuracy (L09 §6); precision is measured at scale on
-issuers the templates were not tuned on, by hand labels (§8).
+issuers the templates were not tuned on, by independent labels (§8; agent-labelled, ADR-0014).
 
 The table is the tuning history. The pilot report now shows a rerun with the fallback
 headings of §5.2: 15 / 15 sections, 143 items, 0 quotes not found, 2 values flagged.
@@ -245,9 +245,18 @@ names, tickers and dates masked in the inputs, and both timelines are shown.
 
 ## 8. Evaluation
 
-- **Extraction accuracy:** hand-label at least 30 extracted items per type (or 10 %, whichever is
-  larger): precision (is the fact correct and supported by the quote), numeric accuracy (value
-  within rounding), quote verification rate. Reported as a table with sample sizes.
+- **Extraction accuracy:** 30 extracted items per type from the 25 non-pilot issuers, labelled
+  by two independent LLM agents from a written guide ([ADR-0014](../decisions/0014-p4-precision-labelled-by-agents.md);
+  no person labels in this prototype): precision (value, unit, period and type correct and
+  supported by the quote) with a Wilson interval, the labellers' agreement, and the quote
+  verification rate. Reported as a table with sample sizes, marked agent-labelled.
+  Result (20261120, [report](../../reports/p4/precision/summary.md)): agreement 90 % of rows;
+  on the 98 agreed rows precision 0.939 (Wilson 0.873 to 0.972); by kind 1.00 commitments
+  (n 23), 0.905 debt instruments (n 21), 0.92 events (n 25), 0.931 metrics (n 29). 22 rows
+  unclear; counting them all wrong gives a floor of 0.767. Errors seen: a facility the issuer
+  lends to another group typed as its own debt, net debt to capitalisation named net leverage,
+  `secured` set without support, a value from outside the quote, a computed sum, a wrong event
+  type.
 - **Alert usefulness (replay):** lead time and the count of alerts that a reader would judge
   irrelevant (false alarms) in the replay window, stated as a count, not a rate, given the sample.
 
@@ -280,7 +289,7 @@ context) and `reports/p4/` (site).
 
 ## 11. Limitations
 
-- Extraction precision is measured on a small hand-labeled sample; the interval is wide and is reported.
+- Extraction precision is measured on a small sample labelled by two LLM agents, not by a person (ADR-0014); the interval is wide, the floor with unclear rows counted wrong is low, and both are reported.
 - Rule-based section splitting fails on unusual filing layouts; those sections are skipped and counted.
 - Theses are written by a person; the system tests them, it does not originate them (p5 does that,
   for quantitative hypotheses).
@@ -303,15 +312,18 @@ alternatives, a decision record.
 | Two time axes (valid time and knowledge time) | "What was leverage in FY2023?" and "what did we know about it in June 2024?" are different questions whenever filings are restated. One time axis forces a choice between correct history and a correct backtest. | Never. |
 | Facts are never updated, only superseded | An update destroys what was known before it; a superseding row keeps both, so any past query can be reproduced. | Never. |
 | Every fact carries a verified quote of at most 25 words | An unsourced fact from an LLM cannot be checked. A quote makes every fact checkable by a person in seconds, and the short limit keeps quotation within fair use. | Never. |
-| 30 issuers in two sectors | Depth over breadth: the demo needs a replay and a hand-checked accuracy table, and both need issuers whose filings a person can actually read. Two leverage-heavy sectors give the alerts something to fire on. Estimated at about 28 calls per issuer and 70 minutes; measured (§5.2) about 22 calls per issuer, about 15 minutes and $31 at list price, so the cost does not constrain the count. | Labelling or replay review takes more than a person can read for 30 issuers; or the cost per issuer grows several-fold. |
+| 30 issuers in two sectors | Depth over breadth: the demo needs a replay and a labelled accuracy table, and both need issuers whose filings a person can actually read. Two leverage-heavy sectors give the alerts something to fire on. Estimated at about 28 calls per issuer and 70 minutes; measured (§5.2) about 22 calls per issuer, about 15 minutes and $31 at list price, so the cost does not constrain the count. | Labelling or replay review takes more than a person can read for 30 issuers; or the cost per issuer grows several-fold. |
 | One combined extraction call per section | Calls dominate cost and time. One schema covering metrics, instruments, commitments and events per section reads the text once instead of four times. | Accuracy of the combined schema is clearly worse than separate tasks in the pilot. |
 | Pilot on 5 issuers before scaling | Template errors are systematic: they repeat on every issuer. Finding them on 5 costs a sixth of finding them on 30. | Never. |
 | Contradiction threshold of 5 % | Figures are restated in different units and rounding (millions vs thousands, one decimal); small gaps are formatting. Above 5 % the difference is unlikely to be rounding. | The audit shows many false contradictions from unit handling. |
 | A control issuer in the replay | An alert system that fires on everything would look prescient on the one company that later failed. The control's alert count is the false-alarm baseline the replay is judged against. | Never. |
 | Replay event chosen by a written rule | Browsing for a case where the system looks good is selection bias with N unknown. A rule written first makes N = 1 true. | Never. |
-| Sonnet for extraction, pinned in the cache key | Extraction is careful reading, not reasoning: a smaller model is several times cheaper and faster per call, and every item is checked against its quote anyway. The model name is part of the cache key, so a change of model is a new extraction, never a silent mix. | Hand-labelled precision at scale is below 90 %. |
+| Sonnet for extraction, pinned in the cache key | Extraction is careful reading, not reasoning: a smaller model is several times cheaper and faster per call, and every item is checked against its quote anyway. The model name is part of the cache key, so a change of model is a new extraction, never a silent mix. | Labelled precision at scale (§8) is below 90 %. |
 | Every number must appear in its quote | A quote proves text exists, not that the number came from it. Requiring the value inside the quote turns "the model computed or recalled this" into a mechanical check (v1 computed a midpoint). The check flags and counts; it does not drop, because an inferred value can be right (v3: 2 such). | Flagged items turn out mostly wrong in the labelled sample: then drop them. |
 | 8-Ks filtered by item number | A credit picture changes through new debt, amended agreements, accelerations, impairments, delisting and bankruptcy, which have their own 8-K items; results and Reg FD 8-Ks repeat what the next 10-Q states and would roughly double the 8-K calls. 8.01 is kept because note offerings and tender offers are often filed under it. The item list is a judgement, fixed before extraction. | Replay alerts miss a fact that first appeared in a 2.02 or 7.01 press release. |
+| 30 labelled items per kind | The interval width depends on the number labelled, not on the share of the population: at precision near 0.9, n = 30 gives about ±0.1, n = 120 about ±0.05. 30 per kind separates "mostly right" from "often wrong", which is what the alerts need to know; a convention-sized number, not an optimum. | A claim needs a tighter interval, e.g. comparing two template versions. |
+| Two independent agent labellers, agreed rows scored | No person labels in this prototype (ADR-0014). One machine labeller has an unknown error rate; two that work independently expose each other's noise as disagreement. Scoring only agreed rows trades a smaller n for less label noise; the floor (unclear counted wrong) bounds what that trade hides. | A person's labels on a subset disagree with the agreed label on more than 10 % of rows. |
+| Labellers on a different model from the extractor | A labeller from the same model shares the extractor's reading habits and would repeat its mistakes as "correct". A different model reduces, but does not remove, that correlation (same model family). | Labeller and extractor agree on items a person marks wrong. |
 | Stop tuning the template after v3 | Each fix was found on the five pilot issuers; more rounds fit the prompt to those five filings. Accuracy is measured on the other 25. | A systematic error appears at scale; then v4, and the affected items are re-extracted. |
 | Masked-name rerun of the replay | The LLM may know how the story ended. If alerts survive with names and dates masked, they come from the text; if they vanish, they came from the model's memory. | Never. |
 
@@ -347,3 +359,9 @@ alternatives, a decision record.
 | Exhibit 13 | Annual report to shareholders filed as an exhibit to a 10-K; some issuers put MD&A and the financial statements there | The 10-K says "see the attachment" |
 | Structured output | The model's answer constrained to a JSON Schema and validated by the caller | A form the model must fill in, checked field by field |
 | Template version | Version string of a prompt and schema; part of the cache key | Which edition of the instructions produced this fact |
+| Precision | Share of extracted items judged correct among those labelled correct or wrong | Of the facts we checked, how many were right |
+| Wilson interval | 95 % confidence interval for a proportion that stays inside [0, 1] and works at 0 or n successes | The honest error bar on a percentage from a small sample |
+| Agent-labelled | Labels produced by LLM agents following a written guide, not by a person (ADR-0014) | A machine checked the machine; not a human audit |
+| Labeller agreement | Share of sample rows on which the two labellers gave the same label | How often the two checkers saw it the same way |
+| Unclear | A row a labeller could not decide from the context shown, or on which the labellers disagree; counted, not scored | "Can't tell", set aside but reported |
+| Floor | Precision with every unclear row counted as wrong | The worst case if all the doubtful ones were errors |

@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 9 · Did not work: 6 · Mixed: 5 · Caught before it mattered: 10
+Worked: 9 · Did not work: 6 · Mixed: 6 · Caught before it mattered: 10
 
 ## Gist: worked
 
@@ -270,3 +270,11 @@ Worked: 9 · Did not work: 6 · Mixed: 5 · Caught before it mattered: 10
 - Tried: Five issuers' 10-Qs (one of them the replay control issuer) had no 'Liquidity and Capital Resources' heading. A fallback list (bare 'Liquidity', 'Financial condition and liquidity', 'Capital resources, uses and liquidity', 'Liquidity of ...') tried only when the standard heading is absent, so no section already found changes.
 - Result: 10-Q sections 140 → 159 of 171, 10-K 102 → 104 of 112; all of the control issuer's 10-Qs found. Two issuers' 10-Qs are still missed (no heading at all in the text).
 - Evidence: `p4_knowledge_layer/sections.py`, `reports/p4/full/summary.md`
+
+### F31 · 20261120T0950 · p4 — Precision labelled by two independent LLM agents
+
+**Outcome: Mixed.** Precision looks high where labellers agree, but a fifth of the sample is unclear and the labellers are machines; the floor is reported beside the point estimate.
+
+- Tried: No person labels in this prototype (ADR-0014). 30 kept items per kind from the 25 non-pilot issuers, seed fixed; two Opus agents labelled each row from a written guide and the quote with its context only; a row is scored where both agree, a disagreement counts as unclear.
+- Result: Agreement 90 % of rows. Precision 0.939 on 98 agreed rows (Wilson 0.873 to 0.972): commitments 23/23, debt instruments 19/21, events 23/25, metrics 27/29. 22 unclear; floor 0.767 if all were wrong. Errors: a lender-side facility as own debt, net debt to capitalisation as net leverage, unsupported secured flag, value from outside the quote, a computed sum, wrong event type.
+- Evidence: `reports/p4/precision/summary.md`, `docs/decisions/0014-p4-precision-labelled-by-agents.md`

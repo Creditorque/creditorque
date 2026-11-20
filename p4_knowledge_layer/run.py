@@ -21,7 +21,7 @@ import pandas as pd
 from common.env import ROOT, load_env
 from common.fetch.edgar import filing_document, filing_exhibits, filing_index, sec_fetcher
 from common.store import data_root
-from p4_knowledge_layer import extract, issuers, sections, store
+from p4_knowledge_layer import extract, issuers, precision, sections, store
 from p4_knowledge_layer.prompts import section_facts as P
 
 PILOT_AS_OF = pd.Timestamp("2019-06-30 23:59:59", tz="America/New_York").tz_convert("UTC")
@@ -161,6 +161,60 @@ def full(retry_failed: bool = False, dry_run: bool = False) -> dict:
     return {**head, "stopped": stopped, **s}
 
 
+def label_sample() -> dict:
+    """Labelling sheet for the precision sample (design 05 §8, ADR-0014); no LLM call."""
+    load_env()
+    f = sec_fetcher()
+    chosen = issuers.load_issuers()
+    items = pd.read_parquet(data_root() / "p4" / "full_items.parquet")
+    sample = precision.draw(items, precision.pilot_ciks())
+    _, _, window = replay_setup(f, chosen)
+    rows = window[window["accn"].isin(set(sample["accn"]))]
+    texts = {r["accn"]: load_document(f, r)["text"] for _, r in rows.iterrows()}
+    sheet = precision.write_sheet(sample, texts)
+    precision.sheet_path().with_name("GUIDE.txt").write_text(precision.GUIDE + "\n")
+    return {"step": "sample", "rows": len(sheet), "by_kind": sheet["kind"].value_counts().to_dict(),
+            "sheet": str(precision.sheet_path())}  # fmt: skip
+
+
+def precision_report() -> dict:
+    sheet = pd.read_csv(precision.sheet_path(), encoding="utf-8-sig")
+    a, b = (pd.read_csv(precision.labels_path(w), encoding="utf-8-sig") for w in ("a", "b"))
+    agreed, agreement = precision.combine(sheet, a, b)
+    table = precision.score(agreed)
+    tot = table.set_index("kind").loc["all"]
+    k, n = int(tot.correct), int(tot.labelled + tot.unclear)
+    out = ROOT / "reports" / "p4" / "precision"
+    out.mkdir(parents=True, exist_ok=True)
+    s = {"step": "precision", "template": f"{P.TASK} v{P.VERSION}",
+         "labellers": "two independent LLM agents (ADR-0014), not people",
+         "per_kind": precision.PER_KIND, "seed": precision.SEED,
+         "agreement": round(agreement, 3), "table": table.to_dict("records")}  # fmt: skip
+    (out / "summary.json").write_text(json.dumps(s, indent=1, default=str) + "\n")
+    lines = [
+        "# p4 extraction precision (agent-labelled)",
+        "",
+        f"Template `{s['template']}`. {precision.PER_KIND} kept items per kind, drawn at random "
+        f"(seed {precision.SEED}) from the 25 issuers the template was not tuned on. Labelled by "
+        "two independent LLM agents with a written guide (ADR-0014), not by people; a row counts "
+        "only where both agree, a disagreement is counted as unclear.",
+        "",
+        f"Labeller agreement: {agreement:.1%} of rows.",
+        "",
+        # Unclear rows are not scored; if they are wrong more often than the rest, precision is
+        # overstated. The floor counts every unclear row as wrong.
+        f"Floor (every unclear row counted as wrong): {k} / {n} = {k / n:.3f}.",
+        "",
+        "| Kind | Labelled | Correct | Precision | Wilson 95 % | Unclear |",
+        "|---|---|---|---|---|---|",
+    ]
+    for r in table.itertuples():
+        lines.append(f"| {r.kind} | {r.labelled} | {r.correct} | {r.precision} | "
+                     f"{r.wilson_lo:.3f} to {r.wilson_hi:.3f} | {r.unclear} |")  # fmt: skip
+    (out / "summary.md").write_text("\n".join(lines) + "\n")
+    return s
+
+
 def summarise(chosen, docs_log, calls, items, wall, added) -> dict:
     c = pd.DataFrame(calls)
     by_kind = pd.Series([i["kind"] for i in items]).value_counts().to_dict() if items else {}
@@ -250,13 +304,20 @@ def write_report(s: dict) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--step", choices=["pilot", "full"], default="pilot")
+    ap.add_argument(
+        "--step", choices=["pilot", "full", "sample", "precision"], default="pilot",
+        help="sample: labelling sheet; precision: score the two label files",
+    )  # fmt: skip
     ap.add_argument(
         "--retry-failed", action="store_true",
         help="re-send calls cached as failed (e.g. after a rate limit or timeout)",
     )  # fmt: skip
     ap.add_argument("--dry-run", action="store_true", help="full: list documents and calls only")
     args = ap.parse_args()
+    if args.step in ("sample", "precision"):
+        s = label_sample() if args.step == "sample" else precision_report()
+        print(json.dumps(s, indent=1, default=str))
+        return
     if args.step == "pilot":
         s = pilot(retry_failed=args.retry_failed)
     else:
