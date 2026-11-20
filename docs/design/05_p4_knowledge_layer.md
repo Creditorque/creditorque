@@ -1,6 +1,6 @@
 # Design 05 — `p4_knowledge_layer`: bitemporal facts, theses and alerts
 
-Status: v0.6 (20261120T1130): thesis v2 pre-registered, one rule changed: undated events in a 10-Q or 10-K are not falsifiers (§6, §7.3, [ADR-0017](../decisions/0017-p4-thesis-v2-falsifier-dating.md)). v0.5 (20261120T1035): masked replay done, masking did not hide the issuers (§7.2, [ADR-0016](../decisions/0016-p4-masked-replay.md)). v0.4.1 (20261120T1005): pilot-issuer confound checked, not found (§7.1). v0.4 (20261120T1000): entity resolution, standard thesis, alert rules and the unmasked replay done (§7.1, [ADR-0015](../decisions/0015-p4-standard-thesis-and-alert-rules.md)). v0.3 (20261120T0830): D2 and the replay rule decided in [ADR-0013](../decisions/0013-p4-issuers-and-replay-rule.md); extraction pilot done (§5.1). Earlier: draft v0.2 (20261119T2122), self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common`, `p2` (replay evaluation) · Feeds: p3, p5
+Status: v0.6 (20261120T1135): thesis v2 run, one rule changed (undated events in a 10-Q or 10-K are not falsifiers); E3 still fails, 21 of 28 (§6, §7.3, [ADR-0017](../decisions/0017-p4-thesis-v2-falsifier-dating.md)). v0.5 (20261120T1035): masked replay done, masking did not hide the issuers (§7.2, [ADR-0016](../decisions/0016-p4-masked-replay.md)). v0.4.1 (20261120T1005): pilot-issuer confound checked, not found (§7.1). v0.4 (20261120T1000): entity resolution, standard thesis, alert rules and the unmasked replay done (§7.1, [ADR-0015](../decisions/0015-p4-standard-thesis-and-alert-rules.md)). v0.3 (20261120T0830): D2 and the replay rule decided in [ADR-0013](../decisions/0013-p4-issuers-and-replay-rule.md); extraction pilot done (§5.1). Earlier: draft v0.2 (20261119T2122), self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common`, `p2` (replay evaluation) · Feeds: p3, p5
 
 ## In plain words
 
@@ -364,14 +364,22 @@ or move a date into the window (quant review 20261120T1050). A
 stronger test needs stronger masking (people, address, products, counterparties), with the
 probe run first and masking extended until the probe fails, before any extraction call.
 
-### 7.3 Thesis v2 replay (ADR-0017, pre-registered 20261120T1130)
+### 7.3 Thesis v2 replay (ADR-0017, 20261120T1135, [report](../../reports/p4/replay_v2/summary.md))
 
 One rule differs from §7.1: an event extracted from a 10-Q or 10-K without a stated date is
 not a falsifier, because its fallback date is the period end and a retold old event would fire
 again each quarter. The fact store does not keep whether a date was stated; the replay takes
 it from the extracted items, joined on the source span. E1–E4 are ADR-0015's, unchanged. The
 trial is a correction, not a blind test: the quant review had already counted the effect
-(E3 about 21 of 28). Result: pending (`--step replay_v2`).
+(E3 about 21 of 28).
+
+Result: as previewed. E1, E2, E4 met; E3 failed, 21 of 28 other issuers alert (was 22). Falsifier
+alerts fall from 67 to 59 across all issuers (the review had counted 9 alerts from 10-Q/10-K
+filings; v2 removes 8); the event issuer keeps its 4 falsifier alerts, the first 712 days before
+the event, and the control stays at zero. 20 of 28 peers still have a falsifier alert, and 53 of
+the peers' 55 falsifier alerts are covenant amendments (2 default or bankruptcy, at 1 issuer):
+the failure belongs to the undirected amendment falsifier, not to its dating. Trial
+`p4-replay-standard-v2-unmasked`, inputs hash recorded at registration and completion.
 
 ## 8. Evaluation
 

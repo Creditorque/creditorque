@@ -419,3 +419,13 @@ outcome = "caught"
 gist = "A rule that is right on dated events can be wrong on undated ones: a missing date filled with the filing period turns old history into news every quarter."
 evidence = ["docs/design/05_p4_knowledge_layer.md", "docs/backlog.md", "p4_knowledge_layer/run.py"]
 
+[[finding]]
+id = "F38"
+date = "20261120T1135"
+area = "p4"
+title = "Thesis v2: fixing the falsifier dating leaves E3 failing (21 of 28)"
+tried = "ADR-0017: ADR-0015's thesis with one rule changed, an event from a 10-Q or 10-K is a falsifier only if the text states its date (the fallback was the period end, so a retold old event fired again each quarter). Pre-registered with E1-E4 unchanged; not blind, the quant review had counted the effect. Inputs hash on the trial; tests for the 200-day filter, the fallback and the point-in-time prefix property."
+result = "As previewed: E1, E2, E4 met, E3 failed with 21 of 28 other issuers alerting (was 22). Falsifier alerts 67 to 59; the event issuer keeps its 4, the first 712 days before the event; the control stays at zero. 20 of 28 peers still have a falsifier alert; 53 of the peers' 55 falsifier alerts are covenant amendments."
+outcome = "mixed"
+gist = "The dating bug was real but small; the alerts fail to single out the event issuer because an undirected covenant-amendment event fires at 20 of 28 peers."
+evidence = ["docs/decisions/0017-p4-thesis-v2-falsifier-dating.md", "reports/p4/replay_v2/summary.md", "p4_knowledge_layer/alerts.py"]

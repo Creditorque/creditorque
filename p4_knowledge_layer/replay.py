@@ -116,6 +116,14 @@ def premise_coverage(log: list) -> list[dict]:
     return out
 
 
+def falsifier_by_type(al: pd.DataFrame) -> list[dict]:
+    """Falsifier alerts per role and event type: alerts and issuers (added with ADR-0017)."""
+    f = al[al["rule"] == "falsifier"]
+    f = f.assign(type=f["detail"].str.split(" dated").str[0])
+    g = f.groupby(["role", "type"]).agg(alerts=("key", "size"), issuers=("cik", "nunique"))
+    return g.reset_index().to_dict("records")
+
+
 def summarise(al: pd.DataFrame, facts: pd.DataFrame, event: dict, ciks, th, log) -> dict:
     counts = al.pivot_table(index="cik", columns="rule", values="key", aggfunc="size")
     counts = counts.reindex(index=ciks, columns=list(alerts.RULES)).fillna(0).astype(int)

@@ -2,6 +2,13 @@
 
 Version format: `<compact timestamp>_v<semver>` (US Eastern).
 
+## Unreleased
+
+- **p4** thesis v2 (ADR-0017, `--step replay_v2`, `reports/p4/replay_v2/`): undated events in a
+  10-Q or 10-K are no longer falsifiers; inputs hash on the trial; tests for the 200-day filter,
+  undated fallback and point-in-time prefix property. E3 still fails (21 of 28 peers alert, was
+  22); a correction, not a blind test.
+
 ## 20261120T1057_v0.6.0 — p4 knowledge layer prototype v0 (milestone M5)
 
 - **p4** started (M5): ADR-0013 (sectors, 30 issuers, pilot, replay rule); `common/llm.py`; EDGAR

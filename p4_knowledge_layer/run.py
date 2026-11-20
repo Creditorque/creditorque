@@ -276,8 +276,10 @@ def replay_report(name: str = "replay") -> dict:
                                                          items_name=cfg["items"])[2]  # fmt: skip
         ledger.register("p4_replay", "p4", cfg["hypothesis"], params=params,
                         trial_id=trial)  # fmt: skip
-    _, s = replay.run(thesis_name=cfg["thesis"], alerts_name=cfg["alerts"],
-                      items_name=cfg["items"])  # fmt: skip
+    al, s = replay.run(thesis_name=cfg["thesis"], alerts_name=cfg["alerts"],
+                       items_name=cfg["items"])  # fmt: skip
+    if hashed:  # not in v1's report, which stays as first written
+        s["falsifier_by_type"] = replay.falsifier_by_type(al)
     digest = s.pop("inputs_sha256") if not hashed else s["inputs_sha256"]
     registered = ledger.trial(trial)["params"].get("inputs_sha256")
     if hashed and registered != digest:
@@ -366,6 +368,19 @@ def replay_report(name: str = "replay") -> dict:
         + ", ".join(f"{k} {v} of {ot['n']}" for k, v in ot["issuers_with_alert"].items())
         + ".",
         "",
+        *(
+            [
+                "Falsifier alerts by event type: "
+                + "; ".join(
+                    f"{r['role']} {r['type']} {r['alerts']} ({r['issuers']} issuers)"
+                    for r in s["falsifier_by_type"]
+                )
+                + ".",
+                "",
+            ]
+            if "falsifier_by_type" in s
+            else []
+        ),  # fmt: skip
         f"## Pre-registered expectations ({cfg['adr']})",
         "",
         "| Expectation | Met |",

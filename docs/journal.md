@@ -798,3 +798,17 @@ Learned: this trial cannot be blind: the reviewer already counted its effect (E3
 The ADR says so and calls it a correction; directed falsifiers wait for a v3 written blind.
 Next:     `--step replay_v2`, trial p4-replay-standard-v2-unmasked.
 Tags:     p4, decision
+
+## 20261120T1135 — p4 thesis v2 replay: dating fixed, E3 still fails (21 of 28)
+Context:  ADR-0017 pre-registered in ebf0ded; trial p4-replay-standard-v2-unmasked.
+Tried:    `--step replay_v2` from the stored facts, with the LLM CLI stubbed to abort on any call.
+Result:   E1, E2, E4 met; E3 failed, 21 of 28 other issuers alert (v1: 22). Falsifier alerts 67
+→ 59 over all issuers (the review had counted 9 alerts from 10-Q/10-K filings; v2 removes 8).
+Event issuer unchanged: 4 falsifier alerts, first 712 days before the event; control zero. 20 of
+28 peers still have a falsifier alert; 53 of the peers' 55 are covenant amendments. Inputs hash 435a7661fade… at registration and completion
+(`reports/p4/replay_v2/`).
+Learned: the dating bug inflated the base rate a little; the base rate itself comes from the
+covenant-amendment falsifier, which fires at 20 of 28 peers. A v3 thesis needs a direction on
+that event, written before its effect is counted.
+Next:     v3 (directed falsifiers) only as a new blind ADR; or stronger masking; or p3.
+Tags:     p4, experiment, failure

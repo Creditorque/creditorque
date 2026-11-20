@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 10 · Did not work: 8 · Mixed: 8 · Caught before it mattered: 11
+Worked: 10 · Did not work: 8 · Mixed: 9 · Caught before it mattered: 11
 
 ## Gist: worked
 
@@ -329,3 +329,11 @@ Worked: 10 · Did not work: 8 · Mixed: 8 · Caught before it mattered: 11
 - Tried: A read-only methods review of the whole p4 module before closing it for the milestone: point-in-time handling, masking and the year shift, ledger records, whether conclusions follow from the evidence, tests.
 - Result: No point-in-time leak; E3 and M4 failures stand. Found: an undated event in a 10-Q or 10-K is dated at the period end, so it passes the 200-day filter and can fire again each quarter (9 of the 30 falsifier alerts from 10-Q/10-K filings; E3 barely moves, 22 to 21 of 28); the unmasked replay trial stores no hash of facts or rule parameters; the confound check and the masked replay claimed more than they show (true negative; memory cannot invent events). Claims reworded, the ledger completion fixed, the rest in the backlog for the v2 thesis.
 - Evidence: `docs/design/05_p4_knowledge_layer.md`, `docs/backlog.md`, `p4_knowledge_layer/run.py`
+
+### F38 · 20261120T1135 · p4 — Thesis v2: fixing the falsifier dating leaves E3 failing (21 of 28)
+
+**Outcome: Mixed.** The dating bug was real but small; the alerts fail to single out the event issuer because an undirected covenant-amendment event fires at 20 of 28 peers.
+
+- Tried: ADR-0017: ADR-0015's thesis with one rule changed, an event from a 10-Q or 10-K is a falsifier only if the text states its date (the fallback was the period end, so a retold old event fired again each quarter). Pre-registered with E1-E4 unchanged; not blind, the quant review had counted the effect. Inputs hash on the trial; tests for the 200-day filter, the fallback and the point-in-time prefix property.
+- Result: As previewed: E1, E2, E4 met, E3 failed with 21 of 28 other issuers alerting (was 22). Falsifier alerts 67 to 59; the event issuer keeps its 4, the first 712 days before the event; the control stays at zero. 20 of 28 peers still have a falsifier alert; 53 of the peers' 55 falsifier alerts are covenant amendments.
+- Evidence: `docs/decisions/0017-p4-thesis-v2-falsifier-dating.md`, `reports/p4/replay_v2/summary.md`, `p4_knowledge_layer/alerts.py`
