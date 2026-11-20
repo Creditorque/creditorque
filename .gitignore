@@ -50,3 +50,6 @@ site/dist/
 
 # ---- Local Claude Code settings ----
 .claude/settings.local.json
+
+# ---- Local-only guard config ----
+.local/

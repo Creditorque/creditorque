@@ -1,0 +1,26 @@
+#!/bin/sh
+# Pre-commit: lint staged Python, block private folders, and scan for local denylisted terms.
+set -e
+root=$(git rev-parse --show-toplevel)
+staged=$(git diff --cached --name-only --diff-filter=ACM)
+
+if echo "$staged" | grep -qE '^(private\.docs|data|\.local)/'; then
+  echo "pre-commit: private or data folder staged"; exit 1
+fi
+
+py=$(echo "$staged" | grep -E '\.py$' || true)
+if [ -n "$py" ]; then
+  # shellcheck disable=SC2086
+  uv run --quiet ruff format --check $py
+  # shellcheck disable=SC2086
+  uv run --quiet ruff check $py
+fi
+
+# Terms that must never appear in tracked files live in an untracked, local-only file.
+deny="$root/.local/denylist.txt"
+if [ -s "$deny" ] && [ -n "$staged" ]; then
+  hits=$(echo "$staged" | grep -v '^\.gitignore$' | while read -r f; do
+    [ -f "$f" ] && grep -IilEf "$deny" "$f" || true
+  done)
+  if [ -n "$hits" ]; then echo "pre-commit: denylisted terms found in:"; echo "$hits"; exit 1; fi
+fi

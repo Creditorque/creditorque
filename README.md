@@ -64,3 +64,12 @@ Python ≥ 3.11. Dependencies are managed with [uv](https://docs.astral.sh/uv/).
 ## Versioning
 
 Versions are prefixed with a compact timestamp, e.g. `20261121T1930_v1.0.0`. See `CHANGELOG.md`.
+
+## Development setup
+
+```bash
+git config core.hooksPath .githooks   # once per clone: enables the pre-commit checks
+```
+
+Claude Code project settings live in `.claude/`: a pre-tool guard against history rewrites and
+bypassed checks, and a post-edit hook that runs ruff on every Python file it writes.
