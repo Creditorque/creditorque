@@ -10,7 +10,7 @@ from __future__ import annotations
 import ast
 import operator
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import pandas as pd
@@ -29,6 +29,9 @@ class Thesis:
     # Forms whose events count as falsifiers only with a date stated in the text (ADR-0017): in
     # a 10-Q or 10-K the fallback date is the period end, which makes an old event look new.
     require_stated_date_in: tuple[str, ...] = ()
+    # Event types that count as falsifiers only with one of these direction labels (ADR-0018),
+    # e.g. a covenant amendment only when the text shows the issuer needed relief.
+    require_direction: dict[str, list[str]] = field(default_factory=dict)
 
 
 def load(name: str = "standard") -> Thesis:
@@ -37,7 +40,8 @@ def load(name: str = "standard") -> Thesis:
         parse(p["test"])  # fail on load, not halfway through a replay
     f = d.get("falsifiers", {})
     return Thesis(d["name"], d["direction"], d["premises"], f.get("events", []),
-                  d["max_age_days"], tuple(f.get("require_stated_date_in", ())))  # fmt: skip
+                  d["max_age_days"], tuple(f.get("require_stated_date_in", ())),
+                  dict(f.get("require_direction", {})))  # fmt: skip
 
 
 def parse(test: str) -> ast.Compare:

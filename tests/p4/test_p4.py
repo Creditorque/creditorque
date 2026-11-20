@@ -465,3 +465,92 @@ def test_date_provenance_joins_on_span():
     assert out.loc["b", "form"] == "8-K" and out.loc["b", "date_stated"]
     with pytest.raises(ValueError):
         replay.date_provenance(facts.assign(char_end=2), items)
+
+
+def test_directed_amendment_fires_only_on_distress():
+    from p4_knowledge_layer import alerts, resolve, theses
+
+    # ADR-0018: a covenant amendment counts only with a listed direction label; a default
+    # counts whatever its label.
+    rows = [
+        _ev("a", "2019-10-01", "2019-10-02", "k1", "8-K", True),
+        _ev("b", "2019-10-05", "2019-10-06", "k2", "8-K", True),
+        _ev("c", "2019-10-09", "2019-10-10", "k3", "8-K", True),
+        _ev("d", "2019-10-12", "2019-10-13", "k4", "8-K", True, "event:default_or_bankruptcy"),
+    ]
+    df = pd.DataFrame(rows).assign(direction=["distress", "routine", "unclear", None])
+    df = resolve.resolve(df)
+    th = theses.load("standard_v3")
+    assert th.require_direction == {"covenant_amendment": ["distress"]}
+    assert th.require_stated_date_in == ("10-Q", "10-K")
+    th = theses.Thesis("t", "positive", [], th.falsifiers, 200, (), th.require_direction)
+    al = alerts.run_issuer(df, 7, th, "2020-01-01")
+    assert sorted(x[0] for x in al["fact_ids"]) == ["a", "d"]
+    wide = theses.Thesis("t", "positive", [], th.falsifiers, 200, (),
+                         {"covenant_amendment": ["distress", "unclear"]})  # fmt: skip
+    assert len(alerts.run_issuer(df, 7, wide, "2020-01-01")) == 3
+    assert theses.load("standard_v2").require_direction == {}  # v2 unchanged
+
+
+def test_direction_attach_and_pilot_exclusion():
+    from p4_knowledge_layer import direction
+
+    items = pd.DataFrame({
+        "kind": "events", "type": ["covenant_amendment"] * 3 + ["refinancing"],
+        "accn": ["x", "x", "y", "y"], "char_start": [0, 50, 0, 9], "char_end": [10, 60, 10, 19],
+        "cik": [1, 1, 2, 3], "form": "8-K",
+    })  # fmt: skip
+    a = direction.amendments(items)
+    assert len(a) == 3 and set(a["predicate"]) == {"event:covenant_amendment"}
+    assert set(direction.pilot_rows(a, [1])["cik"]) == {2}  # event and control never piloted
+    lab = a[direction.SPAN].assign(direction=["distress", "routine", "unclear"])
+    facts = a[direction.SPAN].assign(fact_id=["f1", "f2", "f3"])
+    facts = pd.concat(
+        [
+            facts,
+            pd.DataFrame(
+                [
+                    {
+                        "doc_id": "y",
+                        "char_start": 9,
+                        "char_end": 19,
+                        "predicate": "event:refinancing",
+                        "fact_id": "f4",
+                    }
+                ]
+            ),
+        ]
+    )
+    out = direction.attach(facts, lab).set_index("fact_id")["direction"]
+    assert out[["f1", "f2", "f3"]].tolist() == ["distress", "routine", "unclear"]
+    assert pd.isna(out["f4"])  # not an amendment: no label needed
+    with pytest.raises(ValueError):
+        direction.attach(facts, lab.iloc[:2])
+    with pytest.raises(ValueError):
+        direction.attach(facts, lab.assign(direction="failed"))
+
+
+def test_direction_excerpt_is_masked():
+    from p4_knowledge_layer import direction, mask
+
+    text = "Zephyrco Holdings entered into the Third Amendment in 2019 to waive the leverage test."
+    m = mask.Masker(["Zephyrco"], {"ZPH"})
+    a = text.index("Third")
+    ex = direction.excerpt(text, a, a + len("Third Amendment"), m)
+    assert "Zephyrco" not in ex and ">>> Third Amendment <<<" in ex and "2031" in ex
+
+
+def test_direction_classify_failed_call_is_counted_not_guessed(monkeypatch):
+    from p4_knowledge_layer import direction
+
+    rows = pd.DataFrame({"doc_id": ["x", "y"], "accn": ["x", "y"], "char_start": [0, 5],
+                         "char_end": [4, 9], "predicate": "event:covenant_amendment",
+                         "cik": [1, 2], "form": "8-K"})  # fmt: skip
+    outs = iter([llm.Result("k1", True, {"direction": "distress", "reason": "waiver"}, None,
+                            False, 1.0),
+                 llm.Result("k2", False, None, "timeout", False, 1.0)])  # fmt: skip
+    monkeypatch.setattr(direction.llm, "load_cache", lambda task: {})
+    monkeypatch.setattr(direction.llm, "call", lambda *a, **k: next(outs))
+    lab = direction.classify(rows, ["e1", "e2"], workers=1)
+    assert lab["direction"].tolist() == ["distress", "failed"]
+    assert set(lab.columns) >= set(direction.SPAN) and "excerpt" not in lab.columns

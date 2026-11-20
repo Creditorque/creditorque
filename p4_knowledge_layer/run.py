@@ -9,7 +9,10 @@ extracted in batches of 10 issuers. ``--dry-run`` lists documents and calls with
 
 sample, precision: the agent-labelled precision sample (ADR-0014). replay: entity resolution,
 the standard thesis and alert rules over the stored facts, event against control and the other
-28 issuers (ADR-0015); no LLM call. confound: the pilot-issuer check of the replay; no LLM call.
+28 issuers (ADR-0015); no LLM call. replay_v2, replay_v3: the same with ADR-0017's dating rule
+and ADR-0018's directed amendments. direction_pilot, direction: one LLM call per covenant
+amendment on a masked excerpt (ADR-0018). confound: the pilot-issuer check of the replay; no LLM
+call.
 
 Reports go to ``reports/p4/<step>/summary.{json,md}`` (counts only; quotes stay in ``data/p4``).
 """
@@ -36,6 +39,7 @@ from p2_research_validation.ledger import Ledger
 from p4_knowledge_layer import (
     alerts,
     confound,
+    direction,
     extract,
     issuers,
     mask,
@@ -186,6 +190,21 @@ def full(retry_failed: bool = False, dry_run: bool = False) -> dict:
     return {**head, "stopped": stopped, **s}
 
 
+def window_texts(f, window: pd.DataFrame, accns) -> dict[str, str]:
+    """Text of the window filings whose accession number is in ``accns``."""
+    rows = window[window["accn"].isin(set(accns))]
+    return {r["accn"]: load_document(f, r)["text"] for _, r in rows.iterrows()}
+
+
+def issuer_masker(f, cik: int, texts: list[str]) -> mask.Masker:
+    """The issuer's masker (ADR-0016): EDGAR names and tickers, plus tickers and defined terms
+    found in ``texts``."""
+    names, ticks = company_names(f, cik)
+    m = mask.build(names, texts)
+    m.symbols |= set(ticks)
+    return m
+
+
 def label_sample() -> dict:
     """Labelling sheet for the precision sample (design 05 §8, ADR-0014); no LLM call."""
     load_env()
@@ -194,9 +213,7 @@ def label_sample() -> dict:
     items = pd.read_parquet(data_root() / "p4" / "full_items.parquet")
     sample = precision.draw(items, precision.pilot_ciks())
     _, _, window = replay_setup(f, chosen)
-    rows = window[window["accn"].isin(set(sample["accn"]))]
-    texts = {r["accn"]: load_document(f, r)["text"] for _, r in rows.iterrows()}
-    sheet = precision.write_sheet(sample, texts)
+    sheet = precision.write_sheet(sample, window_texts(f, window, sample["accn"]))
     precision.sheet_path().with_name("GUIDE.txt").write_text(precision.GUIDE + "\n")
     return {"step": "sample", "rows": len(sheet), "by_kind": sheet["kind"].value_counts().to_dict(),
             "sheet": str(precision.sheet_path())}  # fmt: skip
@@ -242,6 +259,7 @@ def precision_report() -> dict:
 
 REPLAY_TRIAL = "p4-replay-standard-unmasked"  # trial 1 of family p4_replay (ADR-0015)
 REPLAY_V2_TRIAL = "p4-replay-standard-v2-unmasked"  # trial 3 of family p4_replay (ADR-0017)
+REPLAY_V3_TRIAL = "p4-replay-standard-v3-directed"  # trial 4 of family p4_replay (ADR-0018)
 # Unmasked replays: trial, thesis, alert and report names, the ADR whose E1-E4 apply, and the
 # hypothesis logged at registration. v2 changes one rule (ADR-0017) and keeps E1-E4 as written.
 REPLAYS = {
@@ -256,7 +274,41 @@ REPLAYS = {
                       hypothesis="standard thesis v2 (periodic-report events need a stated "
                       "date) alerts separate the event issuer from its control and peers "
                       "(ADR-0015 E1-E4, restated in ADR-0017)"),
+    "replay_v3": dict(trial=REPLAY_V3_TRIAL, thesis="standard_v3", alerts="alerts_v3",
+                      items="full_items", adr="ADR-0018",
+                      title="p4 replay v3: only covenant amendments showing distress fire "
+                      "(ADR-0018)",
+                      hypothesis="standard thesis v3 (v2 plus directed covenant amendments) "
+                      "alerts separate the event issuer from its control and peers (ADR-0015 "
+                      "E1-E4, restated in ADR-0018)"),
 }  # fmt: skip
+
+
+def direction_labels(pilot: bool, retry_failed: bool = False) -> dict:
+    """Direction labels of the covenant amendments (ADR-0018). ``pilot``: ``direction.PILOT_N``
+    items from the 28 other issuers, written to ``amendment_direction_pilot`` for review; else
+    every amendment, written to ``amendment_direction``. Counts only are returned."""
+    load_env()
+    f = sec_fetcher()
+    a = direction.amendments(pd.read_parquet(data_root() / "p4" / "full_items.parquet"))
+    event, _ = replay.event_and_issuers()
+    rows = direction.pilot_rows(a, [event["cik"], event["control_cik"]]) if pilot else a
+    _, _, window = replay_setup(f, issuers.load_issuers())
+    # Each masker is built from all the issuer's window filings, as in the masked step, so an
+    # excerpt masks the same way in the pilot and the full run (and its cached label is reused).
+    window = window[window["cik"].isin(set(rows["cik"]))]
+    texts = window_texts(f, window, window["accn"])
+    maskers = {int(c): issuer_masker(f, int(c), [texts[x] for x in g["accn"]])
+               for c, g in window.groupby("cik")}  # fmt: skip
+    ex = [direction.excerpt(texts[r["accn"]], int(r["char_start"]), int(r["char_end"]),
+                            maskers[int(r["cik"])]) for r in rows.to_dict("records")]  # fmt: skip
+    lab = direction.classify(rows, ex, retry_failed=retry_failed)
+    lab["excerpt"] = ex  # stays in data/ for review; never in reports
+    p = direction.labels_path("amendment_direction_pilot" if pilot else "amendment_direction")
+    lab.to_parquet(p, index=False)
+    return {"step": "direction_pilot" if pilot else "direction", "items": len(lab),
+            "issuers": int(lab["cik"].nunique()), "calls_made": int((~lab["cached"]).sum()),
+            "labels": lab["direction"].value_counts().to_dict(), "written": str(p)}  # fmt: skip
 
 
 def replay_report(name: str = "replay") -> dict:
@@ -280,6 +332,11 @@ def replay_report(name: str = "replay") -> dict:
                        items_name=cfg["items"])  # fmt: skip
     if hashed:  # not in v1's report, which stays as first written
         s["falsifier_by_type"] = replay.falsifier_by_type(al)
+    if name == "replay_v3":  # ADR-0018: label counts and the pre-registered sensitivity
+        s["direction_labels"] = replay.direction_counts(s["event"])
+        s["sensitivity_unclear_as_distress"] = replay.unclear_as_distress(
+            cfg["thesis"], cfg["items"]
+        )
     digest = s.pop("inputs_sha256") if not hashed else s["inputs_sha256"]
     registered = ledger.trial(trial)["params"].get("inputs_sha256")
     if hashed and registered != digest:
@@ -381,6 +438,21 @@ def replay_report(name: str = "replay") -> dict:
             if "falsifier_by_type" in s
             else []
         ),  # fmt: skip
+        *(
+            [
+                "Covenant-amendment direction labels (ADR-0018): "
+                + "; ".join(
+                    f"{r['role']} {r['direction']} {r['items']} ({r['issuers']} issuers)"
+                    for r in s["direction_labels"]
+                )
+                + ". Sensitivity, unclear counted as distress (does not change the verdict): "
+                f"{s['sensitivity_unclear_as_distress']['others_with_relevant_alert']} of "
+                f"{s['sensitivity_unclear_as_distress']['of']} other issuers alerted.",
+                "",
+            ]
+            if "direction_labels" in s
+            else []
+        ),  # fmt: skip
         f"## Pre-registered expectations ({cfg['adr']})",
         "",
         "| Expectation | Met |",
@@ -415,9 +487,7 @@ def masked_extract(dry_run: bool = False) -> dict:
     all_jobs, masking, real, probe_text = [], [], {}, {}
     for cik in ciks:
         docs = [load_document(f, r) for _, r in window[window["cik"] == cik].iterrows()]
-        names, ticks = company_names(f, cik)
-        m = mask.build(names, [d["text"] for d in docs])
-        m.symbols |= set(ticks)
+        m = issuer_masker(f, cik, [d["text"] for d in docs])
         masked = []
         for d in docs:
             real[d["accn"]] = d["report_date"]
@@ -723,10 +793,12 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument(
         "--step", default="pilot",
-        choices=["pilot", "full", "sample", "precision", "replay", "replay_v2", "confound",
-                 "masked"],
+        choices=["pilot", "full", "sample", "precision", "replay", "replay_v2", "replay_v3",
+                 "direction_pilot", "direction", "confound", "masked"],
         help="sample: labelling sheet; precision: score the two label files; replay: alerts; "
-        "replay_v2: replay with ADR-0017's dating rule; confound: pilot-issuer check of the "
+        "replay_v2: replay with ADR-0017's dating rule; direction_pilot, direction: "
+        "covenant-amendment direction labels (ADR-0018); replay_v3: replay with directed "
+        "amendments; confound: pilot-issuer check of the "
         "replay; masked: masked re-extraction and replay",
     )  # fmt: skip
     ap.add_argument(
@@ -737,10 +809,14 @@ def main() -> None:
         "--dry-run", action="store_true", help="full, masked: list documents and calls only"
     )
     args = ap.parse_args()
-    if args.step in ("sample", "precision", "replay", "replay_v2", "confound"):
-        s = {"sample": label_sample, "precision": precision_report, "replay": replay_report,
-             "replay_v2": lambda: replay_report("replay_v2"),
-             "confound": confound_report}[args.step]()  # fmt: skip
+    simple = {"sample": label_sample, "precision": precision_report, "replay": replay_report,
+              "replay_v2": lambda: replay_report("replay_v2"),
+              "replay_v3": lambda: replay_report("replay_v3"),
+              "direction_pilot": lambda: direction_labels(True, args.retry_failed),
+              "direction": lambda: direction_labels(False, args.retry_failed),
+              "confound": confound_report}  # fmt: skip
+    if args.step in simple:
+        s = simple[args.step]()
         print(json.dumps(s, indent=1, default=str))
         return
     if args.step == "masked":

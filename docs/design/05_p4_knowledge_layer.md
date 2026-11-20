@@ -1,6 +1,6 @@
 # Design 05 — `p4_knowledge_layer`: bitemporal facts, theses and alerts
 
-Status: v0.6 (20261120T1135): thesis v2 run, one rule changed (undated events in a 10-Q or 10-K are not falsifiers); E3 still fails, 21 of 28 (§6, §7.3, [ADR-0017](../decisions/0017-p4-thesis-v2-falsifier-dating.md)). v0.5 (20261120T1035): masked replay done, masking did not hide the issuers (§7.2, [ADR-0016](../decisions/0016-p4-masked-replay.md)). v0.4.1 (20261120T1005): pilot-issuer confound checked, not found (§7.1). v0.4 (20261120T1000): entity resolution, standard thesis, alert rules and the unmasked replay done (§7.1, [ADR-0015](../decisions/0015-p4-standard-thesis-and-alert-rules.md)). v0.3 (20261120T0830): D2 and the replay rule decided in [ADR-0013](../decisions/0013-p4-issuers-and-replay-rule.md); extraction pilot done (§5.1). Earlier: draft v0.2 (20261119T2122), self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common`, `p2` (replay evaluation) · Feeds: p3, p5
+Status: v0.7 (20261120T1126): thesis v3 pre-registered, covenant amendments directed by one LLM call per item on a masked excerpt (§6, [ADR-0018](../decisions/0018-p4-thesis-v3-directed-amendments.md)); not run yet. v0.6 (20261120T1135): thesis v2 run, one rule changed (undated events in a 10-Q or 10-K are not falsifiers); E3 still fails, 21 of 28 (§6, §7.3, [ADR-0017](../decisions/0017-p4-thesis-v2-falsifier-dating.md)). v0.5 (20261120T1035): masked replay done, masking did not hide the issuers (§7.2, [ADR-0016](../decisions/0016-p4-masked-replay.md)). v0.4.1 (20261120T1005): pilot-issuer confound checked, not found (§7.1). v0.4 (20261120T1000): entity resolution, standard thesis, alert rules and the unmasked replay done (§7.1, [ADR-0015](../decisions/0015-p4-standard-thesis-and-alert-rules.md)). v0.3 (20261120T0830): D2 and the replay rule decided in [ADR-0013](../decisions/0013-p4-issuers-and-replay-rule.md); extraction pilot done (§5.1). Earlier: draft v0.2 (20261119T2122), self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common`, `p2` (replay evaluation) · Feeds: p3, p5
 
 ## In plain words
 
@@ -233,7 +233,7 @@ Alert rules run each time a new document's facts are written:
 | Rule | Fires when | Evidence attached |
 |---|---|---|
 | Premise breach | A premise evaluates false where at the previous checkpoint it was true or unknown | The fact(s) and quotes |
-| Falsifier | A falsifier event is first recorded, dated at most `max_age_days` before the checkpoint (an old event recounted in a filing is not news); thesis v2: an event from a 10-Q or 10-K also needs a date stated in the text (ADR-0017) | The event fact and quote |
+| Falsifier | A falsifier event is first recorded, dated at most `max_age_days` before the checkpoint (an old event recounted in a filing is not news); thesis v2: an event from a 10-Q or 10-K also needs a date stated in the text (ADR-0017); thesis v3: a covenant amendment also needs the direction label `distress` (ADR-0018) | The event fact and quote |
 | Commitment at risk | A commitment's deadline is within 2 quarters and the latest metric is off target by > 10 % | Commitment quote, latest metric quote |
 | Contradiction | Two facts for one metric entity (issuer, metric, period) known at the same time disagree by more than 5 % (categorical contradictions: not built in v0) | Both quotes |
 | Theme exposure (stretch) | A macro theme rule (e.g. "maturities > 25 % of debt in 24 months and floating share > 30 %") newly matches an issuer | The matching facts |
@@ -432,6 +432,9 @@ context) and `reports/p4/` (site).
 - Falsifier dating: an event older than `max_age_days` does not fire; an undated 10-Q event
   retold each quarter fires each quarter under thesis v1 and not under v2; the provenance join
   fails loudly on an event without a matching item.
+- Directed amendments (ADR-0018): only a `distress` amendment fires, a default fires whatever its
+  label; the label join fails loudly on an amendment without a label; the pilot never draws the
+  event or control issuer; a direction excerpt keeps no issuer name and shifts years.
 
 ## 11. Limitations
 
@@ -444,13 +447,16 @@ context) and `reports/p4/` (site).
   under a third of checkpoints because the metrics they need are rarely extracted for the same
   period (§7.1).
 - Covenant amendments are extracted without direction (relief from a breach or a routine
-  extension), so as a falsifier they fire on most issuers.
+  extension), so as a falsifier they fire on most issuers. Thesis v3 adds a direction label from
+  a second LLM call (ADR-0018); the model chooses that label and may recognise the issuer, so a
+  v3 pass needs a stronger-masking check before it counts.
 
 ## 12. Decisions
 
 - D2 (sectors), the 30 issuers, the pilot five, the replay event rule and the control issuer:
   [ADR-0013](../decisions/0013-p4-issuers-and-replay-rule.md), written before any extraction ran.
 - Thesis v2, falsifier dating, inputs hash: [ADR-0017](../decisions/0017-p4-thesis-v2-falsifier-dating.md).
+- Thesis v3, directed covenant amendments: [ADR-0018](../decisions/0018-p4-thesis-v3-directed-amendments.md).
 
 ## Why these choices
 
@@ -482,6 +488,9 @@ alternatives, a decision record.
 | Premise on one period only, at most 200 days old | Cash from June and maturities from December describe no actual moment; a mixed sum can breach or pass by accident. 200 days = filing lag (up to 90) plus one missed quarter; a convention. Costs coverage (§7.1). | Coverage stays low after extraction fixes; then a documented carry-forward rule. |
 | Falsifier events only if dated within 200 days | Filings recount old history; an amendment from three years ago is not news at this checkpoint. | Relevant events are found dated just outside the limit. |
 | v2: periodic-report events need a stated date (ADR-0017) | A 10-Q or 10-K's report date is the period end, not the event's date; using it makes a retold event new each quarter. An 8-K's report date is the event date, so 8-Ks keep the fallback. Costs: real new events whose date the filing omits are lost. | Sampled undated quotes mostly describe events in the reporting quarter. |
+| v3: covenant amendments labelled by direction with one LLM call each (ADR-0018) | A holder's thesis breaks on relief from lenders, not on an amendment as such; the reason for an amendment is in the surrounding sentences, which a 25-word quote or a keyword list often misses. 98 calls is small. Costs: the model chooses the label and may remember the issuer, so a pass is conditional on a masking check. | `unclear` is the majority label, or the pilot review finds the definitions themselves wrong. |
+| v3 pilot drawn only from the 28 other issuers | A prompt revised after reading pilot labels is fitted to those items; keeping the event and control issuers out means no revision is fitted to the two issuers the verdict compares. | Never. |
+| v3: `unclear` amendments do not fire | The thesis should break on evidence of distress; an amendment whose text gives no reason is not evidence. The opposite choice is reported as a sensitivity. | The sensitivity and the verdict disagree on E3; then the label quality, not the rule, decides. |
 | Replay trial stores a hash of its inputs (ADR-0017) | A ledger entry is evidence only if the run it records can be tied to its inputs; without a hash, a rerun on changed facts or rules would complete the trial silently. | The ledger gains a general inputs check for all trials (then this one moves there). |
 | Contradiction not a credit alert | A contradiction says two extracted values disagree, which is mostly extraction or definition noise; counting it as a warning would reward bad extraction. | Contradictions turn out to track real restatements. |
 | Entity resolution as a view | A merge rule that is wrong must be fixable without losing what was extracted; a view over an append-only store is recomputed, a rewritten store is not. | Never. |
@@ -494,6 +503,7 @@ alternatives, a decision record.
 | Term | Definition | Plain language |
 |---|---|---|
 | Knowledge layer | Structured, sourced store of facts about issuers, events and themes | The team's memory, as data |
+| Direction label | One of `distress`, `routine`, `unclear` given to a covenant amendment from a masked excerpt of its filing (ADR-0018) | Was the company asking its lenders for relief, or just tidying the loan? |
 | Stated date | An event date written in the source text, as opposed to the report-date fallback used when the text gives none | The filing actually says when it happened |
 | Prefix property | Alerts computed up to t1 are exactly the alerts computed up to any later t2, cut at t1 | Knowing more later never changes what you would have said earlier |
 | Ontology | Defined set of entity types and relation types | The vocabulary of things and links |

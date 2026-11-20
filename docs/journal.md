@@ -812,3 +812,22 @@ covenant-amendment falsifier, which fires at 20 of 28 peers. A v3 thesis needs a
 that event, written before its effect is counted.
 Next:     v3 (directed falsifiers) only as a new blind ADR; or stronger masking; or p3.
 Tags:     p4, experiment, failure
+
+## 20261120T1126 — p4 thesis v3 pre-registered: covenant amendments get a direction (ADR-0018)
+Context:  v2 (ADR-0017) still failed E3; 53 of the peers' 55 falsifier alerts are covenant
+amendments, which carry no direction (relief after a breach and a routine extension look alike).
+Tried:    ADR-0018 and `theses/standard_v3.toml`: v2 plus one rule, a covenant amendment counts
+only with the label `distress`. Labels come from one `claude -p` call per amendment (98 items,
+23 issuers) on a masked excerpt, 400 characters either side of the quote, issuer names, tickers
+and defined terms replaced, years shifted (`direction.py`, prompt version 1). All 98 excerpts
+build with no identifier left (checked without any call). Pilot: 20 items from the 28 other
+issuers only, reviewed before the rest; a prompt change after it bumps the version and relabels
+everything. Pre-registered: E1–E4 word for word; the sensitivity with `unclear` counted as
+distress; a pass counts only after a stronger-masking check (the model picks the label and may
+remember the issuer). New tests: directed rule, label join, pilot exclusion, excerpt masking.
+Result:   not run yet; this entry and the ADR are committed before any label exists.
+Learned: the earlier call estimate (about 400) was wrong; there are 98 amendment items. Also a
+correction: the two entries above stamped 1130 and 1135 were committed at 1111 (ebf0ded) and
+1114 (84fd1b9); their stamps were ahead of the clock. They stay as written; this note records it.
+Next:     `--step direction_pilot` (20 calls), review, then `--step direction`, `--step replay_v3`.
+Tags:     p4, decision

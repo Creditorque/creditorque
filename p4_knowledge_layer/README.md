@@ -22,6 +22,10 @@ that the control's silence is not an extraction miss ([report](../reports/p4/con
 (ADR-0016, [report](../reports/p4/replay_masked/summary.md)); `--dry-run` lists calls only.
 `--step replay_v2` reruns the replay with thesis v2, where an undated event in a 10-Q or 10-K is
 not a falsifier (ADR-0017, [report](../reports/p4/replay_v2/summary.md)); no LLM call.
+`--step direction_pilot` labels 20 covenant amendments of the 28 other issuers by direction
+(one LLM call each on a masked excerpt, ADR-0018); `--step direction` labels all 98;
+`--step replay_v3` reruns the replay with thesis v3, where only a `distress` amendment is a
+falsifier; no LLM call.
 
 Reproduce: `uv run python -m p4_knowledge_layer.run --step full` (`--dry-run` lists documents and
 calls without any LLM call; `--step pilot` reruns the pilot) (needs `SEC_USER_AGENT` in

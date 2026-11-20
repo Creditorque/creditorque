@@ -7,7 +7,9 @@ Rules, each firing once per thing it is about:
   true or unknown.
 - ``falsifier``: a thesis falsifier event is recorded for the first time, dated at most
   ``max_age_days`` before the checkpoint; with ``require_stated_date_in`` (ADR-0017), an event
-  from those forms needs a date stated in the text (``form`` and ``date_stated`` columns).
+  from those forms needs a date stated in the text (``form`` and ``date_stated`` columns);
+  with ``require_direction`` (ADR-0018), an event of those types needs one of the listed
+  direction labels (``direction`` column, ``direction.attach``).
 - ``commitment_at_risk``: a ceiling commitment (leverage or debt target) is due within
   ``HORIZON_DAYS`` and the latest figure is more than ``GAP`` above the target.
 - ``contradiction``: one metric entity (issuer, metric, period) gets values more than
@@ -90,6 +92,8 @@ def run_issuer(
         ev = ev[ev["valid_from"] >= t.tz_convert(None) - pd.Timedelta(days=thesis.max_age_days)]
         if thesis.require_stated_date_in:  # ADR-0017: no stated date in a periodic report
             ev = ev[~(ev["form"].isin(thesis.require_stated_date_in) & ~ev["date_stated"])]
+        for typ, keep in thesis.require_direction.items():  # ADR-0018: directed falsifiers
+            ev = ev[(ev["predicate"] != f"event:{typ}") | ev["direction"].isin(keep)]
         for r in ev.sort_values(["recorded_at", "fact_id"]).to_dict("records"):
             if r["entity_id"] in seen:  # one event found in two sections fires once
                 continue

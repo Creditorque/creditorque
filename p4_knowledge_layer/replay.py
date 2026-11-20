@@ -9,6 +9,7 @@ assertions below check that no fact or alert is dated at or after it.
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
 from pathlib import Path
@@ -16,7 +17,7 @@ from pathlib import Path
 import pandas as pd
 
 from common.store import data_root
-from p4_knowledge_layer import alerts, extract, resolve, store, theses
+from p4_knowledge_layer import alerts, direction, extract, resolve, store, theses
 
 FULL = Path(__file__).parents[1] / "reports" / "p4" / "full" / "summary.json"
 
@@ -35,7 +36,7 @@ def role(cik: int, event: dict) -> str:
     return {event["cik"]: "event", event["control_cik"]: "control"}.get(cik, "other")
 
 
-SPAN = ["doc_id", "char_start", "char_end", "predicate"]
+SPAN = direction.SPAN  # the source span: unique per event item
 
 
 def date_provenance(facts: pd.DataFrame, items: pd.DataFrame) -> pd.DataFrame:
@@ -63,14 +64,17 @@ def load_inputs(
     facts_name: str = "facts", thesis_name: str = "standard", items_name: str | None = None
 ) -> tuple[pd.DataFrame, theses.Thesis, str]:
     """Resolved facts, thesis and a hash of everything the alerts depend on: fact ids, the
-    event provenance, the thesis file, the alert parameters and the event (ADR-0017)."""
+    event provenance, the direction labels (ADR-0018), the thesis file, the alert parameters
+    and the event (ADR-0017)."""
     th = theses.load(thesis_name)
     raw = store.read_facts(facts_name)
     if th.require_stated_date_in:
         items = pd.read_parquet(data_root() / "p4" / f"{items_name}.parquet")
         raw = date_provenance(raw, items)
+    if th.require_direction:
+        raw = direction.attach(raw, pd.read_parquet(direction.labels_path()))
     event, _ = event_and_issuers()
-    cols = [c for c in ("fact_id", "form", "date_stated") if c in raw.columns]
+    cols = [c for c in ("fact_id", "form", "date_stated", "direction") if c in raw.columns]
     blob = json.dumps({
         "facts": sorted(map(list, raw[cols].astype(str).itertuples(index=False))),
         "thesis": (theses.HERE / f"{thesis_name}.toml").read_text(),
@@ -165,3 +169,25 @@ def summarise(al: pd.DataFrame, facts: pd.DataFrame, event: dict, ciks, th, log)
             for r in al[al["role"] != "other"].sort_values("fired_at").to_dict("records")
         ],  # fmt: skip
     }
+
+
+def direction_counts(event: dict) -> list[dict]:
+    """Direction labels per role (ADR-0018): counts only, no text."""
+    lab = pd.read_parquet(direction.labels_path())
+    lab = lab.assign(role=lab["cik"].map(lambda c: role(int(c), event)))
+    g = lab.groupby(["role", "direction"]).agg(items=("cik", "size"), issuers=("cik", "nunique"))
+    return g.reset_index().to_dict("records")
+
+
+def unclear_as_distress(thesis_name: str, items_name: str) -> dict:
+    """ADR-0018's pre-registered sensitivity: E3's count when ``unclear`` amendments also count
+    as falsifiers. Reported beside the verdict; it does not change it."""
+    event, ciks = event_and_issuers()
+    t = pd.Timestamp(event["available_at"])
+    facts, th, _ = load_inputs(thesis_name=thesis_name, items_name=items_name)
+    wide = {k: [*v, "unclear"] for k, v in th.require_direction.items()}
+    th = dataclasses.replace(th, require_direction=wide)
+    others = [c for c in ciks if role(c, event) == "other"]
+    n = sum(bool(alerts.run_issuer(facts, c, th, t)["rule"].isin(alerts.RELEVANT).any())
+            for c in others)  # fmt: skip
+    return {"others_with_relevant_alert": int(n), "of": len(others)}
