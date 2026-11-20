@@ -179,3 +179,15 @@ contradicted my own learning notes, so writing the notes did build the intuition
 applied it to my own design text.
 Next: commit; build p2.
 Tags: failure, fix, process
+
+## 20261119T2132 — CI went red on a docs-only commit
+Context: commit e2f69a3 added only Markdown, and CI failed.
+Tried: read the CI log. The installed ruff also formats Python code blocks inside Markdown, and
+the design documents' contract snippets use hand-aligned comments. The local pre-commit hook checks
+only staged `.py` files, so it passed while CI's `ruff format --check .` failed.
+Result: Markdown excluded from ruff in `pyproject.toml` (the snippets are specifications, not source).
+`make lint`, `make test` and the guard table test pass locally.
+Learned: I did not check CI after pushing the docs commit; the failure was found one commit later.
+Checking CI is now part of every push, and "docs-only" is not a reason to skip `make lint`.
+Next: build p2.
+Tags: failure, fix
