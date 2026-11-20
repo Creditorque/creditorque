@@ -43,7 +43,7 @@ Module: `p1_systematic_credit` · family `p1_planc_groups` · commit `214cc92`
 | family_closed | True |
 | provisional | False |
 | zero_cost | False |
-| n_trials_project | 24 |
+| n_trials_project | 26 |
 | var_sr | 0.008 |
 | var_sr_source | null |
 | pbo | 0.026 |

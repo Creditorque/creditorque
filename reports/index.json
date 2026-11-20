@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "git_commit": "9b25dfd",
+ "git_commit": "e3d8aa2",
  "modules": [
   {
    "id": "common",
@@ -32,7 +32,7 @@
    "id": "p4",
    "name": "Knowledge layer",
    "milestone": "M5",
-   "status": "prototype v0: 4,143 facts (precision 0.94, agent-labelled); replay alerts do not separate the event issuer (22 of 28 peers also alert); masked rerun did not hide the issuers",
+   "status": "done (prototype v0): 4,143 facts (precision 0.94, agent-labelled); replay alerts do not separate the event issuer (22 of 28 peers also alert); masked rerun did not hide the issuers",
    "verdicts": {},
    "reproduce": "uv run python -m p4_knowledge_layer.run --step full"
   },

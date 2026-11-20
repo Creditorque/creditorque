@@ -66,8 +66,8 @@ MODULES = [
         "id": "p4",
         "name": "Knowledge layer",
         "milestone": "M5",
-        "status": "prototype v0: 4,143 facts (precision 0.94, agent-labelled); replay alerts "
-        "do not separate the event issuer (22 of 28 peers also alert); masked rerun did not "
+        "status": "done (prototype v0): 4,143 facts (precision 0.94, agent-labelled); replay "
+        "alerts do not separate the event issuer (22 of 28 peers also alert); masked rerun did not "
         "hide the issuers",
         "summary": "Facts extracted from filings with source spans; issuer pages and alerts.",
         "design": "docs/design/05_p4_knowledge_layer.md",

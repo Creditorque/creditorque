@@ -102,13 +102,15 @@ each finished one is a tagged release (see `CHANGELOG.md`) and a closed GitHub m
 | M2 p2 validation engine | Ledger, splits, DSR / PBO, bias checks, verdicts; three quant reviews | done (prototype v1) | `20261120T0619_v0.3.0` |
 | M3 common data layer | Universe of the 500 largest debt issuers per month (2010-08 on), fundamentals, prices, real bond returns | done (prototype v0.3) | `20261120T0725_v0.4.0` |
 | M4 p1 systematic credit | Four factor groups, quintile backtest on modelled and real bond returns, p2 report | done (prototype v0): all 24 trials REJECT (no significant gross edge; costs make it negative) | `20261120T0815_v0.5.0` |
-| M5 p4 knowledge layer | 30 issuers with sourced facts, thesis objects, one replayed alert | prototype v0 (quant-reviewed 20261120; v2 thesis and stronger masking in the backlog): issuer and replay rule fixed (ADR-0013), extraction done for 30 issuers (4,143 facts, agent-labelled precision 0.94); unmasked replay done, alerts do not separate the event issuer from its peers (ADR-0015 E3 failed); masked replay: alerts survive but the issuers were still recognised (ADR-0016 M4 failed) | — |
+| M5 p4 knowledge layer | 30 issuers with sourced facts, thesis objects, one replayed alert | done (prototype v0, quant-reviewed; v2 thesis and stronger masking in the backlog): issuer and replay rule fixed (ADR-0013), extraction done for 30 issuers (4,143 facts, agent-labelled precision 0.94); unmasked replay done, alerts do not separate the event issuer from its peers (ADR-0015 E3 failed); masked replay: alerts survive but the issuers were still recognised (ADR-0016 M4 failed) | `20261120T1057_v0.6.0` |
 | M6 p3 predictive signals | Event labels, GBM, calibration, decile hit rate | planned | — |
 | M7 p5 autonomous research | One run of 30 hypotheses, funnel, run log | planned | — |
-| M8 Site and v1.0.0 | Overview and module pages from report JSON; release audit | site v0 built (overview, journey, trials, p1, p2, journal, decisions); deploy planned | — |
+| M8 Site and v1.0.0 | Overview and module pages from report JSON; release audit | site v0 built (overview, journey, trials, p1, p2, p4, journal, decisions); deploy planned | — |
 
 Prototype status and open limits: p2 strategy verdicts are validated, signal verdicts are not yet
-calibrated; real bond returns cover 54 % of universe-months (2010-08 to 2025-03). Details and
+calibrated; real bond returns cover 54 % of universe-months (2010-08 to 2025-03); p4 alerts do
+not separate the event issuer from its peers, masking did not hide the issuers, and undated
+events in 10-Q/10-K filings can fire again each quarter. Details and
 what makes each gap urgent: [`docs/backlog.md`](docs/backlog.md).
 
 ## Principles

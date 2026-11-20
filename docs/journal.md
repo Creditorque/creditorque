@@ -766,3 +766,19 @@ Learned: filling a missing date with the filing period is a rule decision, not a
 Next:     p4 closed for M5; v2 thesis and stronger masking only as new trials.
 Tags:     review, p4, failure
 
+
+## 20261120T1057 — release v0.6.0 reproduce check: p4 from cache, p1 project N moves
+Context:  release of milestone M5 (p4 prototype v0); the release checklist reruns every module's
+reproduce command.
+Tried:    every p4 step (full, precision, replay, confound, masked) with the LLM CLI replaced by
+a stub that aborts on a cache miss; then p2 and p1.
+Result:   p4 reproduced with zero LLM calls and identical reports (the masked summary's
+`calls_from_cache` and `wall_seconds` describe the run, so the first run's record is kept). p2:
+only commit hashes, timestamps and runtime changed (not committed). p1: the project-wide trial
+count rose from 24 to 26 because the ledger now holds the two p4 replay trials; project DSR fell
+to at most 0.0039 (was 0.0043); all 24 verdicts still REJECT. Regenerated p1 reports committed.
+Learned: by ADR-0009 the project-wide N counts every registered trial, including ones without a
+return series, so an earlier module's reports drift as later modules add trials. That is the
+intended price of searching more; a report states its N, and the next release refreshes it.
+Next:     release-auditor, tag 20261120T1057_v0.6.0.
+Tags:     release, p1, p4
