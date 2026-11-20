@@ -61,5 +61,271 @@
    "failed": 0
   }
  },
- "choice": "jev"
+ "choice": "jev",
+ "by_group": {
+  "haiku": {
+   "llm:new-issue": {
+    "scored": 60,
+    "events": 29,
+    "tp": 20,
+    "fp": 2,
+    "fn": 9,
+    "precision": 0.909,
+    "precision_ci": [
+     0.722,
+     0.975
+    ],
+    "recall": 0.69,
+    "recall_ci": [
+     0.508,
+     0.827
+    ]
+   },
+   "llm:other": {
+    "scored": 31,
+    "events": 19,
+    "tp": 13,
+    "fp": 1,
+    "fn": 6,
+    "precision": 0.929,
+    "precision_ci": [
+     0.685,
+     0.987
+    ],
+    "recall": 0.684,
+    "recall_ci": [
+     0.46,
+     0.846
+    ]
+   },
+   "llm:tender-only": {
+    "scored": 56,
+    "events": 48,
+    "tp": 38,
+    "fp": 4,
+    "fn": 10,
+    "precision": 0.905,
+    "precision_ci": [
+     0.779,
+     0.962
+    ],
+    "recall": 0.792,
+    "recall_ci": [
+     0.657,
+     0.883
+    ]
+   }
+  },
+  "sonnet": {
+   "llm:new-issue": {
+    "scored": 60,
+    "events": 29,
+    "tp": 26,
+    "fp": 0,
+    "fn": 3,
+    "precision": 1.0,
+    "precision_ci": [
+     0.871,
+     1.0
+    ],
+    "recall": 0.897,
+    "recall_ci": [
+     0.736,
+     0.964
+    ]
+   },
+   "llm:other": {
+    "scored": 31,
+    "events": 19,
+    "tp": 15,
+    "fp": 0,
+    "fn": 4,
+    "precision": 1.0,
+    "precision_ci": [
+     0.796,
+     1.0
+    ],
+    "recall": 0.789,
+    "recall_ci": [
+     0.567,
+     0.915
+    ]
+   },
+   "llm:tender-only": {
+    "scored": 56,
+    "events": 48,
+    "tp": 42,
+    "fp": 2,
+    "fn": 6,
+    "precision": 0.955,
+    "precision_ci": [
+     0.849,
+     0.987
+    ],
+    "recall": 0.875,
+    "recall_ci": [
+     0.753,
+     0.941
+    ]
+   }
+  },
+  "jev": {
+   "llm:new-issue": {
+    "scored": 60,
+    "events": 29,
+    "tp": 27,
+    "fp": 0,
+    "fn": 2,
+    "precision": 1.0,
+    "precision_ci": [
+     0.875,
+     1.0
+    ],
+    "recall": 0.931,
+    "recall_ci": [
+     0.78,
+     0.981
+    ]
+   },
+   "llm:other": {
+    "scored": 31,
+    "events": 19,
+    "tp": 19,
+    "fp": 0,
+    "fn": 0,
+    "precision": 1.0,
+    "precision_ci": [
+     0.832,
+     1.0
+    ],
+    "recall": 1.0,
+    "recall_ci": [
+     0.832,
+     1.0
+    ]
+   },
+   "llm:tender-only": {
+    "scored": 56,
+    "events": 48,
+    "tp": 48,
+    "fp": 2,
+    "fn": 0,
+    "precision": 0.96,
+    "precision_ci": [
+     0.865,
+     0.989
+    ],
+    "recall": 1.0,
+    "recall_ci": [
+     0.926,
+     1.0
+    ]
+   }
+  }
+ },
+ "analysis": {
+  "haiku": {
+   "failed": 0,
+   "said_event_before_quote_check": {
+    "scored": 147,
+    "events": 96,
+    "tp": 96,
+    "fp": 8,
+    "fn": 0,
+    "precision": 0.923,
+    "precision_ci": [
+     0.856,
+     0.961
+    ],
+    "recall": 1.0,
+    "recall_ci": [
+     0.962,
+     1.0
+    ]
+   },
+   "quote_check_on_agreed_events": {
+    "ok": 71,
+    "over_limit": 10,
+    "not_verbatim": 9,
+    "typographic": 6
+   },
+   "missed_events_by_reason": {
+    "over_limit": 10,
+    "not_verbatim": 9,
+    "typographic": 6
+   },
+   "usage": {
+    "calls": 150,
+    "input_tokens": 280777,
+    "output_tokens": 17868,
+    "billed_usd": null
+   }
+  },
+  "sonnet": {
+   "failed": 0,
+   "said_event_before_quote_check": {
+    "scored": 147,
+    "events": 96,
+    "tp": 96,
+    "fp": 2,
+    "fn": 0,
+    "precision": 0.98,
+    "precision_ci": [
+     0.929,
+     0.994
+    ],
+    "recall": 1.0,
+    "recall_ci": [
+     0.962,
+     1.0
+    ]
+   },
+   "quote_check_on_agreed_events": {
+    "ok": 83,
+    "over_limit": 11,
+    "not_verbatim": 1,
+    "typographic": 1
+   },
+   "missed_events_by_reason": {
+    "over_limit": 11,
+    "not_verbatim": 1,
+    "typographic": 1
+   },
+   "usage": {
+    "calls": 150,
+    "input_tokens": 280777,
+    "output_tokens": 17307,
+    "billed_usd": null
+   }
+  },
+  "jev": {
+   "failed": 0,
+   "p_yes_on_agreed_events": {
+    "count": 96.0,
+    "mean": 0.909,
+    "std": 0.141,
+    "min": 0.09,
+    "25%": 0.9,
+    "50%": 0.97,
+    "75%": 0.98,
+    "max": 0.99
+   },
+   "p_yes_on_agreed_non_events": {
+    "count": 51.0,
+    "mean": 0.135,
+    "std": 0.176,
+    "min": 0.02,
+    "25%": 0.06,
+    "50%": 0.07,
+    "75%": 0.11,
+    "max": 0.88
+   },
+   "usage": {
+    "calls": 150,
+    "input_tokens": 196831,
+    "output_tokens": 3000,
+    "billed_usd": 0.0083
+   }
+  }
+ }
 }

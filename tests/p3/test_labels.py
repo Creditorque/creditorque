@@ -217,3 +217,28 @@ def test_reference_choose_takes_cheapest_that_clears_both_bars():
           "sonnet": {"precision": 0.97, "recall": 0.95}}  # fmt: skip
     assert R.choose(sc) == "haiku"
     assert R.choose({"jev": {"precision": None, "recall": None}}) == "claude-p-sonnet"
+
+
+def test_llm_spans_are_the_offsets_of_llm_text():
+    text = (
+        "x" * 5000
+        + " notice of redemption of the notes "
+        + "y" * 5000
+        + " will redeem "
+        + "z" * 900
+    )
+    spans = L.llm_spans(text, limit=3000)
+    assert "\n...\n".join(text[a:b] for a, b in spans) == L.llm_text(text, limit=3000)
+    assert sum(b - a for a, b in spans) <= 3000 and spans[0][0] == 4001
+    assert L.llm_spans("short", limit=10) == [(0, 5)]
+
+
+def test_quote_reason_separates_failure_kinds():
+    from p3_predictive_signals import reference as R
+
+    text = "The Company’s 8% notes due 2018 will be redeemed on June 1."
+    assert R.quote_reason("8% notes due 2018 will be redeemed", text) == "ok"
+    assert R.quote_reason("The Company's 8% notes", text) == "typographic"
+    assert R.quote_reason("notes will be called", text) == "not_verbatim"
+    assert R.quote_reason("", text) == "empty"
+    assert R.quote_reason("word " * 41, text) == "over_limit"

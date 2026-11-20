@@ -1,0 +1,37 @@
+{
+ "step": "classify",
+ "classifier": "p3_jev_event",
+ "threshold": 0.5,
+ "filings": 7100,
+ "failed": 0,
+ "events": 4865,
+ "event_share": 0.685,
+ "by_group": {
+  "llm:new-issue": {
+   "filings": 2955,
+   "events": 1490
+  },
+  "llm:other": {
+   "filings": 1463,
+   "events": 963
+  },
+  "llm:tender-only": {
+   "filings": 2682,
+   "events": 2412
+  }
+ },
+ "p_yes_bins": {
+  "(-0.001, 0.1]": 1382,
+  "(0.1, 0.3]": 576,
+  "(0.3, 0.5]": 295,
+  "(0.5, 0.7]": 427,
+  "(0.7, 0.9]": 1011,
+  "(0.9, 1.0]": 3409
+ },
+ "usage": {
+  "calls": 7017,
+  "input_tokens": 9135507,
+  "output_tokens": 140340,
+  "billed_usd": 0.3837
+ }
+}

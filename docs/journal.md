@@ -969,3 +969,21 @@ verbatim-quote check with a word limit rejects correct answers; if Claude labels
 Next:     the full Jev run on the 7,100 (above the 200-call line: waits for approval), storing
 the excerpt offsets as the source span (ADR-0023); then events, labels and the ADR-0021 audit.
 Tags:     p3, experiment, decision
+
+## 20261120T1508 — p3 Jev labels all 7,100 LLM-route filings
+Context:  ADR-0023 chose Jev (precision 0.979, recall 0.979 on the reference set). The compare
+report now also carries, for analysis only, scores by route, recall before the quote check
+(Haiku and Sonnet 1.0 before, 0.74 and 0.865 after) and the reasons quotes failed
+(`reports/p3/compare/report.md`). The excerpt is now built from `labels.llm_spans`, whose
+character offsets are stored as each Jev label's source span.
+Tried:    `--step classify`: one Jev call per filing, threshold 0.5, 8 workers.
+Result:   7,100 filings, 0 failures, 7,017 calls (83 filings share an identical excerpt and its
+cached answer); 9.1 M input tokens, billed $0.38. Events 4,865 (68.5 %): new issue 1,490 of
+2,955, "tender offer" only 2,412 of 2,682, other 963 of 1,463. p_yes: 1,382 at or below 0.1,
+3,409 above 0.9, 722 between 0.3 and 0.7 (`reports/p3/classify/summary.json`).
+Learned: the event share (68.5 %) matches the reference set's (96 of 147, 65 %), as it should if
+the sample was representative. The 722 filings near the threshold are where errors concentrate;
+the ADR-0021 audit draws its LLM positives and negatives from these labels.
+Next:     merge rule events (2,075 filings) and Jev events into the event table, build the
+issuer-quarter labels, check L3 (event rate 5–40 %), then the audit (L1, L2, L4).
+Tags:     p3, experiment, data

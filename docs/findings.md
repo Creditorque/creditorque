@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 12 · Did not work: 9 · Mixed: 11 · Caught before it mattered: 11
+Worked: 13 · Did not work: 9 · Mixed: 11 · Caught before it mattered: 11
 
 ## Gist: worked
 
@@ -22,6 +22,7 @@ Worked: 12 · Did not work: 9 · Mixed: 11 · Caught before it mattered: 11
 - **F32** A merge rule in a view can be wrong and fixed later; a merge written into the store cannot.
 - **F42** The event definition is clear enough that two different models give the same answer on almost every filing, so the reference set can score cheaper classifiers; two thirds of the LLM route are events.
 - **F43** The cheapest classifier was also the most accurate here, and a strict quote check, not model judgment, caused the Claude candidates' lower recall.
+- **F44** Choosing the classifier on a labelled sample first turned a 7-hour subscription job into a few-minute, $0.38 run whose error rate was already measured.
 
 ## Gist: did not work
 
@@ -380,3 +381,11 @@ Worked: 12 · Did not work: 9 · Mixed: 11 · Caught before it mattered: 11
 - Tried: ADR-0023: Haiku 5.5 and Sonnet 5.5 (Batches API, ADR-0021 prompt and quote check) and Jev (OpenRouter decision endpoint, threshold 0.5) on 147 agreed reference filings.
 - Result: Precision / recall: Jev 0.979 / 0.979, Sonnet 0.976 / 0.865, Haiku 0.910 / 0.740. Jev chosen; about $0.40 for the 7,100. Every Claude miss was a correct call whose quote failed the verbatim, 40-word check. L6 held, L7 was wrong.
 - Evidence: `docs/decisions/0023-p3-reference-labels-and-classifier-choice.md`, `reports/p3/compare/summary.json`
+
+### F44 · 20261120T1508 · p3 — Jev labels 7,100 filings for $0.38 with no failure
+
+**Outcome: Worked.** Choosing the classifier on a labelled sample first turned a 7-hour subscription job into a few-minute, $0.38 run whose error rate was already measured.
+
+- Tried: ADR-0023's chosen classifier on every LLM-route filing, one decision call each, threshold 0.5, excerpt offsets kept as the source span.
+- Result: 7,100 labelled, 0 failures, 4,865 events (68.5 %; reference sample 65 %); 9.1 M input tokens, $0.38, a few minutes. 722 filings have p between 0.3 and 0.7.
+- Evidence: `reports/p3/classify/summary.json`, `reports/p3/compare/report.md`, `docs/decisions/0023-p3-reference-labels-and-classifier-choice.md`

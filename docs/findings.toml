@@ -484,3 +484,14 @@ result = "Precision / recall: Jev 0.979 / 0.979, Sonnet 0.976 / 0.865, Haiku 0.9
 outcome = "worked"
 gist = "The cheapest classifier was also the most accurate here, and a strict quote check, not model judgment, caused the Claude candidates' lower recall."
 evidence = ["docs/decisions/0023-p3-reference-labels-and-classifier-choice.md", "reports/p3/compare/summary.json"]
+
+[[finding]]
+id = "F44"
+date = "20261120T1508"
+area = "p3"
+title = "Jev labels 7,100 filings for $0.38 with no failure"
+tried = "ADR-0023's chosen classifier on every LLM-route filing, one decision call each, threshold 0.5, excerpt offsets kept as the source span."
+result = "7,100 labelled, 0 failures, 4,865 events (68.5 %; reference sample 65 %); 9.1 M input tokens, $0.38, a few minutes. 722 filings have p between 0.3 and 0.7."
+outcome = "worked"
+gist = "Choosing the classifier on a labelled sample first turned a 7-hour subscription job into a few-minute, $0.38 run whose error rate was already measured."
+evidence = ["reports/p3/classify/summary.json", "reports/p3/compare/report.md", "docs/decisions/0023-p3-reference-labels-and-classifier-choice.md"]

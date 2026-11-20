@@ -7,6 +7,7 @@ docstats: size of the downloaded candidate documents, overall and by route (cach
 reference: 150 LLM-route filings labelled by two agents (ADR-0023); 300 ``claude -p`` calls.
 compare: Sonnet and Haiku (Batches API) and Jev (decision endpoint) on the same 150, scored
 against the reference; picks the classifier by ADR-0023's rule. Needs both API keys in ``.env``.
+classify: Jev on every LLM-route filing (7,100), with the excerpt offsets as source spans.
 
 Data go to ``data/p3/``; reports to ``reports/p3/<step>/summary.json`` (counts only).
 """
@@ -160,8 +161,24 @@ def reference_step() -> dict:
     return out
 
 
+def _usage(task: str, keys: set[str]) -> dict:
+    """Tokens (and billed cost where the API reports it) of the cached calls with ``keys``."""
+    from common.llm import load_cache
+
+    recs = [r for k, r in load_cache(task).items() if k in keys]
+    u = [r.get("usage") or {} for r in recs]
+    return {
+        "calls": len(recs),
+        "input_tokens": sum(x.get("input", x.get("input_tokens", 0)) for x in u),
+        "output_tokens": sum(x.get("output", x.get("output_tokens", 0)) for x in u),
+        "billed_usd": round(sum(x.get("cost") or 0 for x in u), 4) or None,
+    }
+
+
 def compare_step() -> dict:
-    """Score each candidate classifier on the reference set and apply ADR-0023's choice rule."""
+    """Score each candidate classifier on the reference set and apply ADR-0023's choice rule.
+    Also reports, for analysis only: scores by route, why Claude quotes failed the check, and
+    tokens. Writes ``summary.json`` and a readable ``report.md`` (counts only)."""
     from common import llm_api
 
     load_env()
@@ -172,29 +189,139 @@ def compare_step() -> dict:
     items = [
         (f"{r.accn}:{r.cik}", L.llm_text(t)) for r, t in zip(s.itertuples(), texts, strict=True)
     ]
-    preds, usage = {}, {}
+    preds, extra = {}, {}
     for name, model in R.CLAUDE_CANDIDATES.items():
         res = llm_api.batch(P.TASK, P.VERSION, P.SYSTEM,
                             [(ref_, P.TEMPLATE.format(text=x)) for ref_, x in items],
                             P.SCHEMA, model)  # fmt: skip
-        preds[name] = [bool(r.ok and r.output["is_event"]
-                            and L.quote_found(r.output.get("quote", ""), t))
-                       for r, t in zip(res, texts, strict=True)]  # fmt: skip
-        usage[name] = {"failed": sum(not r.ok for r in res)}
+        said = [bool(r.ok and r.output["is_event"]) for r in res]
+        why = [R.quote_reason(r.output.get("quote", ""), t) if y else "not_called"
+               for r, y, t in zip(res, said, texts, strict=True)]  # fmt: skip
+        preds[name] = [y and w == "ok" for y, w in zip(said, why, strict=True)]
+        missed = (ref == "event") & ~pd.Series(preds[name])
+        extra[name] = {
+            "failed": sum(not r.ok for r in res),
+            "said_event_before_quote_check": R.score(ref, pd.Series(said)),
+            "quote_check_on_agreed_events": pd.Series(why)[ref == "event"].value_counts().to_dict(),
+            "missed_events_by_reason": pd.Series(why)[missed].value_counts().to_dict(),
+            "usage": _usage(P.TASK, {r.key for r in res}),
+        }  # fmt: skip
     res = llm_api.decide(R.JEV_TASK, R.VERSION, R.JEV_INSTRUCTIONS, R.JEV_CRITERIA, items)
-    preds["jev"] = [bool(r.ok and r.output["p_yes"] >= 0.5) for r in res]
-    usage["jev"] = {"failed": sum(not r.ok for r in res)}
-    scores = {n: R.score(ref, pd.Series(p)) | usage[n] for n, p in preds.items()}
+    p_yes = pd.Series([r.output["p_yes"] if r.ok else float("nan") for r in res])
+    preds["jev"] = (p_yes >= R.JEV_THRESHOLD).tolist()
+    ev = ref == "event"
+    extra["jev"] = {
+        "failed": sum(not r.ok for r in res),
+        "p_yes_on_agreed_events": p_yes[ev].describe().round(3).to_dict(),
+        "p_yes_on_agreed_non_events": p_yes[ref == "not_event"].describe().round(3).to_dict(),
+        "usage": _usage(R.JEV_TASK, {r.key for r in res}),
+    }  # fmt: skip
+    scores = {n: R.score(ref, pd.Series(p)) | {"failed": extra[n]["failed"]}
+              for n, p in preds.items()}  # fmt: skip
+    by_group = {n: {g: R.score(ref[s["group"] == g], pd.Series(p)[s["group"] == g])
+                    for g in sorted(s["group"].unique())}
+                for n, p in preds.items()}  # fmt: skip
     out = {"step": "compare", "reference": ref.value_counts().to_dict(), "scores": scores,
-           "choice": R.choose(scores)}  # fmt: skip
+           "choice": R.choose(scores), "by_group": by_group, "analysis": extra}  # fmt: skip
     write_report("compare", out)
+    _compare_md(out)
+    return out
+
+
+def _compare_md(out: dict) -> None:
+    """Readable version of the compare report, regenerated from ``out`` (counts only)."""
+    sc, an = out["scores"], out["analysis"]
+
+    def pr(x):
+        return (f"{x['precision']} [{x['precision_ci'][0]}, {x['precision_ci'][1]}] | "
+                f"{x['recall']} [{x['recall_ci'][0]}, {x['recall_ci'][1]}]")  # fmt: skip
+
+    lines = [
+        "# p3 classifier comparison (ADR-0023)", "",
+        "Generated by `uv run python -m p3_predictive_signals.run --step compare`; do not edit.",
+        f"Reference: {out['reference']} (two agents, Opus 5.5 and Fable 5.2; agreed rows only).",
+        f"Choice by the pre-registered rule: **{out['choice']}**.", "",
+        "## Scores on agreed rows", "",
+        "| Classifier | Precision [95 % CI] | Recall [95 % CI] | TP | FP | FN | Failed calls |",
+        "|---|---|---|---|---|---|---|",
+        *[f"| {n} | {pr(x)} | {x['tp']} | {x['fp']} | {x['fn']} | {x['failed']} |"
+          for n, x in sc.items()],
+        "", "## By route (precision | recall, scored rows)", "",
+        "| Classifier | " + " | ".join(next(iter(out["by_group"].values()))) + " |",
+        "|---|" + "---|" * len(next(iter(out["by_group"].values()))),
+        *[f"| {n} | " + " | ".join(f"{x['precision']} / {x['recall']} (n={x['scored']})"
+                                   for x in g.values()) + " |"
+          for n, g in out["by_group"].items()],
+        "", "## Analysis: Claude candidates before and after the quote check", "",
+        "A label counts only if its quote is found verbatim in the filing and has at most 40",
+        "words (ADR-0021). Reasons are a diagnosis; no label was rescored.", "",
+        "| Classifier | Recall before check | Recall after | Missed events by reason |",
+        "|---|---|---|---|",
+        *[f"| {n} | {an[n]['said_event_before_quote_check']['recall']} | {sc[n]['recall']} | "
+          f"{an[n]['missed_events_by_reason']} |" for n in R.CLAUDE_CANDIDATES],
+        "", "## Jev probabilities", "",
+        f"- on agreed events: {an['jev']['p_yes_on_agreed_events']}",
+        f"- on agreed non-events: {an['jev']['p_yes_on_agreed_non_events']}",
+        "", "## Usage", "",
+        "| Classifier | Calls | Input tokens | Output tokens | Billed (USD, if reported) |",
+        "|---|---|---|---|---|",
+        *[f"| {n} | {a['usage']['calls']} | {a['usage']['input_tokens']:,} | "
+          f"{a['usage']['output_tokens']:,} | {a['usage']['billed_usd']} |" for n, a in an.items()],
+    ]  # fmt: skip
+    (ROOT / "reports" / "p3" / "compare" / "report.md").write_text("\n".join(lines) + "\n")
+
+
+def classify_step() -> dict:
+    """Jev on every LLM-route filing (ADR-0023's choice); one call per filing. The source span of
+    each label is the chosen document with the excerpt's character offsets (``llm_spans``)."""
+    from common import llm_api
+
+    load_env()
+    f = sec_fetcher()
+    c = pd.read_parquet(p3_dir() / "candidates.parquet")
+    c = c[c["fetched"]].reset_index(drop=True)
+    c["group"] = group(c)
+    rows = c[c["to_llm"]].drop_duplicates("accn").reset_index(drop=True)
+
+    def excerpt(i: int) -> tuple[str, list]:
+        r = rows.iloc[i]
+        t = L.filing_text(f, int(r["cik"]), r["accn"], r["docs"])
+        sp = L.llm_spans(t)
+        return "\n...\n".join(t[a:b] for a, b in sp), sp
+
+    with ThreadPoolExecutor(8) as ex:
+        ex_sp = list(ex.map(excerpt, range(len(rows))))
+    items = [(f"{r.accn}:{r.cik}", x) for r, (x, _) in zip(rows.itertuples(), ex_sp, strict=True)]
+    res = llm_api.decide(R.JEV_TASK, R.VERSION, R.JEV_INSTRUCTIONS, R.JEV_CRITERIA, items)
+    rows["ok"] = [r.ok for r in res]
+    rows["p_yes"] = [r.output["p_yes"] if r.ok else None for r in res]
+    rows["is_event"] = rows["ok"] & (rows["p_yes"].fillna(0) >= R.JEV_THRESHOLD)
+    rows["source_doc"] = rows["docs"].map(lambda d: d[0])
+    rows["source_spans"] = [json.dumps(sp) for _, sp in ex_sp]
+    rows["model"] = [r.model for r in res]
+    rows.drop(columns=["phrases"]).to_parquet(p3_dir() / "llm_labels.parquet")
+    ok = rows[rows["ok"]]
+    bins = pd.cut(ok["p_yes"], [0, 0.1, 0.3, 0.5, 0.7, 0.9, 1.0], include_lowest=True)
+    out = {
+        "step": "classify", "classifier": R.JEV_TASK, "threshold": R.JEV_THRESHOLD,
+        "filings": len(rows), "failed": int((~rows["ok"]).sum()),
+        "events": int(rows["is_event"].sum()),
+        "event_share": round(float(rows["is_event"].mean()), 3),
+        "by_group": {g: {"filings": len(d), "events": int(d["is_event"].sum())}
+                     for g, d in rows.groupby("group")},
+        "p_yes_bins": {str(k): int(v) for k, v in bins.value_counts().sort_index().items()},
+        "usage": _usage(R.JEV_TASK, {r.key for r in res}),
+    }  # fmt: skip
+    write_report("classify", out)
     return out
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument(
-        "--step", default="candidates", choices=["candidates", "docstats", "reference", "compare"]
+        "--step",
+        default="candidates",
+        choices=["candidates", "docstats", "reference", "compare", "classify"],
     )
     args = ap.parse_args()
     out = {
@@ -202,6 +329,7 @@ def main() -> None:
         "docstats": docstats_step,
         "reference": reference_step,
         "compare": compare_step,
+        "classify": classify_step,
     }[args.step]()
     print(json.dumps(out, indent=1, default=str))
 

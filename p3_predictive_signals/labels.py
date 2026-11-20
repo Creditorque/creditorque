@@ -179,8 +179,10 @@ def prefilter(text: str) -> bool:
     return False
 
 
-def llm_text(text: str, limit: int = LLM_CHARS) -> str:
-    """Windows around phrase matches (merged, in order), filled up to ``limit`` characters."""
+def llm_spans(text: str, limit: int = LLM_CHARS) -> list[tuple[int, int]]:
+    """Character spans of ``text`` sent to a classifier: windows of 1,000 characters around each
+    phrase match (merged, in order), cut so the total is at most ``limit``; the start of the text
+    if no phrase matches. These offsets are the source span of a label that has no quote."""
     spans: list[list[int]] = []
     for m in _PHRASE_RE.finditer(text):
         a, b = max(0, m.start() - 1_000), min(len(text), m.end() + 1_000)
@@ -189,13 +191,18 @@ def llm_text(text: str, limit: int = LLM_CHARS) -> str:
         else:
             spans.append([a, b])
     out, n = [], 0
-    for a, b in spans or [[0, limit]]:
-        piece = text[a : min(b, a + limit - n)]
-        out.append(piece)
-        n += len(piece)
+    for a, b in spans or [[0, min(limit, len(text))]]:
+        b = min(b, a + limit - n)
+        out.append((a, b))
+        n += b - a
         if n >= limit:
             break
-    return "\n...\n".join(out)
+    return out
+
+
+def llm_text(text: str, limit: int = LLM_CHARS) -> str:
+    """The excerpt at ``llm_spans``, pieces joined by a line with three dots."""
+    return "\n...\n".join(text[a:b] for a, b in llm_spans(text, limit))
 
 
 def _norm(s: str) -> str:

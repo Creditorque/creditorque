@@ -47,6 +47,7 @@ CLAUDE_CANDIDATES = {"haiku": "claude-haiku-5-5", "sonnet": "claude-sonnet-5-5"}
 ORDER = ("jev", "haiku", "sonnet")
 MIN_PRECISION, MIN_RECALL = 0.9, 0.85
 JEV_TASK = "p3_jev_event"
+JEV_THRESHOLD = 0.5  # p_yes at or above is an event; fixed before any result (ADR-0023)
 JEV_INSTRUCTIONS = ("The state is text from one SEC Form 8-K filing. Does it announce a "
                     "redemption, call or tender offer for debt securities (notes, bonds or "
                     "debentures) of the filing company or a subsidiary?")  # fmt: skip
@@ -124,3 +125,22 @@ def choose(scores: dict[str, dict]) -> str:
         if (sc.get("precision") or 0) >= MIN_PRECISION and (sc.get("recall") or 0) >= MIN_RECALL:
             return name
     return "claude-p-sonnet"
+
+
+_TYPO = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"'})
+
+
+def quote_reason(quote: str, text: str) -> str:
+    """Why a quote passes or fails ``labels.quote_found``: ok, empty, over_limit (more than
+    ``MAX_QUOTE_WORDS`` words), typographic (verbatim once curly quotes are made straight), or
+    not_verbatim. A diagnosis only; it does not change any label."""
+    q = L._norm(quote or "")
+    if not q:
+        return "empty"
+    if len(q.split()) > L.MAX_QUOTE_WORDS:
+        return "over_limit"
+    if q in L._norm(text):
+        return "ok"
+    if L._norm(quote.translate(_TYPO)) in L._norm(text.translate(_TYPO)):
+        return "typographic"
+    return "not_verbatim"

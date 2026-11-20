@@ -95,6 +95,8 @@ refinancing filing is accepted inside the event window.
    cheapest with precision ≥ 0.9 and recall ≥ 0.85 runs on all of them.
    Result: Jev 0.979 / 0.979, Sonnet 0.976 / 0.865, Haiku 0.910 / 0.740 (precision / recall,
    `reports/p3/compare/summary.json`); Jev is chosen. Claude misses were all quote-check failures.
+   Jev then labelled all 7,100 (0 failures, 4,865 events, $0.38; `reports/p3/classify/summary.json`);
+   each label's source span is the document with the excerpt's character offsets.
 3. **Audit** (ADR-0021, labelled by two independent LLM agents as in ADR-0014): 15 rule and 15
    LLM positives, 30 negatives, and a recall stratum of 30 non-candidate Item 8.01 / 7.01 8-Ks
    from issuers that filed a debt prospectus within the following 3 months (where a missed
