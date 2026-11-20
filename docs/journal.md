@@ -265,3 +265,14 @@ Learned (details in L02–L04 section 8):
   through to PASS. Now REJECT, with a test.
 Next: decision on ADR-0007; then `common` (data layer), pending decision D1.
 Tags: build, experiment, failure, fix
+
+## 20261119T2355 — One architecture graph for the whole platform
+Context: the README diagram showed layers but not sources, outputs or what passes between modules.
+Tried: a first version with one group box per layer rendered 2,270 px wide with diagonal edges; the
+group boxes forced the layout. Second version: no group boxes, layer named in each node, colour by
+role, edge labels for what flows (judges, backtest harness, counts every hypothesis, report JSON).
+Result: 1,209 px, strictly bottom-up. The p4 → p3 file hand-off is described in text, because
+drawing it lifts p3 above its layer.
+Learned: in layered diagrams, one cross-layer edge can move a node up a rank; the edges decide
+the layout as much as the nodes do.
+Tags: docs

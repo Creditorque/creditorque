@@ -6,32 +6,46 @@ signal has to pass the same validation engine before it is reported.
 
 ```mermaid
 flowchart BT
-    subgraph L1["Layer 1 · Data foundation"]
-        C["common<br/>fetchers · PIT store · as-of queries<br/>every row carries available_at"]
-    end
-    subgraph L2["Layer 2 · Referee"]
-        P2["p2 Research validation engine<br/>ledger · purged CV · DSR · PBO · bias checks"]
-    end
-    subgraph L3["Layer 3 · Research modules"]
-        P1["p1 Systematic credit<br/>500-name scoring, portfolio, backtest"]
-        P3["p3 Predictive signals<br/>call / refinancing event prediction"]
-        P4["p4 Knowledge layer<br/>bitemporal facts, theses, alerts"]
-    end
-    subgraph L4["Layer 4 · Automation"]
-        P5["p5 Autonomous research agent<br/>propose → implement → validate → write back"]
-    end
+    SRC["<b>Public sources</b><br/>SEC EDGAR · FRED · prices"]
+    C["<b>common</b><br/>Layer 1 · point-in-time store, universe with exits,<br/>LLM wrapper with cache and quotes"]
+    P2["<b>p2 referee</b><br/>Layer 2 · ledger · bias checks · splits<br/>DSR · PBO · verdict"]
+    P1["<b>p1 systematic credit</b><br/>Layer 3 · factor scores → portfolios"]
+    P3["<b>p3 predictive signals</b><br/>Layer 3 · refinancing in 6 months?"]
+    P4["<b>p4 knowledge layer</b><br/>Layer 3 · sourced facts, theses, alerts"]
+    P5["<b>p5 research agent</b><br/>Layer 4 · LLM proposes, code judges"]
+    SITE["<b>site and reports</b><br/>every number traceable"]
 
-    L1 ==>|"data for every module"| L2
-    P2 ==>|"judges every backtest"| P1
-    P2 ==>|"judges every signal"| P3
-    P2 ==>|"scores replays"| P4
+    SRC ==>|"stamped with available_at"| C
+    C ==> P2
+    C ==> P1
+    C ==> P3
+    C ==> P4
+    P2 ==>|"judges"| P1
+    P2 ==>|"judges"| P3
+    P2 ==>|"judges replay"| P4
     P1 ==>|"backtest harness"| P5
-    P4 ==>|"hypothesis context, write-back"| P5
+    P2 ==>|"counts every hypothesis"| P5
+    P4 -.->|"facts in, evidence out"| P5
+    P5 ~~~ SITE
+    P2 -.->|"verdicts, report JSON"| SITE
+
+    classDef src fill:#f1f5f9,stroke:#64748b,color:#0f172a
+    classDef data fill:#e0e7ff,stroke:#4338ca,color:#0f172a
+    classDef ref fill:#fee2e2,stroke:#b91c1c,color:#0f172a
+    classDef res fill:#dcfce7,stroke:#15803d,color:#0f172a
+    classDef auto fill:#fef3c7,stroke:#b45309,color:#0f172a
+    class SRC src
+    class C data
+    class P2 ref
+    class P1,P3,P4 res
+    class P5,SITE auto
 ```
 
 Read it bottom-up: each layer is built on the ones below it and never imports the ones above.
-Arrows mean "is the foundation for". p4 also hands text features to p3 as files (no code
-dependency), so that flow is not drawn as a layer link.
+Thick arrows mean "is the foundation for"; dotted arrows are data handed over as files. Colours:
+grey = sources, blue = data layer, red = referee, green = research modules, amber = automation and
+output. p4 also hands text features to p3 as files (no code dependency); that flow is left out
+because drawing it pulls p3 out of its layer.
 
 **One-line story:** the knowledge layer turns analyst judgment into structured data; systematic
 credit and predictive signals turn it into tradable signals; the research agent proposes and
