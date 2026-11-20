@@ -1,6 +1,6 @@
 # 0009 — Statistics that selective completion and family splitting cannot move
 
-Status: proposed    Date: 20261120T0500 ET
+Status: accepted 20261120 (items 1–3 applied; item 4 decided by the pre-registered test below)    Date: 20261120T0500 ET
 
 ## Context
 Quant review 2 (20261120) found paths to a PASS that remain after the fixes from review 2.
@@ -48,3 +48,18 @@ neither choice may make the benchmark easier.
   intended cost of running many experiments.
 - How we will know it was wrong: case 6 power at true Sharpe 1.0 over 20 years falls below 80 %,
   or case 4 is REJECTed.
+
+## Pre-registered test for item 4 (fixed 20261120 before any run)
+- **Change under test.** Flat weights w_k = 1 for k = 1..L in the long-run variance factor,
+  L = min(periods per year, T // 4), replacing the Bartlett taper. The AR(1) factor and the
+  floor of 1 stay.
+- **Held-out pattern.** r_t = e_t + 0.6 e_(t−6), monthly, not used in any earlier run.
+- **Cells.** Case 6 as it stands (500 series per cell, seed 0, 5 / 10 / 20 years, true Sharpe
+  0 / 0.3 / 0.6 / 1.0) for the three existing generators plus the held-out pattern, and daily
+  returns smoothed at lag 21 (r_t = e_t + 0.8 e_(t−21), 5 years, 500 series, true Sharpe 0).
+- **Adopt the flat window only if all hold:** false positive ≤ 7 % in every true-Sharpe-0 cell
+  (all five generators); power ≥ 80 % at true Sharpe 1.0 over 20 years for every monthly
+  generator.
+- **Otherwise** keep Bartlett and record the shortfall as an accepted limit of p2 v1. No other
+  window is tried against these generators.
+
