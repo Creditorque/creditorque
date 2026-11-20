@@ -462,3 +462,14 @@ result = "224,758 hits in 89,002 8-Ks; 13,606 candidate filings of 1,167 issuers
 outcome = "mixed"
 gist = "Searching an index instead of screening downloads worked, and dropping contract exhibits halved the candidates, but a phrase cannot tell a redemption notice from a new issue's terms, so the classification step still needs a labelled set before any full run."
 evidence = ["docs/decisions/0022-p3-one-notice-document-and-llm-prefilter.md", "reports/p3/candidates/summary.json", "reports/p3/docstats/summary.json"]
+
+[[finding]]
+id = "F42"
+date = "20261120T1435"
+area = "p3"
+title = "Two agents from different models agree on 98 % of sampled LLM-route filings"
+tried = "ADR-0023: 150 LLM-route filings stratified by route, labelled independently by Opus 5.5 and Fable 5.2 from one guide on the classifier excerpt, as the reference for choosing the classifier."
+result = "Agreement 0.98 (expectation L5: at least 0.85). Agreed: 96 events, 51 non-events, 3 unclear; new-issue 8-Ks split 29 of 60, tender-only 48 of 56, other 19 of 31."
+outcome = "worked"
+gist = "The event definition is clear enough that two different models give the same answer on almost every filing, so the reference set can score cheaper classifiers; two thirds of the LLM route are events."
+evidence = ["docs/decisions/0023-p3-reference-labels-and-classifier-choice.md", "reports/p3/reference/summary.json"]

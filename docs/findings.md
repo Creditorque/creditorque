@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 10 · Did not work: 9 · Mixed: 11 · Caught before it mattered: 11
+Worked: 11 · Did not work: 9 · Mixed: 11 · Caught before it mattered: 11
 
 ## Gist: worked
 
@@ -20,6 +20,7 @@ Worked: 10 · Did not work: 9 · Mixed: 11 · Caught before it mattered: 11
 - **F28** The quote failure rate rose off the tuning set, as expected; it is the first honest rate. Precision still needs the labelled sample.
 - **F30** A missing section on the control issuer would bias the false-alarm baseline; coverage of the replay pair matters more than the overall rate.
 - **F32** A merge rule in a view can be wrong and fixed later; a merge written into the store cannot.
+- **F42** The event definition is clear enough that two different models give the same answer on almost every filing, so the reference set can score cheaper classifiers; two thirds of the LLM route are events.
 
 ## Gist: did not work
 
@@ -362,3 +363,11 @@ Worked: 10 · Did not work: 9 · Mixed: 11 · Caught before it mattered: 11
 - Tried: ADR-0021's search for nine phrases in 8-Ks since 2009-04, then ADR-0022: notice documents only (8-K body, EX-99), one document per filing, a keyword pre-filter before the LLM.
 - Result: 224,758 hits in 89,002 8-Ks; 13,606 candidate filings of 1,167 issuers, 13,604 downloaded. Rule events 2,075, pre-filter drops 4,429, LLM calls needed 7,100 (ADR-0021 alone: about 20,000). Median document 1,547 words, 100 M words in all.
 - Evidence: `docs/decisions/0022-p3-one-notice-document-and-llm-prefilter.md`, `reports/p3/candidates/summary.json`, `reports/p3/docstats/summary.json`
+
+### F42 · 20261120T1435 · p3 — Two agents from different models agree on 98 % of sampled LLM-route filings
+
+**Outcome: Worked.** The event definition is clear enough that two different models give the same answer on almost every filing, so the reference set can score cheaper classifiers; two thirds of the LLM route are events.
+
+- Tried: ADR-0023: 150 LLM-route filings stratified by route, labelled independently by Opus 5.5 and Fable 5.2 from one guide on the classifier excerpt, as the reference for choosing the classifier.
+- Result: Agreement 0.98 (expectation L5: at least 0.85). Agreed: 96 events, 51 non-events, 3 unclear; new-issue 8-Ks split 29 of 60, tender-only 48 of 56, other 19 of 31.
+- Evidence: `docs/decisions/0023-p3-reference-labels-and-classifier-choice.md`, `reports/p3/reference/summary.json`

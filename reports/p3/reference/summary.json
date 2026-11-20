@@ -1,0 +1,46 @@
+{
+ "step": "reference",
+ "sample": 150,
+ "by_group": {
+  "llm:new-issue": 62,
+  "llm:tender-only": 57,
+  "llm:other": 31
+ },
+ "labellers": {
+  "opus": {
+   "event": 96,
+   "not_event": 53,
+   "unclear": 1,
+   "failed": 0
+  },
+  "fable": {
+   "event": 97,
+   "not_event": 52,
+   "unclear": 1,
+   "failed": 0
+  }
+ },
+ "agreement": 0.98,
+ "reference": {
+  "event": 96,
+  "not_event": 51,
+  "unclear": 3
+ },
+ "reference_by_group": {
+  "llm:new-issue": {
+   "event": 29,
+   "not_event": 31,
+   "unclear": 2
+  },
+  "llm:other": {
+   "event": 19,
+   "not_event": 12,
+   "unclear": 0
+  },
+  "llm:tender-only": {
+   "event": 48,
+   "not_event": 8,
+   "unclear": 1
+  }
+ }
+}

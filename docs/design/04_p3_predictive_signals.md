@@ -1,6 +1,8 @@
 # Design 04 — `p3_predictive_signals`: call and refinancing event prediction
 
-Status: v0.4 (20261120T1415): candidates cut to one notice document per filing and a keyword
+Status: v0.5 (20261120T1440): the classifier for the 7,100 LLM-route filings is chosen on a
+two-agent reference set of 150 ([ADR-0023](../decisions/0023-p3-reference-labels-and-classifier-choice.md)).
+v0.4 (20261120T1415): candidates cut to one notice document per filing and a keyword
 pre-filter before the LLM ([ADR-0022](../decisions/0022-p3-one-notice-document-and-llm-prefilter.md));
 candidate counts and document sizes recorded in §3. v0.3 (20261120T1240): labels, horizon and D4 decided before any download ([ADR-0021](../decisions/0021-p3-event-labels-and-text-source.md)): 8-K redemption, call and tender notices found by EDGAR full-text search; the 424B route deferred; 6-month horizon; MD&A liquidity sections for text. Draft v0.2 (20261119T2122), revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common`, `p2`; reads p4 outputs as files
 
@@ -87,7 +89,10 @@ refinancing filing is accepted inside the event window.
    candidate with a search phrase within 300 characters of notes, bonds or debentures
    (ADR-0022's pre-filter) is labelled by `common.llm.call` with schema
    `{is_event: bool, event_type: enum, instrument: str, quote: str}`. The quote is verified
-   against the document; unverified items are dropped.
+   against the document; unverified items are dropped. Which model does this is chosen first
+   (ADR-0023): Opus 5.5 and Fable 5.2 label 150 sampled LLM-route filings; Sonnet 5.5 and
+   Haiku 5.5 (Batches API) and Jev (a decision endpoint) classify the same excerpts; the
+   cheapest with precision ≥ 0.9 and recall ≥ 0.85 runs on all of them.
 3. **Audit** (ADR-0021, labelled by two independent LLM agents as in ADR-0014): 15 rule and 15
    LLM positives, 30 negatives, and a recall stratum of 30 non-candidate Item 8.01 / 7.01 8-Ks
    from issuers that filed a debt prospectus within the following 3 months (where a missed
@@ -241,6 +246,7 @@ alternatives, a decision record.
 | Notice documents only: the 8-K body or an EX-99 exhibit (ADR-0022) | An issuer announces a redemption or tender in the 8-K text or an attached release; a contract exhibit (indenture, underwriting or merger agreement) states the terms of an agreement, which a new issue or a merger also produces. Most search hits were in such exhibits. | The recall stratum or the filtered-out stratum finds notices that sit only in a contract exhibit. |
 | One document per filing, strong phrase first, then most phrases, then EX-99 (ADR-0022) | One notice is announced once per filing; reading every matched document multiplies downloads and LLM calls for the same event. The document with a rule phrase is the one most likely to be the notice itself. The order is a convention. | The audit finds notices in a second document of a filing that the chosen one does not cover. |
 | Pre-filter: a phrase within 300 characters of "notes", "bonds" or "debentures" (ADR-0022) | An event is about debt, so its notice names the instrument near the phrase; a tender offer for shares or a preferred redemption need not. 300 characters is the rule's window, kept so both steps read the same span (a convention, about two sentences). | L4 fails: 3 or more of 30 filtered-out candidates are events. |
+| Classifier chosen on a two-agent reference set, cheapest that clears precision 0.9 and recall 0.85 (ADR-0023) | 7,100 calls are worth measuring before spending: a cheaper model is acceptable only if its errors on this task are known to be small. Two labellers from different models, neither a candidate, keep the reference independent of the classifiers. 0.9 matches the audit gate; 0.85 recall is a convention that loses at most about one event in seven. | The labellers agree on fewer than 85 % (L5), or the audit finds the chosen classifier's precision below 0.9. |
 | Precision ≥ 0.9 before modelling | Label noise caps measurable skill and distorts calibration: with 10 % false positives, a perfect model still looks imperfect. Above about 90 % the distortion is small next to sampling error. | The model's skill is close enough to zero that label noise could explain it. |
 | Audit 30 positives (15 rule, 15 LLM), 30 negatives, 30 recall-stratum 8-Ks; gate precision ≥ 0.9 with disagreements as errors | 30 rows is what two agents can label carefully; at 0.9 they allow 3 errors, and the Wilson interval (about 0.74 to 0.97 at 27 of 30) is reported, so the gate screens out gross label noise rather than certifying 0.9. Splitting rule and LLM positives gives each path its own count; recall needs the stratum because missed events never become candidates. | The interval is too wide to decide (grow the sample to 60). |
 | Reference model = naive history, not overall frequency | Large issuers refinance often. A model that only learns "large issuers refinance" beats the overall frequency easily; skill means beating what size and past behaviour already say. | Never; it is the definition of skill here. |
@@ -281,6 +287,8 @@ alternatives, a decision record.
 | 424B2 / 424B5 | Final prospectus for a debt or securities offering | The document filed when a company sells new bonds |
 | Notice document | The 8-K body or an EX-99 exhibit (press release, notice to holders), as opposed to a contract exhibit (EX-1, 2, 3, 4, 10) | The part of the filing where the company says what it is doing, not the legal contract |
 | Pre-filter | Keyword check before the LLM: a candidate goes to the LLM only if a notice phrase has a debt word within 300 characters | A cheap check that throws out filings that are clearly not about bonds |
+| Reference set | Sample labelled independently of the classifiers, used to score them; here 150 filings, kept where two agents agree | An answer key to grade the candidate classifiers |
+| Message Batches API | Anthropic endpoint that runs many requests asynchronously at half price, most finished within an hour | Send all questions at once, cheaper, collect answers later |
 | TTM | Trailing twelve months | The last year's total |
 | Rule of three | With 0 events in n trials, the 95 % upper bound on the event rate is about 3/n | Seeing no errors in 30 checks still allows up to ~10 % |
 

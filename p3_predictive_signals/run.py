@@ -4,6 +4,9 @@ candidates: EDGAR full-text search for the ADR-0021 phrases, candidate 8-Ks of u
 issuers, one notice document per filing downloaded (ADR-0022), the rule and the pre-filter
 applied; reports how many filings would need an LLM call. No LLM call.
 docstats: size of the downloaded candidate documents, overall and by route (cache only).
+reference: 150 LLM-route filings labelled by two agents (ADR-0023); 300 ``claude -p`` calls.
+compare: Sonnet and Haiku (Batches API) and Jev (decision endpoint) on the same 150, scored
+against the reference; picks the classifier by ADR-0023's rule. Needs both API keys in ``.env``.
 
 Data go to ``data/p3/``; reports to ``reports/p3/<step>/summary.json`` (counts only).
 """
@@ -21,6 +24,8 @@ from common.fetch.edgar import filing_document, sec_fetcher
 from common.fetch.http import FetchError
 from common.store import data_root, read_table
 from p3_predictive_signals import labels as L
+from p3_predictive_signals import reference as R
+from p3_predictive_signals.prompts import redemption_event as P
 
 
 def p3_dir():
@@ -124,11 +129,80 @@ def docstats_step() -> dict:
     return out
 
 
+def reference_step() -> dict:
+    """Two-agent reference labels on a stratified sample of LLM-route filings (ADR-0023)."""
+    load_env()
+    f = sec_fetcher()
+    c = pd.read_parquet(p3_dir() / "candidates.parquet")
+    c = c[c["fetched"]].reset_index(drop=True)
+    c["group"] = group(c)
+    s = R.draw(c)
+    texts = [L.filing_text(f, int(r.cik), r.accn, r.docs) for r in s.itertuples()]
+    d = p3_dir() / "reference"
+    d.mkdir(exist_ok=True)
+    s.to_parquet(d / "sample.parquet")
+    lab = {}
+    for m in R.LABELLERS:
+        lab[m] = R.label(s, texts, m)
+        lab[m].to_parquet(d / f"labels_{m}.parquet")
+    a, b = (lab[m]["label"] for m in R.LABELLERS)
+    ref = R.agree(a, b)
+    pd.DataFrame({"accn": s["accn"], "group": s["group"], "ref": ref}).to_parquet(d / "ref.parquet")
+    out = {
+        "step": "reference", "sample": len(s), "by_group": s["group"].value_counts().to_dict(),
+        "labellers": {m: lab[m]["label"].value_counts().to_dict()
+                      | {"failed": int((~lab[m]["ok"]).sum())} for m in R.LABELLERS},
+        "agreement": round(float((a.values == b.values).mean()), 3),
+        "reference": ref.value_counts().to_dict(),
+        "reference_by_group": pd.crosstab(s["group"], ref).to_dict(orient="index"),
+    }  # fmt: skip
+    write_report("reference", out)
+    return out
+
+
+def compare_step() -> dict:
+    """Score each candidate classifier on the reference set and apply ADR-0023's choice rule."""
+    from common import llm_api
+
+    load_env()
+    f = sec_fetcher()
+    d = p3_dir() / "reference"
+    s, ref = pd.read_parquet(d / "sample.parquet"), pd.read_parquet(d / "ref.parquet")["ref"]
+    texts = [L.filing_text(f, int(r.cik), r.accn, r.docs) for r in s.itertuples()]
+    items = [
+        (f"{r.accn}:{r.cik}", L.llm_text(t)) for r, t in zip(s.itertuples(), texts, strict=True)
+    ]
+    preds, usage = {}, {}
+    for name, model in R.CLAUDE_CANDIDATES.items():
+        res = llm_api.batch(P.TASK, P.VERSION, P.SYSTEM,
+                            [(ref_, P.TEMPLATE.format(text=x)) for ref_, x in items],
+                            P.SCHEMA, model)  # fmt: skip
+        preds[name] = [bool(r.ok and r.output["is_event"]
+                            and L.quote_found(r.output.get("quote", ""), t))
+                       for r, t in zip(res, texts, strict=True)]  # fmt: skip
+        usage[name] = {"failed": sum(not r.ok for r in res)}
+    res = llm_api.decide(R.JEV_TASK, R.VERSION, R.JEV_INSTRUCTIONS, R.JEV_CRITERIA, items)
+    preds["jev"] = [bool(r.ok and r.output["p_yes"] >= 0.5) for r in res]
+    usage["jev"] = {"failed": sum(not r.ok for r in res)}
+    scores = {n: R.score(ref, pd.Series(p)) | usage[n] for n, p in preds.items()}
+    out = {"step": "compare", "reference": ref.value_counts().to_dict(), "scores": scores,
+           "choice": R.choose(scores)}  # fmt: skip
+    write_report("compare", out)
+    return out
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--step", default="candidates", choices=["candidates", "docstats"])
+    ap.add_argument(
+        "--step", default="candidates", choices=["candidates", "docstats", "reference", "compare"]
+    )
     args = ap.parse_args()
-    out = {"candidates": candidates_step, "docstats": docstats_step}[args.step]()
+    out = {
+        "candidates": candidates_step,
+        "docstats": docstats_step,
+        "reference": reference_step,
+        "compare": compare_step,
+    }[args.step]()
     print(json.dumps(out, indent=1, default=str))
 
 

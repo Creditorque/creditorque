@@ -17,6 +17,7 @@ import math
 import pandas as pd
 
 from common.store import data_root
+from p2_research_validation.stats import wilson  # noqa: F401  (re-exported for callers)
 from p4_knowledge_layer import issuers
 
 PER_KIND = 30  # L09 §4: 30 labels already bound precision to about ±10 points; see design §8
@@ -87,16 +88,6 @@ def write_sheet(sample: pd.DataFrame, texts: dict[str, str]) -> pd.DataFrame:
     sheet_path().parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(sheet_path(), index=False, encoding="utf-8-sig")
     return df
-
-
-def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
-    """Wilson score interval for a binomial proportion (L09 §3)."""
-    if n == 0:
-        return (0.0, 1.0)
-    p = k / n
-    centre = p + z * z / (2 * n)
-    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n))
-    return ((centre - half) / (1 + z * z / n), (centre + half) / (1 + z * z / n))
 
 
 def labels_path(who: str):

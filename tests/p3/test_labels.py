@@ -183,3 +183,37 @@ def test_route_groups_rule_first_then_prefilter_then_kind():
     assert group(c).tolist() == [
         "rule", "filtered", "llm:new-issue", "llm:tender-only", "llm:other"
     ]  # fmt: skip
+
+
+def test_reference_draw_is_proportional_exact_and_reproducible():
+    from p3_predictive_signals import reference as R
+
+    g = ["llm:new-issue"] * 590 + ["llm:tender-only"] * 270 + ["llm:other"] * 140 + ["rule"] * 50
+    c = pd.DataFrame({"accn": [f"a{i}" for i in range(len(g))], "group": g})
+    s = R.draw(c, size=150)
+    assert len(s) == 150 and s["accn"].is_unique and "rule" not in set(s["group"])
+    assert s["group"].value_counts().to_dict() == {"llm:new-issue": 89, "llm:tender-only": 40,
+                                                   "llm:other": 21}  # fmt: skip
+    assert s["accn"].tolist() == R.draw(c, size=150)["accn"].tolist()
+
+
+def test_reference_agree_and_score():
+    from p3_predictive_signals import reference as R
+
+    a = pd.Series(["event", "event", "not_event", "unclear", "event", "not_event"])
+    b = pd.Series(["event", "not_event", "not_event", "unclear", "event", "not_event"])
+    ref = R.agree(a, b)
+    assert ref.tolist() == ["event", "unclear", "not_event", "unclear", "event", "not_event"]
+    out = R.score(ref, pd.Series([True, True, True, True, False, False]))
+    assert (out["scored"], out["events"], out["tp"], out["fp"], out["fn"]) == (4, 2, 1, 1, 1)
+    assert out["precision"] == 0.5 and out["recall"] == 0.5
+    assert out["precision_ci"][0] < 0.5 < out["precision_ci"][1]
+
+
+def test_reference_choose_takes_cheapest_that_clears_both_bars():
+    from p3_predictive_signals import reference as R
+
+    sc = {"jev": {"precision": 0.95, "recall": 0.8}, "haiku": {"precision": 0.9, "recall": 0.85},
+          "sonnet": {"precision": 0.97, "recall": 0.95}}  # fmt: skip
+    assert R.choose(sc) == "haiku"
+    assert R.choose({"jev": {"precision": None, "recall": None}}) == "claude-p-sonnet"

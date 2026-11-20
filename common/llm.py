@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import subprocess
 import tempfile
 import threading
@@ -74,9 +75,11 @@ def _run_cli(system: str, prompt: str, schema: dict, model: str) -> dict:
         "--tools", "", "--setting-sources", "", "--no-session-persistence",
         "--system-prompt", system, "--json-schema", json.dumps(schema),
     ]  # fmt: skip
+    # An API key loaded from .env for common.llm_api must not switch the CLI off the subscription.
+    env = {k: v for k, v in os.environ.items() if k != "ANTHROPIC_API_KEY"}
     with tempfile.TemporaryDirectory() as cwd:
         proc = subprocess.run(
-            cmd, input=prompt, capture_output=True, text=True, timeout=TIMEOUT_S, cwd=cwd
+            cmd, input=prompt, capture_output=True, text=True, timeout=TIMEOUT_S, cwd=cwd, env=env
         )
     if proc.returncode != 0:
         raise RuntimeError(f"exit {proc.returncode}: {proc.stderr.strip()[:300]}")

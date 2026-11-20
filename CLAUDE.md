@@ -21,6 +21,8 @@ This file holds the rules that are easy to break and expensive to get wrong.
 ## LLM usage
 
 - Calls go through `claude -p` with JSON output validated against a schema (`llm-extract` skill).
+  Exception (ADR-0023): bulk classification may use the Anthropic Message Batches API or an
+  OpenRouter decision endpoint, with keys from `.env` and the same cache and source-span rules.
 - Cache every response on disk keyed by a hash of (prompt template, model input, schema).
 - Every extracted fact carries a source span (document id + character offsets or short quote).
 - LLM look-ahead: when text features feed a backtest, also run the masked-entity/date variant.

@@ -6,6 +6,7 @@ All Sharpe ratios here are per period (e.g. monthly). Annualize only for display
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from itertools import combinations
 from math import comb
@@ -368,3 +369,13 @@ def auc(y, score) -> float:
         return float("nan")
     ranks = sps.rankdata(score)
     return float((ranks[y].sum() - n1 * (n1 + 1) / 2) / (n1 * n0))
+
+
+def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
+    """Wilson score interval for a binomial proportion (L09 §3); label precision in p3, p4."""
+    if n == 0:
+        return (0.0, 1.0)
+    p = k / n
+    centre = p + z * z / (2 * n)
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n))
+    return ((centre - half) / (1 + z * z / n), (centre + half) / (1 + z * z / n))

@@ -13,11 +13,13 @@ call for the rest, an agent audit before any model. Features, models and the p2 
 
 Reproduce: `uv run python -m p3_predictive_signals.run --step candidates` (search, download the
 matched documents, apply the rule; reports the LLM calls the next step needs, makes none).
-`--step docstats` reports the size of the downloaded documents (cache only); the counts and
+`--step reference` labels 150 LLM-route filings by two agents (ADR-0023; 300 `claude -p`
+calls). `--step docstats` reports the size of the downloaded documents (cache only); the counts and
 sizes are in design 04 §3. Needs `SEC_USER_AGENT` in `.env`; downloads are cached under `data/raw/edgar/`.
 
 | Module | What |
 |---|---|
 | `labels.py` | Full-text search, candidates, rule, LLM classification, issuer-quarter labels |
+| `reference.py` | Two-agent reference labels and the classifier score (ADR-0023) |
 | `prompts/redemption_event.py` | Versioned prompt and JSON Schema for one candidate 8-K |
 | `run.py` | Reproduce command |

@@ -928,3 +928,21 @@ classifier can be chosen without a labelled set; 7,100 is far above the 200-call
 Next:     user decision: build a labelled set of about 150 filings by two agents and score the
 regex, a cheap batch model and a hosted decision classifier on it before any full run.
 Tags:     p3, data, decision
+
+## 20261120T1435 — p3 reference set: two agents agree on 98 % of 150 filings
+Context:  ADR-0023 (written before any label): 150 LLM-route filings, stratified by route
+(new issue 62, "tender offer" only 57, other 31, seed 20261120), labelled by Opus 5.5 and
+Fable 5.2 through `claude -p` from one guide, on the same 6,000-character excerpt the
+classifiers will see. The classifier for the 7,100 is the cheapest of Jev, Haiku 5.5 and
+Sonnet 5.5 that reaches precision 0.9 and recall 0.85 on the agreed labels.
+Tried:    a 4-call pilot (2 filings, both models), then the 300 calls (no failure).
+Result:   agreement 0.98 (L5, at least 0.85: holds). Agreed labels: 96 events, 51 non-events,
+3 unclear. Event share by route: new issue 29 of 60 agreed, "tender offer" only 48 of 56, other
+19 of 31 (`reports/p3/reference/summary.json`). Fix on the way: `claude -p` now runs without
+`ANTHROPIC_API_KEY` in its environment, so a key loaded for the Batches API cannot move the
+CLI calls off the subscription. `wilson` moved to `p2_research_validation.stats`.
+Learned: about two thirds of the LLM route are events, so the pre-filter already removed most
+of the noise; the hard group is new-issue 8-Ks, split about evenly. With 96 agreed events,
+recall is measured to about ±0.07.
+Next:     `--step compare` once both API keys are in `.env` (300 batch requests, 150 Jev calls).
+Tags:     p3, experiment, decision
