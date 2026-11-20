@@ -116,7 +116,7 @@ class SharpeTest:
     dsr: float
     n_trials: int
     var_sr: float
-    var_sr_source: str  # "family" or "null"
+    var_sr_source: str  # "family", "null floor" or "null"
 
 
 def sharpe_test(
@@ -125,7 +125,8 @@ def sharpe_test(
     """PSR and DSR for one return series selected from ``n_trials`` tries.
 
     ``family_sharpes``: per-period Sharpe ratios of the family's completed trials. With fewer
-    than MIN_TRIALS_FOR_VARIANCE of them, the null sampling variance 1/(T_eff - 1) is used.
+    than MIN_TRIALS_FOR_VARIANCE of them, the null sampling variance 1/(T_eff - 1) is used;
+    with more, their variance, but never below that null variance (ADR-0009 item 1).
     """
     r = _clean(returns)
     sr = sharpe(r)
@@ -133,10 +134,14 @@ def sharpe_test(
     skew = float(sps.skew(r, bias=False)) if len(r) > 3 else 0.0
     kurt = float(sps.kurtosis(r, fisher=False, bias=False)) if len(r) > 4 else 3.0
     fam = None if family_sharpes is None else _clean(family_sharpes)
+    var_null = 1.0 / max(t_eff - 1, 1.0)
     if fam is not None and len(fam) >= MIN_TRIALS_FOR_VARIANCE:
-        var_sr, source = float(fam.var(ddof=1)), "family"
+        # ADR-0009 item 1: noise trials spread at least by their sampling variance. Less means
+        # the completed trials are near-copies and say nothing about the ones not run.
+        v_fam = float(fam.var(ddof=1))
+        var_sr, source = (v_fam, "family") if v_fam >= var_null else (var_null, "null floor")
     else:
-        var_sr, source = 1.0 / max(t_eff - 1, 1.0), "null"
+        var_sr, source = var_null, "null"
     sr0 = expected_max_sharpe(n_trials, var_sr)
     return SharpeTest(
         sharpe=sr,

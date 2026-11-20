@@ -44,7 +44,10 @@ def _calibration_misses(cal: dict) -> list[str]:
     out = []
     for c in cal["cells"]:
         if c["true_sharpe_ann"] == 0 and c["pass_rate"] > 0.07:
-            out.append(f"{c['generator']}, {c['years']} y: false positive {c['pass_rate']:.1%}")
+            known = " (accepted limit, ADR-0009 item 4)" if "smoothed" in c["generator"] else ""
+            out.append(
+                f"{c['generator']}, {c['years']} y: false positive {c['pass_rate']:.1%}{known}"
+            )
         if c["true_sharpe_ann"] == 1.0 and c["years"] == 20 and c["pass_rate"] < 0.8:
             out.append(f"{c['generator']}, 20 y: power {c['pass_rate']:.1%}")
     return out

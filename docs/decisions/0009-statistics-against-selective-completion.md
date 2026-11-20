@@ -63,3 +63,12 @@ neither choice may make the benchmark easier.
 - **Otherwise** keep Bartlett and record the shortfall as an accepted limit of p2 v1. No other
   window is tried against these generators.
 
+## Outcome (20261120, applied in Design 02 v0.8)
+- Items 1–3 implemented. Case 4's DSR stays at 0.99 to 1.00 under the V floor on all 5 seeds;
+  cases 1–5 verdicts unchanged. Case 6b criteria still met; market-beta noise PASS fell from
+  13–15 % to 9–9.5 %.
+- Item 4: the flat window failed the false positive criterion of its pre-registered test (held-out
+  lag 6: 8.0 / 6.8 / 7.6 %; lag 3 at 5 and 10 y: 8.8 %; daily lag 21: 8.8 %). Its power criterion
+  was met, at a cost (fat-tailed 20 y: 89.8 % against Bartlett's 95.4 %). Bartlett is kept; the shortfall is an accepted limit of p2 v1 (Design 02 §8, §10).
+- Not covered by this record: for signals, BH still runs within the family only.
+

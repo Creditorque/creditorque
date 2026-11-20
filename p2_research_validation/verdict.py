@@ -40,8 +40,9 @@ def decide(
     ``winner_oos_positive`` is the share of PBO splits in which the in-sample winner's
     out-of-sample Sharpe is > 0; when it is missing a high PBO rejects (the conservative side).
     ``caps``: reasons that limit the verdict to INCONCLUSIVE (ADR-0008: something p2 could not
-    verify). ``bh_rejected``: for signals, whether Benjamini-Hochberg across the family rejects
-    "no skill" for this trial; False caps the verdict."""
+    verify; ADR-0009: open family, project-wide DSR). ``bh_rejected``: for signals, whether
+    Benjamini-Hochberg across the family rejects "no skill" for this trial; False caps the
+    verdict."""
     if dsr is None and bss_low is None:
         raise ValueError("decide() needs dsr (strategies) or bss_low (signals)")
     fails = [c for c in checks if c.status == FAIL]
@@ -106,7 +107,7 @@ def decide(
         reasons.append("not significant after Benjamini-Hochberg across the family")
     for c in caps or []:
         inconclusive = True
-        reasons.append(f"not verified (limits the verdict to INCONCLUSIVE): {c}")
+        reasons.append(f"capped at INCONCLUSIVE: {c}")
 
     if reject:
         return Verdict(REJECT, reasons)

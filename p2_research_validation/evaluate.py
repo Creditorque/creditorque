@@ -53,14 +53,13 @@ def _caps(
     return caps, notes
 
 
-def _provisional(verdict: Verdict, ledger: Ledger, family_id: str, n: int) -> bool:
-    """ADR-0008 item 7: a verdict on an open family is provisional; ``is_stale`` in report.py
-    tells later readers when N has grown since."""
+def _cap_open_family(caps: list[str], ledger: Ledger, family_id: str, n_trials: int) -> bool:
+    """ADR-0009 item 3: a verdict on an open family is at most INCONCLUSIVE, because N may still
+    grow. Appends the cap and returns True (provisional) if the family is open. ``is_stale`` in
+    report.py tells later readers when N has grown since a report."""
     if ledger.family_closed(family_id):
         return False
-    verdict.reasons.append(
-        f"provisional: family '{family_id}' is open, N = {n} may grow; re-evaluate after closing it"
-    )
+    caps.append(f"family '{family_id}' is open (N = {n_trials} may grow); close it and re-evaluate")
     return True
 
 
@@ -188,14 +187,15 @@ def evaluate_strategy(
         caps.append(
             f"PBO not assessed ({pbo_status}): {n_done} of {n_family} registered trials completed"
         )
+    if test.dsr >= DSR_PASS > test_project.dsr:
+        # ADR-0009 item 2: splitting trials into families must not lower N.
+        caps.append(
+            f"passes at family level only: DSR with project-wide N = {n_project} "
+            f"is {test_project.dsr:.2f} < {DSR_PASS}"
+        )
+    provisional = _cap_open_family(caps, ledger, family_id, n_family)
     verdict = decide(checks, dsr=test.dsr, pbo=pbo_value, winner_oos_positive=winner_pos, caps=caps)
     verdict.reasons.extend(waiver_notes)
-    provisional = _provisional(verdict, ledger, family_id, n_family)
-    if verdict.verdict == "PASS" and test_project.dsr < DSR_PASS:
-        verdict.reasons.append(
-            "passes at family level only: DSR with project-wide "
-            f"N = {n_project} is {test_project.dsr:.2f}"
-        )
 
     gross = result.gross_returns.dropna()
     metrics = {
@@ -336,9 +336,9 @@ def evaluate_signal(
     }
     # min() would silently skip a NaN in its second argument; any NaN bound is undefined.
     low = min(lo, lo_p2) if not (math.isnan(lo) or math.isnan(lo_p2)) else float("nan")
+    provisional = _cap_open_family(caps, ledger, family_id, m)
     verdict = decide(checks, bss_low=low, caps=caps, bh_rejected=bh)
     verdict.reasons.extend(waiver_notes)
-    provisional = _provisional(verdict, ledger, family_id, m)
     metrics |= {"family_closed": not provisional, "provisional": provisional}
     series = {
         "calibration": calib.reset_index().round(4).to_dict(orient="list"),

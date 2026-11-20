@@ -1,6 +1,6 @@
 # L02 — Selection bias and the Deflated Sharpe Ratio
 
-Version 0.3 · Used by: p2 · Design: [02 §5.3](../design/02_p2_validation_engine.md)
+Version 0.4 · Used by: p2 · Design: [02 §5.3](../design/02_p2_validation_engine.md)
 
 ## 1. The question
 
@@ -161,6 +161,20 @@ my demo cases supplied truthful timestamps and universes. The review showed case
 timestamps lied. The delay canary needs no timestamps: filling every trade one period later kept
 14 % of case 1's Sharpe and 97 % of the genuine strategy's.
 
+**7. The deflation bar has two inputs, and the researcher controls both unless the code stops it.**
+DSR's benchmark is "the best of N noise trials", built from N and the spread V. Review 2 moved
+each one without lying about anything. Completing only near-copies of the best made V tiny, so
+the best of 200 noise trials scored DSR 0.97 to 1.00. Splitting 200 trials into 200 one-trial
+families made N = 1. The fixes are floors that the researcher's choices cannot lower: V is at
+least the sampling variance of one noise trial, and N is also counted across the whole project.
+
+**8. A pre-registered fix can fail, and that is a result.** I wrote down the test for a flat lag
+window before running it: a held-out smoothing pattern, and the same 7 % and 80 % bounds. It
+failed. The results were mixed: better than Bartlett on the held-out pattern, worse on lag 3 and
+daily, and still above the bound in 5 of 13 cells. Because the bounds were committed first
+(ee3c91f), there was no room to try "one more window" until something passed. That would have
+been the same selection bias this note is about, applied to the referee itself.
+
 ## 9. Revision log
 
 | Version | Date | Change |
@@ -168,6 +182,7 @@ timestamps lied. The delay canary needs no timestamps: filling every trade one p
 | 0.1 | 20261119 | First version, written before building p2; table values computed from the formula |
 | 0.2 | 20261120 | Section 8 written from the first p2 build and demo run |
 | 0.3 | 20261120 | Section 8 points 5–6, from quant review 1 and ADR-0008 |
+| 0.4 | 20261120 | Section 8 points 7–8, from ADR-0009 and its failed pre-registered test |
 
 ## References
 

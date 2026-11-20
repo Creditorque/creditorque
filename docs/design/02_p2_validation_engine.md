@@ -1,6 +1,6 @@
 # Design 02 — `p2_research_validation`: the validation engine
 
-Status: draft v0.7 (20261120), quant review 2 fixes; v0.6 ADR-0008 applied; v0.5 review fixes (quant review 1); v0.4 PBO rule per ADR-0007; v0.3 first implementation; v0.2 revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common` · Used by: p1, p3, p4 (replay), p5
+Status: draft v0.8 (20261120), ADR-0009 applied; v0.7 quant review 2 fixes; v0.6 ADR-0008 applied; v0.5 review fixes (quant review 1); v0.4 PBO rule per ADR-0007; v0.3 first implementation; v0.2 revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common` · Used by: p1, p3, p4 (replay), p5
 
 ## In plain words
 
@@ -131,6 +131,8 @@ Append-only JSONL at `data/ledger/ledger.jsonl`, written under a file lock. Each
 - **Closing a family.** `close_family` records that no more trials will join; registering into a
   closed family is refused. A report on an open family carries the reason "provisional: N may
   grow" and is re-evaluated after closing (ADR-0008 item 7). Every report records the N it used.
+  *v0.8 (ADR-0009 item 3):* a verdict on an open family is at most INCONCLUSIVE; after closing,
+  the same inputs are judged again and may PASS.
 - **Family.** `family_id` groups the trials that compete for the same claim (a parameter sweep,
   one p5 run). N for the Deflated Sharpe is the number of registered trials in the family, of any
   status. Returns of completed trials are stored at `data/ledger/returns/<trial_id>-<hash>.parquet` and
@@ -194,8 +196,12 @@ DSR = PSR(SR0)
 ```
 
 `V` is the cross-sectional variance of per-period Sharpe ratios of the family's completed trials.
-If fewer than 5 trials have returns, `V` falls back to the null sampling variance `1/(T − 1)`,
-and the report says so. The formula is undefined at `N = 1` (Φ⁻¹(0) = −∞); by convention
+If fewer than 5 trials have returns, `V` falls back to the null sampling variance `1/(T_eff − 1)`,
+and the report says so. *v0.8 (ADR-0009 item 1):* `V` never falls below that null variance
+(`var_sr_source` = "null floor" when it binds). Noise trials spread at least by their sampling
+error; a smaller spread means the completed trials are near-copies, which says nothing about the
+registered trials that were never completed. Without the floor, completing only the best of 200
+noise trials plus four near-copies raised DSR from about 0.5 to 0.97–1.00. The formula is undefined at `N = 1` (Φ⁻¹(0) = −∞); by convention
 `SR0 = 0` there, so DSR reduces to PSR(0).
 
 **Probability of Backtest Overfitting** via CSCV (Bailey, Borwein, López de Prado, Zhu, 2017).
@@ -232,8 +238,9 @@ wins is arbitrary and PBO sits near 0.5 regardless of skill (L04). Both threshol
 **Two trial counts.** Families stop a sweep from inflating N for an unrelated claim, but they
 also let selection across families go uncounted (a researcher can try four families and report
 the best). Every report therefore shows DSR twice: with the family's N (used for the verdict) and
-with the project-wide N (all trials in the ledger, used as a disclosed stress test). A result that
-passes only at family level is labelled so.
+with the project-wide N (all trials in the ledger). *v0.8 (ADR-0009 item 2):* the project-wide
+DSR is binding: below 0.95 it caps the verdict at INCONCLUSIVE with "passes at family level
+only". Otherwise 200 one-trial families let the best of 200 noise trials PASS at N = 1.
 
 **Autocorrelation.** Monthly returns built from evaluated (matrix-priced) bond prices are smoothed,
 which makes volatility look lower and Sharpe higher. Two corrections, because the per-period
@@ -284,7 +291,7 @@ skill and costs also cap. A waiver (non-empty written reason) lifts a cap only w
 lacked an input; a WARN that measured something (a canary decay, an IC above 0.3, a cost
 mismatch) is evidence and cannot be waived. Waivers appear in the verdict reasons and the
 report. A backtest whose gross equals its net is capped and labelled zero-cost, whatever its
-cost model says.
+cost model says. *v0.8:* an open family and a project-wide DSR below 0.95 also cap (§5.1, §5.3).
 
 ### 5.5 Verdict
 
@@ -320,7 +327,8 @@ references), and PASS also needs Benjamini–Hochberg across the family to rejec
 **Caps (v0.6, ADR-0008).** After the rules above, any of these limits the verdict to INCONCLUSIVE
 (never changes a REJECT): a capping check that returned WARN and was not waived (§5.4), a
 zero-cost backtest, PBO not assessed because trials ended early while 4 or more were registered,
-and for signals, BH not rejecting.
+and for signals, BH not rejecting. *v0.8 (ADR-0009):* an open family, and for strategies a
+project-wide DSR below 0.95.
 
 These thresholds are conventions, not laws; they are fixed before any demo case is run and
 recorded in the report so a reader can apply different ones. **Pre-registration:** thresholds,
@@ -401,13 +409,39 @@ years (8.4 %) and 7.0 % at 20 years: the Bartlett taper estimates its variance f
 against a true 1.98. Not tuned here, because the generator that shows the gap cannot also confirm
 the fix; a pre-registered fix with a different smoothing pattern is an open item.
 
+**v0.8: the pre-registered smoothing test (ADR-0009 item 4) failed, so the gap is an accepted
+limit.** The candidate was a flat lag window (uniform weights up to one year) in place of the
+Bartlett taper; criteria were committed before the run (ee3c91f). False positive rate at true
+Sharpe 0, 500 series per cell:
+
+| Generator | Bartlett 5 / 10 / 20 y | Flat 5 / 10 / 20 y |
+|---|---|---|
+| Gaussian | 6.0 / 5.4 / 4.6 % | 6.0 / 5.4 / 5.0 % |
+| Fat-tailed | 6.6 / 5.8 / 3.4 % | 6.8 / 5.6 / 2.8 % |
+| Smoothed, lag 3 | 8.4 / 8.4 / 7.0 % | 8.8 / 8.8 / 6.6 % |
+| Smoothed, lag 6, θ = 0.6 (held out) | 8.2 / 7.8 / 8.6 % | 8.0 / 6.8 / 7.6 % |
+| Daily, lag 21, 5 y | 8.0 % | 8.8 % |
+
+The flat window failed the false positive bound in 5 of 13 cells. Its power criterion held, at a
+cost (fat-tailed 20 y: 95.4 % → 89.8 %). The results were mixed: better than Bartlett on the
+held-out pattern, worse on lag 3 and daily, and above 7 % in both. So it does not close the gap. Likely reason (argued, not separately tested): with 60 to 240
+observations the estimated variance factor scatters widely around its true value (about 1.7 to
+2.0), false passes come from samples where it is underestimated, and any estimator of the same
+lags has that scatter, whatever its weights. The limit: p2 v1 has a false positive rate of
+about 8 % to 9 %, not 5 %, on returns smoothed at lags beyond 1. The defence is the ρ₁ / AR(1)
+factor for the common case (smoothing concentrated at lag 1), plus this disclosure.
+
 **Case 6b, whole families (ADR-0008 item 9), 200 families per cell, 20 years.** Criteria fixed
 before the first run: noise families PASS ≤ 7 %, all-good families REJECT ≤ 20 %, one good among
 noise PASS ≥ 50 %. Measured: noise 0 % PASS (N = 5 and 8); all good 0 % and 0.5 % REJECT, with
 ADR-0007 turning 35 % to 44 % of families from REJECT into INCONCLUSIVE; one good among noise 63 %
 PASS. All met, so ADR-0007 stands. Its REJECT branch is not dead: on noise families PBO ≥ 0.6 in
-about a third of them and the winner held up in only 3 % of those. Market-beta noise (zero alpha,
+about a third of them, and the winner held up in only about 7 % to 10 % of those (2.5 % to
+3.5 % of all noise families). Market-beta noise (zero alpha,
 market Sharpe 0.4) passes 13 % to 15 %: a Sharpe-versus-zero test counts a market premium as skill.
+*v0.8 (V floor):* noise 0 % PASS; all good 0.5 % and 2.5 % REJECT; one good among noise 63 %;
+market-beta noise 9 % to 9.5 % (its correlated variants had understated V). All criteria still
+met. Cases 1–5 unchanged across 5 seeds: case 4's DSR stays at 0.99 to 1.00 under the floor.
 
 Cases 1–3 also print the headline Sharpe they would have reported, next to the verdict. The
 acceptance test for p2 is that cases 1–5 match this table across 5 seeds, and case 6 meets its
@@ -428,8 +462,15 @@ the p2 report, so a reader can see how large an effect the engine can detect.
 | `benjamini_hochberg` | Textbook example from the original paper | Never rejects more than unadjusted |
 | `PurgedKFold` | Hand-built 12-row example | No training label interval intersects test fold + embargo (random horizons) |
 | `check_label_leakage` | Shuffled k-fold on overlapping labels → FAIL | Purged k-fold output always PASS |
+| `sharpe_test` V floor (v0.8) | Best of 200 noise + 4 near-copies: V = 1/(T_eff − 1), DSR equals the no-family DSR | V from completed trials never lowers the bar; a wider family spread is kept |
+| Caps (v0.8) | Open family → INCONCLUSIVE, same inputs PASS after closing; family DSR 1.00 with 300 noise trials elsewhere → project DSR 0.49, INCONCLUSIVE | A cap never raises a verdict |
 
 ## 10. Limitations
+
+- Returns smoothed at lags beyond 1 pass at about 8 % to 9 % at true Sharpe 0, against a nominal
+  5 % (ADR-0009 item 4; §8).
+- For signals, Benjamini–Hochberg runs within the family only; the project-wide count binds for
+  strategies (ADR-0009 item 2) but not yet for signals. Raised for the next review.
 
 - DSR assumes trials are comparable draws; correlated trials overstate N (conservative). The
   stretch item estimates an effective N from return correlations.
@@ -455,6 +496,10 @@ alternatives, a decision record.
 
 | Choice | Reasoning from first principles | Revisit if |
 |---|---|---|
+| V never below the null sampling variance (v0.8) | V sets how good the best of N noise trials would look. The researcher chooses which trials to complete, so V from completed trials alone can be made small. The sampling variance 1/(T_eff − 1) is the least spread N noise trials can have, so it is a floor that no choice of what to complete can lower. Cost: a family of genuinely similar variants is deflated as if they were independent, which is conservative. | Case 6b power on all-good families falls far enough to REJECT them. |
+| Project-wide DSR binding (v0.8) | How trials are grouped into families is the researcher's choice, so family N alone can be made 1. The count of everything tried in the project cannot be split. Cost: a project with many experiments finds every later PASS harder to get; that is the real price of searching more. | A principled effective-N across correlated families is implemented (it would lower N, not remove it). |
+| Open family caps at INCONCLUSIVE (v0.8) | While a family is open, N can still grow, so a PASS would rest on a count that may be wrong. Closing is one call, so the rule costs discipline, not power. | Never. |
+| Bartlett kept after the flat window failed (v0.8) | The criteria were fixed before the run and the flat window failed them. Trying further windows against the same generators would tune the referee to its own test. | A new estimator is proposed with a new pre-registered test on new patterns. |
 | Register a trial before it runs | The count of tries is the input that turns a Sharpe ratio into evidence. Trials recorded after the fact are biased toward the ones that worked; registering first makes the count complete by construction. | Never. |
 | DSR ≥ 0.95 to PASS | With one trial, DSR is PSR(0), and PSR(0) ≥ 0.95 is a one-sided test at 5 %: the familiar error rate, and the one case 6 measures. A false PASS is costlier than a false REJECT, because a rejected idea can be retested with more data while a passed one gets built on. | Case 6 shows the false positive rate above 7 % or power below 80 %. |
 | DSR < 0.80 to REJECT, INCONCLUSIVE between | Below 0.80 the odds that the result beats luck are under 4 to 1; between 0.80 and 0.95 the evidence is real but not enough. A third verdict avoids forcing a weak result into PASS or REJECT. | Convention; revisit only with case 6 evidence, never after seeing a real result. |
@@ -509,6 +554,8 @@ alternatives, a decision record.
 | IC (information coefficient) | Correlation between a signal and the next-period outcome across entities | How well the score lines up with what happened next |
 | Turnover | Share of the portfolio traded per period | How much we trade |
 | Delay canary | p2 re-derives returns with every trade filled one period later and compares Sharpe ratios | If one period's delay kills it, suspect a peek |
+| V floor | The variance of Sharpe ratios used by DSR is at least the sampling variance 1/(T_eff − 1) of one noise trial | Near-copies can't make the bar easier |
+| Project-wide N | The number of registered trials in the whole ledger, across families | Everything you tried, however you grouped it |
 | Bartlett weights | Weights 1 − k/(L+1) on the lag-k autocorrelations when estimating long-run variance; they keep the estimate positive | Trust nearby lags more than distant ones |
 | Cap | A condition that limits the verdict to INCONCLUSIVE without being a reason to reject | "Can't confirm", not "wrong" |
 | Waiver | A caller's written reason for not supplying an input a capping check needs; printed in the report | Signing for a missing document |

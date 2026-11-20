@@ -381,3 +381,31 @@ p1–p4 but must change before p5.
 Learned: each fix of the form "trust the caller less" creates a new input the caller can omit;
 the defaults for missing inputs matter as much as the checks.
 Tags: review, failure, fix
+
+## 20261120T0600 — ADR-0009 applied; the pre-registered smoothing fix failed
+
+Applied ADR-0009 items 1–3 (Design 02 v0.8):
+- V floor: the Sharpe variance used by DSR is at least 1/(T_eff − 1). The selective-completion
+  probe from review 2 now gives DSR 0.83 instead of 0.97–1.00.
+- Project-wide DSR below 0.95 caps the verdict. In a test, a strategy with family DSR 1.00 and
+  300 noise trials elsewhere in the project gets project DSR 0.49 and INCONCLUSIVE.
+- Open families cap at INCONCLUSIVE. The same inputs PASS after `close_family`.
+Item 4: test criteria committed first (ee3c91f), then run. Flat lag window vs Bartlett, false
+positive rate at Sharpe 0:
+- lag 3 at 5 / 10 y: 8.8 % vs 8.4 %;
+- held-out lag 6 (θ = 0.6) at 5 / 10 / 20 y: 8.0 / 6.8 / 7.6 % vs 8.2 / 7.8 / 8.6 %;
+- daily lag 21 (seed 1, direct test): 8.8 % vs 8.0 %. Review 2's probe through `evaluate` gave
+  8.3 %; that probe used a different generator draw.
+**Failed** the false positive criterion: 5 of 13 cells were above 7 %. The power criterion was met,
+at a cost (fat-tailed 20-year power: 89.8 % vs 95.4 %). The results were mixed, better than Bartlett
+on the held-out pattern and worse on lag 3 and daily. Bartlett stays, and the 8–9 % rate on
+smoothed returns is an accepted limit (Design 02 §10). The monthly Bartlett cells reproduced the
+earlier run exactly. Evidence: `reports/p2_demo/summary.md`.
+Demo over 5 seeds unchanged: case 4's DSR is 0.99–1.00 under the floor, and the same 2 seeds are
+INCONCLUSIVE via PBO. 6b criteria are still met. Market-beta noise PASS fell from 13–15 % to
+9–9.5 %. 66 tests.
+Open: for signals, BH runs within the family only (no project-wide count). Next: quant review 3
+before calling p2 done.
+Learned: writing the bounds down first is what made a failed fix a clean result instead of a
+search for a window that passes.
+Tags: decision, experiment, failure

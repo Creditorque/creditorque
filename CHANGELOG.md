@@ -30,6 +30,11 @@ Version format: `<compact timestamp>_v<semver>` (US Eastern).
   hashed at completion; every tested row needs one prediction; audit embargo cannot be shrunk;
   T_eff lag window = periods per year; reports carry `provisional` and `report.is_stale`.
   ADR-0009 proposes the statistics changes from the same review.
+- ADR-0009 accepted and applied (Design 02 v0.8): the Sharpe variance used by DSR never falls
+  below the null sampling variance; a project-wide DSR below 0.95 caps the verdict; verdicts on
+  open families are capped at INCONCLUSIVE. The pre-registered flat-window fix for smoothed
+  returns failed its test; Bartlett is kept and the 8–9 % false positive rate on smoothed returns
+  is a documented limit.
 - `CLAUDE.md`: repository research rules (point in time, one referee, trial accounting, LLM caching).
 - Claude Code skills: `release`, `validate`, `llm-extract`, `fetch-public-data`.
 - Claude Code agents: `quant-reviewer` (methodology review), `release-auditor` (pre-release audit).
