@@ -275,3 +275,36 @@ result = "No leakage. The first write-up blamed survivorship; for bonds that FAI
 outcome = "caught"
 gist = "An absolute threshold cannot tell a coverage gap from selection; compare exited issuers with survivors."
 evidence = ["docs/decisions/0012-p1-v0-simplifications.md", "docs/backlog.md"]
+
+[[finding]]
+id = "F25"
+date = "20261120T0840"
+area = "p4"
+title = "Rule-based section splitting of 2018–2019 filings"
+tried = "Headings matched by rules (liquidity, numbered debt note ending at the next note number), longest span to skip the table of contents; Exhibit 13 appended when a 10-K incorporates it."
+result = "12 of 15 sections without the exhibit, 14 of 15 with it. The one miss is a 10-Q with no liquidity heading. Footnote markers like '(1)' first ended a debt note early; fixed by requiring the next note in the same numbering style."
+outcome = "worked"
+gist = "Simple heading rules find most sections; the misses are structural (exhibits, unusual headings) and are counted, not guessed."
+evidence = ["reports/p4/pilot/summary.md", "p4_knowledge_layer/sections.py"]
+
+[[finding]]
+id = "F26"
+date = "20261120T0840"
+area = "p4"
+title = "Extraction prompt v1 → v3 on the pilot"
+tried = "One combined schema per section (metrics, instruments, commitments, events), quotes verified; two template revisions from inspecting the pilot items."
+result = "v1: 4 wrong of 114 kept (wrong period, wrong metric name, a computed midpoint, wrong event type). v2 fixed those and broke exact dates (3). v3: every exact date matching, 2 of 136 values not inside their quote (inferred facility sizes, flagged by a check in code; a first ad-hoc check had missed them by matching digits inside longer numbers), 1 type error seen. Training-set check only."
+outcome = "mixed"
+gist = "Prompt fixes trade one error for another; turn each rule into a mechanical check (value in quote, date in quote) instead of trusting the prompt."
+evidence = ["docs/design/05_p4_knowledge_layer.md", "p4_knowledge_layer/prompts/section_facts.py"]
+
+[[finding]]
+id = "F27"
+date = "20261120T0840"
+area = "p4"
+title = "The checker misread a table"
+tried = "Hand-inspection of pilot v2 items against the filing text."
+result = "A current-portion-of-debt figure was marked wrong; the table's columns run prior year → current year, so the model was right and the checker was not."
+outcome = "caught"
+gist = "Labels are measurements too: check table column headers, and have the precision sample labelled by someone who did not tune the prompt."
+evidence = ["docs/journal.md"]

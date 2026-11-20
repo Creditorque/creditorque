@@ -595,3 +595,29 @@ Learned: the outcome counts make the build's shape visible: a third of the findi
 caught by a check or review before they reached a result.
 Next: release v0.5.0; M5 (p4 knowledge layer).
 Tags: docs, decision, process
+
+## 20261120T0840 — p4 starts: issuer rule, LLM wrapper, extraction pilot v1→v3
+Context:  M5 (p4 knowledge layer). CLAUDE.md asks for learning notes before building and the
+replay rule must be fixed before any extraction runs.
+Tried:    learning notes L08 (bitemporal facts) and L09 (auditable LLM extraction); ADR-0013
+fixes D2 (SIC 48 communications and SIC 13 oil and gas), 30 issuers from the 2019-06 universe,
+the pilot five (every sixth by rank) and the replay event (first 8-K Item 1.03 in
+2019-07..2021-06, nearest-rank control). Built `common/llm.py` (`claude -p`, JSON Schema,
+content-hash cache, one retry), EDGAR filing index and documents, `p4` issuers, sections, quote
+verification, the fact store; pilot on each issuer's latest 10-K and 10-Q known at 2019-06-30
+([report](../reports/p4/pilot/summary.md)).
+Result:   v1: 12/15 sections, 115 items, 1 quote not found, 4 wrong among 114 kept (9-month
+amount as next-12-months, operating cash flow as free cash flow, a computed midpoint, a dividend
+payment as a change). Exhibit 13 fallback: 14/15 sections (one 10-K kept MD&A there). v2 fixed
+all four but its new date rule overwrote 3 exact dates with month ends. v3: 136 items, 0 quote
+failures, every exact date matching; 1 type error in a skim. A first ad-hoc check said every
+value was inside its quote; it matched "3" inside "31". The boundary-aware check now in
+`extract.value_in_quote` flags 2 of 136 (facility sizes inferred from "the full amount was
+available"), counted in the report. 5.8 s and $0.036 (list) per call: the 840-call budget is ~25 min, not 70.
+While checking v2 I marked a debt figure wrong that was right: the table runs 2017 → 2018.
+Learned: every prompt fix can break something else, so checks must be mechanical where they can
+be (number in quote, date in quote). The checker misreads tables too; precision needs labels by
+someone other than the tuner, on issuers not used for tuning. Template frozen at v3.
+Next:     scale to 30 issuers (24 months of 10-K, 10-Q, 8-K before the replay date), labelled
+sample for precision, then theses, alerts and the replay.
+Tags:     experiment, decision (ADR-0013), fix

@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 6 · Did not work: 6 · Mixed: 4 · Caught before it mattered: 8
+Worked: 7 · Did not work: 6 · Mixed: 5 · Caught before it mattered: 9
 
 ## Gist: worked
 
@@ -16,6 +16,7 @@ Worked: 6 · Did not work: 6 · Mixed: 4 · Caught before it mattered: 8
 - **F08** Each classic backtest error produces a convincing number; a fixed referee rejects all four.
 - **F11** Corrections for 'less information than it looks' always cost power on honest data; measure the cost.
 - **F22** Pre-registration makes a disappointing result a clean one: what was expected, and by how much it missed, is on record.
+- **F25** Simple heading rules find most sections; the misses are structural (exhibits, unusual headings) and are counted, not guessed.
 
 ## Gist: did not work
 
@@ -219,3 +220,27 @@ Worked: 6 · Did not work: 6 · Mixed: 4 · Caught before it mattered: 8
 - Tried: Line-by-line review of the p1 run and its write-up.
 - Result: No leakage. The first write-up blamed survivorship; for bonds that FAIL measures data coverage (exited issuers scored 82 % of months vs survivors 88.5 %, flat near exit), because p2's rule compares with an absolute 1 %. Turnover is real (Q5 churns 25 % a month).
 - Evidence: `docs/decisions/0012-p1-v0-simplifications.md`, `docs/backlog.md`
+
+### F25 · 20261120T0840 · p4 — Rule-based section splitting of 2018–2019 filings
+
+**Outcome: Worked.** Simple heading rules find most sections; the misses are structural (exhibits, unusual headings) and are counted, not guessed.
+
+- Tried: Headings matched by rules (liquidity, numbered debt note ending at the next note number), longest span to skip the table of contents; Exhibit 13 appended when a 10-K incorporates it.
+- Result: 12 of 15 sections without the exhibit, 14 of 15 with it. The one miss is a 10-Q with no liquidity heading. Footnote markers like '(1)' first ended a debt note early; fixed by requiring the next note in the same numbering style.
+- Evidence: `reports/p4/pilot/summary.md`, `p4_knowledge_layer/sections.py`
+
+### F26 · 20261120T0840 · p4 — Extraction prompt v1 → v3 on the pilot
+
+**Outcome: Mixed.** Prompt fixes trade one error for another; turn each rule into a mechanical check (value in quote, date in quote) instead of trusting the prompt.
+
+- Tried: One combined schema per section (metrics, instruments, commitments, events), quotes verified; two template revisions from inspecting the pilot items.
+- Result: v1: 4 wrong of 114 kept (wrong period, wrong metric name, a computed midpoint, wrong event type). v2 fixed those and broke exact dates (3). v3: every exact date matching, 2 of 136 values not inside their quote (inferred facility sizes, flagged by a check in code; a first ad-hoc check had missed them by matching digits inside longer numbers), 1 type error seen. Training-set check only.
+- Evidence: `docs/design/05_p4_knowledge_layer.md`, `p4_knowledge_layer/prompts/section_facts.py`
+
+### F27 · 20261120T0840 · p4 — The checker misread a table
+
+**Outcome: Caught before it mattered.** Labels are measurements too: check table column headers, and have the precision sample labelled by someone who did not tune the prompt.
+
+- Tried: Hand-inspection of pilot v2 items against the filing text.
+- Result: A current-portion-of-debt figure was marked wrong; the table's columns run prior year → current year, so the model was right and the checker was not.
+- Evidence: `docs/journal.md`

@@ -28,5 +28,5 @@ Status: proposed | accepted | superseded by NNNN    Date: YYYYMMDDTHHMM ET
 | [0010](0010-d1-issuer-level-credit-panel.md) | Bond data plan C: issuer-level credit panel (D1) | accepted; amended by 0011 |
 | [0011](0011-real-bond-returns-osbap.md) | Add real bond returns from the open-source TRACE panel, beside plan C | accepted |
 | [0012](0012-p1-v0-simplifications.md) | p1 v0 simplifications to Design 03 (no duration terciles, flat cost, exit at 0) | accepted |
-| D2 | p4 sectors | open |
+| [0013](0013-p4-issuers-and-replay-rule.md) | p4 issuers, sectors (D2), pilot set and replay-event rule | accepted |
 | D4 | p3 text source | open |

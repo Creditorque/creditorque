@@ -58,3 +58,15 @@ PASS as a lead to re-test until the first two signal rows below are done.
 | p1 writes `summary.json` (the site parses `summary.md` for quintiles and the proxy check) | Design 07 §7 | Next p1 run |
 | Module pages for p3, p4, p5 from their report JSON | Design 07 §3 | When each module has a report |
 | Report provenance on the site: accept only default-ledger reports, show project N (see p2 rows) | Quant review 3 | Before the site is shared |
+
+## p4 knowledge layer (pilot, 20261120)
+
+| Item | Source | Urgent when |
+|---|---|---|
+| Hand-labelled precision on ≥ 30 items per type from non-pilot issuers, labelled by someone who did not tune the template; Wilson intervals | Design 05 §8, F27 | Before any accuracy claim |
+| A 10-Q with no "Liquidity and Capital Resources" heading (sub-headings only) is skipped | Pilot | If the miss rate at scale is above 10 % |
+| Tables sometimes become one cell per line (nested `div` layouts); the model coped in the pilot | Pilot | If table-sourced values fail the labelled check |
+| Event type confusions (share buyback typed as debt repurchase) | Pilot v3 | If the replay alerts depend on event types |
+| Same event extracted from several sections of one filing; merge in entity resolution | Pilot | Before alerts count events |
+| Risk factors not extracted in v0 | Design 05 §5.1 | If commitments or covenants are missed in MD&A |
+

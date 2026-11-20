@@ -6,3 +6,20 @@ Issuers, bonds, covenants, ratings, macro themes, market events and investment t
 - Thesis objects: claim, premises, evidence, falsification conditions
 - Proactive alerts: when a new filing arrives, check for broken premises, contradictions and peer contagion
 - Historical replay: show when the system would have raised an alert for a past event
+
+## Status (20261120)
+
+Issuer, pilot and replay rules: [ADR-0013](../docs/decisions/0013-p4-issuers-and-replay-rule.md).
+Extraction pilot on five issuers, template `section_facts` v3: [report](../reports/p4/pilot/summary.md).
+
+Reproduce: `uv run python -m p4_knowledge_layer.run --step pilot` (needs `SEC_USER_AGENT` in
+`.env` and the `claude` CLI; LLM calls are cached in `data/llm_cache/`, so a rerun is free).
+
+| Module | What |
+|---|---|
+| `issuers.py` | 30 issuers, pilot five, replay event and control (rules of ADR-0013) |
+| `sections.py` | Filing HTML to text; liquidity and debt-note sections by heading rules |
+| `prompts/section_facts.py` | Versioned prompt and JSON Schema for one section |
+| `extract.py` | LLM calls through `common.llm`, quote verification, items to facts |
+| `store.py` | Bitemporal fact store: `append_facts`, `facts_known_at`, `facts_true_at` |
+| `run.py` | Reproduce command |

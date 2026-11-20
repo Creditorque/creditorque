@@ -74,10 +74,10 @@ Python ≥ 3.11. Dependencies are managed with [uv](https://docs.astral.sh/uv/).
 | `p1_systematic_credit/` | Multi-factor scoring, portfolio construction, backtest, attribution | prototype v0 |
 | `p2_research_validation/` | Experiment ledger, time-series CV, DSR / PBO, bias checks | prototype v1 |
 | `p3_predictive_signals/` | Call / refinancing event prediction from structured + text features | planned |
-| `p4_knowledge_layer/` | Bitemporal issuer / theme / event graph, thesis objects, proactive alerts | planned |
+| `p4_knowledge_layer/` | Bitemporal issuer / theme / event graph, thesis objects, proactive alerts | in progress |
 | `p5_autonomous_research/` | Generator–judge separated hypothesis loop on top of p1–p4 | planned |
 | `site/`, `site_export/` | Static results site built from committed reports (`make site`, `make site-serve`) | v0 |
-| `reports/` | Per-module analysis reports (`p2_demo/`, `p1/`) | — |
+| `reports/` | Per-module analysis reports (`p2_demo/`, `p1/`, `p4/pilot/`) | — |
 | `data/` | Raw and processed data — **not committed** (see `data/README.md`) | — |
 | `tests/` | Unit tests | — |
 | `docs/design/` | Design documents: shared contracts (00) and one per module (01–07) | 00–02 match the code; 03–07 draft |
@@ -102,7 +102,7 @@ each finished one is a tagged release (see `CHANGELOG.md`) and a closed GitHub m
 | M2 p2 validation engine | Ledger, splits, DSR / PBO, bias checks, verdicts; three quant reviews | done (prototype v1) | `20261120T0619_v0.3.0` |
 | M3 common data layer | Universe of the 500 largest debt issuers per month (2010-08 on), fundamentals, prices, real bond returns | done (prototype v0.3) | `20261120T0725_v0.4.0` |
 | M4 p1 systematic credit | Four factor groups, quintile backtest on modelled and real bond returns, p2 report | done (prototype v0): all 24 trials REJECT (no significant gross edge; costs make it negative) | `20261120T0815_v0.5.0` |
-| M5 p4 knowledge layer | 30 issuers with sourced facts, thesis objects, one replayed alert | planned | — |
+| M5 p4 knowledge layer | 30 issuers with sourced facts, thesis objects, one replayed alert | in progress: issuer and replay rule fixed (ADR-0013), extraction pilot done | — |
 | M6 p3 predictive signals | Event labels, GBM, calibration, decile hit rate | planned | — |
 | M7 p5 autonomous research | One run of 30 hypotheses, funnel, run log | planned | — |
 | M8 Site and v1.0.0 | Overview and module pages from report JSON; release audit | site v0 built (overview, journey, trials, p1, p2, journal, decisions); deploy planned | — |

@@ -1,6 +1,6 @@
 # Design 05 — `p4_knowledge_layer`: bitemporal facts, theses and alerts
 
-Status: draft v0.2 (20261119T2122), revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common`, `p2` (replay evaluation) · Feeds: p3, p5
+Status: v0.3 (20261120T0830): D2 and the replay rule decided in [ADR-0013](../decisions/0013-p4-issuers-and-replay-rule.md); extraction pilot done (§5.1). Earlier: draft v0.2 (20261119T2122), self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common`, `p2` (replay evaluation) · Feeds: p3, p5
 
 ## In plain words
 
@@ -72,7 +72,7 @@ One table, `data/p4/facts.parquet`; rows are never updated in place.
 
 | Column | Meaning |
 |---|---|
-| `fact_id` | sha256 of (subject, predicate, object, valid_from, doc_id) |
+| `fact_id` | First 16 hex characters of sha256 of (subject, predicate, object, value, valid_from, doc_id, char_start). Value and position are included so that two different statements in one filing never share an id; the same statement found twice in one filing (two sections) does get two ids, and entity resolution merges them |
 | `subject`, `predicate`, `object` | Triple; `object` is a value or another entity id |
 | `value`, `unit` | Numeric facts |
 | `valid_from`, `valid_to` | When the fact holds in the world (valid time); `valid_to` null = open |
@@ -123,8 +123,10 @@ flowchart TD
 
 1. **Select documents** per issuer from `common` `filings`: latest 10-K, all 10-Qs and 8-Ks since
    (window set in config).
-2. **Section split:** MD&A, liquidity and capital resources, debt footnote, risk factors (10-K);
-   8-K items. Rule-based on item headings.
+2. **Section split:** MD&A "Liquidity and Capital Resources" and the debt note (10-K); the
+   liquidity part of Part I Item 2 (10-Q); 8-K items. Rule-based on headings (`sections.py`).
+   A 10-K that incorporates MD&A and the financial statements from an Exhibit 13 has that
+   exhibit's text appended. Risk factors are left out in v0 (§5.1).
 3. **Extract** with `common.llm.call` per section, task-specific schemas: metrics, debt instruments,
    commitments, events. Each item must include a `quote`.
 4. **Verify quotes** against the section text; unverified items are dropped and counted.
@@ -141,6 +143,25 @@ and the budget is re-estimated before scaling.
 
 Rollout: 5 issuers first, inspect, fix templates (bumping `template_version`), then the rest in
 batches of 10. All calls cached, so a template fix re-runs only the affected task.
+
+### 5.1 Pilot result (20261120, [report](../../reports/p4/pilot/summary.md))
+
+Five issuers (ADR-0013), latest 10-K and 10-Q known at 2019-06-30, model Sonnet via `claude -p`.
+
+| Template | Sections found | Calls | Items | Quote not found | Errors found on inspection |
+|---|---|---|---|---|---|
+| v1 | 12 / 15 | 12 | 115 | 1 | 4 of 114 kept: a 9-month amount as "next 12 months", operating cash flow as free cash flow, a midpoint computed from a range, a dividend payment typed as a change |
+| v2 | 14 / 15 (Exhibit 13 added) | 14 | 142 | 0 | the new month-end date rule overwrote 3 exact dates; 1 amount ambiguous (drawn vs outstanding); 3 quotes without the number |
+| v3 | 14 / 15 | 14 | 136 | 0 | 2 values not inside their quote (facility sizes inferred from "fully available"; flagged by `value_in_quote`, kept); every exact event date matches; 1 event type wrong in a skim |
+
+Measured cost: median 5.8 s per call; 14 calls in 24 s wall time with 4 in parallel; $0.036 per
+call at list price. The §5 budget (840 calls) is therefore about 25 minutes and $30, not 70
+minutes. The inspection was done by the assistant while tuning, on the same items, so it is a
+training-set check and is not reported as accuracy (L09 §6); precision is measured at scale on
+issuers the templates were not tuned on, by hand labels (§8).
+
+Risk factors were dropped from v0: they are long, mostly generic, and the commitments and debt
+facts the alerts need are in MD&A and the debt note.
 
 ## 6. Theses and alerts
 
@@ -174,10 +195,14 @@ measured against the market event.
 ## 7. Historical replay (acceptance demo)
 
 The event is chosen by a rule written down before any replay runs, not by browsing for a case
-where the system looks good: the earliest public credit event (a distressed exchange, a default, or a
-missed public deleveraging target) among in-scope issuers within a stated window. A **control
-issuer** from the same sector with no such event over the same window is replayed the same way;
-its alerts are the false-alarm baseline. Without the control, an alert stream that fires on
+where the system looks good. The rule ([ADR-0013](../decisions/0013-p4-issuers-and-replay-rule.md)):
+the earliest 8-K reporting Item 1.03 (bankruptcy or receivership) filed by one of the 30 issuers
+between 2019-07-01 and 2021-06-30. Item 1.03 was chosen because it is mechanical and checkable
+from the filing index; it excludes distressed exchanges and missed targets that never reached
+bankruptcy. The **control issuer** is the same-sector issuer with no Item 1.03 8-K in the window
+whose 2019-06 universe rank is nearest (ties: the larger issuer); it is replayed the same way and
+its alerts are the false-alarm baseline. If no issuer qualifies, the replay reports "no event
+under the rule"; the rule is not widened after looking. Without the control, an alert stream that fires on
 everything would look prescient. Replay:
 for each filing date in the 24 months before the event, run extraction and alerts on documents
 known at that date only. Output: a timeline of alerts with dates and quotes, and the lead time
@@ -198,8 +223,9 @@ names, tickers and dates masked in the inputs, and both timelines are shown.
 
 ```
 p4_knowledge_layer/
-  ontology.py    entity and relation types, schemas for extraction tasks
-  sections.py    filing section splitter
+  issuers.py     the 30 issuers, pilot five, replay event and control (ADR-0013)
+  prompts/       versioned templates and JSON Schemas (section_facts v3)
+  sections.py    filing HTML to text, section splitter
   extract.py     per-section extraction via common.llm, quote verification, entity resolution
   store.py       append_facts, facts_known_at, facts_true_at
   theses.py      load theses, evaluate premises against facts
@@ -228,11 +254,10 @@ context) and `reports/p4/` (site).
   for quantitative hypotheses).
 - The masked replay reduces, but does not eliminate, the model's knowledge of real outcomes.
 
-## 12. Open decisions
+## 12. Decisions
 
-- D2: the two sectors (proposal: telecom/cable plus one other sector with high leverage and
-  frequent refinancing).
-- The replay window and event-selection rule (written down before the replay is run).
+- D2 (sectors), the 30 issuers, the pilot five, the replay event rule and the control issuer:
+  [ADR-0013](../decisions/0013-p4-issuers-and-replay-rule.md), written before any extraction ran.
 
 ## Why these choices
 
@@ -252,6 +277,9 @@ alternatives, a decision record.
 | Contradiction threshold of 5 % | Figures are restated in different units and rounding (millions vs thousands, one decimal); small gaps are formatting. Above 5 % the difference is unlikely to be rounding. | The audit shows many false contradictions from unit handling. |
 | A control issuer in the replay | An alert system that fires on everything would look prescient on the one company that later failed. The control's alert count is the false-alarm baseline the replay is judged against. | Never. |
 | Replay event chosen by a written rule | Browsing for a case where the system looks good is selection bias with N unknown. A rule written first makes N = 1 true. | Never. |
+| Sonnet for extraction, pinned in the cache key | Extraction is careful reading, not reasoning: a smaller model is several times cheaper and faster per call, and every item is checked against its quote anyway. The model name is part of the cache key, so a change of model is a new extraction, never a silent mix. | Hand-labelled precision at scale is below 90 %. |
+| Every number must appear in its quote | A quote proves text exists, not that the number came from it. Requiring the value inside the quote turns "the model computed or recalled this" into a mechanical check (v1 computed a midpoint). The check flags and counts; it does not drop, because an inferred value can be right (v3: 2 such). | Flagged items turn out mostly wrong in the labelled sample: then drop them. |
+| Stop tuning the template after v3 | Each fix was found on the five pilot issuers; more rounds fit the prompt to those five filings. Accuracy is measured on the other 25. | A systematic error appears at scale; then v4, and the affected items are re-extracted. |
 | Masked-name rerun of the replay | The LLM may know how the story ended. If alerts survive with names and dates masked, they come from the text; if they vanish, they came from the model's memory. | Never. |
 
 ## 13. Glossary
@@ -283,3 +311,6 @@ alternatives, a decision record.
 | CIK | SEC Central Index Key, permanent company identifier | SEC's ID number for a company |
 | 10-K/A | An amended annual report | A corrected yearly report |
 | Masked replay | Replay with issuer names, tickers and dates hidden from the LLM | Hide the names so the model cannot use hindsight |
+| Exhibit 13 | Annual report to shareholders filed as an exhibit to a 10-K; some issuers put MD&A and the financial statements there | The 10-K says "see the attachment" |
+| Structured output | The model's answer constrained to a JSON Schema and validated by the caller | A form the model must fill in, checked field by field |
+| Template version | Version string of a prompt and schema; part of the cache key | Which edition of the instructions produced this fact |

@@ -14,7 +14,8 @@ EDGAR steps need `SEC_USER_AGENT` (name and contact) in `.env`.
 | `fetch/http.py` | Cached, rate-limited GET with backoff; `data/fetch_log.jsonl` |
 | `fetch/fred.py` | Treasury and Moody's Aaa/Baa yields (`macro_series`) |
 | `fetch/prices.py` | Daily prices as dated snapshots (`prices`) |
-| `fetch/edgar.py` | Company-facts bulk archive; per-company submissions (`security_master`) |
+| `fetch/edgar.py` | Company-facts bulk archive; per-company submissions (`security_master`); filing index (8-K items, `available_at`), filing documents and exhibits |
+| `llm.py` | The one LLM entry point: `claude -p` with a JSON Schema, content-hash cache in `data/llm_cache/`, one retry |
 | `xbrl.py` | Company facts → `xbrl_facts` (first-reported flag, restatements as rows) |
 | `universe.py` | Top 500 issuers by debt at each month end (`universe`) |
 | `bonds.py` | Open-source TRACE monthly panel → `bond_returns` (ADR-0011) |

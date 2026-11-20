@@ -64,8 +64,8 @@ flowchart BT
 | L05 | Credit basics | p1, p3 | planned, before p1 |
 | L06 | Credit factors | p1, p5 | planned, before p1 |
 | L07 | Event prediction and calibration | p3 | planned, before p3 |
-| L08 | Bitemporal data and knowledge graphs | p4 | planned, before p4 |
-| L09 | LLM extraction you can audit | p3, p4 | planned, before p4 |
+| L08 | [Bitemporal data and knowledge graphs](L08_bitemporal_knowledge_graph.md) | p4 | v0.2, updated from the p4 pilot |
+| L09 | [LLM extraction you can audit](L09_llm_extraction.md) | p3, p4 | v0.2, updated from the p4 pilot |
 | L10 | Automated research without fooling yourself | p5 | planned, before p5 |
 
 ## Shape of every note

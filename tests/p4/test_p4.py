@@ -1,0 +1,163 @@
+"""p4 contracts (Design 05 §10): quote verification, bitemporal queries, section split,
+issuer and event rules (ADR-0013), and the LLM cache."""
+
+import pandas as pd
+import pytest
+
+from common import llm
+from p4_knowledge_layer import extract, issuers, sections, store
+
+# Quote verification (L09 §3) -------------------------------------------------------------
+TEXT = "We had $1.2 billion of\nsenior  notes due 2025. Management’s target is “3.0x”."
+
+
+def test_quote_whitespace_and_marks_pass():
+    s = extract.find_quote("$1.2 billion of senior notes", TEXT)
+    assert s and TEXT[s[0] : s[1]] == "$1.2 billion of\nsenior  notes"
+    assert extract.find_quote('Management\'s target is "3.0x"', TEXT)
+
+
+def test_quote_paraphrase_and_changed_number_fail():
+    assert extract.find_quote("senior notes of $1.2bn", TEXT) is None
+    assert extract.find_quote("$1.3 billion of senior notes", TEXT) is None
+    assert extract.find_quote("", TEXT) is None
+
+
+def test_quote_word_limit():
+    long = " ".join(["word"] * 26)
+    assert extract.find_quote(long, long) is None
+
+
+def test_value_in_quote():
+    assert extract.value_in_quote(1200.0, "$1.2 billion of notes")
+    assert extract.value_in_quote(6040.0, "Long-Term Debt | 6,040,000")  # thousands
+    assert extract.value_in_quote(913.093, "Current Portion | 913,093")
+    assert extract.value_in_quote(None, "anything")
+    assert not extract.value_in_quote(6300.0, "$6.1 billion to $6.5 billion")  # a midpoint
+    assert not extract.value_in_quote(15.0, "$150 million")
+
+
+def test_verify_counts_dropped_and_offsets():
+    out = {"metrics": [{"name": "cash", "value": 1, "unit": "USD_millions",
+                        "period_end": None, "quote": "senior notes due 2025"},
+                       {"name": "cash", "value": 2, "unit": "USD_millions",
+                        "period_end": None, "quote": "not in the text"}],
+           "debt_instruments": [], "commitments": [], "events": []}  # fmt: skip
+    kept, dropped = extract.verify(out, TEXT, offset=100)
+    assert dropped == 1 and len(kept) == 1
+    assert kept[0]["char_start"] >= 100
+
+
+# Bitemporal store (L08 §4) ---------------------------------------------------------------
+def _fact(fid, value, recorded, supersedes=None):
+    return {"fact_id": fid, "subject": "1", "predicate": "net_leverage", "object": None,
+            "value": value, "unit": "ratio", "valid_from": pd.Timestamp("2023-12-31"),
+            "valid_to": pd.Timestamp("2024-01-01"),
+            "recorded_at": pd.Timestamp(recorded, tz="UTC"), "doc_id": fid, "char_start": 0,
+            "char_end": 1, "quote": "q", "extractor": "t", "template_version": "1",
+            "call_id": "c", "supersedes": supersedes}  # fmt: skip
+
+
+@pytest.fixture
+def facts(tmp_path, monkeypatch):
+    monkeypatch.setenv("CREDIT_LAB_DATA", str(tmp_path))
+    df = pd.DataFrame([_fact("A", 3.8, "2024-02-20"), _fact("B", 4.3, "2024-08-05", "A")])
+    assert store.append_facts(df) == 2
+    assert store.append_facts(df) == 0  # append-only, idempotent
+    return store.read_facts()
+
+
+def test_restatement_before_and_after(facts):
+    assert store.facts_known_at(facts, "2024-06-01")["value"].tolist() == [3.8]
+    assert store.facts_known_at(facts, "2024-09-01")["value"].tolist() == [4.3]
+    assert store.facts_known_at(facts, "2024-01-01").empty
+
+
+def test_valid_time(facts):
+    assert len(store.facts_true_at(facts, "2023-12-31", known_at="2024-09-01")) == 1
+    assert store.facts_true_at(facts, "2024-01-01", known_at="2024-09-01").empty
+
+
+# Sections ---------------------------------------------------------------------------------
+def test_html_to_text_hides_and_rows():
+    raw = ('<div style="display: none"><p>hidden</p></div><p>Seen</p>'
+           "<table><tr><td><p>Debt</p></td><td>1,200</td></tr></table>")  # fmt: skip
+    t = sections.html_to_text(raw)
+    assert "hidden" not in t and "Seen" in t
+    assert "Debt | 1,200" in t  # one table row is one line
+
+
+def test_split_skips_toc_and_ends_at_next_note():
+    body = "Prose about cash and the revolver. " * 40
+    text = "\n".join([
+        "Liquidity and Capital Resources", "Item 7A", "(8) Long-Term Debt:",
+        "Liquidity and Capital Resources", body, "Critical Accounting Policies", "x",
+        "(8) Long-Term Debt:", body, "(1) Represents borrowings, a footnote", body,
+        "(9) Leases", "lease text",
+    ])  # fmt: skip
+    found, missing = sections.split(text, "10-K")
+    got = {s.name: s.text for s in found}
+    assert not missing
+    assert body.strip() in got["liquidity"] and "Critical" not in got["liquidity"]
+    assert "footnote" in got["debt_note"] and "Leases" not in got["debt_note"]
+
+
+# Issuer and event rules (ADR-0013) ---------------------------------------------------------
+def _universe():
+    rows = [(1, 48, 10, 100.0), (2, 48, 11, 100.0), (3, 48, 12, 50.0), (4, 13, 13, 40.0),
+            (5, 13, 14, 30.0), (6, 28, 5, 500.0)]  # fmt: skip
+    u = pd.DataFrame([{"decision_at": pd.Timestamp("2019-06-28"), "cik": c, "rank": r,
+                       "total_debt": d} for c, _, r, d in rows])  # fmt: skip
+    m = pd.DataFrame([{"cik": c, "name": f"n{c}", "sic": s * 100} for c, s, _, _ in rows])
+    return u, m
+
+
+def test_select_drops_subsidiary_and_other_sectors():
+    sel = issuers.select_issuers(*_universe())
+    assert sel["cik"].tolist() == [1, 3, 4, 5]  # 2 has its parent's debt; 6 is not in scope
+
+
+def test_replay_event_rule_and_control():
+    sel = issuers.select_issuers(*_universe())
+    ts = lambda d: pd.Timestamp(d, tz="UTC")  # noqa: E731
+    filings = pd.DataFrame([
+        # Before the window, wrong form, wrong item: none count.
+        {"cik": 3, "form": "8-K", "items": "1.03", "filed": pd.Timestamp("2019-06-01")},
+        {"cik": 1, "form": "EFFECT", "items": "1.03", "filed": pd.Timestamp("2019-08-01")},
+        {"cik": 4, "form": "8-K", "items": "2.03,1.031", "filed": pd.Timestamp("2019-08-01")},
+        {"cik": 5, "form": "8-K", "items": "1.01,1.03", "filed": pd.Timestamp("2020-04-15")},
+    ])  # fmt: skip
+    filings["available_at"] = filings["filed"].map(lambda d: ts(d))
+    filings["accn"] = [f"a{i}" for i in range(len(filings))]
+    ev = issuers.replay_event(sel, filings)
+    assert ev["cik"] == 5 and ev["control_cik"] == 4
+
+
+# LLM cache ---------------------------------------------------------------------------------
+def test_llm_cache_hit_skips_call(tmp_path, monkeypatch):
+    monkeypatch.setenv("CREDIT_LAB_DATA", str(tmp_path))
+    calls = []
+
+    def fake(system, prompt, schema, model):
+        calls.append(prompt)
+        return {"structured_output": {"x": 1}, "modelUsage": {"m": {}}, "total_cost_usd": 0}
+
+    monkeypatch.setattr(llm, "_run_cli", fake)
+    a = llm.call("t", "1", "s", "p", {"type": "object"}, "ref")
+    b = llm.call("t", "1", "s", "p", {"type": "object"}, "ref")
+    c = llm.call("t", "2", "s", "p", {"type": "object"}, "ref")  # new version, new call
+    assert a.ok and not a.cached and b.cached and not c.cached and len(calls) == 2
+
+
+def test_llm_failure_retried_once_then_recorded(tmp_path, monkeypatch):
+    monkeypatch.setenv("CREDIT_LAB_DATA", str(tmp_path))
+    n = []
+
+    def bad(system, prompt, schema, model):
+        n.append(prompt)
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(llm, "_run_cli", bad)
+    r = llm.call("t", "1", "s", "p", {}, "ref")
+    assert not r.ok and len(n) == 2 and "boom" in n[1]
+    assert llm.call("t", "1", "s", "p", {}, "ref").cached  # failure cached, not re-sent

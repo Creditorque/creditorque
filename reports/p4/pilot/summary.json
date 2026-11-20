@@ -1,0 +1,391 @@
+{
+ "as_of": "2019-07-01 03:59:59+00:00",
+ "template": "p4_section_facts v3",
+ "model": [
+  "claude-sonnet-5-5"
+ ],
+ "issuers": [
+  {
+   "cik": 732717,
+   "sector": "communications"
+  },
+  {
+   "cik": 1570585,
+   "sector": "communications"
+  },
+  {
+   "cik": 20520,
+   "sector": "communications"
+  },
+  {
+   "cik": 45012,
+   "sector": "oil and gas extraction"
+  },
+  {
+   "cik": 821189,
+   "sector": "oil and gas extraction"
+  }
+ ],
+ "documents": [
+  {
+   "cik": 732717,
+   "accn": "0001193125-19-045608",
+   "form": "10-K",
+   "chars": 474499,
+   "exhibit_13": true,
+   "found": [
+    "liquidity",
+    "debt_note"
+   ],
+   "missing": []
+  },
+  {
+   "cik": 732717,
+   "accn": "0000732717-19-000018",
+   "form": "10-Q",
+   "chars": 140397,
+   "exhibit_13": false,
+   "found": [
+    "liquidity"
+   ],
+   "missing": []
+  },
+  {
+   "cik": 1570585,
+   "accn": "0001570585-19-000039",
+   "form": "10-K",
+   "chars": 755182,
+   "exhibit_13": false,
+   "found": [
+    "liquidity",
+    "debt_note"
+   ],
+   "missing": []
+  },
+  {
+   "cik": 1570585,
+   "accn": "0001570585-19-000128",
+   "form": "10-Q",
+   "chars": 236175,
+   "exhibit_13": false,
+   "found": [],
+   "missing": [
+    "liquidity"
+   ]
+  },
+  {
+   "cik": 20520,
+   "accn": "0000020520-19-000005",
+   "form": "10-K",
+   "chars": 385063,
+   "exhibit_13": false,
+   "found": [
+    "liquidity",
+    "debt_note"
+   ],
+   "missing": []
+  },
+  {
+   "cik": 20520,
+   "accn": "0000020520-19-000008",
+   "form": "10-Q",
+   "chars": 139184,
+   "exhibit_13": false,
+   "found": [
+    "liquidity"
+   ],
+   "missing": []
+  },
+  {
+   "cik": 45012,
+   "accn": "0000045012-19-000044",
+   "form": "10-K",
+   "chars": 251685,
+   "exhibit_13": false,
+   "found": [
+    "liquidity",
+    "debt_note"
+   ],
+   "missing": []
+  },
+  {
+   "cik": 45012,
+   "accn": "0000045012-19-000084",
+   "form": "10-Q",
+   "chars": 72062,
+   "exhibit_13": false,
+   "found": [
+    "liquidity"
+   ],
+   "missing": []
+  },
+  {
+   "cik": 821189,
+   "accn": "0000821189-19-000009",
+   "form": "10-K",
+   "chars": 407394,
+   "exhibit_13": false,
+   "found": [
+    "liquidity",
+    "debt_note"
+   ],
+   "missing": []
+  },
+  {
+   "cik": 821189,
+   "accn": "0000821189-19-000020",
+   "form": "10-Q",
+   "chars": 102324,
+   "exhibit_13": false,
+   "found": [
+    "liquidity"
+   ],
+   "missing": []
+  }
+ ],
+ "sections_found": 14,
+ "sections_wanted": 15,
+ "calls": 14,
+ "calls_failed": 0,
+ "calls_from_cache": 14,
+ "seconds_per_call_median": 5.8,
+ "wall_seconds_this_run": 0.0,
+ "cost_usd_list_price": 0.5,
+ "items_returned": 136,
+ "items_kept": 136,
+ "items_dropped_quote_not_found": 0,
+ "items_value_not_in_quote": 2,
+ "items_by_kind": {
+  "debt_instruments": 53,
+  "metrics": 40,
+  "events": 35,
+  "commitments": 8
+ },
+ "facts_added": 136,
+ "per_call": [
+  {
+   "cik": 732717,
+   "accn": "0001193125-19-045608",
+   "form": "10-K",
+   "section": "liquidity",
+   "chars": 17285,
+   "truncated": false,
+   "ok": true,
+   "seconds": 9.8,
+   "cost_usd": 0.0489956,
+   "model": "claude-sonnet-5-5",
+   "returned": 18,
+   "kept": 18,
+   "dropped": 0,
+   "value_not_in_quote": 0
+  },
+  {
+   "cik": 732717,
+   "accn": "0001193125-19-045608",
+   "form": "10-K",
+   "section": "debt_note",
+   "chars": 15813,
+   "truncated": false,
+   "ok": true,
+   "seconds": 9.2,
+   "cost_usd": 0.0462576,
+   "model": "claude-sonnet-5-5",
+   "returned": 15,
+   "kept": 15,
+   "dropped": 0,
+   "value_not_in_quote": 0
+  },
+  {
+   "cik": 732717,
+   "accn": "0000732717-19-000018",
+   "form": "10-Q",
+   "section": "liquidity",
+   "chars": 14717,
+   "truncated": false,
+   "ok": true,
+   "seconds": 8.1,
+   "cost_usd": 0.0411216,
+   "model": "claude-sonnet-5-5",
+   "returned": 14,
+   "kept": 14,
+   "dropped": 0,
+   "value_not_in_quote": 0
+  },
+  {
+   "cik": 1570585,
+   "accn": "0001570585-19-000039",
+   "form": "10-K",
+   "section": "liquidity",
+   "chars": 31142,
+   "truncated": false,
+   "ok": true,
+   "seconds": 4.9,
+   "cost_usd": 0.0556996,
+   "model": "claude-sonnet-5-5",
+   "returned": 7,
+   "kept": 7,
+   "dropped": 0,
+   "value_not_in_quote": 0
+  },
+  {
+   "cik": 1570585,
+   "accn": "0001570585-19-000039",
+   "form": "10-K",
+   "section": "debt_note",
+   "chars": 31697,
+   "truncated": false,
+   "ok": true,
+   "seconds": 7.1,
+   "cost_usd": 0.0617804,
+   "model": "claude-sonnet-5-5",
+   "returned": 10,
+   "kept": 10,
+   "dropped": 0,
+   "value_not_in_quote": 0
+  },
+  {
+   "cik": 20520,
+   "accn": "0000020520-19-000005",
+   "form": "10-K",
+   "section": "liquidity",
+   "chars": 14600,
+   "truncated": false,
+   "ok": true,
+   "seconds": 5.6,
+   "cost_usd": 0.033094399999999996,
+   "model": "claude-sonnet-5-5",
+   "returned": 9,
+   "kept": 9,
+   "dropped": 0,
+   "value_not_in_quote": 0
+  },
+  {
+   "cik": 20520,
+   "accn": "0000020520-19-000005",
+   "form": "10-K",
+   "section": "debt_note",
+   "chars": 17588,
+   "truncated": false,
+   "ok": true,
+   "seconds": 6.6,
+   "cost_usd": 0.0424284,
+   "model": "claude-sonnet-5-5",
+   "returned": 11,
+   "kept": 11,
+   "dropped": 0,
+   "value_not_in_quote": 0
+  },
+  {
+   "cik": 20520,
+   "accn": "0000020520-19-000008",
+   "form": "10-Q",
+   "section": "liquidity",
+   "chars": 14206,
+   "truncated": false,
+   "ok": true,
+   "seconds": 6.0,
+   "cost_usd": 0.0331964,
+   "model": "claude-sonnet-5-5",
+   "returned": 9,
+   "kept": 9,
+   "dropped": 0,
+   "value_not_in_quote": 0
+  },
+  {
+   "cik": 45012,
+   "accn": "0000045012-19-000044",
+   "form": "10-K",
+   "section": "liquidity",
+   "chars": 2279,
+   "truncated": false,
+   "ok": true,
+   "seconds": 4.1,
+   "cost_usd": 0.012034399999999999,
+   "model": "claude-sonnet-5-5",
+   "returned": 6,
+   "kept": 6,
+   "dropped": 0,
+   "value_not_in_quote": 0
+  },
+  {
+   "cik": 45012,
+   "accn": "0000045012-19-000044",
+   "form": "10-K",
+   "section": "debt_note",
+   "chars": 2123,
+   "truncated": false,
+   "ok": true,
+   "seconds": 4.9,
+   "cost_usd": 0.0143984,
+   "model": "claude-sonnet-5-5",
+   "returned": 8,
+   "kept": 8,
+   "dropped": 0,
+   "value_not_in_quote": 1
+  },
+  {
+   "cik": 45012,
+   "accn": "0000045012-19-000084",
+   "form": "10-Q",
+   "section": "liquidity",
+   "chars": 17904,
+   "truncated": false,
+   "ok": true,
+   "seconds": 3.9,
+   "cost_usd": 0.0330144,
+   "model": "claude-sonnet-5-5",
+   "returned": 6,
+   "kept": 6,
+   "dropped": 0,
+   "value_not_in_quote": 0
+  },
+  {
+   "cik": 821189,
+   "accn": "0000821189-19-000009",
+   "form": "10-K",
+   "section": "liquidity",
+   "chars": 12951,
+   "truncated": false,
+   "ok": true,
+   "seconds": 4.4,
+   "cost_usd": 0.0276524,
+   "model": "claude-sonnet-5-5",
+   "returned": 6,
+   "kept": 6,
+   "dropped": 0,
+   "value_not_in_quote": 0
+  },
+  {
+   "cik": 821189,
+   "accn": "0000821189-19-000009",
+   "form": "10-K",
+   "section": "debt_note",
+   "chars": 3299,
+   "truncated": false,
+   "ok": true,
+   "seconds": 7.7,
+   "cost_usd": 0.0228364,
+   "model": "claude-sonnet-5-5",
+   "returned": 15,
+   "kept": 15,
+   "dropped": 0,
+   "value_not_in_quote": 1
+  },
+  {
+   "cik": 821189,
+   "accn": "0000821189-19-000020",
+   "form": "10-Q",
+   "section": "liquidity",
+   "chars": 16507,
+   "truncated": false,
+   "ok": true,
+   "seconds": 2.6,
+   "cost_usd": 0.0276224,
+   "model": "claude-sonnet-5-5",
+   "returned": 2,
+   "kept": 2,
+   "dropped": 0,
+   "value_not_in_quote": 0
+  }
+ ]
+}
