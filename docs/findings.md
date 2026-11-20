@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 7 · Did not work: 6 · Mixed: 5 · Caught before it mattered: 9
+Worked: 9 · Did not work: 6 · Mixed: 5 · Caught before it mattered: 10
 
 ## Gist: worked
 
@@ -17,6 +17,8 @@ Worked: 7 · Did not work: 6 · Mixed: 5 · Caught before it mattered: 9
 - **F11** Corrections for 'less information than it looks' always cost power on honest data; measure the cost.
 - **F22** Pre-registration makes a disappointing result a clean one: what was expected, and by how much it missed, is on record.
 - **F25** Simple heading rules find most sections; the misses are structural (exhibits, unusual headings) and are counted, not guessed.
+- **F28** The quote failure rate rose off the tuning set, as expected; it is the first honest rate. Precision still needs the labelled sample.
+- **F30** A missing section on the control issuer would bias the false-alarm baseline; coverage of the replay pair matters more than the overall rate.
 
 ## Gist: did not work
 
@@ -244,3 +246,27 @@ Worked: 7 · Did not work: 6 · Mixed: 5 · Caught before it mattered: 9
 - Tried: Hand-inspection of pilot v2 items against the filing text.
 - Result: A current-portion-of-debt figure was marked wrong; the table's columns run prior year → current year, so the model was right and the checker was not.
 - Evidence: `docs/journal.md`
+
+### F28 · 20261120T0917 · p4 — Extraction at scale: 30 issuers, template v3 unchanged
+
+**Outcome: Worked.** The quote failure rate rose off the tuning set, as expected; it is the first honest rate. Precision still needs the labelled sample.
+
+- Tried: Every 10-K, 10-Q and credit-relevant 8-K (item filter) of the 30 issuers in the 24 months before the replay event: 612 documents, 648 calls, 4 in parallel, in batches of 10 issuers.
+- Result: 0 failed calls, about 15 minutes, $31.39 at list price. 4,224 items, 81 quotes not found (1.9 %, against 0 of 136 on the tuned pilot), 4,143 kept, 71 values not in their quote (1.7 %). Sections: 10-K 104/112, 10-Q 159/171, 8-K 385/385.
+- Evidence: `reports/p4/full/summary.md`, `docs/design/05_p4_knowledge_layer.md`
+
+### F29 · 20261120T0917 · p4 — Value-in-quote check missed whole-dollar amounts
+
+**Outcome: Caught before it mattered.** A new kind of document breaks the checker before it breaks the model: sample the flags before trusting the flag rate.
+
+- Tried: The value-in-quote check on the 30-issuer run.
+- Result: 259 items flagged; a sample showed most were right: 8-Ks write "$750,000,000" and the check only converted by a factor of 1,000. Adding the whole-dollar scale (and a relative float tolerance) left 60, then 71 after more sections; the rest are real mismatches (face value against carrying value, a number from outside the quote).
+- Evidence: `p4_knowledge_layer/extract.py`, `tests/p4/test_p4.py`
+
+### F30 · 20261120T0917 · p4 — Fallback liquidity headings
+
+**Outcome: Worked.** A missing section on the control issuer would bias the false-alarm baseline; coverage of the replay pair matters more than the overall rate.
+
+- Tried: Five issuers' 10-Qs (one of them the replay control issuer) had no 'Liquidity and Capital Resources' heading. A fallback list (bare 'Liquidity', 'Financial condition and liquidity', 'Capital resources, uses and liquidity', 'Liquidity of ...') tried only when the standard heading is absent, so no section already found changes.
+- Result: 10-Q sections 140 → 159 of 171, 10-K 102 → 104 of 112; all of the control issuer's 10-Qs found. Two issuers' 10-Qs are still missed (no heading at all in the text).
+- Evidence: `p4_knowledge_layer/sections.py`, `reports/p4/full/summary.md`

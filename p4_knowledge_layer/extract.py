@@ -57,15 +57,16 @@ VALUE_FIELD = {"metrics": "value", "debt_instruments": "amount_usd_millions",
 
 
 def value_in_quote(value, quote: str) -> bool:
-    """Does the number appear in the quote, at the stated scale or a factor of 1,000 either way
-    (thousands, millions, billions)? Null values pass. A miss means the value was computed,
+    """Does the number appear in the quote, at the stated scale, a factor of 1,000 either way
+    (thousands, millions, billions), or in whole dollars ($750,000,000 for 750)? Null values
+    pass. A miss means the value was computed,
     taken from outside the quote, or misread; it is flagged and counted, not dropped."""
     if value is None or value != value:
         return True
     q = quote.replace(",", "")
-    for x in (value, value * 1000, value / 1000):
+    for x in (value, value * 1000, value / 1000, value * 1_000_000):
         # Only exact renderings: 6.3 must not match the "6" of "6.1".
-        forms = {f"{x:.{d}f}" for d in range(4) if abs(round(x, d) - x) < 1e-9}
+        forms = {f"{x:.{d}f}" for d in range(4) if abs(round(x, d) - x) < 1e-9 * max(1, abs(x))}
         if any(re.search(rf"(?<![\d.]){re.escape(f)}(?!\.?\d)", q) for f in forms):
             return True
     return False

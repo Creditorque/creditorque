@@ -202,7 +202,7 @@ Estimates, re-measured at each module's pilot and recorded in the journal.
 | p2 | none (synthetic) | 0 | demo + calibration study < 10 min |
 | p1 | none beyond common | 0 | full backtest < 5 min |
 | p3 | LLM on ambiguous label candidates; stretch text features | a few hundred calls | labels < 2 h first run |
-| p4 | LLM extraction, 30 issuers | ~840 calls | ~70 min at 4 parallel calls |
+| p4 | LLM extraction, 30 issuers | 648 calls (measured; ~840 estimated) | ~15 min at 4 parallel calls (measured; ~70 min estimated) |
 | p5 | LLM: generator, implementer, critic for 30 hypotheses | ~90 calls | < 1 h |
 
 ## 8. Open decisions

@@ -7,6 +7,9 @@ Version format: `<compact timestamp>_v<semver>` (US Eastern).
 - **p4** started (M5): ADR-0013 (sectors, 30 issuers, pilot, replay rule); `common/llm.py`; EDGAR
   filing index and documents; section splitter, extraction template v3, quote verification,
   bitemporal fact store; pilot report `reports/p4/pilot/`. Learning notes L08 and L09.
+- **p4** extraction at scale (`--step full`): 30 issuers, 612 documents in the 24 months before
+  the replay event, 648 calls, 4,143 facts with verified quotes (`reports/p4/full/`). 8-K
+  section and item filter; liquidity fallback headings; `value_in_quote` accepts whole dollars.
 
 ## 20261120T0815_v0.5.0 — p1 systematic credit prototype v0 (milestone M4), findings and site v0
 

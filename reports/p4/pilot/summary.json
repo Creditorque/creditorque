@@ -1,4 +1,5 @@
 {
+ "step": "pilot",
  "as_of": "2019-07-01 03:59:59+00:00",
  "template": "p4_section_facts v3",
  "model": [
@@ -32,7 +33,7 @@
    "accn": "0001193125-19-045608",
    "form": "10-K",
    "chars": 474499,
-   "exhibit_13": true,
+   "exhibit": true,
    "found": [
     "liquidity",
     "debt_note"
@@ -44,7 +45,7 @@
    "accn": "0000732717-19-000018",
    "form": "10-Q",
    "chars": 140397,
-   "exhibit_13": false,
+   "exhibit": false,
    "found": [
     "liquidity"
    ],
@@ -55,7 +56,7 @@
    "accn": "0001570585-19-000039",
    "form": "10-K",
    "chars": 755182,
-   "exhibit_13": false,
+   "exhibit": false,
    "found": [
     "liquidity",
     "debt_note"
@@ -67,18 +68,18 @@
    "accn": "0001570585-19-000128",
    "form": "10-Q",
    "chars": 236175,
-   "exhibit_13": false,
-   "found": [],
-   "missing": [
+   "exhibit": false,
+   "found": [
     "liquidity"
-   ]
+   ],
+   "missing": []
   },
   {
    "cik": 20520,
    "accn": "0000020520-19-000005",
    "form": "10-K",
    "chars": 385063,
-   "exhibit_13": false,
+   "exhibit": false,
    "found": [
     "liquidity",
     "debt_note"
@@ -90,7 +91,7 @@
    "accn": "0000020520-19-000008",
    "form": "10-Q",
    "chars": 139184,
-   "exhibit_13": false,
+   "exhibit": false,
    "found": [
     "liquidity"
    ],
@@ -101,7 +102,7 @@
    "accn": "0000045012-19-000044",
    "form": "10-K",
    "chars": 251685,
-   "exhibit_13": false,
+   "exhibit": false,
    "found": [
     "liquidity",
     "debt_note"
@@ -113,7 +114,7 @@
    "accn": "0000045012-19-000084",
    "form": "10-Q",
    "chars": 72062,
-   "exhibit_13": false,
+   "exhibit": false,
    "found": [
     "liquidity"
    ],
@@ -124,7 +125,7 @@
    "accn": "0000821189-19-000009",
    "form": "10-K",
    "chars": 407394,
-   "exhibit_13": false,
+   "exhibit": false,
    "found": [
     "liquidity",
     "debt_note"
@@ -136,32 +137,33 @@
    "accn": "0000821189-19-000020",
    "form": "10-Q",
    "chars": 102324,
-   "exhibit_13": false,
+   "exhibit": false,
    "found": [
     "liquidity"
    ],
    "missing": []
   }
  ],
- "sections_found": 14,
+ "sections_found": 15,
  "sections_wanted": 15,
- "calls": 14,
+ "calls": 15,
  "calls_failed": 0,
- "calls_from_cache": 14,
- "seconds_per_call_median": 5.8,
+ "calls_from_cache": 15,
+ "sections_truncated": 0,
+ "seconds_per_call_median": 5.6,
  "wall_seconds_this_run": 0.0,
- "cost_usd_list_price": 0.5,
- "items_returned": 136,
- "items_kept": 136,
+ "cost_usd_list_price": 0.54,
+ "items_returned": 143,
+ "items_kept": 143,
  "items_dropped_quote_not_found": 0,
  "items_value_not_in_quote": 2,
  "items_by_kind": {
   "debt_instruments": 53,
-  "metrics": 40,
+  "metrics": 46,
   "events": 35,
-  "commitments": 8
+  "commitments": 9
  },
- "facts_added": 136,
+ "facts_added": 143,
  "per_call": [
   {
    "cik": 732717,
@@ -240,6 +242,22 @@
    "model": "claude-sonnet-5-5",
    "returned": 10,
    "kept": 10,
+   "dropped": 0,
+   "value_not_in_quote": 0
+  },
+  {
+   "cik": 1570585,
+   "accn": "0001570585-19-000128",
+   "form": "10-Q",
+   "section": "liquidity",
+   "chars": 22710,
+   "truncated": false,
+   "ok": true,
+   "seconds": 4.7,
+   "cost_usd": 0.0409804,
+   "model": "claude-sonnet-5-5",
+   "returned": 7,
+   "kept": 7,
    "dropped": 0,
    "value_not_in_quote": 0
   },

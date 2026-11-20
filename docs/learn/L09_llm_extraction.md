@@ -1,6 +1,6 @@
 # L09 — LLM extraction you can audit
 
-Version 0.1 · Used by: p4, p3 · Design: [05 §5](../design/05_p4_knowledge_layer.md) · Skill: `llm-extract`
+Version 0.3 · Used by: p4, p3 · Design: [05 §5](../design/05_p4_knowledge_layer.md) · Skill: `llm-extract`
 
 ## 1. The question
 
@@ -135,12 +135,19 @@ the prompt.
 the design had assumed 20 s. The input is almost all section text, so the 60,000
 character cap matters more than the schema size.
 
+**5. At scale, the checker was the first thing to fail.** On 30 issuers the value-in-quote check
+flagged 259 of 3,933 items; most were right, written in whole dollars ("$750,000,000") that the
+check did not convert. After the fix: 71 of 4,143, mostly face value versus carrying value. The
+quote failure rate rose from 0 of 136 on the pilot to 81 of 4,224 (1.9 %) on documents the
+prompt was not tuned on, which is the honest number.
+
 ## 9. Revision log
 
 | Version | Date | Change |
 |---|---|---|
 | 0.1 | 20261120 | First version, written before building p4 |
 | 0.2 | 20261120 | Section 8 from the extraction pilot (templates v1–v3) |
+| 0.3 | 20261120 | Section 8 point 5 from the 30-issuer run |
 
 ## References
 

@@ -32,6 +32,8 @@ def test_value_in_quote():
     assert extract.value_in_quote(1200.0, "$1.2 billion of notes")
     assert extract.value_in_quote(6040.0, "Long-Term Debt | 6,040,000")  # thousands
     assert extract.value_in_quote(913.093, "Current Portion | 913,093")
+    assert extract.value_in_quote(729.792, "Notes due 2039 $ 729,792,000")  # whole dollars
+    assert extract.value_in_quote(4121.47, "notes due 2023 $ 4,121,470,000")
     assert extract.value_in_quote(None, "anything")
     assert not extract.value_in_quote(6300.0, "$6.1 billion to $6.5 billion")  # a midpoint
     assert not extract.value_in_quote(15.0, "$150 million")
@@ -100,6 +102,20 @@ def test_split_skips_toc_and_ends_at_next_note():
     assert not missing
     assert body.strip() in got["liquidity"] and "Critical" not in got["liquidity"]
     assert "footnote" in got["debt_note"] and "Leases" not in got["debt_note"]
+
+
+def test_split_liquidity_fallback_heading():
+    body = "Prose about cash and the revolver. " * 40
+    text = "\n".join(["Liquidity", body, "Critical Accounting Estimates", "x"])
+    found, _ = sections.split(text, "10-Q")
+    assert found[0].name == "liquidity" and "Critical" not in found[0].text
+
+
+def test_split_8k_is_one_section_or_none():
+    text = "Item 1.01 Entry into a Material Definitive Agreement. " * 20
+    found, missing = sections.split(text, "8-K")
+    assert [s.name for s in found] == ["8k_items"] and found[0].start == 0 and not missing
+    assert sections.split("Item 9.01 Exhibits.", "8-K") == ([], ["8k_items"])
 
 
 # Issuer and event rules (ADR-0013) ---------------------------------------------------------

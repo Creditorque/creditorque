@@ -15,6 +15,7 @@ from html.parser import HTMLParser
 BLOCK = {"p", "div", "br", "tr", "li", "h1", "h2", "h3", "h4", "h5", "h6", "table", "title"}
 HIDDEN = {"script", "style", "ix:header", "head"}
 MAX_CHARS = 60_000  # about 15k tokens; longer sections are cut and the cut is recorded
+MIN_8K_CHARS = 300  # below this an 8-K is a cover page with no item text
 
 
 VOID = {"br", "img", "hr", "meta", "link", "input", "col", "wbr", "area", "base"}
@@ -110,6 +111,13 @@ LIQ = (
     r"(?:\([a-z]\)\s*)?(?:financial condition,?\s+)?"
     r"(?:liquidity and capital resources|capital resources and liquidity)"
 )
+# Variants seen in the 30-issuer run, tried only when LIQ finds nothing: a bare "Liquidity"
+# heading, "Financial condition and liquidity", "Capital resources, uses and liquidity",
+# "Liquidity of <group>".
+LIQ_FALLBACK = (
+    r"(?:financial condition and liquidity|capital resources,? uses and liquidity|"
+    r"liquidity(?: and financial condition)?|liquidity of .{3,80})"
+)
 LIQ_END = (
     r"(?:\([a-z]\)\s*)?(?:critical accounting (?:policies|estimates).*|"
     r"off[- ]balance sheet arrangements.*|contractual obligations.*|"
@@ -137,11 +145,19 @@ def _next_note(m: re.Match) -> str:
 
 def split(text: str, form: str) -> tuple[list[Section], list[str]]:
     """Return (sections found, names of sections looked for but not found)."""
+    if form == "8-K":
+        # An 8-K is short and is all items: the whole text (with its press release) is one section.
+        if len(text.strip()) < MIN_8K_CHARS:
+            return [], ["8k_items"]
+        return [Section("8k_items", 0, text[:MAX_CHARS], len(text) > MAX_CHARS)], []
     wanted = {"liquidity": (_headings(text, LIQ), LIQ_END)}
     if form.startswith("10-K"):
         wanted["debt_note"] = (_headings(text, DEBT), _next_note)
     found, missing = [], []
     for name, (starts, ends) in wanted.items():
         s = _span(text, starts, ends, name)
+        if s is None and name == "liquidity":
+            # Only when the standard heading gives no section, so sections found by it never change.
+            s = _span(text, _headings(text, LIQ_FALLBACK), LIQ_END, name)
         (found.append(s) if s else missing.append(name))
     return found, missing

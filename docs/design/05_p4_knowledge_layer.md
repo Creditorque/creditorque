@@ -121,10 +121,15 @@ flowchart TD
     TH --> AL["Alerts with evidence"]
 ```
 
-1. **Select documents** per issuer from `common` `filings`: latest 10-K, all 10-Qs and 8-Ks since
-   (window set in config).
+1. **Select documents** per issuer from the EDGAR filing index: every 10-K, 10-Q and
+   credit-relevant 8-K accepted in the 24 months before the replay date (`run.py`). An 8-K is
+   credit-relevant if it reports item 1.01, 1.02, 1.03, 2.03, 2.04, 2.06, 3.01, 3.03, 4.02 or
+   8.01; results (2.02) and Reg FD (7.01) 8-Ks are left out because their item text only points
+   to a press release. An 8-K's Exhibit 99.1 is appended to its text, as Exhibit 13 is for a 10-K.
+   Amended forms (10-K/A, 10-Q/A) are left out in v0.
 2. **Section split:** MD&A "Liquidity and Capital Resources" and the debt note (10-K); the
-   liquidity part of Part I Item 2 (10-Q); 8-K items. Rule-based on headings (`sections.py`).
+   liquidity part of Part I Item 2 (10-Q); an 8-K is one section (`8k_items`, at least 300
+   characters). Rule-based on headings (`sections.py`).
    A 10-K that incorporates MD&A and the financial statements from an Exhibit 13 has that
    exhibit's text appended. Risk factors are left out in v0 (§5.1).
 3. **Extract** with `common.llm.call` per section, task-specific schemas: metrics, debt instruments,
@@ -160,8 +165,35 @@ minutes. The inspection was done by the assistant while tuning, on the same item
 training-set check and is not reported as accuracy (L09 §6); precision is measured at scale on
 issuers the templates were not tuned on, by hand labels (§8).
 
+The table is the tuning history. The pilot report now shows a rerun with the fallback
+headings of §5.2: 15 / 15 sections, 143 items, 0 quotes not found, 2 values flagged.
+
 Risk factors were dropped from v0: they are long, mostly generic, and the commitments and debt
 facts the alerts need are in MD&A and the debt note.
+
+### 5.2 Extraction at scale (20261120, [report](../../reports/p4/full/summary.md))
+
+All 30 issuers, template v3 unchanged, documents accepted in the 24 months before the replay date
+(the event under the ADR-0013 rule is an 8-K Item 1.03 filed 2020-04-15; §7).
+
+| Measure | Value |
+|---|---|
+| Documents (10-K / 10-Q / 8-K) | 56 / 171 / 385 |
+| Sections found / looked for (10-K, 10-Q, 8-K) | 104 / 112, 159 / 171, 385 / 385 |
+| LLM calls, failed | 648, 0 |
+| Wall time, cost at list price | about 15 minutes (864 s for the first 627 calls, 47 s for the 21 added), $31.39 |
+| Items returned, quote not found (dropped) | 4,224, 81 (1.9 %) |
+| Items kept, value not in quote (flagged) | 4,143, 71 (1.7 %) |
+| Kept by kind | 1,636 debt instruments, 1,291 events, 984 metrics, 232 commitments |
+| Sections cut at the 60,000-character cap | 28 (21 of them 8-Ks with long press releases) |
+
+Two fixes during the run, neither to the template: (1) `value_in_quote` did not accept amounts
+written in whole dollars ("$750,000,000" for 750) and flagged 259 items; after the fix 60, then
+71 with the added sections. (2) Five issuers' 10-Qs had no "Liquidity and Capital Resources"
+heading; a fallback heading list, tried only when the standard heading is absent, found 19 more
+10-Q and 2 more 10-K sections, including all of the control issuer's 10-Qs. Two issuers' 10-Qs
+are still missed. The quote failure rate (1.9 %) is higher than in the pilot (0 of 136) and
+is the first rate measured outside the tuning set; precision still needs the labelled sample (§8).
 
 ## 6. Theses and alerts
 
@@ -271,7 +303,7 @@ alternatives, a decision record.
 | Two time axes (valid time and knowledge time) | "What was leverage in FY2023?" and "what did we know about it in June 2024?" are different questions whenever filings are restated. One time axis forces a choice between correct history and a correct backtest. | Never. |
 | Facts are never updated, only superseded | An update destroys what was known before it; a superseding row keeps both, so any past query can be reproduced. | Never. |
 | Every fact carries a verified quote of at most 25 words | An unsourced fact from an LLM cannot be checked. A quote makes every fact checkable by a person in seconds, and the short limit keeps quotation within fair use. | Never. |
-| 30 issuers in two sectors | Depth over breadth: the demo needs a replay and a hand-checked accuracy table, and both need issuers whose filings a person can actually read. Two leverage-heavy sectors give the alerts something to fire on. At about 28 calls per issuer, 30 issuers is about 70 minutes of LLM time. | The pilot shows the per-issuer cost far from the estimate. |
+| 30 issuers in two sectors | Depth over breadth: the demo needs a replay and a hand-checked accuracy table, and both need issuers whose filings a person can actually read. Two leverage-heavy sectors give the alerts something to fire on. Estimated at about 28 calls per issuer and 70 minutes; measured (§5.2) about 22 calls per issuer, about 15 minutes and $31 at list price, so the cost does not constrain the count. | Labelling or replay review takes more than a person can read for 30 issuers; or the cost per issuer grows several-fold. |
 | One combined extraction call per section | Calls dominate cost and time. One schema covering metrics, instruments, commitments and events per section reads the text once instead of four times. | Accuracy of the combined schema is clearly worse than separate tasks in the pilot. |
 | Pilot on 5 issuers before scaling | Template errors are systematic: they repeat on every issuer. Finding them on 5 costs a sixth of finding them on 30. | Never. |
 | Contradiction threshold of 5 % | Figures are restated in different units and rounding (millions vs thousands, one decimal); small gaps are formatting. Above 5 % the difference is unlikely to be rounding. | The audit shows many false contradictions from unit handling. |
@@ -279,6 +311,7 @@ alternatives, a decision record.
 | Replay event chosen by a written rule | Browsing for a case where the system looks good is selection bias with N unknown. A rule written first makes N = 1 true. | Never. |
 | Sonnet for extraction, pinned in the cache key | Extraction is careful reading, not reasoning: a smaller model is several times cheaper and faster per call, and every item is checked against its quote anyway. The model name is part of the cache key, so a change of model is a new extraction, never a silent mix. | Hand-labelled precision at scale is below 90 %. |
 | Every number must appear in its quote | A quote proves text exists, not that the number came from it. Requiring the value inside the quote turns "the model computed or recalled this" into a mechanical check (v1 computed a midpoint). The check flags and counts; it does not drop, because an inferred value can be right (v3: 2 such). | Flagged items turn out mostly wrong in the labelled sample: then drop them. |
+| 8-Ks filtered by item number | A credit picture changes through new debt, amended agreements, accelerations, impairments, delisting and bankruptcy, which have their own 8-K items; results and Reg FD 8-Ks repeat what the next 10-Q states and would roughly double the 8-K calls. 8.01 is kept because note offerings and tender offers are often filed under it. The item list is a judgement, fixed before extraction. | Replay alerts miss a fact that first appeared in a 2.02 or 7.01 press release. |
 | Stop tuning the template after v3 | Each fix was found on the five pilot issuers; more rounds fit the prompt to those five filings. Accuracy is measured on the other 25. | A systematic error appears at scale; then v4, and the affected items are re-extracted. |
 | Masked-name rerun of the replay | The LLM may know how the story ended. If alerts survive with names and dates masked, they come from the text; if they vanish, they came from the model's memory. | Never. |
 

@@ -1,8 +1,13 @@
-"""p4 reproduce command: ``uv run python -m p4_knowledge_layer.run --step pilot``.
+"""p4 reproduce command: ``uv run python -m p4_knowledge_layer.run --step {pilot,full}``.
 
 pilot: the five pilot issuers of ADR-0013, their latest 10-K and 10-Q known at the selection
 date, section split, one extraction call per section, quote verification, facts appended.
-Writes ``reports/p4/pilot/summary.{json,md}`` (counts only; quotes stay in ``data/p4``).
+
+full: the replay event and control by the ADR-0013 rule, then every 10-K, 10-Q and
+credit-relevant 8-K of all 30 issuers accepted in the 24 months before the event (design 05 §5),
+extracted in batches of 10 issuers. ``--dry-run`` lists documents and calls without any LLM call.
+
+Reports go to ``reports/p4/<step>/summary.{json,md}`` (counts only; quotes stay in ``data/p4``).
 """
 
 from __future__ import annotations
@@ -21,60 +26,139 @@ from p4_knowledge_layer.prompts import section_facts as P
 
 PILOT_AS_OF = pd.Timestamp("2019-06-30 23:59:59", tz="America/New_York").tz_convert("UTC")
 FORMS = ("10-K", "10-Q")
+WINDOW = pd.DateOffset(months=24)
+# 8-K items that can change a credit picture: agreements (1.01, 1.02), bankruptcy (1.03), new or
+# accelerated obligations (2.03, 2.04), impairments (2.06), delisting (3.01), holders' rights
+# (3.03), restatements (4.02), other events (8.01: note offerings, tenders). Results (2.02) and
+# Reg FD (7.01) are left out: their item text is a pointer to a long press release.
+EIGHT_K_ITEMS = ("1.01", "1.02", "1.03", "2.03", "2.04", "2.06", "3.01", "3.03", "4.02", "8.01")
+BATCH = 10  # issuers per batch (design 05 §5 rollout)
+MAX_FAILED_SHARE = 0.2  # a batch with more failed calls than this stops the run
+
+
+def load_document(f, r) -> dict:
+    """One filing's text: primary document, plus Exhibit 13 for a 10-K (MD&A incorporated by
+    reference) or Exhibit 99.1 for an 8-K (the press release the items point to). Appended text
+    keeps offsets within one document id."""
+    cik = int(r["cik"])
+    path = filing_document(f, cik, r["accn"], r["primary_doc"])
+    text = sections.html_to_text(path.read_text(errors="ignore"))
+    extra = {"10-K": "EX-13", "8-K": "EX-99.1"}.get(r["form"])
+    ex = filing_exhibits(f, cik, r["accn"]).get(extra) if extra else None
+    if ex:
+        text += "\n" + sections.html_to_text(
+            filing_document(f, cik, r["accn"], ex).read_text(errors="ignore")
+        )
+    return {
+        "cik": cik, "accn": r["accn"], "form": r["form"], "filed": str(r["filed"].date()),
+        "report_date": r["report_date"], "available_at": r["available_at"],
+        "text": text, "exhibit": ex or None,
+    }  # fmt: skip
 
 
 def documents_known_at(f, cik: int, t: pd.Timestamp) -> list[dict]:
     """Latest 10-K and latest 10-Q with ``available_at <= t``, with their text."""
     idx = filing_index(f, cik, since=str((t - pd.DateOffset(years=2)).date()))
     idx = idx[idx["available_at"] <= t]
-    docs = []
-    for form in FORMS:
-        rows = idx[idx["form"] == form]
-        if rows.empty:
-            continue
-        r = rows.iloc[-1]
-        path = filing_document(f, cik, r["accn"], r["primary_doc"])
-        text = sections.html_to_text(path.read_text(errors="ignore"))
-        # Some 10-Ks incorporate MD&A and the financial statements from the annual report,
-        # filed as Exhibit 13; its text is appended so offsets stay within one document id.
-        ex13 = filing_exhibits(f, cik, r["accn"]).get("EX-13") if form == "10-K" else None
-        if ex13:
-            ex = filing_document(f, cik, r["accn"], ex13)
-            text += "\n" + sections.html_to_text(ex.read_text(errors="ignore"))
-        docs.append({
-            "cik": cik, "accn": r["accn"], "form": form, "filed": str(r["filed"].date()),
-            "report_date": r["report_date"], "available_at": r["available_at"],
-            "text": text, "exhibit_13": bool(ex13),
+    return [load_document(f, idx[idx["form"] == form].iloc[-1])
+            for form in FORMS if (idx["form"] == form).any()]  # fmt: skip
+
+
+def jobs_for(docs: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Section split and one job per section; plus a per-document log row."""
+    jobs, log = [], []
+    for d in docs:
+        found, missing = sections.split(d["text"], d["form"])
+        jobs += extract.section_jobs(d, found)
+        log.append({
+            # A flag, not the file name: exhibit names can contain the ticker.
+            "cik": d["cik"], "accn": d["accn"], "form": d["form"], "chars": len(d["text"]),
+            "exhibit": bool(d["exhibit"]), "found": [s.name for s in found], "missing": missing,
         })  # fmt: skip
-    return docs
+    return jobs, log
+
+
+def write_facts(items: list[dict], prefix: str, facts: str, rebuild: bool) -> int:
+    """Items to ``data/p4/<prefix>_items.parquet``; facts appended to the store ``facts``."""
+    pd.DataFrame(items).to_parquet(data_root() / "p4" / f"{prefix}_items.parquet", index=False)
+    if rebuild:
+        store.facts_path(facts).unlink(missing_ok=True)
+    return store.append_facts(extract.items_to_facts(items), facts) if items else 0
 
 
 def pilot(retry_failed: bool = False) -> dict:
     load_env()
     f = sec_fetcher()
     chosen = issuers.pilot(issuers.load_issuers())
-    jobs, docs_log = [], []
-    for cik in chosen["cik"]:
-        for d in documents_known_at(f, int(cik), PILOT_AS_OF):
-            found, missing = sections.split(d["text"], d["form"])
-            jobs += extract.section_jobs(d, found)
-            docs_log.append({
-                "cik": int(cik), "accn": d["accn"], "form": d["form"], "chars": len(d["text"]),
-                "exhibit_13": d["exhibit_13"], "found": [s.name for s in found],
-                "missing": missing,
-            })  # fmt: skip
+    docs = [d for cik in chosen["cik"] for d in documents_known_at(f, int(cik), PILOT_AS_OF)]
+    jobs, docs_log = jobs_for(docs)
     f.log(step="p4-pilot")
     t0 = time.monotonic()
     items, calls = extract.run_jobs(jobs, retry_failed=retry_failed)
-    wall = time.monotonic() - t0
-    out = data_root() / "p4"
-    out.mkdir(parents=True, exist_ok=True)
-    pd.DataFrame(items).to_parquet(out / "pilot_items.parquet", index=False)
+    (data_root() / "p4").mkdir(parents=True, exist_ok=True)
     # Pilot facts are rebuilt on every pilot run (a template change replaces them all);
     # the append-only store of record is "facts", written by the full run.
-    store.facts_path("pilot_facts").unlink(missing_ok=True)
-    added = store.append_facts(extract.items_to_facts(items), "pilot_facts") if items else 0
-    return summarise(chosen, docs_log, calls, items, wall, added)
+    added = write_facts(items, "pilot", "pilot_facts", rebuild=True)
+    s = summarise(chosen, docs_log, calls, items, time.monotonic() - t0, added)
+    return {"step": "pilot", "as_of": str(PILOT_AS_OF), **s}
+
+
+def replay_setup(f, chosen: pd.DataFrame) -> tuple[dict | None, pd.Timestamp, pd.DataFrame]:
+    """Replay event and control (ADR-0013), the replay date, and the filings in the window."""
+    lo, hi = (pd.Timestamp(d) for d in issuers.EVENT_WINDOW)
+    since = str((lo - WINDOW).date())
+    idx = pd.concat([filing_index(f, int(c), since=since) for c in chosen["cik"]])
+    event = issuers.replay_event(chosen, idx)
+    # No event under the rule: the window ends where the event window ends.
+    t = event["available_at"] if event else pd.Timestamp(f"{hi.date()} 23:59:59", tz="UTC")
+    w = idx[(idx["available_at"] < t) & (idx["available_at"] >= t - WINDOW)]
+    is_8k = (w["form"] == "8-K") & w["items"].fillna("").str.split(",").apply(
+        lambda xs: any(x.strip() in EIGHT_K_ITEMS for x in xs)
+    )
+    w = w[w["form"].isin(FORMS) | is_8k].sort_values(["cik", "available_at", "accn"])
+    return event, t, w.reset_index(drop=True)
+
+
+def full(retry_failed: bool = False, dry_run: bool = False) -> dict:
+    load_env()
+    f = sec_fetcher()
+    chosen = issuers.load_issuers()
+    event, t, window = replay_setup(f, chosen)
+    head = {
+        "step": "full", "as_of": str(t), "window_months": WINDOW.months,
+        "event": None if event is None else {**event, "filed": str(event["filed"].date())},
+        "documents_by_form": window["form"].value_counts().to_dict(),
+    }  # fmt: skip
+    (data_root() / "p4").mkdir(parents=True, exist_ok=True)
+    all_items, all_calls, docs_log, wall, stopped = [], [], [], 0.0, None
+    ciks = list(chosen["cik"])
+    for b in range(0, len(ciks), BATCH):
+        part = window[window["cik"].isin(ciks[b : b + BATCH])]
+        jobs, log = jobs_for([load_document(f, r) for _, r in part.iterrows()])
+        docs_log += log
+        if dry_run:
+            all_calls += [{"cik": j["doc"]["cik"], "form": j["doc"]["form"]} for j in jobs]
+            continue
+        t0 = time.monotonic()
+        items, calls = extract.run_jobs(jobs, retry_failed=retry_failed)
+        wall += time.monotonic() - t0
+        all_items += items
+        all_calls += calls
+        failed = sum(not c["ok"] for c in calls)
+        print(f"batch {b // BATCH + 1}: {len(calls)} calls, {failed} failed, "
+              f"{len(items)} items, {wall:.0f}s so far", flush=True)  # fmt: skip
+        if calls and failed / len(calls) > MAX_FAILED_SHARE:
+            stopped = f"batch {b // BATCH + 1}: {failed}/{len(calls)} calls failed"
+            break
+    f.log(step="p4-full")
+    if dry_run:
+        c = pd.DataFrame(all_calls)
+        return {**head, "dry_run": True, "calls_planned": len(c),
+                "calls_by_form": c["form"].value_counts().to_dict() if len(c) else {},
+                "documents": docs_log}  # fmt: skip
+    added = write_facts(all_items, "full", "facts", rebuild=False)
+    s = summarise(chosen, docs_log, all_calls, all_items, wall, added)
+    return {**head, "stopped": stopped, **s}
 
 
 def summarise(chosen, docs_log, calls, items, wall, added) -> dict:
@@ -82,7 +166,6 @@ def summarise(chosen, docs_log, calls, items, wall, added) -> dict:
     by_kind = pd.Series([i["kind"] for i in items]).value_counts().to_dict() if items else {}
     wanted = sum(len(d["found"]) + len(d["missing"]) for d in docs_log)
     return {
-        "as_of": str(PILOT_AS_OF),
         "template": f"{P.TASK} v{P.VERSION}",
         "model": sorted(set(c["model"].dropna())) if len(c) else [],
         # Issuers by CIK and sector only: tracked reports carry no organisation names.
@@ -93,6 +176,7 @@ def summarise(chosen, docs_log, calls, items, wall, added) -> dict:
         "calls": len(c),
         "calls_failed": int((~c["ok"]).sum()) if len(c) else 0,
         "calls_from_cache": int(c["cached"].sum()) if len(c) else 0,
+        "sections_truncated": int(c["truncated"].sum()) if len(c) else 0,
         # Latency and cost as recorded when each call was made (cache hits keep their record).
         "seconds_per_call_median": float(c["seconds"].median()) if len(c) else None,
         "wall_seconds_this_run": round(wall, 1),
@@ -108,24 +192,35 @@ def summarise(chosen, docs_log, calls, items, wall, added) -> dict:
 
 
 def write_report(s: dict) -> None:
-    out = ROOT / "reports" / "p4" / "pilot"
+    out = ROOT / "reports" / "p4" / s["step"]
     out.mkdir(parents=True, exist_ok=True)
     keep = {k: v for k, v in s.items() if k != "per_call"}
     keep["per_call"] = [{k: v for k, v in r.items() if k not in ("cached", "error")}
                         for r in s["per_call"]]  # fmt: skip
     (out / "summary.json").write_text(json.dumps(keep, indent=1, default=str) + "\n")
     ret = s["items_returned"] or 1
+    title = {"pilot": "extraction pilot", "full": "extraction, 30 issuers"}[s["step"]]
     lines = [
-        "# p4 extraction pilot",
+        f"# p4 {title}",
         "",
         f"Template `{s['template']}`, model {', '.join(s['model'])}; documents known at "
-        f"{s['as_of'][:10]} (ADR-0013).",
+        f"{pd.Timestamp(s['as_of']).tz_convert('America/New_York').date()} (ADR-0013).",
         "",
+    ]
+    if s.get("event"):
+        e = s["event"]
+        lines += [f"Replay event (ADR-0013 rule): issuer {e['cik']}, 8-K Item 1.03 filed "
+                  f"{e['filed']}; control issuer {e['control_cik']}. Documents: the "
+                  f"{s['window_months']} months before it.", ""]  # fmt: skip
+    if s.get("stopped"):
+        lines += [f"**Run stopped:** {s['stopped']}.", ""]
+    lines += [
         "| Measure | Value |",
         "|---|---|",
         f"| Issuers | {len(s['issuers'])} |",
         f"| Documents | {len(s['documents'])} |",
         f"| Sections found / looked for | {s['sections_found']} / {s['sections_wanted']} |",
+        f"| Sections cut at the length cap | {s['sections_truncated']} |",
         f"| LLM calls (failed) | {s['calls']} ({s['calls_failed']}) |",
         f"| Median seconds per call | {s['seconds_per_call_median']} |",
         f"| Cost at list price, USD | {s['cost_usd_list_price']} |",
@@ -136,25 +231,38 @@ def write_report(s: dict) -> None:
         f"{s['items_value_not_in_quote']} |",
         f"| Items kept, by kind | {s['items_by_kind']} |",
         "",
-        "| Issuer (CIK) | Form | Sections found | Missing |",
-        "|---|---|---|---|",
     ]
-    for d in s["documents"]:
-        lines.append(f"| {d['cik']} | {d['form']} | {', '.join(d['found']) or '—'} | "
-                     f"{', '.join(d['missing']) or '—'} |")  # fmt: skip
+    if s["step"] == "pilot":
+        lines += ["| Issuer (CIK) | Form | Sections found | Missing |", "|---|---|---|---|"]
+        for d in s["documents"]:
+            lines.append(f"| {d['cik']} | {d['form']} | {', '.join(d['found']) or '—'} | "
+                         f"{', '.join(d['missing']) or '—'} |")  # fmt: skip
+    else:
+        docs = pd.DataFrame(s["documents"])
+        docs["n_found"] = docs["found"].str.len()
+        docs["n_wanted"] = docs["n_found"] + docs["missing"].str.len()
+        g = docs.groupby("form").agg(documents=("accn", "size"), found=("n_found", "sum"),
+                                     wanted=("n_wanted", "sum"))  # fmt: skip
+        lines += ["| Form | Documents | Sections found / looked for |", "|---|---|---|"]
+        lines += [f"| {k} | {r.documents} | {r.found} / {r.wanted} |" for k, r in g.iterrows()]
     (out / "summary.md").write_text("\n".join(lines) + "\n")
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--step", choices=["pilot"], default="pilot")  # full run: next step of M5
+    ap.add_argument("--step", choices=["pilot", "full"], default="pilot")
     ap.add_argument(
         "--retry-failed", action="store_true",
         help="re-send calls cached as failed (e.g. after a rate limit or timeout)",
     )  # fmt: skip
+    ap.add_argument("--dry-run", action="store_true", help="full: list documents and calls only")
     args = ap.parse_args()
-    s = pilot(retry_failed=args.retry_failed)
-    write_report(s)
+    if args.step == "pilot":
+        s = pilot(retry_failed=args.retry_failed)
+    else:
+        s = full(retry_failed=args.retry_failed, dry_run=args.dry_run)
+    if not s.get("dry_run"):
+        write_report(s)
     print(json.dumps({k: v for k, v in s.items() if k not in ("per_call", "documents")},
                      indent=1, default=str))  # fmt: skip
 

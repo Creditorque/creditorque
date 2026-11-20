@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "git_commit": "17cc999",
+ "git_commit": "f5c89d5",
  "modules": [
   {
    "id": "common",
@@ -32,9 +32,9 @@
    "id": "p4",
    "name": "Knowledge layer",
    "milestone": "M5",
-   "status": "in progress: extraction pilot done (5 issuers, template v3)",
+   "status": "in progress: extraction done for 30 issuers (4,143 facts, template v3)",
    "verdicts": {},
-   "reproduce": "uv run python -m p4_knowledge_layer.run --step pilot"
+   "reproduce": "uv run python -m p4_knowledge_layer.run --step full"
   },
   {
    "id": "p3",
@@ -54,8 +54,8 @@
   }
  ],
  "findings": {
-  "worked": 7,
-  "caught": 9,
+  "worked": 9,
+  "caught": 10,
   "failed": 6,
   "mixed": 5
  },

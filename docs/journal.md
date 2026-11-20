@@ -621,3 +621,27 @@ someone other than the tuner, on issuers not used for tuning. Template frozen at
 Next:     scale to 30 issuers (24 months of 10-K, 10-Q, 8-K before the replay date), labelled
 sample for precision, then theses, alerts and the replay.
 Tags:     experiment, decision (ADR-0013), fix
+
+## 20261120T0917 — p4 extraction at scale: 30 issuers, 4,143 facts
+Context:  M5 step 4, after the pilot froze template v3. The replay event and the document window
+follow from ADR-0013 mechanically: the earliest Item 1.03 8-K in the window was filed on
+2020-04-15 by issuer 20520 (one of the pilot five); control issuer 1437107. Documents: the 24
+months before that 8-K's acceptance, strictly earlier.
+Tried:    `run.py --step full`: every 10-K and 10-Q in the window, and 8-Ks reporting items 1.01,
+1.02, 1.03, 2.03, 2.04, 2.06, 3.01, 3.03, 4.02 or 8.01 (results and Reg FD 8-Ks left out; list
+fixed before extraction, design 05 §5), Exhibit 99.1 appended to 8-Ks. Dry run first: 627 calls
+planned; I estimated $23 from the pilot unit cost, the run cost $29.80 (10-K and 10-Q sections
+are longer than the pilot average). Batches of 10 issuers, stop if over 20 % of calls fail.
+Result:   0 failed calls, 864 s wall time (log of the run). Quote not found 79 of 4,012 (2.0 %). The
+value-in-quote check flagged 259; a sample showed the check was wrong, not the model: 8-Ks write
+amounts in whole dollars. Fixed (F29): 60 flagged. Five issuers' 10-Qs had no standard liquidity
+heading, among them the control issuer, which would have made the control look quiet for lack of
+text. A fallback heading list, used only when the standard one is absent (F30), added 21 sections
+(21 more calls, $1.59; one more in the pilot rerun). Final: 648 calls, $31.39, 4,224 items, 81 dropped (1.9 %), 4,143 kept,
+71 flagged (1.7 %) ([report](../reports/p4/full/summary.md)). 28 sections hit the 60,000-character cap.
+Learned: the quote failure rate off the tuning set (1.9 %) is the first rate worth quoting; the
+pilot's 0 % was a training-set number. Section coverage of the replay pair matters more than the
+overall rate. My cost estimate used the pilot median, not the mean section length.
+Next:     hand-labelled precision sample on non-pilot issuers; entity resolution; theses and alert
+rules; replay plus masked replay and control.
+Tags:     experiment, fix

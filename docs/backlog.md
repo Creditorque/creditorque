@@ -64,7 +64,9 @@ PASS as a lead to re-test until the first two signal rows below are done.
 | Item | Source | Urgent when |
 |---|---|---|
 | Hand-labelled precision on ≥ 30 items per type from non-pilot issuers, labelled by someone who did not tune the template; Wilson intervals | Design 05 §8, F27 | Before any accuracy claim |
-| A 10-Q with no "Liquidity and Capital Resources" heading (sub-headings only) is skipped | Pilot | If the miss rate at scale is above 10 % |
+| Two issuers' 10-Qs still have no liquidity section found (12 of 171 10-Qs); 8 of 112 10-K sections missed | Full run, design 05 §5.2 | If either issuer becomes the replay event or control |
+| 28 sections cut at 60,000 characters (21 are 8-Ks with long press releases) | Full run | If a replay alert depends on text past the cut |
+| 8-Ks with items 2.02 / 7.01 only, and amended 10-K/A, 10-Q/A, are not extracted | Design 05 §5 | If replay misses a fact first stated there |
 | Tables sometimes become one cell per line (nested `div` layouts); the model coped in the pilot | Pilot | If table-sourced values fail the labelled check |
 | Event type confusions (share buyback typed as debt repurchase) | Pilot v3 | If the replay alerts depend on event types |
 | Same event extracted from several sections of one filing; merge in entity resolution | Pilot | Before alerts count events |
