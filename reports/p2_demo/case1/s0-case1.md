@@ -5,7 +5,7 @@
 - look-ahead (features): 96000 feature rows available after decision (median 31 days 00:00:00)
 
 Hypothesis: Next month's fundamentals rank issuers  
-Module: `p2_demo` · family `case1` · commit `60f7acb` (dirty)
+Module: `p2_demo` · family `case1` · commit `60d3977` (dirty)
 
 ## Bias checks
 
@@ -15,6 +15,7 @@ Module: `p2_demo` · family `case1` · commit `60f7acb` (dirty)
 | look-ahead (execution) | PASS | gross returns reproduce with a one-period execution lag |
 | survivorship | PASS | 0.0% of eligible-then-exited entity-dates missing from the strategy universe |
 | implausible skill | PASS | largest mean rank IC 0.16 |
+| delay canary | WARN | one period of extra delay keeps 14% of the per-period Sharpe; edge sits in the first period, check for leaks |
 
 ## Metrics
 
@@ -28,7 +29,7 @@ Module: `p2_demo` · family `case1` · commit `60f7acb` (dirty)
 | T_nan_dropped | 0 |
 | pbo_matrix_rows | 240 |
 | pbo_matrix_rows_unaligned | 0 |
-| T_eff | 240.000 |
+| T_eff | 208.126 |
 | rho1 | 0.049 |
 | skew | 0.216 |
 | kurtosis | 2.409 |
@@ -37,8 +38,10 @@ Module: `p2_demo` · family `case1` · commit `60f7acb` (dirty)
 | dsr | 1.000 |
 | dsr_project | 1.000 |
 | n_trials | 1 |
+| family_closed | True |
+| zero_cost | False |
 | n_trials_project | 1 |
-| var_sr | 0.004 |
+| var_sr | 0.005 |
 | var_sr_source | null |
 | pbo | – |
 | pbo_status | too few trials |

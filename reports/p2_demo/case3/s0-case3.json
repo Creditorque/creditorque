@@ -5,9 +5,9 @@
  "module": "p2_demo",
  "hypothesis": "Nearest neighbours predict default",
  "params": {},
- "registered_at": "2026-11-20T10:12:18.871472+00:00",
- "reported_at": "2026-11-20T10:12:26.073197+00:00",
- "git_commit": "60f7acbd99361d18ad790a0b97e2d8280ff681aa",
+ "registered_at": "2026-11-20T10:26:01.569290+00:00",
+ "reported_at": "2026-11-20T10:26:09.040995+00:00",
+ "git_commit": "60d3977c72d41b8ac8c2ef2606acfc012064497e",
  "git_dirty": true,
  "verdict": "REJECT",
  "reasons": [
@@ -21,12 +21,21 @@
    0.9213695930711319,
    0.9347964129067227
   ],
+  "bss_vs_past_base_rate": 0.9283620270660703,
+  "bss_vs_past_base_rate_ci": [
+   0.921668455377432,
+   0.935498303699969
+  ],
+  "p_value": 0.000999000999000999,
   "bootstrap_block_periods": 12,
   "auc": 0.9997527725744041,
   "event_rate": 0.03594298245614035,
   "n": 91200,
   "reference_model": "overall default frequency in the training fold",
-  "n_trials": 1
+  "n_trials": 1,
+  "p_value_bh": 0.000999000999000999,
+  "family_closed": true,
+  "waivers": {}
  },
  "bias_checks": [
   {

@@ -7,9 +7,9 @@
  "params": {
   "lookback": 18
  },
- "registered_at": "2026-11-20T10:12:19.304639+00:00",
- "reported_at": "2026-11-20T10:12:26.073457+00:00",
- "git_commit": "60f7acbd99361d18ad790a0b97e2d8280ff681aa",
+ "registered_at": "2026-11-20T10:26:02.192734+00:00",
+ "reported_at": "2026-11-20T10:26:09.041283+00:00",
+ "git_commit": "60d3977c72d41b8ac8c2ef2606acfc012064497e",
  "git_dirty": true,
  "verdict": "PASS",
  "reasons": [
@@ -34,6 +34,9 @@
   "dsr": 0.9999908178813024,
   "dsr_project": 0.9999908178813024,
   "n_trials": 8,
+  "family_closed": true,
+  "zero_cost": false,
+  "waivers": {},
   "n_trials_project": 8,
   "var_sr": 0.0028130617223610355,
   "var_sr_source": "family",
@@ -75,6 +78,12 @@
    "name": "implausible skill",
    "status": "PASS",
    "reason": "largest mean rank IC 0.00",
+   "n_offending": 0
+  },
+  {
+   "name": "delay canary",
+   "status": "PASS",
+   "reason": "one period of extra delay keeps 97% of the per-period Sharpe",
    "n_offending": 0
   }
  ],

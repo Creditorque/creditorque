@@ -6,7 +6,7 @@
 - PBO 0.22 < 0.5
 
 Hypothesis: Quality, 18-month average  
-Module: `p2_demo` · family `case4` · commit `60f7acb` (dirty)
+Module: `p2_demo` · family `case4` · commit `60d3977` (dirty)
 
 ## Bias checks
 
@@ -16,6 +16,7 @@ Module: `p2_demo` · family `case4` · commit `60f7acb` (dirty)
 | look-ahead (execution) | PASS | gross returns reproduce with a one-period execution lag |
 | survivorship | PASS | 0.0% of eligible-then-exited entity-dates missing from the strategy universe |
 | implausible skill | PASS | largest mean rank IC 0.00 |
+| delay canary | PASS | one period of extra delay keeps 97% of the per-period Sharpe |
 
 ## Metrics
 
@@ -38,6 +39,8 @@ Module: `p2_demo` · family `case4` · commit `60f7acb` (dirty)
 | dsr | 1.000 |
 | dsr_project | 1.000 |
 | n_trials | 8 |
+| family_closed | True |
+| zero_cost | False |
 | n_trials_project | 8 |
 | var_sr | 0.003 |
 | var_sr_source | family |

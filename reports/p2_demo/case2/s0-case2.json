@@ -5,9 +5,9 @@
  "module": "p2_demo",
  "hypothesis": "High-yield quintile earns its carry",
  "params": {},
- "registered_at": "2026-11-20T10:12:18.709039+00:00",
- "reported_at": "2026-11-20T10:12:26.072604+00:00",
- "git_commit": "60f7acbd99361d18ad790a0b97e2d8280ff681aa",
+ "registered_at": "2026-11-20T10:26:01.390050+00:00",
+ "reported_at": "2026-11-20T10:26:09.040373+00:00",
+ "git_commit": "60d3977c72d41b8ac8c2ef2606acfc012064497e",
  "git_dirty": true,
  "verdict": "REJECT",
  "reasons": [
@@ -31,6 +31,9 @@
   "dsr": 0.999241318970843,
   "dsr_project": 0.999241318970843,
   "n_trials": 1,
+  "family_closed": true,
+  "zero_cost": false,
+  "waivers": {},
   "n_trials_project": 1,
   "var_sr": 0.0041841004184100415,
   "var_sr_source": "null",
@@ -69,6 +72,12 @@
    "name": "implausible skill",
    "status": "PASS",
    "reason": "largest mean rank IC -0.00",
+   "n_offending": 0
+  },
+  {
+   "name": "delay canary",
+   "status": "PASS",
+   "reason": "one period of extra delay keeps 85% of the per-period Sharpe",
    "n_offending": 0
   }
  ],

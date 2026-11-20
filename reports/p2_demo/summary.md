@@ -39,11 +39,31 @@ Share of strategies judged PASS when each is the only trial (500 per cell). True
 
 | Generator | Years | True Sharpe 0 (false positive) | 0.3 | 0.6 | 1.0 |
 |---|---|---|---|---|---|
-| gaussian | 5 | 6.2% | 15.6% | 35.2% | 68.2% |
-| gaussian | 10 | 5.6% | 26.6% | 55.8% | 92.6% |
-| gaussian | 20 | 5.6% | 39.6% | 86.0% | 100.0% |
-| fat-tailed, GARCH, regime shift | 5 | 7.2% | 17.2% | 33.0% | 57.6% |
-| fat-tailed, GARCH, regime shift | 10 | 6.0% | 22.6% | 56.0% | 89.4% |
-| fat-tailed, GARCH, regime shift | 20 | 4.6% | 37.8% | 81.6% | 98.8% |
+| gaussian | 5 | 6.0% | 14.6% | 34.2% | 65.2% |
+| gaussian | 10 | 5.4% | 24.2% | 54.2% | 92.2% |
+| gaussian | 20 | 4.6% | 37.6% | 83.4% | 99.8% |
+| fat-tailed, GARCH, regime shift | 5 | 6.6% | 15.0% | 29.0% | 43.6% |
+| fat-tailed, GARCH, regime shift | 10 | 5.8% | 21.0% | 51.2% | 78.8% |
+| fat-tailed, GARCH, regime shift | 20 | 3.4% | 35.8% | 75.2% | 95.4% |
+| smoothed at lag 3 | 5 | 8.4% | 18.8% | 29.8% | 55.4% |
+| smoothed at lag 3 | 10 | 8.4% | 21.2% | 43.8% | 77.6% |
+| smoothed at lag 3 | 20 | 7.0% | 33.0% | 62.2% | 95.2% |
 
-Runtime: 42.5 s.
+**Outside the pre-registered bounds:** smoothed at lag 3, 5 y: false positive 8.4%; smoothed at lag 3, 10 y: false positive 8.4%.
+
+## Case 6b — calibration on whole families (tests ADR-0007)
+
+200 families per cell, 20 years, the full-sample best variant judged with the family's N, DSR, PBO (S = 16) and the ADR-0007 winner condition. Criteria were fixed before the first run. *Rescued*: PBO ≥ 0.6 but the winner held up out of sample, so INCONCLUSIVE instead of REJECT.
+
+| Family | N | PASS | INCONCLUSIVE | REJECT | PBO ≥ 0.6 | Rescued | Criterion | Met |
+|---|---|---|---|---|---|---|---|---|
+| noise | 5 | 0.0% | 7.5% | 92.5% | 34.5% | 3.5% | PASS <= 7% | yes |
+| noise | 8 | 0.0% | 3.5% | 96.5% | 33.5% | 2.5% | PASS <= 7% | yes |
+| all good | 5 | 40.0% | 60.0% | 0.0% | 43.5% | 43.5% | REJECT <= 20% | yes |
+| all good | 8 | 50.0% | 49.5% | 0.5% | 34.5% | 34.5% | REJECT <= 20% | yes |
+| one good among noise | 5 | 63.5% | 33.0% | 3.5% | 0.0% | 0.0% | PASS >= 50% | yes |
+| one good among noise | 8 | 63.0% | 31.0% | 6.0% | 0.0% | 0.0% | PASS >= 50% | yes |
+| market-beta noise | 5 | 13.0% | 55.5% | 31.5% | 33.5% | 26.5% | report only | – |
+| market-beta noise | 8 | 15.0% | 56.0% | 29.0% | 37.0% | 32.0% | report only | – |
+
+Runtime: 56.1 s.

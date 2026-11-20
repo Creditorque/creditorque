@@ -5,7 +5,7 @@
 - survivorship: 100.0% of eligible-then-exited entity-dates missing from the strategy universe
 
 Hypothesis: High-yield quintile earns its carry  
-Module: `p2_demo` · family `case2` · commit `60f7acb` (dirty)
+Module: `p2_demo` · family `case2` · commit `60d3977` (dirty)
 
 ## Bias checks
 
@@ -15,6 +15,7 @@ Module: `p2_demo` · family `case2` · commit `60f7acb` (dirty)
 | look-ahead (execution) | PASS | gross returns reproduce with a one-period execution lag |
 | survivorship | FAIL | 100.0% of eligible-then-exited entity-dates missing from the strategy universe |
 | implausible skill | PASS | largest mean rank IC -0.00 |
+| delay canary | PASS | one period of extra delay keeps 85% of the per-period Sharpe |
 
 ## Metrics
 
@@ -37,6 +38,8 @@ Module: `p2_demo` · family `case2` · commit `60f7acb` (dirty)
 | dsr | 0.999 |
 | dsr_project | 0.999 |
 | n_trials | 1 |
+| family_closed | True |
+| zero_cost | False |
 | n_trials_project | 1 |
 | var_sr | 0.004 |
 | var_sr_source | null |

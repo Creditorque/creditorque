@@ -5,9 +5,9 @@
  "module": "p2_demo",
  "hypothesis": "Next month's fundamentals rank issuers",
  "params": {},
- "registered_at": "2026-11-20T10:12:18.412184+00:00",
- "reported_at": "2026-11-20T10:12:26.071876+00:00",
- "git_commit": "60f7acbd99361d18ad790a0b97e2d8280ff681aa",
+ "registered_at": "2026-11-20T10:26:01.080066+00:00",
+ "reported_at": "2026-11-20T10:26:09.039614+00:00",
+ "git_commit": "60d3977c72d41b8ac8c2ef2606acfc012064497e",
  "git_dirty": true,
  "verdict": "REJECT",
  "reasons": [
@@ -22,7 +22,7 @@
   "T_nan_dropped": 0,
   "pbo_matrix_rows": 240,
   "pbo_matrix_rows_unaligned": 0,
-  "T_eff": 240.0,
+  "T_eff": 208.12618876313184,
   "rho1": 0.04858424598695678,
   "skew": 0.2158061825847525,
   "kurtosis": 2.4091308218986747,
@@ -31,8 +31,11 @@
   "dsr": 1.0,
   "dsr_project": 1.0,
   "n_trials": 1,
+  "family_closed": true,
+  "zero_cost": false,
+  "waivers": {},
   "n_trials_project": 1,
-  "var_sr": 0.0041841004184100415,
+  "var_sr": 0.004827974704558454,
   "var_sr_source": "null",
   "pbo": null,
   "pbo_status": "too few trials",
@@ -70,6 +73,12 @@
    "status": "PASS",
    "reason": "largest mean rank IC 0.16",
    "n_offending": 0
+  },
+  {
+   "name": "delay canary",
+   "status": "WARN",
+   "reason": "one period of extra delay keeps 14% of the per-period Sharpe; edge sits in the first period, check for leaks",
+   "n_offending": 1
   }
  ],
  "family": [

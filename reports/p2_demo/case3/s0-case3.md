@@ -5,7 +5,7 @@
 - label leakage (splits): 364800 training rows overlap the test labels and 0 sit in the embargo, in 5 of 5 folds
 
 Hypothesis: Nearest neighbours predict default  
-Module: `p2_demo` · family `case3` · commit `60f7acb` (dirty)
+Module: `p2_demo` · family `case3` · commit `60d3977` (dirty)
 
 ## Bias checks
 
@@ -23,12 +23,16 @@ Module: `p2_demo` · family `case3` · commit `60f7acb` (dirty)
 | brier | 0.003 |
 | brier_ref | 0.035 |
 | bss | 0.928 |
+| bss_vs_past_base_rate | 0.928 |
+| p_value | 0.001 |
 | bootstrap_block_periods | 12 |
 | auc | 1.000 |
 | event_rate | 0.036 |
 | n | 91200 |
 | reference_model | overall default frequency in the training fold |
 | n_trials | 1 |
+| p_value_bh | 0.001 |
+| family_closed | True |
 
 ## Family
 

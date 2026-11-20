@@ -78,7 +78,12 @@
    "bss_ci": null,
    "reasons": [
     "DSR 0.71 < 0.8",
-    "PBO 0.28 < 0.5"
+    "PBO 0.28 < 0.5",
+    "not verified (limits the verdict to INCONCLUSIVE): look-ahead (features): no feature panel supplied; not checked",
+    "not verified (limits the verdict to INCONCLUSIVE): look-ahead (execution): no per-entity returns supplied; execution lag not checked",
+    "not verified (limits the verdict to INCONCLUSIVE): survivorship: no universe supplied; not checked",
+    "not verified (limits the verdict to INCONCLUSIVE): delay canary: no weights or per-entity returns; not checked",
+    "not verified (limits the verdict to INCONCLUSIVE): zero-cost backtest (no cost model supplied)"
    ]
   },
   {
@@ -158,7 +163,12 @@
    "bss_ci": null,
    "reasons": [
     "DSR 0.44 < 0.8",
-    "PBO 0.57 in [0.5, 0.6)"
+    "PBO 0.57 in [0.5, 0.6)",
+    "not verified (limits the verdict to INCONCLUSIVE): look-ahead (features): no feature panel supplied; not checked",
+    "not verified (limits the verdict to INCONCLUSIVE): look-ahead (execution): no per-entity returns supplied; execution lag not checked",
+    "not verified (limits the verdict to INCONCLUSIVE): survivorship: no universe supplied; not checked",
+    "not verified (limits the verdict to INCONCLUSIVE): delay canary: no weights or per-entity returns; not checked",
+    "not verified (limits the verdict to INCONCLUSIVE): zero-cost backtest (no cost model supplied)"
    ]
   },
   {
@@ -216,7 +226,7 @@
    "expected": "PASS",
    "verdict": "INCONCLUSIVE",
    "headline": "best variant: 9-month lookback, Sharpe 1.00",
-   "dsr": 0.9999160120070846,
+   "dsr": 0.9997160569902886,
    "pbo": 0.8293706293706293,
    "pbo_status": "assessed",
    "bss_ci": null,
@@ -238,7 +248,12 @@
    "bss_ci": null,
    "reasons": [
     "DSR 0.58 < 0.8",
-    "PBO 0.53 in [0.5, 0.6)"
+    "PBO 0.53 in [0.5, 0.6)",
+    "not verified (limits the verdict to INCONCLUSIVE): look-ahead (features): no feature panel supplied; not checked",
+    "not verified (limits the verdict to INCONCLUSIVE): look-ahead (execution): no per-entity returns supplied; execution lag not checked",
+    "not verified (limits the verdict to INCONCLUSIVE): survivorship: no universe supplied; not checked",
+    "not verified (limits the verdict to INCONCLUSIVE): delay canary: no weights or per-entity returns; not checked",
+    "not verified (limits the verdict to INCONCLUSIVE): zero-cost backtest (no cost model supplied)"
    ]
   },
   {
@@ -318,7 +333,12 @@
    "bss_ci": null,
    "reasons": [
     "DSR 0.50 < 0.8",
-    "PBO 0.39 < 0.5"
+    "PBO 0.39 < 0.5",
+    "not verified (limits the verdict to INCONCLUSIVE): look-ahead (features): no feature panel supplied; not checked",
+    "not verified (limits the verdict to INCONCLUSIVE): look-ahead (execution): no per-entity returns supplied; execution lag not checked",
+    "not verified (limits the verdict to INCONCLUSIVE): survivorship: no universe supplied; not checked",
+    "not verified (limits the verdict to INCONCLUSIVE): delay canary: no weights or per-entity returns; not checked",
+    "not verified (limits the verdict to INCONCLUSIVE): zero-cost backtest (no cost model supplied)"
    ]
   },
   {
@@ -343,7 +363,7 @@
    "expected": "REJECT",
    "verdict": "REJECT",
    "headline": "annualized Sharpe 0.76 on survivors (same rule on the point-in-time universe: -0.15)",
-   "dsr": 0.9997036743475786,
+   "dsr": 0.9993645953500856,
    "pbo": null,
    "pbo_status": "too few trials",
    "bss_ci": null,
@@ -398,7 +418,12 @@
    "bss_ci": null,
    "reasons": [
     "DSR 0.44 < 0.8",
-    "PBO 0.48 < 0.5"
+    "PBO 0.48 < 0.5",
+    "not verified (limits the verdict to INCONCLUSIVE): look-ahead (features): no feature panel supplied; not checked",
+    "not verified (limits the verdict to INCONCLUSIVE): look-ahead (execution): no per-entity returns supplied; execution lag not checked",
+    "not verified (limits the verdict to INCONCLUSIVE): survivorship: no universe supplied; not checked",
+    "not verified (limits the verdict to INCONCLUSIVE): delay canary: no weights or per-entity returns; not checked",
+    "not verified (limits the verdict to INCONCLUSIVE): zero-cost backtest (no cost model supplied)"
    ]
   }
  ],
@@ -411,147 +436,313 @@
     "generator": "gaussian",
     "years": 5,
     "true_sharpe_ann": 0.0,
-    "pass_rate": 0.062
-   },
-   {
-    "generator": "gaussian",
-    "years": 5,
-    "true_sharpe_ann": 0.3,
-    "pass_rate": 0.156
-   },
-   {
-    "generator": "gaussian",
-    "years": 5,
-    "true_sharpe_ann": 0.6,
-    "pass_rate": 0.352
-   },
-   {
-    "generator": "gaussian",
-    "years": 5,
-    "true_sharpe_ann": 1.0,
-    "pass_rate": 0.682
-   },
-   {
-    "generator": "gaussian",
-    "years": 10,
-    "true_sharpe_ann": 0.0,
-    "pass_rate": 0.056
-   },
-   {
-    "generator": "gaussian",
-    "years": 10,
-    "true_sharpe_ann": 0.3,
-    "pass_rate": 0.266
-   },
-   {
-    "generator": "gaussian",
-    "years": 10,
-    "true_sharpe_ann": 0.6,
-    "pass_rate": 0.558
-   },
-   {
-    "generator": "gaussian",
-    "years": 10,
-    "true_sharpe_ann": 1.0,
-    "pass_rate": 0.926
-   },
-   {
-    "generator": "gaussian",
-    "years": 20,
-    "true_sharpe_ann": 0.0,
-    "pass_rate": 0.056
-   },
-   {
-    "generator": "gaussian",
-    "years": 20,
-    "true_sharpe_ann": 0.3,
-    "pass_rate": 0.396
-   },
-   {
-    "generator": "gaussian",
-    "years": 20,
-    "true_sharpe_ann": 0.6,
-    "pass_rate": 0.86
-   },
-   {
-    "generator": "gaussian",
-    "years": 20,
-    "true_sharpe_ann": 1.0,
-    "pass_rate": 1.0
-   },
-   {
-    "generator": "fat-tailed, GARCH, regime shift",
-    "years": 5,
-    "true_sharpe_ann": 0.0,
-    "pass_rate": 0.072
-   },
-   {
-    "generator": "fat-tailed, GARCH, regime shift",
-    "years": 5,
-    "true_sharpe_ann": 0.3,
-    "pass_rate": 0.172
-   },
-   {
-    "generator": "fat-tailed, GARCH, regime shift",
-    "years": 5,
-    "true_sharpe_ann": 0.6,
-    "pass_rate": 0.33
-   },
-   {
-    "generator": "fat-tailed, GARCH, regime shift",
-    "years": 5,
-    "true_sharpe_ann": 1.0,
-    "pass_rate": 0.576
-   },
-   {
-    "generator": "fat-tailed, GARCH, regime shift",
-    "years": 10,
-    "true_sharpe_ann": 0.0,
     "pass_rate": 0.06
    },
    {
-    "generator": "fat-tailed, GARCH, regime shift",
+    "generator": "gaussian",
+    "years": 5,
+    "true_sharpe_ann": 0.3,
+    "pass_rate": 0.146
+   },
+   {
+    "generator": "gaussian",
+    "years": 5,
+    "true_sharpe_ann": 0.6,
+    "pass_rate": 0.342
+   },
+   {
+    "generator": "gaussian",
+    "years": 5,
+    "true_sharpe_ann": 1.0,
+    "pass_rate": 0.652
+   },
+   {
+    "generator": "gaussian",
+    "years": 10,
+    "true_sharpe_ann": 0.0,
+    "pass_rate": 0.054
+   },
+   {
+    "generator": "gaussian",
     "years": 10,
     "true_sharpe_ann": 0.3,
-    "pass_rate": 0.226
+    "pass_rate": 0.242
    },
    {
-    "generator": "fat-tailed, GARCH, regime shift",
+    "generator": "gaussian",
     "years": 10,
     "true_sharpe_ann": 0.6,
-    "pass_rate": 0.56
+    "pass_rate": 0.542
    },
    {
-    "generator": "fat-tailed, GARCH, regime shift",
+    "generator": "gaussian",
     "years": 10,
     "true_sharpe_ann": 1.0,
-    "pass_rate": 0.894
+    "pass_rate": 0.922
    },
    {
-    "generator": "fat-tailed, GARCH, regime shift",
+    "generator": "gaussian",
     "years": 20,
     "true_sharpe_ann": 0.0,
     "pass_rate": 0.046
    },
    {
+    "generator": "gaussian",
+    "years": 20,
+    "true_sharpe_ann": 0.3,
+    "pass_rate": 0.376
+   },
+   {
+    "generator": "gaussian",
+    "years": 20,
+    "true_sharpe_ann": 0.6,
+    "pass_rate": 0.834
+   },
+   {
+    "generator": "gaussian",
+    "years": 20,
+    "true_sharpe_ann": 1.0,
+    "pass_rate": 0.998
+   },
+   {
+    "generator": "fat-tailed, GARCH, regime shift",
+    "years": 5,
+    "true_sharpe_ann": 0.0,
+    "pass_rate": 0.066
+   },
+   {
+    "generator": "fat-tailed, GARCH, regime shift",
+    "years": 5,
+    "true_sharpe_ann": 0.3,
+    "pass_rate": 0.15
+   },
+   {
+    "generator": "fat-tailed, GARCH, regime shift",
+    "years": 5,
+    "true_sharpe_ann": 0.6,
+    "pass_rate": 0.29
+   },
+   {
+    "generator": "fat-tailed, GARCH, regime shift",
+    "years": 5,
+    "true_sharpe_ann": 1.0,
+    "pass_rate": 0.436
+   },
+   {
+    "generator": "fat-tailed, GARCH, regime shift",
+    "years": 10,
+    "true_sharpe_ann": 0.0,
+    "pass_rate": 0.058
+   },
+   {
+    "generator": "fat-tailed, GARCH, regime shift",
+    "years": 10,
+    "true_sharpe_ann": 0.3,
+    "pass_rate": 0.21
+   },
+   {
+    "generator": "fat-tailed, GARCH, regime shift",
+    "years": 10,
+    "true_sharpe_ann": 0.6,
+    "pass_rate": 0.512
+   },
+   {
+    "generator": "fat-tailed, GARCH, regime shift",
+    "years": 10,
+    "true_sharpe_ann": 1.0,
+    "pass_rate": 0.788
+   },
+   {
+    "generator": "fat-tailed, GARCH, regime shift",
+    "years": 20,
+    "true_sharpe_ann": 0.0,
+    "pass_rate": 0.034
+   },
+   {
     "generator": "fat-tailed, GARCH, regime shift",
     "years": 20,
     "true_sharpe_ann": 0.3,
-    "pass_rate": 0.378
+    "pass_rate": 0.358
    },
    {
     "generator": "fat-tailed, GARCH, regime shift",
     "years": 20,
     "true_sharpe_ann": 0.6,
-    "pass_rate": 0.816
+    "pass_rate": 0.752
    },
    {
     "generator": "fat-tailed, GARCH, regime shift",
     "years": 20,
     "true_sharpe_ann": 1.0,
-    "pass_rate": 0.988
+    "pass_rate": 0.954
+   },
+   {
+    "generator": "smoothed at lag 3",
+    "years": 5,
+    "true_sharpe_ann": 0.0,
+    "pass_rate": 0.084
+   },
+   {
+    "generator": "smoothed at lag 3",
+    "years": 5,
+    "true_sharpe_ann": 0.3,
+    "pass_rate": 0.188
+   },
+   {
+    "generator": "smoothed at lag 3",
+    "years": 5,
+    "true_sharpe_ann": 0.6,
+    "pass_rate": 0.298
+   },
+   {
+    "generator": "smoothed at lag 3",
+    "years": 5,
+    "true_sharpe_ann": 1.0,
+    "pass_rate": 0.554
+   },
+   {
+    "generator": "smoothed at lag 3",
+    "years": 10,
+    "true_sharpe_ann": 0.0,
+    "pass_rate": 0.084
+   },
+   {
+    "generator": "smoothed at lag 3",
+    "years": 10,
+    "true_sharpe_ann": 0.3,
+    "pass_rate": 0.212
+   },
+   {
+    "generator": "smoothed at lag 3",
+    "years": 10,
+    "true_sharpe_ann": 0.6,
+    "pass_rate": 0.438
+   },
+   {
+    "generator": "smoothed at lag 3",
+    "years": 10,
+    "true_sharpe_ann": 1.0,
+    "pass_rate": 0.776
+   },
+   {
+    "generator": "smoothed at lag 3",
+    "years": 20,
+    "true_sharpe_ann": 0.0,
+    "pass_rate": 0.07
+   },
+   {
+    "generator": "smoothed at lag 3",
+    "years": 20,
+    "true_sharpe_ann": 0.3,
+    "pass_rate": 0.33
+   },
+   {
+    "generator": "smoothed at lag 3",
+    "years": 20,
+    "true_sharpe_ann": 0.6,
+    "pass_rate": 0.622
+   },
+   {
+    "generator": "smoothed at lag 3",
+    "years": 20,
+    "true_sharpe_ann": 1.0,
+    "pass_rate": 0.952
    }
   ]
  },
- "runtime_s": 42.5
+ "family_calibration": {
+  "n_families": 200,
+  "years": 20,
+  "cells": [
+   {
+    "family": "noise",
+    "n": 5,
+    "pass": 0.0,
+    "inconclusive": 0.075,
+    "reject": 0.925,
+    "high_pbo": 0.345,
+    "adr7_rescued": 0.035,
+    "criterion": "PASS <= 7%",
+    "met": true
+   },
+   {
+    "family": "noise",
+    "n": 8,
+    "pass": 0.0,
+    "inconclusive": 0.035,
+    "reject": 0.965,
+    "high_pbo": 0.335,
+    "adr7_rescued": 0.025,
+    "criterion": "PASS <= 7%",
+    "met": true
+   },
+   {
+    "family": "all good",
+    "n": 5,
+    "pass": 0.4,
+    "inconclusive": 0.6,
+    "reject": 0.0,
+    "high_pbo": 0.435,
+    "adr7_rescued": 0.435,
+    "criterion": "REJECT <= 20%",
+    "met": true
+   },
+   {
+    "family": "all good",
+    "n": 8,
+    "pass": 0.5,
+    "inconclusive": 0.495,
+    "reject": 0.005,
+    "high_pbo": 0.345,
+    "adr7_rescued": 0.345,
+    "criterion": "REJECT <= 20%",
+    "met": true
+   },
+   {
+    "family": "one good among noise",
+    "n": 5,
+    "pass": 0.635,
+    "inconclusive": 0.33,
+    "reject": 0.035,
+    "high_pbo": 0.0,
+    "adr7_rescued": 0.0,
+    "criterion": "PASS >= 50%",
+    "met": true
+   },
+   {
+    "family": "one good among noise",
+    "n": 8,
+    "pass": 0.63,
+    "inconclusive": 0.31,
+    "reject": 0.06,
+    "high_pbo": 0.0,
+    "adr7_rescued": 0.0,
+    "criterion": "PASS >= 50%",
+    "met": true
+   },
+   {
+    "family": "market-beta noise",
+    "n": 5,
+    "pass": 0.13,
+    "inconclusive": 0.555,
+    "reject": 0.315,
+    "high_pbo": 0.335,
+    "adr7_rescued": 0.265,
+    "criterion": "report only",
+    "met": null
+   },
+   {
+    "family": "market-beta noise",
+    "n": 8,
+    "pass": 0.15,
+    "inconclusive": 0.56,
+    "reject": 0.29,
+    "high_pbo": 0.37,
+    "adr7_rescued": 0.32,
+    "criterion": "report only",
+    "met": null
+   }
+  ]
+ },
+ "runtime_s": 56.1
 }

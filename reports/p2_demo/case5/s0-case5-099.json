@@ -7,14 +7,19 @@
  "params": {
   "i": 99
  },
- "registered_at": "2026-11-20T10:12:23.065941+00:00",
- "reported_at": "2026-11-20T10:12:26.074071+00:00",
- "git_commit": "60f7acbd99361d18ad790a0b97e2d8280ff681aa",
+ "registered_at": "2026-11-20T10:26:05.993150+00:00",
+ "reported_at": "2026-11-20T10:26:09.041947+00:00",
+ "git_commit": "60d3977c72d41b8ac8c2ef2606acfc012064497e",
  "git_dirty": true,
  "verdict": "REJECT",
  "reasons": [
   "DSR 0.71 < 0.8",
-  "PBO 0.28 < 0.5"
+  "PBO 0.28 < 0.5",
+  "not verified (limits the verdict to INCONCLUSIVE): look-ahead (features): no feature panel supplied; not checked",
+  "not verified (limits the verdict to INCONCLUSIVE): look-ahead (execution): no per-entity returns supplied; execution lag not checked",
+  "not verified (limits the verdict to INCONCLUSIVE): survivorship: no universe supplied; not checked",
+  "not verified (limits the verdict to INCONCLUSIVE): delay canary: no weights or per-entity returns; not checked",
+  "not verified (limits the verdict to INCONCLUSIVE): zero-cost backtest (no cost model supplied)"
  ],
  "metrics": {
   "sharpe_per_period": 0.4726169229372201,
@@ -34,6 +39,9 @@
   "dsr": 0.7076060789802793,
   "dsr_project": 0.7076060789802793,
   "n_trials": 200,
+  "family_closed": true,
+  "zero_cost": true,
+  "waivers": {},
   "n_trials_project": 200,
   "var_sr": 0.02168296317446855,
   "var_sr_source": "family",
@@ -73,6 +81,12 @@
    "name": "implausible skill",
    "status": "WARN",
    "reason": "no per-entity returns; not checked",
+   "n_offending": 0
+  },
+  {
+   "name": "delay canary",
+   "status": "WARN",
+   "reason": "no weights or per-entity returns; not checked",
    "n_offending": 0
   }
  ],
