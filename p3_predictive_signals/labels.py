@@ -3,13 +3,16 @@
 1. ``search``: EDGAR full-text search for each phrase in ``PHRASES``, form 8-K, one query per
    calendar quarter (paged by 100), split into months if a quarter reaches the hit cap. A hit
    names one document of one filing.
-2. ``candidates``: hits of original 8-Ks whose CIK is ever in the universe, one row per filing
-   and CIK, with the documents the search matched.
+2. ``candidates`` (ADR-0022): hits of original 8-Ks whose CIK is ever in the universe, in the
+   8-K body or an EX-99 exhibit (a contract exhibit states redemption terms, it does not
+   announce one); one document per filing (``pick_doc``), one row per filing and CIK.
 3. ``rule``: a redemption-notice phrase with notes, bonds or debentures and no "preferred"
    within ``WINDOW`` characters either side, in an 8-K listing neither Item 1.01 nor 2.03 (a
    new issue describes its own redemption terms in the same words), is an event by rule.
-4. ``classify``: every other candidate gets one LLM call; an answer whose quote is not in the
-   text is dropped and counted.
+4. ``prefilter`` (ADR-0022): a candidate that is not a rule event goes to the LLM only if a
+   search phrase has notes, bonds or debentures within ``WINDOW`` characters; the rest are
+   non-events by filter. ``classify``: one LLM call per such filing; an answer whose quote is
+   not in the text is dropped and counted.
 5. ``build_labels``: issuer-quarter rows, ``decision_at`` 45 days after quarter end at 21:00
    UTC, issuers in the universe at the latest month-end decision on or before it; label 1 if an
    event's ``available_at`` is in ``(decision_at, decision_at + HORIZON]``.
@@ -42,6 +45,7 @@ PHRASES = (
     "will redeem",
     "tender offer",
 )
+STRONG = PHRASES[:1] + PHRASES[2:6]  # the phrases ``NOTICE`` matches
 START = "2009-04-01"  # 24 months of event history before the first rows (2011Q1)
 FTS = (
     "https://efts.sec.gov/LATEST/search-index?q={q}&forms=8-K"
@@ -108,14 +112,37 @@ def search(f: Fetcher, phrase: str, start: str, end: str) -> list[dict]:
     return hits
 
 
+def notice_doc(file_type: pd.Series) -> pd.Series:
+    """The 8-K body or an EX-99 exhibit (press release, notice); not a contract exhibit."""
+    ft = file_type.fillna("")
+    return (ft == "8-K") | ft.str.startswith("EX-99")
+
+
+def pick_doc(h: pd.DataFrame) -> pd.Series:
+    """One document per filing: a strong-phrase match first, then most distinct phrases, then an
+    EX-99 exhibit over the body, then the name (so the choice is deterministic)."""
+    d = h.groupby(["accn", "doc"], as_index=False).agg(
+        ph=("phrase", lambda s: set(s)), ft=("file_type", "first")
+    )
+    d["strong"] = d["ph"].map(lambda p: bool(p & set(STRONG)))
+    d["n"] = d["ph"].map(len)
+    d["ex99"] = d["ft"].fillna("").str.startswith("EX-99")
+    d = d.sort_values(["accn", "strong", "n", "ex99", "doc"],
+                      ascending=[True, False, False, False, True])  # fmt: skip
+    return d.drop_duplicates("accn").set_index("accn")["doc"]
+
+
 def candidates(hits: pd.DataFrame, universe_ciks: set[int]) -> pd.DataFrame:
-    """One row per (filing, universe CIK): original 8-Ks only, with the matched documents."""
-    h = hits[hits["form"] == "8-K"].explode("ciks").rename(columns={"ciks": "cik"})
+    """One row per (filing, universe CIK): original 8-Ks with a match in a notice document,
+    the one chosen document, and the phrases matched in notice documents."""
+    h = hits[(hits["form"] == "8-K") & notice_doc(hits["file_type"])]
+    h = h.explode("ciks").rename(columns={"ciks": "cik"})
     h = h[h["cik"].isin(universe_ciks)]
     g = h.groupby(["cik", "accn"], as_index=False).agg(
         filed=("filed", "first"), items=("items", "first"),
-        docs=("doc", lambda s: sorted(set(s))), phrases=("phrase", lambda s: sorted(set(s))),
+        phrases=("phrase", lambda s: sorted(set(s))),
     )  # fmt: skip
+    g["docs"] = g["accn"].map(pick_doc(h)).map(lambda d: [d])
     g["cik"] = g["cik"].astype(int)
     return g.sort_values(["filed", "accn", "cik"]).reset_index(drop=True)
 
@@ -141,6 +168,15 @@ def rule(text: str, items: str) -> bool:
 
 
 _PHRASE_RE = re.compile("|".join(re.escape(p) for p in PHRASES), re.I)
+
+
+def prefilter(text: str) -> bool:
+    """A search phrase with notes, bonds or debentures within ``WINDOW`` characters either side:
+    only such non-rule candidates are sent to the LLM."""
+    for m in _PHRASE_RE.finditer(text):
+        if DEBT.search(text[max(0, m.start() - WINDOW) : m.end() + WINDOW]):
+            return True
+    return False
 
 
 def llm_text(text: str, limit: int = LLM_CHARS) -> str:

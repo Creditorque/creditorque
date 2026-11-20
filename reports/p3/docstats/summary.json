@@ -1,0 +1,77 @@
+{
+ "step": "docstats",
+ "documents": 13604,
+ "quantiles": {
+  "raw_bytes": {
+   "min": 1951,
+   "p10": 9687,
+   "p50": 35502,
+   "p90": 726548,
+   "p99": 4924952,
+   "max": 22170672
+  },
+  "text_chars": {
+   "min": 114,
+   "p10": 3781,
+   "p50": 9950,
+   "p90": 74447,
+   "p99": 653163,
+   "max": 7263244
+  },
+  "words": {
+   "min": 18,
+   "p10": 577,
+   "p50": 1547,
+   "p90": 12553,
+   "p99": 105012,
+   "max": 2014271
+  }
+ },
+ "mean": {
+  "raw_bytes": 323129,
+  "text_chars": 44219,
+  "words": 7381
+ },
+ "total": {
+  "raw_bytes": 4395853585,
+  "text_chars": 601560479,
+  "words": 100406373
+ },
+ "by_group": {
+  "filtered": {
+   "documents": 4429,
+   "words_p50": 2077,
+   "words_p90": 17587,
+   "words_total": 47787006,
+   "text_chars_total": 280018739
+  },
+  "llm:new-issue": {
+   "documents": 2955,
+   "words_p50": 1498,
+   "words_p90": 3183,
+   "words_total": 9553770,
+   "text_chars_total": 58242339
+  },
+  "llm:other": {
+   "documents": 1463,
+   "words_p50": 1761,
+   "words_p90": 29853,
+   "words_total": 16345098,
+   "text_chars_total": 99293876
+  },
+  "llm:tender-only": {
+   "documents": 2682,
+   "words_p50": 1714,
+   "words_p90": 11377,
+   "words_total": 15954767,
+   "text_chars_total": 97096922
+  },
+  "rule": {
+   "documents": 2075,
+   "words_p50": 875,
+   "words_p90": 9349,
+   "words_total": 10765732,
+   "text_chars_total": 66908603
+  }
+ }
+}

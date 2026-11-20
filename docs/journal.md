@@ -907,3 +907,24 @@ its stratum only; the search starts 2009-04 so the 24-month history of the first
 Next:     `p3_predictive_signals/labels.py`: search, download hits, rules, LLM count reported
 before any call.
 Tags:     p3, decision
+
+## 20261120T1415 — p3 candidates downloaded; LLM count too high, cut by ADR-0022
+Context:  ADR-0021's full-text search ran for nine phrases from 2009-04 (no LLM call).
+Tried:    search: 224,758 hits in 89,002 8-Ks; candidates of universe issuers 26,384 filings with
+43,258 matched documents, most hits in contract exhibits (EX-4, EX-10, EX-3, EX-2, EX-1). The
+rule could settle at most about 6,500, leaving about 20,000 LLM calls and two hours of download.
+The download was stopped at about 4,600 documents and ADR-0022 written before any text was read:
+only hits in the 8-K body or an EX-99 count, one document per filing, and a keyword pre-filter
+(phrase within 300 characters of notes, bonds or debentures) before the LLM; new expectation L4.
+Result:   13,606 candidate filings (14,741 issuer rows, 1,167 issuers); 13,604 downloaded, 2
+failed. Rule events 2,075 filings, pre-filter drops 4,429, LLM calls needed 7,100 (new-issue
+8-Ks 2,955, "tender offer" only 2,682, other 1,463). Documents: median 1,547 words, p99 105,012,
+max 2,014,271; 100 M words in all (`--step docstats`, design 04 §3). An exploratory "action
+wording" regular expression (not part of any registered step, results not used) matched about
+half of each LLM group, including new-issue 8-Ks that say proceeds will redeem older notes.
+Learned: the volume problem moved from download to classification. A phrase alone cannot tell
+an announced redemption from a new issue's terms or a share tender, and neither a regex nor any
+classifier can be chosen without a labelled set; 7,100 is far above the 200-call approval line.
+Next:     user decision: build a labelled set of about 150 filings by two agents and score the
+regex, a cheap batch model and a hosted decision classifier on it before any full run.
+Tags:     p3, data, decision

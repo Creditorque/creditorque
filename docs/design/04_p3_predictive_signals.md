@@ -1,6 +1,8 @@
 # Design 04 — `p3_predictive_signals`: call and refinancing event prediction
 
-Status: v0.3 (20261120T1240): labels, horizon and D4 decided before any download ([ADR-0021](../decisions/0021-p3-event-labels-and-text-source.md)): 8-K redemption, call and tender notices found by EDGAR full-text search; the 424B route deferred; 6-month horizon; MD&A liquidity sections for text. Draft v0.2 (20261119T2122), revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common`, `p2`; reads p4 outputs as files
+Status: v0.4 (20261120T1415): candidates cut to one notice document per filing and a keyword
+pre-filter before the LLM ([ADR-0022](../decisions/0022-p3-one-notice-document-and-llm-prefilter.md));
+candidate counts and document sizes recorded in §3. v0.3 (20261120T1240): labels, horizon and D4 decided before any download ([ADR-0021](../decisions/0021-p3-event-labels-and-text-source.md)): 8-K redemption, call and tender notices found by EDGAR full-text search; the 424B route deferred; 6-month horizon; MD&A liquidity sections for text. Draft v0.2 (20261119T2122), revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common`, `p2`; reads p4 outputs as files
 
 ## In plain words
 
@@ -74,14 +76,16 @@ Features may use only filings accepted before `decision_at`; the label is 1 if a
 refinancing filing is accepted inside the event window.
 
 **Label construction.**
-1. Candidate filings (ADR-0021): EDGAR full-text search for nine fixed redemption and tender
-   phrases in 8-Ks, one query per phrase and quarter; hits whose CIK is ever in the universe are
-   downloaded (main document and EX-99 exhibits). A keyword screen over every Item 8.01 or 7.01
-   8-K would first download about 100,000 documents.
+1. Candidate filings (ADR-0021, ADR-0022): EDGAR full-text search for nine fixed redemption and
+   tender phrases in 8-Ks, one query per phrase and quarter; hits whose CIK is ever in the
+   universe and that sit in the 8-K body or an EX-99 exhibit (not a contract exhibit) are
+   candidates, and one document per filing is downloaded. A keyword screen over every Item 8.01
+   or 7.01 8-K would first download about 100,000 documents.
 2. **Rules first, LLM for the rest.** A redemption-notice phrase with notes, bonds or
    debentures and no "preferred" within 300 characters, in an 8-K listing neither Item 1.01 nor
    Item 2.03 (a new issue describes its own redemption terms), is an event by rule. Every other
-   candidate is labelled by `common.llm.call` with schema
+   candidate with a search phrase within 300 characters of notes, bonds or debentures
+   (ADR-0022's pre-filter) is labelled by `common.llm.call` with schema
    `{is_event: bool, event_type: enum, instrument: str, quote: str}`. The quote is verified
    against the document; unverified items are dropped.
 3. **Audit** (ADR-0021, labelled by two independent LLM agents as in ADR-0014): 15 rule and 15
@@ -91,7 +95,38 @@ refinancing filing is accepted inside the event window.
    search missed never become candidates; the stratum's miss share times its size estimates the
    missed events there, and recall is reported for that stratum only, as an interval.
    Labels are not used for modelling until the precision of the 30 positives is at least 0.9,
-   counting agent disagreements as errors.
+   counting agent disagreements as errors. ADR-0022 adds a stratum of 30 filtered-out
+   candidates (expectation L4: at most 2 are events).
+
+**Candidate volume and document sizes** (`--step candidates` and `--step docstats`, 20261120;
+reports in `reports/p3/candidates/` and `reports/p3/docstats/`).
+
+| Stage | Count |
+|---|---|
+| Full-text search hits / 8-Ks hit | 224,758 / 89,002 |
+| Candidate filings (notice document, universe issuer) / issuer rows / issuers | 13,606 / 14,741 / 1,167 |
+| Downloaded (one document each) / failed | 13,604 / 2 |
+| Event by rule / dropped by pre-filter / need one LLM call | 2,075 / 4,429 / 7,100 |
+
+| Document size | min | p10 | median | p90 | p99 | max | mean |
+|---|---|---|---|---|---|---|---|
+| Raw file (bytes) | 1,951 | 9,687 | 35,502 | 726,548 | 4,924,952 | 22,170,672 | 323,129 |
+| Text (characters) | 114 | 3,781 | 9,950 | 74,447 | 653,163 | 7,263,244 | 44,219 |
+| Words | 18 | 577 | 1,547 | 12,553 | 105,012 | 2,014,271 | 7,381 |
+
+| Route | Documents | Median words | p90 words | Total words |
+|---|---|---|---|---|
+| Rule | 2,075 | 875 | 9,349 | 10.8 M |
+| Pre-filter drop | 4,429 | 2,077 | 17,587 | 47.8 M |
+| LLM: new-issue 8-K | 2,955 | 1,498 | 3,183 | 9.6 M |
+| LLM: "tender offer" only | 2,682 | 1,714 | 11,377 | 16.0 M |
+| LLM: other | 1,463 | 1,761 | 29,853 | 16.3 M |
+
+In total 4.4 GB of raw files, 602 M characters, 100 M words. The typical document is a short
+notice or press release (median about 1,500 words); the tail is whole prospectuses or offer
+documents filed inside an 8-K. An LLM call reads at most `LLM_CHARS` = 6,000 characters around
+the phrase matches, so the call cost is capped whatever the document size; a regular-expression
+pass over all the text takes under a minute.
 
 ## 4. Features
 
@@ -203,6 +238,9 @@ alternatives, a decision record.
 | Rules first, LLM only for the ambiguous rest | Standard redemption notices use fixed wording, so a rule labels them exactly and for free. An LLM is needed only where wording varies; sending everything to it would multiply cost and add errors without adding accuracy. | Rule precision in the audit falls below 0.95. |
 | Candidates from full-text search, not a keyword screen over all 8-Ks (ADR-0021) | Redemption notices use fixed wording, so a phrase search finds them without reading the about 100,000 unrelated Item 8.01 / 7.01 8-Ks; downloading only hits replaces about 200,000 requests by the hits of universe issuers (counted before download). What a fixed list misses is measured by the recall stratum. | Recall in the stratum is below 0.8 (point estimate). |
 | 8-K notices only; the 424B route deferred (ADR-0021) | A call or tender is the act that changes a bondholder's return and is dated by its 8-K; a prospectus saying "to repay debt" cannot be tied to its use-of-proceeds section by phrase search, and structured-note filers make 424B2 hits mostly noise. | The recall audit shows many refinancings with no 8-K notice. |
+| Notice documents only: the 8-K body or an EX-99 exhibit (ADR-0022) | An issuer announces a redemption or tender in the 8-K text or an attached release; a contract exhibit (indenture, underwriting or merger agreement) states the terms of an agreement, which a new issue or a merger also produces. Most search hits were in such exhibits. | The recall stratum or the filtered-out stratum finds notices that sit only in a contract exhibit. |
+| One document per filing, strong phrase first, then most phrases, then EX-99 (ADR-0022) | One notice is announced once per filing; reading every matched document multiplies downloads and LLM calls for the same event. The document with a rule phrase is the one most likely to be the notice itself. The order is a convention. | The audit finds notices in a second document of a filing that the chosen one does not cover. |
+| Pre-filter: a phrase within 300 characters of "notes", "bonds" or "debentures" (ADR-0022) | An event is about debt, so its notice names the instrument near the phrase; a tender offer for shares or a preferred redemption need not. 300 characters is the rule's window, kept so both steps read the same span (a convention, about two sentences). | L4 fails: 3 or more of 30 filtered-out candidates are events. |
 | Precision ≥ 0.9 before modelling | Label noise caps measurable skill and distorts calibration: with 10 % false positives, a perfect model still looks imperfect. Above about 90 % the distortion is small next to sampling error. | The model's skill is close enough to zero that label noise could explain it. |
 | Audit 30 positives (15 rule, 15 LLM), 30 negatives, 30 recall-stratum 8-Ks; gate precision ≥ 0.9 with disagreements as errors | 30 rows is what two agents can label carefully; at 0.9 they allow 3 errors, and the Wilson interval (about 0.74 to 0.97 at 27 of 30) is reported, so the gate screens out gross label noise rather than certifying 0.9. Splitting rule and LLM positives gives each path its own count; recall needs the stratum because missed events never become candidates. | The interval is too wide to decide (grow the sample to 60). |
 | Reference model = naive history, not overall frequency | Large issuers refinance often. A model that only learns "large issuers refinance" beats the overall frequency easily; skill means beating what size and past behaviour already say. | Never; it is the definition of skill here. |
@@ -241,6 +279,8 @@ alternatives, a decision record.
 | Recall stratum | Non-candidate 8-Ks where a missed event is most likely (issuers about to sell new debt), read to count what the search missed | Look where misses would hide, and count them |
 | Agreed precision | Share of audited positives both labelling agents call correct; a disagreement counts as an error | How clean the labels are, by two independent readers |
 | 424B2 / 424B5 | Final prospectus for a debt or securities offering | The document filed when a company sells new bonds |
+| Notice document | The 8-K body or an EX-99 exhibit (press release, notice to holders), as opposed to a contract exhibit (EX-1, 2, 3, 4, 10) | The part of the filing where the company says what it is doing, not the legal contract |
+| Pre-filter | Keyword check before the LLM: a candidate goes to the LLM only if a notice phrase has a debt word within 300 characters | A cheap check that throws out filings that are clearly not about bonds |
 | TTM | Trailing twelve months | The last year's total |
 | Rule of three | With 0 events in n trials, the 95 % upper bound on the event rate is about 3/n | Seeing no errors in 30 checks still allows up to ~10 % |
 

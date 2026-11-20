@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 10 · Did not work: 9 · Mixed: 10 · Caught before it mattered: 11
+Worked: 10 · Did not work: 9 · Mixed: 11 · Caught before it mattered: 11
 
 ## Gist: worked
 
@@ -354,3 +354,11 @@ Worked: 10 · Did not work: 9 · Mixed: 10 · Caught before it mattered: 11
 - Tried: ADR-0019: mask every capitalised word used by fewer than 10 of 30 issuers, run the identification probe first (with ADR-0018's excerpts as a positive control), then relabel all 98 amendments.
 - Result: Probe 26 calls: positive control named the event issuer in 0 of 13 excerpts, level 1 in 0 of 13. The trial was abandoned before relabelling (ADR-0020); v3 stays 'separates this one event, look-ahead not ruled out'.
 - Evidence: `docs/decisions/0019-p4-v3-stronger-masking-check.md`, `docs/decisions/0020-p4-stop-thesis-thread-at-v3.md`
+
+### F41 · 20261120T1415 · p3 — Full-text search finds the notices, but leaves 7,100 filings for the LLM
+
+**Outcome: Mixed.** Searching an index instead of screening downloads worked, and dropping contract exhibits halved the candidates, but a phrase cannot tell a redemption notice from a new issue's terms, so the classification step still needs a labelled set before any full run.
+
+- Tried: ADR-0021's search for nine phrases in 8-Ks since 2009-04, then ADR-0022: notice documents only (8-K body, EX-99), one document per filing, a keyword pre-filter before the LLM.
+- Result: 224,758 hits in 89,002 8-Ks; 13,606 candidate filings of 1,167 issuers, 13,604 downloaded. Rule events 2,075, pre-filter drops 4,429, LLM calls needed 7,100 (ADR-0021 alone: about 20,000). Median document 1,547 words, 100 M words in all.
+- Evidence: `docs/decisions/0022-p3-one-notice-document-and-llm-prefilter.md`, `reports/p3/candidates/summary.json`, `reports/p3/docstats/summary.json`

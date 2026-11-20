@@ -6,13 +6,15 @@ Design: [04](../docs/design/04_p3_predictive_signals.md). Learning note: [L07](.
 
 ## Status (20261120)
 
-Event labels pre-registered ([ADR-0021](../docs/decisions/0021-p3-event-labels-and-text-source.md)):
+Event labels pre-registered ([ADR-0021](../docs/decisions/0021-p3-event-labels-and-text-source.md),
+amended by [ADR-0022](../docs/decisions/0022-p3-one-notice-document-and-llm-prefilter.md)):
 8-K redemption, call and tender notices found by EDGAR full-text search, rules first, one LLM
 call for the rest, an agent audit before any model. Features, models and the p2 report are next.
 
 Reproduce: `uv run python -m p3_predictive_signals.run --step candidates` (search, download the
 matched documents, apply the rule; reports the LLM calls the next step needs, makes none).
-Needs `SEC_USER_AGENT` in `.env`; downloads are cached under `data/raw/edgar/`.
+`--step docstats` reports the size of the downloaded documents (cache only); the counts and
+sizes are in design 04 §3. Needs `SEC_USER_AGENT` in `.env`; downloads are cached under `data/raw/edgar/`.
 
 | Module | What |
 |---|---|

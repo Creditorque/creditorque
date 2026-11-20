@@ -1,0 +1,16 @@
+{
+ "step": "candidates",
+ "phrases": 9,
+ "search_from": "2009-04-01",
+ "hits": 224758,
+ "hits_8k": 220574,
+ "filings_any_cik": 89002,
+ "candidates": 14741,
+ "candidate_filings": 13606,
+ "issuers": 1167,
+ "fetch_failed": 2,
+ "rule_events": 2205,
+ "filtered_out": 5063,
+ "llm_calls_needed": 7100,
+ "requests": 12668
+}

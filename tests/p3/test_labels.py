@@ -40,21 +40,47 @@ def test_llm_text_keeps_phrase_windows_within_limit():
     assert L.llm_text("no phrase here", limit=5) == "no ph"
 
 
-def test_candidates_original_8k_universe_ciks_and_coregistrants():
-    hits = pd.DataFrame([
-        {"accn": "a1", "doc": "d1.htm", "form": "8-K", "file_type": "8-K", "filed": "2015-01-05",
-         "ciks": [1, 2], "items": "8.01", "phrase": "redeem all"},
-        {"accn": "a1", "doc": "ex99.htm", "form": "8-K", "file_type": "EX-99.1",
-         "filed": "2015-01-05", "ciks": [1, 2], "items": "8.01", "phrase": "will redeem"},
-        {"accn": "a2", "doc": "d2.htm", "form": "8-K/A", "file_type": "8-K/A",
-         "filed": "2015-02-01", "ciks": [1], "items": "8.01", "phrase": "redeem all"},
-        {"accn": "a3", "doc": "d3.htm", "form": "8-K", "file_type": "8-K", "filed": "2015-03-01",
-         "ciks": [9], "items": "8.01", "phrase": "redeem all"},
-    ])  # fmt: skip
+def _hit(accn, doc, ft, phrase, ciks=(1, 2), form="8-K", items="8.01"):
+    return {"accn": accn, "doc": doc, "form": form, "file_type": ft, "filed": "2015-01-05",
+            "ciks": list(ciks), "items": items, "phrase": phrase}  # fmt: skip
+
+
+def test_candidates_original_8k_notice_docs_universe_ciks_and_coregistrants():
+    hits = pd.DataFrame(
+        [
+            _hit("a1", "d1.htm", "8-K", "redeem all"),
+            _hit("a1", "ex99.htm", "EX-99.1", "will redeem"),
+            _hit("a1", "ex4.htm", "EX-4.1", "notice of redemption"),  # contract: ignored
+            _hit("a2", "d2.htm", "8-K/A", "redeem all", ciks=(1,), form="8-K/A"),
+            _hit("a3", "d3.htm", "8-K", "redeem all", ciks=(9,)),
+            _hit("a4", "ex10.htm", "EX-10.1", "tender offer"),  # only a contract matched
+        ]
+    )
     c = L.candidates(hits, {1, 2})
     assert c[["cik", "accn"]].values.tolist() == [[1, "a1"], [2, "a1"]]
-    assert c.loc[0, "docs"] == ["d1.htm", "ex99.htm"]
+    assert c.loc[0, "docs"] == ["ex99.htm"]  # tie on phrases: EX-99 before the body
     assert c.loc[0, "phrases"] == ["redeem all", "will redeem"]
+
+
+def test_pick_doc_prefers_strong_phrase_then_phrase_count():
+    h = pd.DataFrame(
+        [
+            _hit("a", "ex99.htm", "EX-99.1", "tender offer"),
+            _hit("a", "ex99.htm", "EX-99.1", "will redeem"),
+            _hit("a", "body.htm", "8-K", "called for redemption"),
+            _hit("b", "ex99.htm", "EX-99.1", "redeem all"),
+            _hit("b", "body.htm", "8-K", "redeem all"),
+            _hit("b", "body.htm", "8-K", "will redeem"),
+        ]
+    )
+    assert L.pick_doc(h).to_dict() == {"a": "body.htm", "b": "body.htm"}
+
+
+def test_prefilter_needs_phrase_near_debt_word():
+    assert L.prefilter("The Company commenced a tender offer for its 6% Senior Notes due 2028.")
+    assert not L.prefilter("The Company commenced a tender offer for all outstanding shares.")
+    assert not L.prefilter("tender offer" + " x" * 400 + " bonds")
+    assert not L.prefilter("Senior Notes due 2028 were issued at par.")
 
 
 def test_decision_times_45_days_21h_after_quarter_end():
@@ -142,3 +168,18 @@ def test_events_available_at_end_of_eastern_day_in_utc():
     s = L.events_available_at(pd.Series(["2015-01-05", "2015-07-06"]))
     assert s[0] == pd.Timestamp("2015-01-06 04:59:59", tz="UTC")  # EST, UTC-5
     assert s[1] == pd.Timestamp("2015-07-07 03:59:59", tz="UTC")  # EDT, UTC-4
+
+
+def test_route_groups_rule_first_then_prefilter_then_kind():
+    from p3_predictive_signals.run import group
+
+    c = pd.DataFrame({
+        "rule": [True, False, False, False, False],
+        "to_llm": [True, False, True, True, True],
+        "items": ["2.03", "8.01", "1.01,9.01", "8.01", "8.01"],
+        "phrases": [["tender offer"], ["redeem all"], ["tender offer"], ["tender offer"],
+                    ["redeem all", "tender offer"]],
+    })  # fmt: skip
+    assert group(c).tolist() == [
+        "rule", "filtered", "llm:new-issue", "llm:tender-only", "llm:other"
+    ]  # fmt: skip
