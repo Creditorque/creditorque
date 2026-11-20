@@ -36,4 +36,4 @@ Status: proposed | accepted | superseded by NNNN    Date: YYYYMMDDTHHMM ET
 | [0018](0018-p4-thesis-v3-directed-amendments.md) | p4 thesis v3: only covenant amendments that show distress are falsifiers (pre-registered) | accepted |
 | [0019](0019-p4-v3-stronger-masking-check.md) | p4 thesis v3: stronger-masking check of the direction labels (pre-registered) | accepted |
 | [0020](0020-p4-stop-thesis-thread-at-v3.md) | p4: stop the single-event thesis thread at v3 (stronger-masking probe had no power) | accepted |
-| D4 | p3 text source | open |
+| [0021](0021-p3-event-labels-and-text-source.md) | p3 event labels from full-text search, 6-month horizon, text source D4 (pre-registered) | accepted |

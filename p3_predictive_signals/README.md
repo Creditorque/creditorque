@@ -1,7 +1,21 @@
 # p3_predictive_signals — Predictive signals
 
-Event prediction for early bond calls / refinancing. Labels come from SEC EDGAR (8-K redemption notices, 424B new-issue prospectuses).
+Will an issuer redeem, call or tender for its debt in the next six months? One row per issuer
+and quarter; probabilities scored against a naive history model and checked for calibration.
+Design: [04](../docs/design/04_p3_predictive_signals.md). Learning note: [L07](../docs/learn/L07_event_prediction_calibration.md).
 
-Features: coupon minus current issuance yield, time to call, call price, maturity wall, leverage, cash, rate regime (FRED); management statements on refinancing (LLM-extracted, with source spans).
+## Status (20261120)
 
-Validation: purged walk-forward, split by rate regime, incremental value of text features, LLM look-ahead control. Model: gradient-boosted trees, calibrated.
+Event labels pre-registered ([ADR-0021](../docs/decisions/0021-p3-event-labels-and-text-source.md)):
+8-K redemption, call and tender notices found by EDGAR full-text search, rules first, one LLM
+call for the rest, an agent audit before any model. Features, models and the p2 report are next.
+
+Reproduce: `uv run python -m p3_predictive_signals.run --step candidates` (search, download the
+matched documents, apply the rule; reports the LLM calls the next step needs, makes none).
+Needs `SEC_USER_AGENT` in `.env`; downloads are cached under `data/raw/edgar/`.
+
+| Module | What |
+|---|---|
+| `labels.py` | Full-text search, candidates, rule, LLM classification, issuer-quarter labels |
+| `prompts/redemption_event.py` | Versioned prompt and JSON Schema for one candidate 8-K |
+| `run.py` | Reproduce command |

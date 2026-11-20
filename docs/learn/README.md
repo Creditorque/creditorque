@@ -63,7 +63,7 @@ flowchart BT
 | L04 | [Probability of backtest overfitting](L04_pbo.md) | p2, p1, p5 | v0.2, updated from the p2 build |
 | L05 | Credit basics | p1, p3 | planned, before p1 |
 | L06 | Credit factors | p1, p5 | planned, before p1 |
-| L07 | Event prediction and calibration | p3 | planned, before p3 |
+| [L07](L07_event_prediction_calibration.md) | Event prediction and calibration | p3 | v0.1 |
 | L08 | [Bitemporal data and knowledge graphs](L08_bitemporal_knowledge_graph.md) | p4 | v0.2, updated from the p4 pilot |
 | L09 | [LLM extraction you can audit](L09_llm_extraction.md) | p3, p4 | v0.2, updated from the p4 pilot |
 | L10 | Automated research without fooling yourself | p5 | planned, before p5 |

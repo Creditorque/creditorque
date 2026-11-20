@@ -886,3 +886,24 @@ Next:     v3 stands as "separates this one event, look-ahead not ruled out". p4 
 resumes only with more replay events chosen by a rule written first; the build moves to the
 other modules.
 Tags:     p4, failure, decision
+
+## 20261120T1240 — p3 started: event labels pre-registered (ADR-0021), learning note L07
+Context:  M6 begins after p4's thesis thread stopped (ADR-0020). Design 04 labels issuer-quarters
+by redemption or refinancing filings found with a form filter and keyword screen.
+Tried:    counted the filings of the 1,324 issuers ever in the universe since 2010-06 (no
+download beyond the indexes): 241,559 8-Ks, 57,395 with Item 8.01 and 60,100 with Item 7.01;
+605,010 424B2s, most from structured-note filers. One full-text search query ("notice of
+redemption", 8-Ks, one quarter) returned 530 hits.
+Result:   ADR-0021: candidates from full-text search for nine fixed phrases in 8-Ks, rules
+first, one LLM call for the rest; the 424B route deferred; 6-month horizon; D4 = MD&A liquidity
+sections (after the structured model). Audit gate by two LLM agents (ADR-0014's method), precision
+of positives at least 0.9. Pre-registered L1 (rule precision at least 0.95), L2 (precision at
+least 0.9), L3 (event rate 5 % to 40 %). L07 (event prediction and calibration) written first.
+Learned: the design's "a few thousand candidates after a keyword screen" hid the cost of the
+screen, which must first download the about 100,000 documents it filters; a search index inverts
+that. A review before any download tightened the ADR: new-issue 8-Ks (Items 1.01, 2.03) go to
+the LLM, not the rule; disagreements count as errors in the precision gate; recall is judged in
+its stratum only; the search starts 2009-04 so the 24-month history of the first rows is full.
+Next:     `p3_predictive_signals/labels.py`: search, download hits, rules, LLM count reported
+before any call.
+Tags:     p3, decision

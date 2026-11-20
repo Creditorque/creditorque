@@ -1,0 +1,144 @@
+import pandas as pd
+import pytest
+
+from p3_predictive_signals import labels as L
+
+NOTICE = "The Company issued a notice of redemption for all of its 5.25% Senior Notes due 2030."
+
+
+def test_rule_notice_near_notes_is_event():
+    assert L.rule(NOTICE, "8.01,9.01")
+
+
+@pytest.mark.parametrize("items", ["1.01,2.03,9.01", "2.03", "1.01"])
+def test_rule_new_issue_goes_to_llm(items):
+    assert not L.rule(NOTICE, items)
+
+
+def test_rule_preferred_or_no_debt_word_is_not_rule_event():
+    assert not L.rule("A notice of redemption for the Series A preferred stock.", "8.01")
+    assert not L.rule("Notice of redemption of the warrants was given.", "8.01")
+
+
+def test_rule_window_is_bounded():
+    far = "notice of redemption" + " x" * 400 + " notes"
+    assert not L.rule(far, "8.01")
+    assert L.rule("called for redemption" + " x" * 100 + " debentures", "8.01")
+
+
+def test_quote_found_whitespace_and_case_insensitive_and_bounded():
+    assert L.quote_found("NOTICE of  redemption for all", NOTICE)
+    assert not L.quote_found("notice of call", NOTICE)
+    assert not L.quote_found("", NOTICE)
+    assert not L.quote_found(" ".join(["word"] * 41), " ".join(["word"] * 50))
+
+
+def test_llm_text_keeps_phrase_windows_within_limit():
+    text = "a" * 5000 + " will redeem the notes " + "b" * 5000
+    out = L.llm_text(text, limit=3000)
+    assert "will redeem" in out and len(out) <= 3000
+    assert L.llm_text("no phrase here", limit=5) == "no ph"
+
+
+def test_candidates_original_8k_universe_ciks_and_coregistrants():
+    hits = pd.DataFrame([
+        {"accn": "a1", "doc": "d1.htm", "form": "8-K", "file_type": "8-K", "filed": "2015-01-05",
+         "ciks": [1, 2], "items": "8.01", "phrase": "redeem all"},
+        {"accn": "a1", "doc": "ex99.htm", "form": "8-K", "file_type": "EX-99.1",
+         "filed": "2015-01-05", "ciks": [1, 2], "items": "8.01", "phrase": "will redeem"},
+        {"accn": "a2", "doc": "d2.htm", "form": "8-K/A", "file_type": "8-K/A",
+         "filed": "2015-02-01", "ciks": [1], "items": "8.01", "phrase": "redeem all"},
+        {"accn": "a3", "doc": "d3.htm", "form": "8-K", "file_type": "8-K", "filed": "2015-03-01",
+         "ciks": [9], "items": "8.01", "phrase": "redeem all"},
+    ])  # fmt: skip
+    c = L.candidates(hits, {1, 2})
+    assert c[["cik", "accn"]].values.tolist() == [[1, "a1"], [2, "a1"]]
+    assert c.loc[0, "docs"] == ["d1.htm", "ex99.htm"]
+    assert c.loc[0, "phrases"] == ["redeem all", "will redeem"]
+
+
+def test_decision_times_45_days_21h_after_quarter_end():
+    d = L.decision_times("2011-01-01", pd.Timestamp("2011-12-31", tz="UTC"))
+    assert d[0] == pd.Timestamp("2011-05-15 21:00", tz="UTC")
+    assert len(d) == 3  # Q4 2011's decision falls in 2012
+
+
+def _universe():
+    m = pd.to_datetime(["2011-04-29", "2011-05-31"]).tz_localize("UTC")
+    return pd.DataFrame({"cik": [1, 2, 1], "decision_at": [m[0], m[0], m[1]]})
+
+
+def test_build_labels_strictly_after_and_window_end_inclusive():
+    d0 = pd.Timestamp("2011-05-15 21:00", tz="UTC")
+    events = pd.DataFrame({"cik": [1, 2], "available_at": [d0, d0 + L.HORIZON]})
+    p = L.build_labels(_universe(), events, "2011-01-01", pd.Timestamp("2012-01-01", tz="UTC"))
+    first = p[p["decision_at"] == d0].set_index("cik")
+    assert first.loc[1, "label"] == 0  # event at decision_at is not after it
+    assert first.loc[2, "label"] == 1  # event at the window end counts
+    assert (first["universe_month"] == pd.Timestamp("2011-04-29", tz="UTC")).all()
+    assert p["decision_at"].max() + L.HORIZON <= pd.Timestamp("2012-01-01", tz="UTC")
+
+
+def test_build_labels_property_label_iff_event_in_window():
+    rng = pd.Series(range(40))
+    base = pd.Timestamp("2011-01-01", tz="UTC")
+    events = pd.DataFrame({"cik": 1, "available_at": base + pd.to_timedelta(rng * 23, "D")})
+    uni = pd.DataFrame({"cik": 1, "decision_at": pd.date_range("2011-01-31", periods=36,
+                                                               freq="ME", tz="UTC")})  # fmt: skip
+    p = L.build_labels(uni, events, "2011-01-01", pd.Timestamp("2014-01-01", tz="UTC"))
+    for _, r in p.iterrows():
+        e = events["available_at"]
+        n = ((e > r["decision_at"]) & (e <= r["decision_at"] + L.HORIZON)).sum()
+        assert r["events"] == n and r["label"] == int(n > 0)
+
+
+class FakeFetcher:
+    """Serves search pages from ``totals`` (query start, end -> total hits); records keys."""
+
+    def __init__(self, totals, tmp_path):
+        self.totals, self.tmp, self.keys = totals, tmp_path, []
+
+    def get(self, url, key):
+        import json
+        from urllib.parse import parse_qs, urlparse
+
+        self.keys.append(key)
+        q = parse_qs(urlparse(url).query)
+        total = self.totals[(q["startdt"][0], q["enddt"][0])]
+        off = int(q["from"][0])
+        n = max(0, min(L.PAGE, total - off))
+        hits = [{"_id": f"0000-{off + i}:d{off + i}.htm", "_source": {
+            "adsh": f"0000-{off + i}", "form": "8-K", "file_type": "8-K",
+            "file_date": q["startdt"][0], "ciks": ["0000000001"], "items": ["8.01"]}}
+            for i in range(n)]  # fmt: skip
+        p = self.tmp / key.replace("/", "_")
+        p.write_text(json.dumps({"hits": {"total": {"value": total}, "hits": hits}}))
+        return p
+
+
+def test_search_pages_until_total(tmp_path):
+    f = FakeFetcher({("2015-01-01", "2015-03-31"): 250}, tmp_path)
+    hits = L.search(f, "redeem all", "2015-01-01", "2015-03-31")
+    assert len(hits) == 250 and len({h["accn"] for h in hits}) == 250
+    assert len(f.keys) == 3 and len(set(f.keys)) == 3
+
+
+def test_search_quarter_splits_capped_quarter_into_months(tmp_path):
+    totals = {("2015-01-01", "2015-03-31"): L.FTS_CAP, ("2015-01-01", "2015-01-31"): 5,
+              ("2015-02-01", "2015-02-28"): 0, ("2015-03-01", "2015-03-31"): 7}  # fmt: skip
+    f = FakeFetcher(totals, tmp_path)
+    hits = L.search_quarter(f, "tender offer", "2015-01-01", "2015-03-31")
+    assert len(hits) == 12
+    assert len(set(f.keys)) == len(f.keys)  # a month never reuses the quarter's cached page
+
+
+def test_classify_rejects_duplicate_filings():
+    rows = pd.DataFrame({"accn": ["a", "a"], "cik": [1, 2]})
+    with pytest.raises(ValueError):
+        L.classify(rows, ["t", "t"])
+
+
+def test_events_available_at_end_of_eastern_day_in_utc():
+    s = L.events_available_at(pd.Series(["2015-01-05", "2015-07-06"]))
+    assert s[0] == pd.Timestamp("2015-01-06 04:59:59", tz="UTC")  # EST, UTC-5
+    assert s[1] == pd.Timestamp("2015-07-07 03:59:59", tz="UTC")  # EDT, UTC-4

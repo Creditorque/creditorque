@@ -212,7 +212,7 @@ Estimates, re-measured at each module's pilot and recorded in the journal.
 | D1 | Bond-level data source | **Decided:** C, issuer-level model ([ADR-0010](../decisions/0010-d1-issuer-level-credit-panel.md)), plus real bond returns from a public trade panel ([ADR-0011](../decisions/0011-real-bond-returns-osbap.md)) | Closed | p1 targets and value factor; p3 unaffected |
 | D2 | p4 sectors | Telecom/cable + one other high-leverage sector | Fri | p4, p3 text features |
 | D3 | p5 hypothesis form | Restricted expression DSL (recommended) vs free Python in a sandbox | Before p5 | p5 safety and evaluation cost |
-| D4 | p3 text source | 10-Q/10-K MD&A liquidity section (free, reliable) vs earnings-call transcripts (partial coverage) | Before p3 | p3 stretch scope |
+| D4 | p3 text source | 10-Q/10-K MD&A liquidity section (free, reliable) vs earnings-call transcripts (partial coverage); decided: MD&A, [ADR-0021](../decisions/0021-p3-event-labels-and-text-source.md) | Before p3 | p3 stretch scope |
 
 Each decision, once made, gets a record in [`docs/decisions/`](../decisions/README.md) with the
 options considered and why one was chosen. The running account of what was tried, what failed

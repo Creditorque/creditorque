@@ -1,13 +1,13 @@
 # Design 04 — `p3_predictive_signals`: call and refinancing event prediction
 
-Status: draft v0.2 (20261119T2122), revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common`, `p2`; reads p4 outputs as files
+Status: v0.3 (20261120T1240): labels, horizon and D4 decided before any download ([ADR-0021](../decisions/0021-p3-event-labels-and-text-source.md)): 8-K redemption, call and tender notices found by EDGAR full-text search; the 424B route deferred; 6-month horizon; MD&A liquidity sections for text. Draft v0.2 (20261119T2122), revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common`, `p2`; reads p4 outputs as files
 
 ## In plain words
 
 **What it does:** asks one question per company each quarter: *will it redeem or refinance its debt
-in the next six months?* The historical answers come from SEC filings in which companies announce
-redemptions or new debt raised to repay old debt; simple rules label the clear cases and an LLM
-reads only the ambiguous ones. A simple model and a stronger model are trained and scored against a
+in the next six months?* The historical answers come from 8-K filings in which companies announce that
+they will redeem, call or buy back (tender for) their bonds, found by searching all filings for
+fixed phrases; simple rules label the clear cases and an LLM reads only the rest. A simple model and a stronger model are trained and scored against a
 naive guess (company size and past habits). The module also checks that a "30 % chance" happens
 about 30 % of the time, and that skill holds when rates are low and when they are high.
 
@@ -32,7 +32,7 @@ The questions the module answers, each with a stated test:
 
 | Minimum | Stretch |
 |---|---|
-| Event labels from 8-K and 424B filings, with a precision audit | Bond-level labels with call schedules |
+| Event labels from 8-K redemption, call and tender notices, with a precision and recall audit (ADR-0021) | Bond-level labels with call schedules |
 | Structured and rate features | Text features from MD&A liquidity sections (decision D4) |
 | Logistic baseline and gradient-boosted trees | Regime-split evaluation as a separate trial family |
 | Purged walk-forward, calibration, decile event rates | LLM look-ahead control on text features |
@@ -50,8 +50,9 @@ baseline are the right size), price-based trading of the signal.
 - **Event:** within `(decision_at, decision_at + 182 days]`, at least one of:
   1. An 8-K whose text announces a redemption, tender offer or call of notes
      (Item 8.01 or 7.01 with a redemption notice, or an exhibit press release saying so).
-  2. A 424B2 / 424B5 debt prospectus whose use of proceeds states repayment, redemption or
-     refinancing of existing debt.
+  2. *(Deferred by ADR-0021.)* A 424B2 / 424B5 debt prospectus whose use of proceeds states
+     repayment, redemption or refinancing of existing debt. 605,010 424B2s from the universe
+     issuers since 2010, mostly structured notes, need their own screen.
 - `label_start = decision_at`, `label_end = decision_at + 182 days`. The 6-month horizon is the
   purge length and the default embargo.
 
@@ -73,25 +74,24 @@ Features may use only filings accepted before `decision_at`; the label is 1 if a
 refinancing filing is accepted inside the event window.
 
 **Label construction.**
-1. Candidate filings: form type filter, then a keyword screen (`redeem`, `redemption`, `tender
-   offer`, `notes due`, `refinanc`, `repay`) on the relevant section.
-2. **Rules first, LLM for the ambiguous rest.** 8-K exhibits that contain a standard
-   "notice of redemption" or "conditional notice of full redemption" phrase are labelled by rule.
-   Volume check: 500 issuers × 12 years produce tens of thousands of 8-Ks; after the form and
-   keyword filters a few thousand candidates remain, and the rule handles most of them. Only the
-   remainder (expected: a few hundred) goes to the LLM. Each LLM-classified candidate is labelled by
-   `common.llm.call` with schema
+1. Candidate filings (ADR-0021): EDGAR full-text search for nine fixed redemption and tender
+   phrases in 8-Ks, one query per phrase and quarter; hits whose CIK is ever in the universe are
+   downloaded (main document and EX-99 exhibits). A keyword screen over every Item 8.01 or 7.01
+   8-K would first download about 100,000 documents.
+2. **Rules first, LLM for the rest.** A redemption-notice phrase with notes, bonds or
+   debentures and no "preferred" within 300 characters, in an 8-K listing neither Item 1.01 nor
+   Item 2.03 (a new issue describes its own redemption terms), is an event by rule. Every other
+   candidate is labelled by `common.llm.call` with schema
    `{is_event: bool, event_type: enum, instrument: str, quote: str}`. The quote is verified
    against the document; unverified items are dropped.
-3. **Audit:** a random sample of 60 classified candidates (30 positive, 30 negative), labeled
-   by hand, gives precision. Recall cannot be measured from candidates alone, because events the
-   keyword filter missed never become candidates. So the audit adds 30 non-candidate 8-Ks from
-   issuers that filed a debt prospectus within the following 3 months (where a missed redemption
-   notice is most likely), read by hand. The miss rate in that stratum, with its 95 % upper bound
-   (0 misses in 30 still allows up to about 10 %), times the stratum's size estimates the missed
-   events; recall = TP / (TP + missed) is reported as an interval, not a point. The interval may be
-   wide; it is reported as is, and the sample grows to 60 if time allows.
-   Labels are not used for modelling until the audit shows precision ≥ 0.9.
+3. **Audit** (ADR-0021, labelled by two independent LLM agents as in ADR-0014): 15 rule and 15
+   LLM positives, 30 negatives, and a recall stratum of 30 non-candidate Item 8.01 / 7.01 8-Ks
+   from issuers that filed a debt prospectus within the following 3 months (where a missed
+   notice is most likely). Recall cannot be measured from candidates alone, because events the
+   search missed never become candidates; the stratum's miss share times its size estimates the
+   missed events there, and recall is reported for that stratum only, as an interval.
+   Labels are not used for modelling until the precision of the 30 positives is at least 0.9,
+   counting agent disagreements as errors.
 
 ## 4. Features
 
@@ -110,7 +110,7 @@ All computed as of `decision_at` through `common.pit`; each row carries `feature
 ```mermaid
 flowchart TD
     subgraph Labels
-        C["8-K / 424B candidates"] --> K["Keyword screen"] --> J["LLM classify<br/>+ verified quote"] --> A["Hand audit<br/>(60 items)"]
+        C["Full-text search<br/>8-K phrase hits"] --> K["Rule<br/>(notice near notes)"] --> J["LLM classify the rest<br/>+ verified quote"] --> A["Agent audit<br/>(90 items)"]
     end
     subgraph Features
         X["XBRL<br/>fundamentals"] --> FP["Feature panel<br/>feature_<br/>available_at"]
@@ -185,8 +185,9 @@ p3_predictive_signals/
 
 ## 10. Open decisions
 
-- D4: text source (proposal: MD&A liquidity sections, which are complete and free).
-- Horizon: 6 months (proposal) vs 12 months; changes purge and embargo accordingly.
+- D4 and the horizon are decided in [ADR-0021](../decisions/0021-p3-event-labels-and-text-source.md):
+  MD&A liquidity sections of 10-Q and 10-K, built after the structured model's p2 verdict;
+  6 months, with 12 months a new trial family if the event rate is below 5 %.
 
 ## Why these choices
 
@@ -200,8 +201,10 @@ alternatives, a decision record.
 | Issuer-quarter unit, decision 45 days after quarter end | 10-Qs are due 40 days after quarter end for larger filers and 45 for the rest, so at 45 days most quarters' fundamentals are public. Deciding earlier would use stale data; later would waste lead time. | Many issuers' 10-Qs arrive after day 45 (check in the data). |
 | 6-month event horizon | Longer horizons give more positive labels (more power) but staler features and a longer purge; shorter horizons give too few events per quarter. Six months is about two reporting cycles, which is how far quarterly fundamentals plausibly see. | The event rate at 6 months is too low to train on (then 12 months, registered as a new family). |
 | Rules first, LLM only for the ambiguous rest | Standard redemption notices use fixed wording, so a rule labels them exactly and for free. An LLM is needed only where wording varies; sending everything to it would multiply cost and add errors without adding accuracy. | Rule precision in the audit falls below 0.95. |
+| Candidates from full-text search, not a keyword screen over all 8-Ks (ADR-0021) | Redemption notices use fixed wording, so a phrase search finds them without reading the about 100,000 unrelated Item 8.01 / 7.01 8-Ks; downloading only hits replaces about 200,000 requests by the hits of universe issuers (counted before download). What a fixed list misses is measured by the recall stratum. | Recall in the stratum is below 0.8 (point estimate). |
+| 8-K notices only; the 424B route deferred (ADR-0021) | A call or tender is the act that changes a bondholder's return and is dated by its 8-K; a prospectus saying "to repay debt" cannot be tied to its use-of-proceeds section by phrase search, and structured-note filers make 424B2 hits mostly noise. | The recall audit shows many refinancings with no 8-K notice. |
 | Precision ≥ 0.9 before modelling | Label noise caps measurable skill and distorts calibration: with 10 % false positives, a perfect model still looks imperfect. Above about 90 % the distortion is small next to sampling error. | The model's skill is close enough to zero that label noise could explain it. |
-| Audit 30 positives, 30 negatives, 30 non-candidates | With 0 errors in 30 items, the 95 % upper bound on the error rate is about 10 % (rule of three, 3/30). That is the precision the decision needs; recall needs the non-candidate stratum because missed events never become candidates. | The interval is too wide to decide (grow the sample to 60). |
+| Audit 30 positives (15 rule, 15 LLM), 30 negatives, 30 recall-stratum 8-Ks; gate precision ≥ 0.9 with disagreements as errors | 30 rows is what two agents can label carefully; at 0.9 they allow 3 errors, and the Wilson interval (about 0.74 to 0.97 at 27 of 30) is reported, so the gate screens out gross label noise rather than certifying 0.9. Splitting rule and LLM positives gives each path its own count; recall needs the stratum because missed events never become candidates. | The interval is too wide to decide (grow the sample to 60). |
 | Reference model = naive history, not overall frequency | Large issuers refinance often. A model that only learns "large issuers refinance" beats the overall frequency easily; skill means beating what size and past behaviour already say. | Never; it is the definition of skill here. |
 | Logistic baseline plus shallow trees (depth 3) | A few thousand issuer-quarters with a few hundred events: enough for two-way interactions (falling rates × high coupon) but not for deep trees, which would memorize issuers. The linear baseline shows whether interactions add anything at all. | The trees beat the baseline by nothing (keep the baseline). |
 | Platt (sigmoid) calibration by default; isotonic with ≥ 1,000 validation rows | Isotonic regression fits a free-form step function and needs about a thousand points to beat a two-parameter sigmoid; the inner validation block holds a few hundred rows. Changed in this pass (§5): the first version used isotonic everywhere. | The validation block grows past 1,000 rows. |
@@ -234,6 +237,9 @@ alternatives, a decision record.
 | Paired bootstrap | Resampling the same rows for two models to compare them | Error bars on the difference between two models |
 | MD&A | Management's Discussion and Analysis section of 10-K / 10-Q | Management explains the numbers in words |
 | Masked-entity control | Re-running with names and dates hidden to test whether an LLM relies on memorized outcomes | Hide the names so the model cannot cheat from memory |
+| EDGAR full-text search | SEC search over the text of filings since 2001, returning matching filings with accession number, CIK, date and 8-K items | Search every filing for a phrase instead of reading them all |
+| Recall stratum | Non-candidate 8-Ks where a missed event is most likely (issuers about to sell new debt), read to count what the search missed | Look where misses would hide, and count them |
+| Agreed precision | Share of audited positives both labelling agents call correct; a disagreement counts as an error | How clean the labels are, by two independent readers |
 | 424B2 / 424B5 | Final prospectus for a debt or securities offering | The document filed when a company sells new bonds |
 | TTM | Trailing twelve months | The last year's total |
 | Rule of three | With 0 events in n trials, the 95 % upper bound on the event rate is about 3/n | Seeing no errors in 30 checks still allows up to ~10 % |
