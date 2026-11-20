@@ -352,3 +352,36 @@ result = "Agreement 90 % of rows. Precision 0.939 on 98 agreed rows (Wilson 0.87
 outcome = "mixed"
 gist = "Precision looks high where labellers agree, but a fifth of the sample is unclear and the labellers are machines; the floor is reported beside the point estimate."
 evidence = ["reports/p4/precision/summary.md", "docs/decisions/0014-p4-precision-labelled-by-agents.md"]
+
+[[finding]]
+id = "F32"
+date = "20261120T1000"
+area = "p4"
+title = "Entity resolution as a view over the fact store"
+tried = "Merge facts that state the same thing without rewriting the append-only store: metric by (issuer, metric, period, latest recorded value wins), instrument by (issuer, coupon, maturity year) only when both are stated, commitment by (issuer, metric, target, deadline), event by (issuer, type, date)."
+result = "4,143 facts to 2,923 entities (541 instrument, 449 event, 124 metric, 106 commitment facts merged); 21 metric entities with values more than 5 % apart."
+outcome = "worked"
+gist = "A merge rule in a view can be wrong and fixed later; a merge written into the store cannot."
+evidence = ["p4_knowledge_layer/resolve.py", "reports/p4/replay/summary.md"]
+
+[[finding]]
+id = "F33"
+date = "20261120T1000"
+area = "p4"
+title = "Replay of a standard thesis: the base rate failed"
+tried = "One standard thesis for all 30 issuers (liquidity covers 12-month maturities, net leverage at most 6.0x, falsifiers default and covenant amendment) with expectations E1-E4 committed before any alert (ADR-0015, 1ed3bfe); alerts at each document date from facts known then."
+result = "Event issuer alerted 712 days before the event (E1 yes, unmasked), control not at all (E2 yes), but 22 of 28 other issuers also alerted (E3 no), 21 of them only through the undirected covenant-amendment falsifier. The 712 days is the window's first checkpoint (censored, no timing information); the event issuer was a pilot issuer, the control was not. A review caught one event in two sections firing twice (peers' falsifier alerts 73 to 63, E3 unchanged)."
+outcome = "failed"
+gist = "Lead time on the one issuer that failed means nothing when most peers get the same alert; the pre-registered base rate caught it, and the cause was an event rule without direction."
+evidence = ["reports/p4/replay/summary.md", "docs/decisions/0015-p4-standard-thesis-and-alert-rules.md"]
+
+[[finding]]
+id = "F34"
+date = "20261120T1000"
+area = "p4"
+title = "Premises blind for lack of same-period metrics"
+tried = "Evaluate each premise on the latest period, at most 200 days old, at which every metric it names is known; never mix periods."
+result = "Premises could be evaluated at 28 % (liquidity) and 18 % (leverage) of 522 checkpoints; for the event issuer at 1 and 0 of 13. Net leverage is stated by 6 of 30 issuers. One premise breach in the whole run, so the thresholds were never tested."
+outcome = "mixed"
+gist = "Point-in-time correctness held, coverage did not: measure how often a rule can run before judging what it says."
+evidence = ["reports/p4/replay/summary.md", "p4_knowledge_layer/theses.py"]

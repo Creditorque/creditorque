@@ -662,3 +662,30 @@ floor next to the estimate. Precision of about 0.9 means roughly one fact in ten
 rests on may be wrong, so alerts must show the quote.
 Next:     entity resolution, theses and alert rules, replay with masked and control runs.
 Tags:     experiment, decision (ADR-0014)
+
+## 20261120T1000 — p4 replay: E1 and E2 pass, E3 fails; the premises were blind
+Context:  Design 05 §6–7. No person writes theses; an agent writing one for the event issuer may
+know the outcome.
+Tried:    ADR-0015: one standard thesis for all 30 issuers (liquidity covers 12-month
+maturities; net leverage at most 6.0x; falsifiers default and covenant amendment), alert rules,
+and expectations E1–E4, committed (1ed3bfe) before any alert was computed. Entity resolution as a
+view (`resolve.py`): 4,143 facts → 2,923 entities, 21 metric contradictions. Alerts at every
+document date of every issuer from facts known then (`--step replay`, no LLM call).
+Result:   event issuer: 4 relevant alerts (3 distinct covenant amendments), the first 712 days
+before the event (E1 yes, unmasked); control: none (E2 yes); other issuers: 22 of 28 have a
+relevant alert (E3 no, the registered "wrong if"); contradictions at exactly 10 issuers (E4 yes,
+at the boundary). Premises could be
+evaluated at 28 % (liquidity) and 18 % (leverage) of checkpoints, for the event issuer at 1 and
+0 of 13; one premise breach in the whole run ([report](../reports/p4/replay/summary.md)).
+Review (quant-reviewer) found a counting bug: one event found in two sections of a filing fired
+twice (peers' falsifier alerts 73 → 63; issuer counts and E3 unchanged); fixed and tested.
+Learned: E3 fails because of the falsifier rule: an undirected covenant amendment fires at 21 of
+28 peers. The 712 days is the window's first checkpoint, so the lead time is censored and carries
+no timing information; the control's silence happens by chance about one time in five, and the
+event issuer was a pilot issuer while the control was not. The premises were never tested
+(evaluable at 1 of 13 checkpoints for the event issuer), so the thresholds are untested, not
+cleared. Passing E1 alone would have looked like success; the base rate showed it was not.
+Nothing was retuned after the result. Logged as ledger trial `p4-replay-standard-unmasked`.
+Next:     masked-name replay (needs re-extraction of the event and control documents); then a v2
+thesis only as a new ADR and a new trial.
+Tags:     experiment, failure, decision (ADR-0015)

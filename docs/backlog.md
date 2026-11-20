@@ -72,4 +72,9 @@ PASS as a lead to re-test until the first two signal rows below are done.
 | Event type confusions (share buyback typed as debt repurchase) | Pilot v3 | If the replay alerts depend on event types |
 | Same event extracted from several sections of one filing; merge in entity resolution | Pilot | Before alerts count events |
 | Risk factors not extracted in v0 | Design 05 §5.1 | If commitments or covenants are missed in MD&A |
+| Premise coverage: liquidity metrics rarely extracted for one common period; net leverage at 6 issuers (replay §7.1) | Replay | Before a v2 thesis (new ADR, new trial) |
+| v2 thesis (new ADR, new trial): directed falsifiers (covenant relief or waiver vs amend-and-extend, delisting notice, missed coupon), events resolved by month, staleness limit on commitments; covenant amendments now fire at 21 of 28 peers | Replay, quant review | Before a v2 thesis |
+| Event dates come from the LLM and are not checked against the quote; 20 of 1,291 are after their own `recorded_at` (month-end dating) | Quant review | Before event dates feed timing measures |
+| Event issuer is a pilot issuer (template tuned on it), the control is not; re-extract or re-pick before the masked replay is compared | Quant review | Before reading E2 |
+| Tracked replay report has no quotes (they can name organisations); evidence quotes stay in `data/p4/replay/` | Replay | When the p4 site page shows evidence |
 

@@ -1,0 +1,109 @@
+"""Point-in-time replay of the ADR-0013 event (Design 05 §7, ADR-0015).
+
+Every issuer's alerts are computed at each date one of its documents became available, from the
+facts known at that date, up to the event's availability time. The event issuer is compared
+with the control issuer and with the other 28 issuers (the false-alarm base rate). The facts
+come from the full extraction, which read only documents available before the event; the
+assertions below check that no fact or alert is dated at or after it.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pandas as pd
+
+from common.store import data_root
+from p4_knowledge_layer import alerts, resolve, store, theses
+
+FULL = Path(__file__).parents[1] / "reports" / "p4" / "full" / "summary.json"
+
+
+def alerts_path():
+    return data_root() / "p4" / "replay" / "alerts.parquet"
+
+
+def event_and_issuers() -> tuple[dict, list[int]]:
+    """The event and issuers recorded by the full step (``--step full``)."""
+    s = json.loads(FULL.read_text())
+    return s["event"], [int(x["cik"]) for x in s["issuers"]]
+
+
+def role(cik: int, event: dict) -> str:
+    return {event["cik"]: "event", event["control_cik"]: "control"}.get(cik, "other")
+
+
+def run(facts_name: str = "facts", thesis_name: str = "standard") -> tuple[pd.DataFrame, dict]:
+    event, ciks = event_and_issuers()
+    t = pd.Timestamp(event["available_at"])
+    facts = resolve.resolve(store.read_facts(facts_name))
+    assert (facts["recorded_at"] < t).all(), "a fact was recorded at or after the event"
+    th = theses.load(thesis_name)
+    log: list = []
+    al = pd.concat([alerts.run_issuer(facts, c, th, t, log) for c in ciks], ignore_index=True)
+    al["fired_at"] = pd.to_datetime(al["fired_at"], utc=True)
+    assert (al["fired_at"] < t).all()
+    al["role"] = al["cik"].map(lambda c: role(c, event))
+    al["days_before_event"] = (t - al["fired_at"]).dt.days
+    p = alerts_path()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    al.to_parquet(p, index=False)
+    return al, summarise(al, facts, event, ciks, th, log)
+
+
+def premise_coverage(log: list) -> list[dict]:
+    """Per premise: checkpoints at which it was true, false or unknown, and issuers ever known.
+    Unknown means no recent period had every metric the premise needs."""
+    d = pd.DataFrame(log, columns=["cik", "t", "premise", "ok"])
+    d["state"] = d["ok"].map({True: "true", False: "false"}).fillna("unknown")
+    out = []
+    for p, g in d.groupby("premise"):
+        n = g["state"].value_counts()
+        known = int(g.loc[g["state"] != "unknown", "cik"].nunique())
+        states = {k: int(n.get(k, 0)) for k in ("true", "false", "unknown")}
+        out.append({"premise": p, **states, "issuers_ever_known": known})
+    return out
+
+
+def summarise(al: pd.DataFrame, facts: pd.DataFrame, event: dict, ciks, th, log) -> dict:
+    counts = al.pivot_table(index="cik", columns="rule", values="key", aggfunc="size")
+    counts = counts.reindex(index=ciks, columns=list(alerts.RULES)).fillna(0).astype(int)
+    rel = al[al["rule"].isin(alerts.RELEVANT)]
+    first = rel.groupby("cik")["days_before_event"].max()  # earliest alert = most days before
+
+    def issuer(c):
+        days = int(first[c]) if c in first else None
+        return {"cik": c, **counts.loc[c].to_dict(), "first_relevant_days_before": days}
+
+    others = [c for c in ciks if role(c, event) == "other"]
+    with_rel = {r: int((counts.loc[others, r] > 0).sum()) for r in alerts.RELEVANT}
+    with_rel["any_relevant"] = int(sum(c in first for c in others))
+    return {
+        "step": "replay",
+        "event": event,
+        "thesis": th.name,
+        "premises": {p["id"]: p["test"] for p in th.premises},
+        "falsifiers": th.falsifiers,
+        "entities": resolve.summary(facts).to_dict("records"),
+        "event_issuer": issuer(event["cik"]),
+        "control_issuer": issuer(event["control_cik"]),
+        "premise_coverage": premise_coverage(log),
+        "premise_coverage_event": premise_coverage([x for x in log if x[0] == event["cik"]]),
+        "premise_coverage_control": premise_coverage(
+            [x for x in log if x[0] == event["control_cik"]]
+        ),
+        "issuers_with_contradiction": int((counts["contradiction"] > 0).sum()),
+        "others": {
+            "n": len(others),
+            "issuers_with_alert": with_rel,
+            "alerts": counts.loc[others].sum().to_dict(),
+        },  # fmt: skip
+        "timeline": [
+            {
+                k: (str(r[k].date()) if k == "fired_at" else r[k])
+                for k in ("role", "cik", "fired_at", "days_before_event", "rule", "key", "detail")
+            }
+            for r in al[al["role"] != "other"].sort_values("fired_at").to_dict("records")
+        ],  # fmt: skip
+    }

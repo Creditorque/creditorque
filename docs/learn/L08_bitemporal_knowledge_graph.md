@@ -104,12 +104,25 @@ value, valid_from, document, position) keeps two different statements apart; the
 one statement found in two sections of a filing gets two ids. That is left to entity resolution
 rather than hidden in the id.
 
+**4. Entity resolution belongs in a view, not in the store.** Merging by (issuer, metric,
+period) and by (issuer, coupon, maturity year) took 4,143 facts to 2,923 entities. Because the
+store is append-only, a wrong merge rule is fixed by changing the rule and recomputing; nothing
+extracted is lost. An instrument with no stated coupon or maturity is left unmerged: a wrong
+merge hides a bond, a missed merge only double-counts it.
+
+**5. A query known at t is only as good as what was extracted for t.** In the replay, a premise
+needs every metric it names for one recent period. The point-in-time filter worked (no fact or
+alert dated after the event), but the premises could be evaluated at under a third of
+checkpoints, for the event issuer at 1 of 13. Bitemporal correctness says nothing about
+coverage; both have to be measured.
+
 ## 9. Revision log
 
 | Version | Date | Change |
 |---|---|---|
 | 0.1 | 20261120 | First version, written before building p4 |
 | 0.2 | 20261120 | Section 8 from the store and the extraction pilot |
+| 0.3 | 20261120 | Section 8 points 4 and 5: entity resolution as a view; coverage of known-at queries in the replay |
 
 ## References
 

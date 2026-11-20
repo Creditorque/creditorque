@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 9 · Did not work: 6 · Mixed: 6 · Caught before it mattered: 10
+Worked: 10 · Did not work: 7 · Mixed: 7 · Caught before it mattered: 10
 
 ## Gist: worked
 
@@ -19,6 +19,7 @@ Worked: 9 · Did not work: 6 · Mixed: 6 · Caught before it mattered: 10
 - **F25** Simple heading rules find most sections; the misses are structural (exhibits, unusual headings) and are counted, not guessed.
 - **F28** The quote failure rate rose off the tuning set, as expected; it is the first honest rate. Precision still needs the labelled sample.
 - **F30** A missing section on the control issuer would bias the false-alarm baseline; coverage of the replay pair matters more than the overall rate.
+- **F32** A merge rule in a view can be wrong and fixed later; a merge written into the store cannot.
 
 ## Gist: did not work
 
@@ -28,6 +29,7 @@ Worked: 9 · Did not work: 6 · Mixed: 6 · Caught before it mattered: 10
 - **F15** A proxy needs a pre-stated 'wrong if' test; this one had it, and it fired.
 - **F20** In credit, trading costs decide the result before the factor does; a monthly quintile sort on noisy scores turns its book over every two months.
 - **F23** For investment-grade issuers the Merton hedge ratio is close to 0, so equity moves cannot rank their bond returns.
+- **F33** Lead time on the one issuer that failed means nothing when most peers get the same alert; the pre-registered base rate caught it, and the cause was an event rule without direction.
 
 ## All findings
 
@@ -278,3 +280,27 @@ Worked: 9 · Did not work: 6 · Mixed: 6 · Caught before it mattered: 10
 - Tried: No person labels in this prototype (ADR-0014). 30 kept items per kind from the 25 non-pilot issuers, seed fixed; two Opus agents labelled each row from a written guide and the quote with its context only; a row is scored where both agree, a disagreement counts as unclear.
 - Result: Agreement 90 % of rows. Precision 0.939 on 98 agreed rows (Wilson 0.873 to 0.972): commitments 23/23, debt instruments 19/21, events 23/25, metrics 27/29. 22 unclear; floor 0.767 if all were wrong. Errors: a lender-side facility as own debt, net debt to capitalisation as net leverage, unsupported secured flag, value from outside the quote, a computed sum, wrong event type.
 - Evidence: `reports/p4/precision/summary.md`, `docs/decisions/0014-p4-precision-labelled-by-agents.md`
+
+### F32 · 20261120T1000 · p4 — Entity resolution as a view over the fact store
+
+**Outcome: Worked.** A merge rule in a view can be wrong and fixed later; a merge written into the store cannot.
+
+- Tried: Merge facts that state the same thing without rewriting the append-only store: metric by (issuer, metric, period, latest recorded value wins), instrument by (issuer, coupon, maturity year) only when both are stated, commitment by (issuer, metric, target, deadline), event by (issuer, type, date).
+- Result: 4,143 facts to 2,923 entities (541 instrument, 449 event, 124 metric, 106 commitment facts merged); 21 metric entities with values more than 5 % apart.
+- Evidence: `p4_knowledge_layer/resolve.py`, `reports/p4/replay/summary.md`
+
+### F33 · 20261120T1000 · p4 — Replay of a standard thesis: the base rate failed
+
+**Outcome: Did not work.** Lead time on the one issuer that failed means nothing when most peers get the same alert; the pre-registered base rate caught it, and the cause was an event rule without direction.
+
+- Tried: One standard thesis for all 30 issuers (liquidity covers 12-month maturities, net leverage at most 6.0x, falsifiers default and covenant amendment) with expectations E1-E4 committed before any alert (ADR-0015, 1ed3bfe); alerts at each document date from facts known then.
+- Result: Event issuer alerted 712 days before the event (E1 yes, unmasked), control not at all (E2 yes), but 22 of 28 other issuers also alerted (E3 no), 21 of them only through the undirected covenant-amendment falsifier. The 712 days is the window's first checkpoint (censored, no timing information); the event issuer was a pilot issuer, the control was not. A review caught one event in two sections firing twice (peers' falsifier alerts 73 to 63, E3 unchanged).
+- Evidence: `reports/p4/replay/summary.md`, `docs/decisions/0015-p4-standard-thesis-and-alert-rules.md`
+
+### F34 · 20261120T1000 · p4 — Premises blind for lack of same-period metrics
+
+**Outcome: Mixed.** Point-in-time correctness held, coverage did not: measure how often a rule can run before judging what it says.
+
+- Tried: Evaluate each premise on the latest period, at most 200 days old, at which every metric it names is known; never mix periods.
+- Result: Premises could be evaluated at 28 % (liquidity) and 18 % (leverage) of 522 checkpoints; for the event issuer at 1 and 0 of 13. Net leverage is stated by 6 of 30 issuers. One premise breach in the whole run, so the thresholds were never tested.
+- Evidence: `reports/p4/replay/summary.md`, `p4_knowledge_layer/theses.py`

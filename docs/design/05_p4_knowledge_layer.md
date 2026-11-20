@@ -1,6 +1,6 @@
 # Design 05 — `p4_knowledge_layer`: bitemporal facts, theses and alerts
 
-Status: v0.3 (20261120T0830): D2 and the replay rule decided in [ADR-0013](../decisions/0013-p4-issuers-and-replay-rule.md); extraction pilot done (§5.1). Earlier: draft v0.2 (20261119T2122), self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common`, `p2` (replay evaluation) · Feeds: p3, p5
+Status: v0.4 (20261120T1000): entity resolution, standard thesis, alert rules and the unmasked replay done (§7.1, [ADR-0015](../decisions/0015-p4-standard-thesis-and-alert-rules.md)). v0.3 (20261120T0830): D2 and the replay rule decided in [ADR-0013](../decisions/0013-p4-issuers-and-replay-rule.md); extraction pilot done (§5.1). Earlier: draft v0.2 (20261119T2122), self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common`, `p2` (replay evaluation) · Feeds: p3, p5
 
 ## In plain words
 
@@ -135,8 +135,11 @@ flowchart TD
 3. **Extract** with `common.llm.call` per section, task-specific schemas: metrics, debt instruments,
    commitments, events. Each item must include a `quote`.
 4. **Verify quotes** against the section text; unverified items are dropped and counted.
-5. **Resolve entities:** issuers by CIK; instruments by (coupon, maturity year, issuer);
-   duplicates across filings merged into one entity with several facts.
+5. **Resolve entities** (`resolve.py`), a view over the store, never a rewrite of it: metric by
+   (issuer, metric, period), the latest recorded value wins and values more than 5 % apart are a
+   contradiction; instrument by (issuer, coupon, maturity year) only when both are stated;
+   commitment by (issuer, metric, target, deadline); event by (issuer, type, date). Result on
+   the 4,143 facts: 2,923 entities (§7.1).
 6. **Write facts** with `recorded_at` = document acceptance time.
 
 **LLM budget.** One combined schema per section (metrics, instruments, commitments and events
@@ -197,32 +200,49 @@ is the first rate measured outside the tuning set; precision still needs the lab
 
 ## 6. Theses and alerts
 
-A thesis is a small YAML file under `p4_knowledge_layer/theses/` with premises written as
-conditions over facts, e.g.:
+A thesis is a small TOML file under `p4_knowledge_layer/theses/` (TOML: the standard library
+reads it). A premise test is one comparison between sums of metric names and numbers, parsed
+with `ast` so a thesis file cannot run code. In v0 one **standard thesis** applies to every
+issuer ([ADR-0015](../decisions/0015-p4-standard-thesis-and-alert-rules.md)): no person writes
+theses here, and one written for the event issuer by an agent that may know the outcome could not
+be shown free of hindsight.
 
-```yaml
-issuer: "0000000000"
-direction: positive
-premises:
-  - id: deleveraging
-    condition: "metric(net_leverage) <= 4.0"
-    by: "FY2024"
-falsifiers:
-  - "event(type=debt_funded_acquisition)"
+```toml
+name = "standard"
+direction = "positive"
+max_age_days = 200
+
+[[premises]]
+id = "liquidity_covers_maturities"
+test = "cash + revolver_availability >= debt_maturing_next_12m"
+
+[[premises]]
+id = "leverage_ceiling"
+test = "net_leverage <= 6.0"
+
+[falsifiers]
+events = ["default_or_bankruptcy", "covenant_amendment"]
 ```
+
+A premise is evaluated on the latest period at which every metric it names is known and that is
+at most `max_age_days` old; figures from different periods are never mixed, and with no such
+period the premise is unknown and does not alert.
 
 Alert rules run each time a new document's facts are written:
 
 | Rule | Fires when | Evidence attached |
 |---|---|---|
-| Premise breach | A premise condition evaluates false on newly known facts | The fact(s) and quotes |
+| Premise breach | A premise evaluates false where at the previous checkpoint it was true or unknown | The fact(s) and quotes |
+| Falsifier | A falsifier event is first recorded, dated at most `max_age_days` before the checkpoint (an old event recounted in a filing is not news) | The event fact and quote |
 | Commitment at risk | A commitment's deadline is within 2 quarters and the latest metric is off target by > 10 % | Commitment quote, latest metric quote |
-| Contradiction | Two facts with the same subject and predicate known at the same time disagree (numeric gap > 5 % or opposite categorical values) | Both quotes |
+| Contradiction | Two facts for one metric entity (issuer, metric, period) known at the same time disagree by more than 5 % (categorical contradictions: not built in v0) | Both quotes |
 | Theme exposure (stretch) | A macro theme rule (e.g. "maturities > 25 % of debt in 24 months and floating share > 30 %") newly matches an issuer | The matching facts |
 | Peer contagion (stretch) | An event at one issuer and a peer shares the exposure that drove it | Event and peer facts |
 
-Each alert records `fired_at` = `recorded_at` of the triggering fact, so its timeliness can be
-measured against the market event.
+Each alert records `fired_at` = the checkpoint at which it fired, which is the `recorded_at` of the newest triggering fact, so its timeliness can be
+measured against the market event. Contradiction is a data-quality alert: it does not count as
+a credit warning in the replay. The rules run at each **checkpoint**, the `available_at` of each
+of an issuer's documents, on the facts known then (`alerts.py`).
 
 ## 7. Historical replay (acceptance demo)
 
@@ -242,6 +262,60 @@ between the first relevant alert and the event.
 
 Caveat stated on the page: the LLM may know the outcome. The replay is repeated with issuer
 names, tickers and dates masked in the inputs, and both timelines are shown.
+
+### 7.1 Replay result, names not masked (20261120, [report](../../reports/p4/replay/summary.md))
+
+Thesis, rules and expectations E1–E4 were committed (1ed3bfe) before any alert was computed;
+the code implementing them (`resolve.py`, `theses.py`, `alerts.py`, `replay.py`) was committed
+with the result, so only the rules, not implementation details, are provably earlier. No LLM
+call: the replay reads the facts of the full extraction, which used only documents available
+before the event. Names were not masked. Ledger: trial `p4-replay-standard-unmasked`, family
+`p4_replay` (p2's DSR and PBO need a return series and do not apply to one event; the ledger
+keeps the trial count).
+
+| Measure | Event issuer | Control | Other 28 issuers |
+|---|---|---|---|
+| Premise breach | 0 | 0 | 1 (1 issuer) |
+| Falsifier | 4 (3 distinct amendments) | 0 | 63 (21 issuers; 60 covenant amendments, 3 defaults) |
+| Commitment at risk | 0 | 0 | 1 (1 issuer) |
+| Contradiction (data quality) | 0 | 1 | 20 |
+| First relevant alert, days before event | 712 | none | — |
+
+| Expectation (ADR-0015) | Met |
+|---|---|
+| E1 event issuer alerted, first at least 90 days before | yes |
+| E2 control has fewer relevant alerts | yes |
+| E3 at most 13 of the other 28 alerted | **no: 22 of 28** |
+| E4 contradictions at one issuer in three or more | yes |
+
+**Reading.** ADR-0015 set E3 as the test of whether the alerts carry information, and it fails
+by a wide margin: 22 of 28 other issuers also alert. The cause is the falsifier rule: 21 of the
+22 alert only through `covenant_amendment`, an event extracted without direction (relief from a
+breach and a routine extension look the same), the flaw for which rating actions were left out.
+The 22nd alerts only through a commitment read wrongly ("no debt at closing" of a different
+entity taken as a debt target of 0). The 3 default alerts are at an issuer that did go bankrupt
+inside the window, before the event window: not false alarms.
+
+E1 and E2 carry little on top of that. All event-issuer alerts are covenant amendments (3
+distinct: one January 2018 amendment was dated the 31st by one filing and the 25th by another,
+and resolution keys events on the exact date), and the 2019 one is a revolver maturity
+extension, neutral or positive for credit. The 712 days is the first checkpoint in the 24-month
+window and the amendment predates the window, so the lead time is censored by the window and
+says nothing about timing. With 22 of 28 peers alerting, a control with no alert happens about
+one time in five by chance. The event issuer is one of the five pilot issuers the template was
+tuned on; the control is not, so extraction quality differs between them (the control has no
+covenant-amendment facts at all).
+
+The premises, which could carry a signal, were never tested: they could be evaluated at 28 %
+(liquidity) and 18 % (leverage) of checkpoints, for the event issuer at 1 and 0 of 13, because
+the metrics a premise needs are rarely extracted for one common period (net leverage is stated by
+6 issuers). The thresholds are therefore untested, not cleared. E4 passes exactly at its
+boundary (10 of 30).
+
+Verdict: the machinery works (sourced facts, point in time, rules, base rate); this thesis on
+these facts does not separate the event issuer from its peers. Rules stay as registered; a v2
+thesis (directed falsifiers, event dates resolved by month, a staleness limit on commitments) is
+a new ADR and a new trial, written before anyone looks at which events would fire.
 
 ## 8. Evaluation
 
@@ -269,10 +343,13 @@ p4_knowledge_layer/
   sections.py    filing HTML to text, section splitter
   extract.py     per-section extraction via common.llm, quote verification, entity resolution
   store.py       append_facts, facts_known_at, facts_true_at
-  theses.py      load theses, evaluate premises against facts
-  alerts.py      alert rules -> alerts table
-  replay.py      point-in-time replay of one event
-  export.py      JSON for the site: issuer cards, fact timeline, alerts, accuracy table
+  resolve.py     entity resolution as a view over the fact store
+  theses/        thesis files (standard.toml, ADR-0015)
+  theses.py      load theses, parse premise tests, evaluate premises at a checkpoint
+  alerts.py      alert rules -> alerts table, per issuer and checkpoint
+  replay.py      point-in-time replay of the event, control and base rate
+  precision.py   labelling sample and precision table (ADR-0014)
+  export.py      (not built) JSON for the site: issuer cards, fact timeline, alerts
   run.py         `uv run python -m p4_knowledge_layer.run`
 ```
 
@@ -294,6 +371,11 @@ context) and `reports/p4/` (site).
 - Theses are written by a person; the system tests them, it does not originate them (p5 does that,
   for quantitative hypotheses).
 - The masked replay reduces, but does not eliminate, the model's knowledge of real outcomes.
+- The standard thesis is crude and the same for every issuer; its premises can be evaluated at
+  under a third of checkpoints because the metrics they need are rarely extracted for the same
+  period (§7.1).
+- Covenant amendments are extracted without direction (relief from a breach or a routine
+  extension), so as a falsifier they fire on most issuers.
 
 ## 12. Decisions
 
@@ -325,6 +407,12 @@ alternatives, a decision record.
 | Two independent agent labellers, agreed rows scored | No person labels in this prototype (ADR-0014). One machine labeller has an unknown error rate; two that work independently expose each other's noise as disagreement. Scoring only agreed rows trades a smaller n for less label noise; the floor (unclear counted wrong) bounds what that trade hides. | A person's labels on a subset disagree with the agreed label on more than 10 % of rows. |
 | Labellers on a different model from the extractor | A labeller from the same model shares the extractor's reading habits and would repeat its mistakes as "correct". A different model reduces, but does not remove, that correlation (same model family). | Labeller and extractor agree on items a person marks wrong. |
 | Stop tuning the template after v3 | Each fix was found on the five pilot issuers; more rounds fit the prompt to those five filings. Accuracy is measured on the other 25. | A systematic error appears at scale; then v4, and the affected items are re-extracted. |
+| One standard thesis for all 30 issuers | A thesis written for the event issuer by an agent that may know the outcome cannot be shown free of hindsight. The same thesis on every issuer turns the other 28 into a false-alarm base rate, which a single tailored thesis has no answer to. Costs realism: no sector or issuer premises. | A person writes theses, or a v2 thesis is pre-registered (new ADR). |
+| Thesis and expectations committed before the replay | A commit hash before the first alert is the only evidence a reader can check that thresholds were not tuned on the result. | Never. |
+| Premise on one period only, at most 200 days old | Cash from June and maturities from December describe no actual moment; a mixed sum can breach or pass by accident. 200 days = filing lag (up to 90) plus one missed quarter; a convention. Costs coverage (§7.1). | Coverage stays low after extraction fixes; then a documented carry-forward rule. |
+| Falsifier events only if dated within 200 days | Filings recount old history; an amendment from three years ago is not news at this checkpoint. | Relevant events are found dated just outside the limit. |
+| Contradiction not a credit alert | A contradiction says two extracted values disagree, which is mostly extraction or definition noise; counting it as a warning would reward bad extraction. | Contradictions turn out to track real restatements. |
+| Entity resolution as a view | A merge rule that is wrong must be fixable without losing what was extracted; a view over an append-only store is recomputed, a rewritten store is not. | Never. |
 | Masked-name rerun of the replay | The LLM may know how the story ended. If alerts survive with names and dates masked, they come from the text; if they vanish, they came from the model's memory. | Never. |
 
 ## 13. Glossary
@@ -365,3 +453,8 @@ alternatives, a decision record.
 | Labeller agreement | Share of sample rows on which the two labellers gave the same label | How often the two checkers saw it the same way |
 | Unclear | A row a labeller could not decide from the context shown, or on which the labellers disagree; counted, not scored | "Can't tell", set aside but reported |
 | Floor | Precision with every unclear row counted as wrong | The worst case if all the doubtful ones were errors |
+| Standard thesis | One thesis applied unchanged to every issuer (ADR-0015) | The same test for everyone, so a hit means something |
+| Checkpoint | The `available_at` of one of an issuer's documents, at which alerts are recomputed from facts known then | Each time a new filing arrives |
+| Premise coverage | Share of checkpoints at which a premise could be evaluated (all its metrics known for one recent period) | How often the test could be run at all |
+| Base rate (false alarms) | Share of issuers without the event that also get an alert under the same rules | How often it cries wolf |
+| Pre-registration | Writing down rules and expected results, with a timestamp, before running the test | Calling the shot before taking it |

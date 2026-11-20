@@ -7,6 +7,10 @@ full: the replay event and control by the ADR-0013 rule, then every 10-K, 10-Q a
 credit-relevant 8-K of all 30 issuers accepted in the 24 months before the event (design 05 §5),
 extracted in batches of 10 issuers. ``--dry-run`` lists documents and calls without any LLM call.
 
+sample, precision: the agent-labelled precision sample (ADR-0014). replay: entity resolution,
+the standard thesis and alert rules over the stored facts, event against control and the other
+28 issuers (ADR-0015); no LLM call.
+
 Reports go to ``reports/p4/<step>/summary.{json,md}`` (counts only; quotes stay in ``data/p4``).
 """
 
@@ -21,7 +25,8 @@ import pandas as pd
 from common.env import ROOT, load_env
 from common.fetch.edgar import filing_document, filing_exhibits, filing_index, sec_fetcher
 from common.store import data_root
-from p4_knowledge_layer import extract, issuers, precision, sections, store
+from p2_research_validation.ledger import Ledger
+from p4_knowledge_layer import alerts, extract, issuers, precision, replay, sections, store
 from p4_knowledge_layer.prompts import section_facts as P
 
 PILOT_AS_OF = pd.Timestamp("2019-06-30 23:59:59", tz="America/New_York").tz_convert("UTC")
@@ -215,6 +220,124 @@ def precision_report() -> dict:
     return s
 
 
+REPLAY_TRIAL = "p4-replay-standard-unmasked"  # trial 1 of family p4_replay (ADR-0015)
+
+
+def replay_report() -> dict:
+    # Logged to the p2 ledger (CLAUDE.md rule 2): registered before the run, completed once with
+    # its verdict; a rerun of the same trial is not a new trial. p2's DSR and PBO need a return
+    # series and do not apply to one replayed event; the ledger keeps the trial count.
+    ledger = Ledger()
+    new = REPLAY_TRIAL not in {e["trial_id"] for e in ledger.events()}
+    if new:
+        ledger.register("p4_replay", "p4", "standard thesis alerts separate the event issuer "
+                        "from its control and peers (ADR-0015 E1-E4)",
+                        params={"thesis": "standard", "masked": False},
+                        trial_id=REPLAY_TRIAL)  # fmt: skip
+    _, s = replay.run()
+    e, ev, ct, ot = s["event"], s["event_issuer"], s["control_issuer"], s["others"]
+    rel = list(alerts.RELEVANT)
+    n_rel = lambda d: sum(d[r] for r in rel)  # noqa: E731
+    first = ev["first_relevant_days_before"]
+    # Expectations pre-registered in ADR-0015 before this ran; reported as they come out.
+    s["expectations"] = {
+        "E1 event issuer alerted >= 90 days before": first is not None and first >= 90,
+        "E2 control has fewer relevant alerts": n_rel(ct) < n_rel(ev),
+        "E3 at most 13 of 28 others alerted": ot["issuers_with_alert"]["any_relevant"] <= 13,
+        "E4 contradiction at >= 1 in 3 issuers": s["issuers_with_contradiction"] >= 10,
+    }
+
+    def dash(x):  # 0 days is a real value, None is "no alert"
+        return "—" if x is None else x
+
+    def known(cov):
+        return "; ".join(f"`{r['premise']}` {r['true'] + r['false']} of "
+                         f"{r['true'] + r['false'] + r['unknown']}" for r in cov)  # fmt: skip
+
+    if new:
+        failed = [k for k, v in s["expectations"].items() if not v]
+        ledger.complete(REPLAY_TRIAL, metrics={"expectations": s["expectations"],
+                                               "verdict": "failed: " + ", ".join(failed)
+                                               if failed else "passed"})  # fmt: skip
+    s["ledger_trial"] = REPLAY_TRIAL
+    out = ROOT / "reports" / "p4" / "replay"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "summary.json").write_text(json.dumps(s, indent=1, default=str) + "\n")
+    lines = [
+        "# p4 replay: standard thesis and alerts (ADR-0015)",
+        "",
+        f"Event (ADR-0013 rule): issuer {e['cik']}, 8-K Item 1.03 filed {e['filed']}; control "
+        f"issuer {e['control_cik']}. Facts: those extracted from documents available in the 24 "
+        "months before the event; alerts computed at each document date from facts known then.",
+        "",
+        "Thesis `standard`, the same for every issuer: "
+        + "; ".join(f"`{k}`: `{v}`" for k, v in s["premises"].items())
+        + f"; falsifier events: {', '.join(s['falsifiers'])}.",
+        "",
+        "## Entity resolution",
+        "",
+        "| Kind | Facts | Entities | Merged | Contradictions |",
+        "|---|---|---|---|---|",
+        *[
+            f"| {r['kind']} | {r['facts']} | {r['entities']} | {r['merged']} | "
+            f"{r['contradictions']} |"
+            for r in s["entities"]
+        ],
+        "",
+        "## Premise coverage",
+        "",
+        "Checkpoints (one per document date per issuer) at which each premise could be "
+        "evaluated. Unknown: no period in the last 200 days had every metric it needs.",
+        "",
+        "| Premise | True | False | Unknown | Issuers ever known (of 30) |",
+        "|---|---|---|---|---|",
+        *[
+            f"| {r['premise']} | {r['true']} | {r['false']} | {r['unknown']} | "
+            f"{r['issuers_ever_known']} |"
+            for r in s["premise_coverage"]
+        ],
+        "",
+        f"Known at, of all checkpoints: event issuer {known(s['premise_coverage_event'])}; "
+        f"control {known(s['premise_coverage_control'])}.",
+        "",
+        "## Alerts",
+        "",
+        "| Issuer | " + " | ".join(alerts.RULES) + " | First relevant alert, days before event |",
+        "|---|" + "---|" * (len(alerts.RULES) + 1),
+        *[
+            f"| {name} {d['cik']} | "
+            + " | ".join(str(d[r]) for r in alerts.RULES)
+            + f" | {dash(d['first_relevant_days_before'])} |"
+            for name, d in (("event", ev), ("control", ct))
+        ],
+        f"| other {ot['n']} issuers (total) | "
+        + " | ".join(str(ot["alerts"][r]) for r in alerts.RULES)
+        + " | — |",
+        "",
+        "Other issuers with at least one alert: "
+        + ", ".join(f"{k} {v} of {ot['n']}" for k, v in ot["issuers_with_alert"].items())
+        + ".",
+        "",
+        "## Pre-registered expectations (ADR-0015)",
+        "",
+        "| Expectation | Met |",
+        "|---|---|",
+        *[f"| {k} | {'yes' if v else 'no'} |" for k, v in s["expectations"].items()],
+        "",
+        "## Timeline, event and control",
+        "",
+        "| Date | Days before | Issuer | Rule | Key | Detail |",
+        "|---|---|---|---|---|---|",
+        *[
+            f"| {r['fired_at']} | {r['days_before_event']} | {r['role']} | {r['rule']} | "
+            f"{r['key']} | {r['detail']} |"
+            for r in s["timeline"]
+        ],
+    ]
+    (out / "summary.md").write_text("\n".join(lines) + "\n")
+    return s
+
+
 def summarise(chosen, docs_log, calls, items, wall, added) -> dict:
     c = pd.DataFrame(calls)
     by_kind = pd.Series([i["kind"] for i in items]).value_counts().to_dict() if items else {}
@@ -305,8 +428,8 @@ def write_report(s: dict) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument(
-        "--step", choices=["pilot", "full", "sample", "precision"], default="pilot",
-        help="sample: labelling sheet; precision: score the two label files",
+        "--step", choices=["pilot", "full", "sample", "precision", "replay"], default="pilot",
+        help="sample: labelling sheet; precision: score the two label files; replay: alerts",
     )  # fmt: skip
     ap.add_argument(
         "--retry-failed", action="store_true",
@@ -314,8 +437,9 @@ def main() -> None:
     )  # fmt: skip
     ap.add_argument("--dry-run", action="store_true", help="full: list documents and calls only")
     args = ap.parse_args()
-    if args.step in ("sample", "precision"):
-        s = label_sample() if args.step == "sample" else precision_report()
+    if args.step in ("sample", "precision", "replay"):
+        s = {"sample": label_sample, "precision": precision_report,
+             "replay": replay_report}[args.step]()  # fmt: skip
         print(json.dumps(s, indent=1, default=str))
         return
     if args.step == "pilot":

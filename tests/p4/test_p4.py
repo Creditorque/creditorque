@@ -217,3 +217,110 @@ def test_combine_and_score_disagreement_is_unclear():
     assert (row["labelled"], row["correct"], row["unclear"]) == (3, 2, 1)
     with pytest.raises(ValueError):
         precision.combine(sheet, a.assign(label="maybe"), b)
+
+
+# Entity resolution, theses and alerts (ADR-0015) -------------------------------------------
+def _f(fid, pred, value, period, recorded, doc="d1", subject="7", valid_to=None, unit=None):
+    vf = pd.Timestamp(period)
+    vt = pd.Timestamp(valid_to) if valid_to else vf + pd.Timedelta(days=1)
+    return {"fact_id": fid, "subject": subject, "predicate": pred, "object": None, "value": value,
+            "unit": unit or "USD_millions", "valid_from": vf, "valid_to": vt,
+            "recorded_at": pd.Timestamp(recorded, tz="UTC"), "doc_id": doc, "char_start": 0,
+            "char_end": 1, "quote": "q", "extractor": "t", "template_version": "3",
+            "call_id": "c", "supersedes": None}  # fmt: skip
+
+
+def test_resolve_merges_same_metric_and_flags_contradiction():
+    from p4_knowledge_layer import resolve
+
+    df = resolve.resolve(pd.DataFrame([
+        _f("a", "cash", 100.0, "2019-06-30", "2019-08-01", "d1"),
+        _f("b", "cash", 101.0, "2019-06-30", "2019-08-01", "d1"),  # same figure, other section
+        _f("c", "cash", 130.0, "2019-06-30", "2019-11-01", "d2"),  # a later filing disagrees
+        _f("d", "outstanding", 500.0, "2019-06-30", "2019-08-01", subject="7:debt:5.0:2025"),
+        _f("e", "outstanding", 500.0, "2019-06-30", "2019-11-01", subject="7:debt:5.0:2025"),
+        _f("g", "outstanding", 90.0, "2019-06-30", "2019-08-01", subject="7:debt:None:None"),
+        _f("h", "outstanding", 90.0, "2019-06-30", "2019-11-01", subject="7:debt:None:None"),
+    ]))  # fmt: skip
+    s = resolve.summary(df).set_index("kind")
+    assert s.loc["debt_instruments", "entities"] == 3  # no terms: not merged
+    assert s.loc["metrics", "entities"] == 1 and s.loc["metrics", "contradictions"] == 1
+    m = resolve.metric_entities(df).iloc[0]
+    assert m["value"] == 130.0 and m["n_docs"] == 2  # the later filing's value
+
+
+def test_premise_parse_rejects_code_and_evaluates():
+    from p4_knowledge_layer import theses
+
+    assert theses.evaluate("cash + revolver_availability >= debt_maturing_next_12m",
+                           {"cash": 1, "revolver_availability": 2,
+                            "debt_maturing_next_12m": 4}) is False  # fmt: skip
+    assert theses.evaluate("net_leverage <= 6.0", {}) is None
+    for bad in ("__import__('os')", "a >= b >= c", "a * 2 >= b", "a == 'x'"):
+        with pytest.raises(ValueError):
+            theses.parse(bad)
+    assert theses.load().premises  # the committed thesis parses
+
+
+def test_premise_uses_one_period_and_ignores_stale():
+    from p4_knowledge_layer import resolve, theses
+
+    df = resolve.resolve(pd.DataFrame([
+        _f("a", "cash", 10.0, "2019-09-30", "2019-11-01"),
+        _f("b", "revolver_availability", 5.0, "2019-06-30", "2019-08-01"),  # other period
+        _f("c", "debt_maturing_next_12m", 50.0, "2019-09-30", "2019-11-01"),
+        _f("d", "revolver_availability", 5.0, "2019-09-30", "2019-11-01"),
+    ]))  # fmt: skip
+    m, test = resolve.metric_entities(df), "cash + revolver_availability >= debt_maturing_next_12m"
+    t = pd.Timestamp("2019-12-01", tz="UTC")
+    ok, period, vals, ids = theses.premise_at(test, m, t, 200)
+    assert ok is False and period == pd.Timestamp("2019-09-30") and vals["cash"] == 10.0
+    assert theses.premise_at(test, m, pd.Timestamp("2020-06-01", tz="UTC"), 200)[0] is None
+
+
+def test_alerts_fire_once_and_only_on_known_facts():
+    from p4_knowledge_layer import alerts, resolve, theses
+
+    th = theses.Thesis("t", "positive", [{"id": "liq", "test": "cash >= debt_maturing_next_12m"}],
+                       ["default_or_bankruptcy"], 200)  # fmt: skip
+    df = resolve.resolve(pd.DataFrame([
+        _f("a", "cash", 100.0, "2019-06-30", "2019-08-01", "d1"),
+        _f("b", "debt_maturing_next_12m", 50.0, "2019-06-30", "2019-08-01", "d1"),
+        _f("c", "cash", 10.0, "2019-09-30", "2019-11-01", "d2"),  # breach known at d2
+        _f("d", "debt_maturing_next_12m", 50.0, "2019-09-30", "2019-11-01", "d2"),
+        _f("e", "cash", 9.0, "2019-12-31", "2020-02-01", "d3"),  # still false: no second alert
+        _f("f", "debt_maturing_next_12m", 50.0, "2019-12-31", "2020-02-01", "d3"),
+        _f("g", "event:default_or_bankruptcy", None, "2020-01-20", "2020-02-01", "d3"),
+        _f("h", "event:default_or_bankruptcy", None, "2020-03-01", "2020-04-01", "d4"),
+    ]))  # fmt: skip
+    al = alerts.run_issuer(df, 7, th, "2020-03-15")  # d4 is after the replay date
+    assert al["rule"].tolist() == ["premise_breach", "falsifier"]
+    assert al["fired_at"].dt.strftime("%Y-%m-%d").tolist() == ["2019-11-01", "2020-02-01"]
+    assert al.iloc[0]["doc_ids"] == ["d2"]
+
+
+def test_commitment_at_risk():
+    from p4_knowledge_layer import alerts, resolve, theses
+
+    th = theses.Thesis("t", "positive", [], [], 200)
+    df = resolve.resolve(pd.DataFrame([
+        _f("a", "commits_to", 3.0, "2019-06-30", "2019-08-01", valid_to="2020-03-31",
+           unit="net_leverage"),
+        _f("b", "net_leverage", 3.2, "2019-06-30", "2019-08-01", unit="ratio"),  # within 10 %
+        _f("c", "net_leverage", 3.6, "2019-09-30", "2019-11-01", unit="ratio"),  # 20 % over
+        _f("d", "net_leverage", 3.9, "2019-12-31", "2020-02-01", unit="ratio"),
+    ]))  # fmt: skip
+    al = alerts.run_issuer(df, 7, th, "2020-06-01")
+    assert al["rule"].tolist() == ["commitment_at_risk"]
+    assert str(al.iloc[0]["fired_at"].date()) == "2019-11-01"
+
+
+def test_falsifier_found_twice_in_one_filing_fires_once():
+    from p4_knowledge_layer import alerts, resolve, theses
+
+    th = theses.Thesis("t", "positive", [], ["covenant_amendment"], 200)
+    df = resolve.resolve(pd.DataFrame([
+        _f("a", "event:covenant_amendment", None, "2019-10-01", "2019-11-01", "d1"),
+        _f("b", "event:covenant_amendment", None, "2019-10-01", "2019-11-01", "d1"),  # 2nd section
+    ]))  # fmt: skip
+    assert alerts.run_issuer(df, 7, th, "2020-01-01")["rule"].tolist() == ["falsifier"]
