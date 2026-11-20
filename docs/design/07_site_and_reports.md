@@ -1,6 +1,6 @@
 # Design 07 — `site/` and `reports/`: static site and report exports
 
-Status: v0 built (20261120T0830; §7) · draft v0.2 (20261119T2122) revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: report JSON from every module
+Status: v0 built (20261120T0830; §7; p4 page 20261120T1045) · draft v0.2 (20261119T2122) revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: report JSON from every module
 
 ## In plain words
 
@@ -95,8 +95,9 @@ Deviations from §3–§5, all simplifications for the prototype:
 
 | Design | v0 | Why |
 |---|---|---|
-| Five sections per module page | Overview, **Journey**, Trials, p1, p2, Journal, Decisions views in one page | A reader needs one central place for all results and for the journey of what was tried; module pages for p3–p5 come with their reports |
+| Five sections per module page | Overview, **Journey**, Trials, p1, p2, p4, Journal, Decisions views in one page | A reader needs one central place for all results and for the journey of what was tried; module pages for p3 and p5 come with their reports |
 | Site loads JSON files | Exporter writes one script `data/site.js` | Works when opened from disk (no server needed for `fetch`) and needs no build tool; size 0.3 MB |
+| `p4/issuers.json, alerts.json, replay.json, accuracy.json` | p4 page read from the committed step summaries `reports/p4/{full,precision,replay,confound,replay_masked}/summary.json`: counts, CIKs, expectations and alert dates, no quotes | The step summaries already hold every number the page shows; per-issuer pages wait until the knowledge layer is worth browsing issuer by issuer, which the failed E3 says it is not yet |
 | `p1/<run_id>/summary.json` | p1 summary read from the committed `summary.csv` and `summary.md` | Avoids regenerating the judged p1 reports; a JSON summary comes with the next p1 run |
 | Findings | New: `docs/findings.toml` (worked / failed / mixed / caught + one-line gist) | The journal is a narrative; a reader wanting "what works and what does not" needs one line per idea |
 

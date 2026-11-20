@@ -732,3 +732,18 @@ and years is not enough: people, address, products and acquisitions identify an 
 probe should run before extraction, with masking widened until it fails.
 Next:     stronger masking only as a new trial (probe first); p4 site page; quant review of p4.
 Tags:     experiment, failure, masking (ADR-0016)
+
+## 20261120T1045 — site: p4 page, read from the committed step summaries
+Context:  p4 closes for this milestone with stronger masking in the backlog; its results were
+only in Markdown reports.
+Tried:    a `#p4` view: extraction counts and the agent-labelled precision table, the replay's
+expectations E1–E4 with a bar chart of falsifier alerts for all 30 issuers (event and control
+highlighted), the confound check, the masked replay's M1–M4 with the probe result, and the p4
+findings. The exporter copies counts, CIKs and alert dates from five step summaries; no quotes
+and no names reach the site.
+Result:   the chart makes E3's failure visible at a glance: the event issuer's 4 alerts sit in
+the middle of the peers (the largest has 8).
+Learned: a per-issuer view of the base rate says more than the pass/fail line alone; the planned
+per-issuer pages are not worth building until the alerts separate issuers.
+Next:     quant review of p4.
+Tags:     site, p4

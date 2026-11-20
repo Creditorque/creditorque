@@ -11,6 +11,7 @@ no build step, no statistics computed in the browser. Not indexed by search engi
 | Journey | `docs/findings.toml` |
 | Trials | `reports/*/validation/*.json` |
 | p1, p2 | `reports/p1/summary.csv|md`, `reports/p2_demo/summary.json` |
+| p4 | `reports/p4/{full,precision,replay,confound,replay_masked}/summary.json` |
 | Journal, Decisions | `docs/journal.md`, `docs/decisions/*.md` |
 
 Local preview: `make site-serve` (http://localhost:8000). Opening `index.html` directly from disk

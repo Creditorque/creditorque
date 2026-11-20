@@ -51,7 +51,7 @@
 
   function moduleCard(m) {
     const v = Object.entries(m.verdicts || {});
-    const page = { p1: "#p1", p2: "#p2" }[m.id];
+    const page = { p1: "#p1", p2: "#p2", p4: "#p4" }[m.id];
     return `<div class="card">
       <div class="label">${esc(m.id)} · ${esc(m.milestone)}</div>
       <h3>${page ? `<a href="${page}">${esc(m.name)}</a>` : esc(m.name)}</h3>
@@ -223,6 +223,97 @@
     </table></div>`;
   }
 
+  function p4() {
+    const p = S.p4;
+    if (!p) return "<p>No p4 report yet.</p>";
+    const mod = S.modules.find((m) => m.id === "p4");
+    const fs = S.findings.filter((f) => f.area === "p4");
+    const x = p.extraction, r = p.replay, m = p.masked, c = p.confound;
+    const n = (v) => (typeof v === "number" ? v.toLocaleString("en-US") : fmt(v));
+    const exp = (e) => `<ul class="prose" style="list-style:none;padding:0;display:grid;gap:6px;margin:0">${Object.entries(e).map(([k, ok]) => `<li>${chip(ok ? "PASS" : "FAIL", ok ? "met" : "not met")} ${esc(k)}</li>`).join("")}</ul>`;
+    const ai = (a) => a.premise_breach + a.falsifier + a.commitment_at_risk;
+    const evRows = (tl) => tl.filter((t) => t.role === "event").map((t) => `<tr><td class="mono small">${esc(t.fired_at)}</td><td class="num">${t.days_before_event}</td><td>${esc(t.rule)}</td><td class="small">${esc(t.detail)}</td></tr>`).join("");
+    const ev = p.event;
+    return `
+    <section>
+      <span class="label">p4 · Knowledge layer · ${esc(mod.status)}</span>
+      <h1>Facts with sources work; the alerts built on them do not single out the issuer in trouble</h1>
+      <p class="lede">An LLM reads ${n(x.documents)} SEC filings of ${x.issuers} issuers from the
+      ${x.window_months} months before one issuer's distress filing (CIK ${ev.cik}, 8-K filed
+      ${esc(ev.filed)}) and returns facts, each with a verbatim quote that must be found in the
+      filing. A written thesis is then checked at every filing date, using only what was known
+      then. Every expectation below was committed before the run that tested it.</p>
+    </section>
+    <section>
+      <h2>Extraction</h2>
+      <div class="tiles">
+        <div class="tile"><div class="n">${n(x.items_kept)}</div><span class="small muted">facts kept, of ${n(x.items_returned)} returned</span></div>
+        <div class="tile"><div class="n">${n(x.items_dropped_quote_not_found)}</div><span class="small muted">dropped: quote not in the filing</span></div>
+        <div class="tile"><div class="n">${n(x.calls)}</div><span class="small muted">LLM calls, ${x.calls_failed} failed</span></div>
+        <div class="tile"><div class="n">$${x.cost_usd_list_price.toFixed(2)}</div><span class="small muted">at list price</span></div>
+      </div>
+      <h3>Precision of a random sample, by kind of fact</h3>
+      <p class="small muted" style="margin:0">Labelled by ${esc(p.precision.labellers)}; agreement between them ${(100 * p.precision.agreement).toFixed(0)} %. "Unclear" labels are left out of the rate.</p>
+      <div class="tw"><table><tr><th>Kind</th><th class="num">Labelled</th><th class="num">Correct</th><th class="num">Precision</th><th class="num">95 % interval (Wilson)</th><th class="num">Unclear</th></tr>
+      ${p.precision.table.map((t) => `<tr${t.kind === "all" ? ' style="font-weight:600"' : ""}><td>${esc(t.kind)}</td><td class="num">${t.labelled}</td><td class="num">${t.correct}</td><td class="num">${t.precision.toFixed(2)}</td><td class="num">${t.wilson_lo.toFixed(2)} – ${t.wilson_hi.toFixed(2)}</td><td class="num">${t.unclear}</td></tr>`).join("")}
+      </table></div>
+    </section>
+    <section>
+      <h2>Replay of the ${esc(p.thesis.thesis)} thesis</h2>
+      <p class="small muted" style="margin:0">Premises: ${Object.values(p.thesis.premises).map((t) => `<code>${esc(t)}</code>`).join(" and ")}. Falsifiers: ${p.thesis.falsifiers.map((f) => `<code>${esc(f)}</code>`).join(", ")}. Ledger trial <code>${esc(r.ledger_trial)}</code>.</p>
+      ${exp(r.expectations)}
+      <div class="legend"><span><i style="background:var(--s-net)"></i>Event issuer</span><span><i style="background:var(--s-gross)"></i>Control</span><span><i style="background:var(--muted)"></i>The other ${r.others.n} issuers</span></div>
+      ${alertBars(c.issuers)}
+      <p class="small muted" style="margin:0">${r.others.issuers_with_alert.any_relevant} of the other ${r.others.n} issuers also raised a relevant alert, so an alert alone does not point at the event issuer. Its first alert came ${r.event_issuer.first_relevant_days_before} days before the event.</p>
+    </section>
+    <section>
+      <h2>Was the control's zero an extraction miss?</h2>
+      <p class="prose" style="margin:0">The prompt was tuned on five pilot issuers, including the event issuer but not the control. Checked without new LLM calls: ${c.event_alerts_from_tuning_documents} of the event issuer's ${c.event_relevant_alerts} alerts came from the documents used for tuning, and a keyword scan finds no amendment sentence dated in the window in the control's filings. The scan does find likely misses at other issuers, which would add alerts there, not remove them.</p>
+      <div class="tw"><table><tr><th>Group</th><th class="num">Issuers</th><th class="num">Median facts</th><th class="num">Median documents</th><th class="num">Facts per document</th></tr>
+      ${c.yield.map((y) => `<tr><td>${esc(y.group)}</td><td class="num">${y.issuers}</td><td class="num">${y.facts}</td><td class="num">${y.docs}</td><td class="num">${y.facts_per_doc.toFixed(2)}</td></tr>`).join("")}</table></div>
+    </section>
+    <section>
+      <h2>Masked replay: did the model just remember the story?</h2>
+      <p class="prose" style="margin:0">The event and control filings were re-extracted with the issuer's names, tickers and subsidiary abbreviations hidden and every year shifted by ${m.extraction.year_shift}. A probe then asked the model to name each issuer from its masked text. Result: <strong>${esc(m.verdict)}</strong>. The alerts barely moved, but the model still knew both issuers, so the run cannot rule out memory.</p>
+      ${exp(m.expectations)}
+      <div class="tw"><table><tr><th>Issuer</th><th class="num">Relevant alerts, unmasked</th><th class="num">Masked</th><th class="num">First alert, days before</th><th>Probe named it</th><th>Probe guessed the real year</th></tr>
+      ${m.masking.map((k) => { const u = m.unmasked[k.role + "_issuer"], v = m[k.role + "_issuer"]; return `<tr><td>${esc(k.role)} · <span class="mono">${k.cik}</span></td><td class="num">${ai(u)}</td><td class="num">${ai(v)}</td><td class="num">${v.first_relevant_days_before ?? "—"}</td><td>${chip(k.probe.named_issuer ? "FAIL" : "PASS", k.probe.named_issuer ? "yes, " + k.probe.confidence : "no")}</td><td>${chip(k.probe.real_year_guessed ? "FAIL" : "PASS", k.probe.real_year_guessed ? "yes" : "no")}</td></tr>`; }).join("")}
+      </table></div>
+      <details class="card"><summary><span class="caret">▸</span> <strong>The event issuer's alerts, unmasked and masked</strong></summary>
+        <div class="tw"><table><tr><th>Fired at</th><th class="num">Days before</th><th>Rule</th><th>Detail</th></tr>
+        <tr><td colspan="4" class="label">Unmasked</td></tr>${evRows(r.timeline)}
+        <tr><td colspan="4" class="label">Masked</td></tr>${evRows(m.timeline)}</table></div></details>
+      <p class="small muted" style="margin:0">${m.extraction.calls} extraction calls (${m.extraction.calls_failed} failed), $${m.extraction.cost_usd_list_price.toFixed(2)} at list price. Ledger trial <code>${esc(m.ledger_trial)}</code>.</p>
+    </section>
+    <section>
+      <h2>What p4 taught</h2>
+      <div class="timeline">${fs.map(findingCard).join("")}</div>
+      <p class="small muted">Sources: ${p.sources.map((s) => `<code>${esc(s)}</code>`).join(" ")} · reproduce: <code>${esc(mod.reproduce)}</code></p>
+    </section>`;
+  }
+
+  function alertBars(rows) {
+    const color = { event: "var(--s-net)", control: "var(--s-gross)", other: "var(--muted)" };
+    const sorted = rows.slice().sort((a, b) => b.falsifier_alerts - a.falsifier_alerts || a.cik - b.cik);
+    const W = 760, rowH = 18, L = 170, R = 40, T = 24;
+    const max = Math.max(1, ...rows.map((d) => d.falsifier_alerts));
+    const x = (v) => L + (v / max) * (W - L - R);
+    const H = T + sorted.length * rowH + 8;
+    const ticks = [...Array(max + 1).keys()].filter((t) => max <= 10 || t % 2 === 0);
+    const body = sorted.map((d, i) => {
+      const y = T + i * rowH, v = d.falsifier_alerts, w = Math.max(0, x(v) - L);
+      const tip = `CIK ${d.cik} (${d.role}${d.pilot ? ", pilot" : ""}): ${v} falsifier alert(s), ${d.covenant_amendment_facts} covenant amendment fact(s), ${d.amend_sentences_in_window} dated amendment sentence(s) in the window`;
+      return `<g><title>${esc(tip)}</title><rect x="0" y="${y}" width="${W}" height="${rowH}" fill="transparent"/>
+        <text class="row-text" x="${L - 8}" y="${y + rowH / 2 + 4}" text-anchor="end"${d.role !== "other" ? ' font-weight="700"' : ""}>${d.role !== "other" ? esc(d.role) + " · " : ""}${d.cik}</text>
+        ${v ? `<path d="M${L} ${y + 3} h${w - 4} a4 4 0 0 1 4 4 v${rowH - 14} a4 4 0 0 1 -4 4 h${-(w - 4)} z" fill="${color[d.role]}"/>` : ""}
+        <text class="axis-text" x="${x(v) + 6}" y="${y + rowH / 2 + 4}">${v}</text></g>`;
+    }).join("");
+    return `<div class="tw chart"><svg viewBox="0 0 ${W} ${H}" style="min-width:520px" role="img" aria-label="Falsifier alerts per issuer in the replay">
+      ${ticks.map((t) => `<line class="grid-line" x1="${x(t)}" x2="${x(t)}" y1="${T - 4}" y2="${H - 6}"/><text class="axis-text" x="${x(t)}" y="${T - 8}" text-anchor="middle">${t}</text>`).join("")}
+      ${body}</svg></div>
+      <p class="small muted" style="margin:0">Falsifier alerts per issuer (covenant amendment or default dated within the staleness limit), unmasked replay. Hover a row for the extraction counts behind it.</p>`;
+  }
+
   function p2() {
     const d = S.p2_demo;
     if (!d) return "<p>No p2 demo report yet.</p>";
@@ -298,7 +389,7 @@
   }
 
   /* ---------- router ---------- */
-  const VIEWS = { overview, journey, trials, p1, p2, journal, decisions };
+  const VIEWS = { overview, journey, trials, p1, p2, p4, journal, decisions };
   function render() {
     const name = (location.hash || "#overview").slice(1);
     const known = Object.hasOwn(VIEWS, name);

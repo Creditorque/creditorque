@@ -3,7 +3,8 @@
     uv run python -m site_export.run      # or: make site
 
 Reads:  docs/findings.toml, docs/journal.md, docs/decisions/*.md,
-        reports/<module>/validation/*.json, reports/p1/summary.csv|md, reports/p2_demo/summary.json
+        reports/<module>/validation/*.json, reports/p1/summary.csv|md, reports/p2_demo/summary.json,
+        reports/p4/{full,precision,replay,confound,replay_masked}/summary.json
 Writes: site/data/site.js       window.SITE = {...}; loaded by site/index.html (works from file://)
         reports/index.json      latest status and verdict counts per module
         docs/findings.md        the findings register rendered for GitHub
@@ -168,6 +169,51 @@ def load_p1(root: Path) -> dict | None:
         elif line.startswith("- ") and section == "proxy":
             proxy.append(line[2:])
     return {"table": table, "quintiles": quint, "proxy": proxy, "source": "reports/p1/summary.md"}
+
+
+P4_REPORTS = ("full", "precision", "replay", "confound", "replay_masked")
+P4_KEYS = {
+    "full": ("documents_by_form", "window_months", "template", "model", "calls", "calls_failed",
+             "items_returned", "items_kept", "items_dropped_quote_not_found",
+             "items_value_not_in_quote", "items_by_kind", "cost_usd_list_price"),
+    "precision": ("labellers", "per_kind", "agreement", "table"),
+    "thesis": ("thesis", "premises", "falsifiers"),
+    "replay": ("expectations", "event_issuer", "control_issuer", "others", "timeline",
+               "ledger_trial"),
+    "masked": ("masking", "extraction", "unmasked", "verdict"),
+    "confound": ("yield", "event_relevant_alerts", "event_alerts_from_tuning_documents",
+                 "amendment_dates_from"),
+    "confound_issuer": ("cik", "role", "pilot", "amend_sentences_in_window",
+                        "covenant_amendment_facts", "falsifier_alerts"),
+}  # fmt: skip
+
+
+def _pick(d: dict, keys) -> dict:
+    return {k: d[k] for k in keys}
+
+
+def load_p4(root: Path) -> dict | None:
+    """The p4 page's numbers, copied from the p4 step summaries (CIKs and counts only)."""
+    d = root / "reports/p4"
+    if not all((d / n / "summary.json").exists() for n in P4_REPORTS):
+        return None
+    full, prec, rep, con, msk = (json.loads((d / n / "summary.json").read_text())
+                                 for n in P4_REPORTS)  # fmt: skip
+    k = P4_KEYS
+    n_docs = sum(full["documents_by_form"].values())
+    extraction = {"issuers": len(full["issuers"]), "documents": n_docs, **_pick(full, k["full"])}
+    confound = {**_pick(con, k["confound"]),
+                "issuers": [_pick(r, k["confound_issuer"]) for r in con["issuers"]]}  # fmt: skip
+    return {
+        "extraction": extraction,
+        "precision": _pick(prec, k["precision"]),
+        "event": rep["event"],
+        "thesis": _pick(rep, k["thesis"]),
+        "replay": _pick(rep, k["replay"]),
+        "confound": confound,
+        "masked": _pick(msk, k["replay"] + k["masked"]),
+        "sources": [f"reports/p4/{n}/summary.md" for n in P4_REPORTS],
+    }
 
 
 def load_p2_demo(root: Path) -> dict | None:
@@ -363,6 +409,7 @@ def build(root: Path) -> dict:
         "verdict_counts": dict(Counter(t["verdict"] for t in trials)),
         "p1": load_p1(root),
         "p2_demo": load_p2_demo(root),
+        "p4": load_p4(root),
         "journal": load_journal(root),
         "decisions": load_decisions(root),
     }
