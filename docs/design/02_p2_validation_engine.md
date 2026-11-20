@@ -1,0 +1,350 @@
+# Design 02 — `p2_research_validation`: the validation engine
+
+Status: draft v0.1 (20261119T2110) · Depends on: `common` · Used by: p1, p3, p4 (replay), p5
+
+## 1. Purpose
+
+Decide whether a backtest or a signal is evidence or noise, and say why. Every evaluation in
+the repository ends in a p2 verdict (`PASS`, `INCONCLUSIVE`, `REJECT`) with the reasons attached.
+p2 is deliberately the first module built: the other modules are written against its contracts.
+
+Three ways a research result goes wrong, and the p2 component that catches each:
+
+| Failure | Mechanism | p2 component |
+|---|---|---|
+| Information leak | Features or training labels use data from after the decision | Bias checks (§5.4) |
+| Selection bias | The best of many trials is reported as if it were the only one | Ledger + Deflated Sharpe (§5.1, §5.3) |
+| Overfitting | In-sample winner does not stay a winner out of sample | Time-ordered splits + PBO (§5.2, §5.3) |
+
+## 2. Scope
+
+| Minimum | Stretch |
+|---|---|
+| Experiment ledger with trial families | Effective trial count from return correlations |
+| Walk-forward and purged k-fold with embargo | Combinatorial purged CV (CPCV) |
+| Sharpe, PSR, DSR, PBO (CSCV), Benjamini–Hochberg | Minimum track record length |
+| Bias checks: look-ahead, survivorship, label leakage | Delay canary (re-run with features lagged one extra period) |
+| Verdict rules and report (Markdown + JSON) | LLM look-ahead test (original vs masked text) |
+| Four demo cases + 200-trial selection simulation | |
+
+**Non-goals:** a backtesting engine (p1 owns portfolio simulation), model training (p3), plotting
+beyond the report's static charts.
+
+## 3. Inputs and outputs
+
+Inputs: a `StrategyResult` or `SignalResult` (§4), a registered `Trial`, and the ledger.
+Outputs: a `Verdict` object, `reports/validation/<trial_id>.md`, `reports/validation/<trial_id>.json`,
+and a `complete` event appended to the ledger.
+
+```mermaid
+flowchart TD
+    A["Caller (p1, p3, p5)"] -->|"1 register trial<br/>before running"| L[("Ledger")]
+    A -->|"2 run backtest / model"| R["StrategyResult or SignalResult"]
+    R --> B["Bias checks<br/>look-ahead · survivorship · leakage"]
+    R --> S["Statistics<br/>Sharpe · PSR · DSR · PBO · BH"]
+    L -->|"family: N trials,<br/>their returns"| S
+    B --> V{"Verdict rules"}
+    S --> V
+    V --> P["PASS"]
+    V --> I["INCONCLUSIVE"]
+    V --> X["REJECT"]
+    V --> W["Report .md + .json"]
+    V -->|"3 complete event"| L
+```
+
+## 4. Contracts
+
+```python
+@dataclass(frozen=True)
+class StrategyResult:
+    returns: pd.Series            # net of costs, indexed by period end (UTC), one value per period
+    gross_returns: pd.Series      # same index, before costs
+    turnover: pd.Series           # one-way turnover per period, fraction of NAV
+    weights: pd.DataFrame         # decision_at, entity_id, weight
+    universe: pd.DataFrame        # decision_at, entity_id (who was eligible at each decision)
+    features: pd.DataFrame        # feature panel with decision_at and feature_available_at
+    periods_per_year: int         # 12 for monthly
+    cost_model: dict              # e.g. {"one_way_bps": {"IG": 20, "HY": 50}}
+
+@dataclass(frozen=True)
+class SignalResult:
+    predictions: pd.DataFrame     # decision_at, entity_id, score (probability for events), fold
+    labels: pd.DataFrame          # decision_at, entity_id, label, label_start, label_end
+    features: pd.DataFrame        # feature panel with feature_available_at
+    task: Literal["binary", "continuous"]
+    base_rate_model: str          # what "no skill" means, e.g. "training-fold event frequency"
+```
+
+`fold` in `SignalResult.predictions` is the out-of-sample fold that produced the prediction; p2
+uses it to re-check the split for leakage (§5.4) rather than trusting the caller.
+
+## 5. Method
+
+### 5.1 Experiment ledger
+
+Append-only JSONL at `data/ledger/ledger.jsonl`, written under a file lock. Each line is an event:
+
+| Event | Fields |
+|---|---|
+| `register` | `trial_id`, `family_id`, `module`, `hypothesis` (one sentence), `params`, `data_range`, `git_commit`, `git_dirty`, `config_hash`, `seed`, `created_at` |
+| `complete` | `trial_id`, `metrics` (Sharpe, T, skew, kurtosis, …), `returns_path` |
+| `fail` / `abandon` | `trial_id`, `reason` |
+
+- **Register before running.** A trial is registered before its results exist, so an abandoned
+  or crashed run is still counted. `evaluate_*` refuses a trial that was not registered first.
+- **Family.** `family_id` groups the trials that compete for the same claim (a parameter sweep,
+  one p5 run). N for the Deflated Sharpe is the number of registered trials in the family, of any
+  status. Returns of completed trials are stored at `data/ledger/returns/<trial_id>.parquet` and
+  feed both the variance of Sharpe ratios (DSR) and the trial matrix (PBO).
+- The ledger is not committed (it lives in `data/`); each report embeds the family summary it used
+  (N, statuses, Sharpe of every trial), so the evidence ships with the report.
+
+### 5.2 Time-ordered splits
+
+All splitters take the label panel (`decision_at`, `label_start`, `label_end`) and yield
+`(train_idx, test_idx)` pairs.
+
+- **Walk-forward (default for strategies):** expanding training window, test block of `k`
+  periods, step `k`. Training rows with `label_end >= test_start` are purged.
+- **Purged k-fold with embargo (default for signals):** contiguous folds in time order.
+  For a test fold spanning `[t_a, t_b]`, remove training rows whose `[label_start, label_end]`
+  intersects `[t_a, t_b]`, then remove training rows with `label_start` in `(t_b, t_b + embargo]`.
+  Default embargo = label horizon (e.g. 6 months for a 6-month event label). The horizon is a
+  constructor argument, so it is stated in code.
+Example: one test fold of a purged k-fold, monthly decisions, 6-month labels.
+
+```mermaid
+gantt
+    title Purged k-fold, one test fold (6-month label horizon, 6-month embargo)
+    dateFormat YYYY-MM
+    axisFormat %Y
+    section Training
+    Train (kept)                 :done,   t1, 2012-01, 2016-07
+    Purged (label overlaps test) :crit,   p1, 2016-07, 2017-01
+    Embargo (dropped)            :crit,   e1, 2019-01, 2019-07
+    Train (kept)                 :done,   t2, 2019-07, 2024-12
+    section Test
+    Test fold                    :active, f1, 2017-01, 2019-01
+```
+
+Training rows just before the test fold are purged because their 6-month labels reach into the
+test period; rows just after it are embargoed because their features can be correlated with the
+test fold's labels (serial correlation).
+
+- **CPCV (stretch):** `n` groups, `k` test groups, `C(n, k)` splits, `k·C(n,k)/n` backtest paths.
+
+### 5.3 Statistics
+
+Sharpe ratios are computed per period and annualized only for display
+(`SR_ann = SR · sqrt(periods_per_year)`). All tests use per-period values.
+
+**Probabilistic Sharpe Ratio** (Bailey and López de Prado, 2012). With `T` observations,
+sample skewness `g3` and sample kurtosis `g4` (not excess):
+
+```
+PSR(SR*) = Φ( (SR − SR*) · sqrt(T − 1) / sqrt(1 − g3·SR + (g4 − 1)/4 · SR²) )
+```
+
+**Deflated Sharpe Ratio** (Bailey and López de Prado, 2014). The benchmark `SR*` becomes the
+expected maximum Sharpe of `N` independent trials with true Sharpe zero:
+
+```
+SR0 = sqrt(V) · ( (1 − γ) · Φ⁻¹(1 − 1/N) + γ · Φ⁻¹(1 − 1/(N·e)) ),   γ ≈ 0.5772
+DSR = PSR(SR0)
+```
+
+`V` is the cross-sectional variance of per-period Sharpe ratios of the family's completed trials.
+If fewer than 5 trials have returns, `V` falls back to the null sampling variance `1/(T − 1)`,
+and the report says so. The formula is undefined at `N = 1` (Φ⁻¹(0) = −∞); by convention
+`SR0 = 0` there, so DSR reduces to PSR(0).
+
+**Probability of Backtest Overfitting** via CSCV (Bailey, Borwein, López de Prado, Zhu, 2017).
+Input: matrix `M` of per-period returns, `T` rows × `N` trials (the family).
+
+1. Split the rows into `S` contiguous blocks of equal size (default `S = 16`).
+2. For each of the `C(S, S/2)` ways to choose half the blocks as in-sample (IS), the rest are
+   out-of-sample (OOS).
+3. Pick the trial `n*` with the highest IS Sharpe. Compute its OOS Sharpe rank `r` among the `N`
+   trials, `ω = r / (N + 1)`, `λ = ln(ω / (1 − ω))`.
+4. `PBO = share of combinations with λ ≤ 0` (the IS winner is at or below the OOS median).
+
+```mermaid
+flowchart LR
+    M["Trial matrix<br/>T periods × N trials"] --> B["Cut into S blocks"]
+    B --> C["Each of C(S, S/2) splits:<br/>half the blocks IS, half OOS"]
+    C --> W["Best trial in IS"]
+    W --> R["Its rank in OOS<br/>ω = rank / (N+1)"]
+    R --> G["λ = logit(ω)"]
+    G --> P["PBO = share of splits<br/>with λ ≤ 0"]
+```
+
+The report also gives the regression slope of OOS Sharpe on IS Sharpe (performance degradation)
+and PBO at `S = 8` and `S = 24` as a sensitivity check. PBO needs `N ≥ 4` completed trials;
+otherwise it is reported as "not assessed".
+
+**Multiple testing.** When a module tests several distinct hypotheses (p5, p3 feature groups),
+p-values `1 − PSR(0)` are adjusted with Benjamini–Hochberg at FDR `q = 0.10`.
+
+**Signals (binary events).** Brier skill score against the base-rate model,
+`BSS = 1 − Brier_model / Brier_base`, with a 95 % moving-block bootstrap interval
+(block = label horizon). Also AUC, calibration curve (10 bins), and event rate by score decile.
+
+### 5.4 Bias checks
+
+Each check returns `PASS`, `WARN` or `FAIL` with a one-line reason and the offending rows.
+
+| Check | Rule | Status on violation |
+|---|---|---|
+| Look-ahead (features) | `feature_available_at <= decision_at` for every feature row (`common.pit.assert_no_look_ahead`) | FAIL |
+| Look-ahead (execution) | Each period's return comes from weights decided before the period starts (`decision_at < period_start`, with execution at `next_trading_close`) | FAIL |
+| Survivorship | Compare the strategy's universe at each decision with `common.universe.universe_as_of`. Entities eligible then and later exited but missing from the strategy universe: share > 1 % | FAIL |
+| Survivorship (no reference) | Sample longer than 3 years and zero entities ever exit | WARN |
+| Label leakage (splits) | Recompute, from `fold` and the label panel, whether any training row's label interval overlaps its test fold or the embargo | FAIL |
+| Label leakage (timing) | `label_start < decision_at` for any row (a label may start at the decision, never before it) | FAIL |
+| Implausible skill | Out-of-fold cross-sectional IC of a single feature with forward return > 0.3 in absolute value | WARN |
+| Delay canary (stretch) | Re-run with features lagged one extra period; Sharpe falls by more than 60 % | WARN |
+
+### 5.5 Verdict
+
+| Verdict | Rule |
+|---|---|
+| `PASS` | No bias FAIL, DSR ≥ 0.95, and PBO < 0.5 (or not assessed, stated in the report) |
+| `INCONCLUSIVE` | No bias FAIL, and DSR in [0.80, 0.95) or PBO in [0.5, 0.6) |
+| `REJECT` | Any bias FAIL, or DSR < 0.80, or PBO ≥ 0.6 |
+
+```mermaid
+flowchart TD
+    Start["Bias checks + statistics"] --> F{"Any bias check FAIL?"}
+    F -->|yes| RJ["REJECT"]
+    F -->|no| Q{"DSR < 0.80<br/>or PBO ≥ 0.6?"}
+    Q -->|yes| RJ
+    Q -->|no| D{"DSR ≥ 0.95 and<br/>PBO < 0.5 or not assessed?"}
+    D -->|yes| PS["PASS"]
+    D -->|no| IN["INCONCLUSIVE"]
+```
+
+For signals, DSR is replaced by the lower end of the BSS bootstrap interval > 0 (PASS) and the
+BH-adjusted p-value when several signals are tested together.
+
+These thresholds are conventions, not laws; they are fixed before any demo case is run and
+recorded in the report so a reader can apply different ones.
+
+## 6. Report
+
+`reports/validation/<trial_id>.json` (schema version 1):
+
+```
+trial_id, family_id, module, hypothesis, created_at, git_commit, schema_version
+verdict, reasons[]
+metrics: sharpe_ann, sharpe_per_period, T, skew, kurtosis, psr0, dsr, n_trials, var_sr, var_sr_source,
+         pbo, pbo_S, pbo_sensitivity{8, 24}, degradation_slope, turnover_ann, cost_model,
+         gross_sharpe_ann
+bias_checks[]: name, status, reason, n_offending
+splits: scheme, n_splits, label_horizon, embargo
+family: [{trial_id, status, sharpe_ann}]
+series: equity_curve, drawdown, pbo_logits, is_vs_oos  (arrays for site charts)
+```
+
+The Markdown version renders the same content for reading on GitHub, with charts saved as PNG
+next to it.
+
+## 7. Components and API
+
+```
+p2_research_validation/
+  ledger.py      Ledger.register / complete / fail / abandon / family(family_id)
+  splits.py      WalkForward, PurgedKFold, CPCV (stretch), check_splits(predictions, labels, embargo)
+  stats.py       sharpe, psr, expected_max_sharpe (returns 0 for N = 1), dsr, pbo_cscv, benjamini_hochberg, brier_skill
+  bias.py        check_look_ahead, check_execution, check_survivorship, check_label_leakage, check_ic
+  verdict.py     decide(metrics, bias_results) -> Verdict
+  report.py      write_report(verdict, result, family) -> paths
+  evaluate.py    evaluate_strategy(result, trial, ledger), evaluate_signal(result, trial, ledger)
+  synthetic.py   synthetic credit-like panel generator for demos and tests
+  demo.py        the four cases and the 200-trial simulation
+  run.py         `uv run python -m p2_research_validation.run` → runs demo.py, writes reports
+```
+
+## 8. Demo cases
+
+All on one synthetic panel from `synthetic.py`: 400 issuers, 240 months, a one-factor return
+model plus a weak true signal (strength calibrated so the clean case nets an annualized Sharpe of
+about 0.8 after costs), idiosyncratic noise, and a default
+process: issuers with deteriorating fundamentals exit with a −60 % final return. Seeds fixed.
+
+| Case | What it does wrong | Expected check | Expected verdict |
+|---|---|---|---|
+| 1 Look-ahead | Feature uses next month's fundamentals, timestamp kept honest | Look-ahead (features) FAIL | REJECT |
+| 2 Survivorship | Universe = issuers still alive at the end of the sample | Survivorship FAIL | REJECT |
+| 3 Leakage | Model trained with shuffled k-fold on 12-month overlapping labels | Label leakage (splits) FAIL | REJECT |
+| 4 Clean | True signal, walk-forward, costs on, 8-variant family | All checks PASS | PASS |
+| 5 Selection | 200 pure-noise strategies, 60 months; best annualized Sharpe ≈ 1.2 | DSR ≈ 0.5, PBO ≥ 0.5 | REJECT |
+
+Cases 1–3 also print the headline Sharpe they would have reported, next to the verdict. The
+acceptance test for p2 is that all five verdicts match this table across 5 seeds.
+
+## 9. Tests
+
+| Function | Known value | Defining property |
+|---|---|---|
+| `psr` | Gaussian returns: equals `Φ(SR·sqrt(T−1))` when skew 0, kurtosis 3 | Increases with T for SR > SR* |
+| `expected_max_sharpe` | Matches Monte Carlo mean of max of N normal Sharpes within 3 % (N = 10, 100, 1000) | Increases with N |
+| `dsr` | N = 1 equals PSR(0) | Decreases as N grows, all else fixed |
+| `pbo_cscv` | One trial with strong drift among noise → PBO < 0.05 | Pure noise: mean PBO over 20 seeds in [0.4, 0.6] |
+| `benjamini_hochberg` | Textbook example from the original paper | Never rejects more than unadjusted |
+| `PurgedKFold` | Hand-built 12-row example | No training label interval intersects test fold + embargo (random horizons) |
+| `check_label_leakage` | Shuffled k-fold on overlapping labels → FAIL | Purged k-fold output always PASS |
+
+## 10. Limitations
+
+- DSR assumes trials are comparable draws; correlated trials overstate N (conservative). The
+  stretch item estimates an effective N from return correlations.
+- PBO measures the selection process within a family, not whether the family itself is
+  well chosen.
+- The survivorship check is only as good as the reference universe from `common`.
+- Bias checks detect leakage visible in timestamps and splits. A feature computed from
+  restated data with a correct-looking timestamp passes; `common`'s first-reported rule is the
+  defence there.
+
+## 11. Open decisions
+
+- Default walk-forward test block: 12 months (proposal).
+- Whether the ledger summary per release is also committed as `reports/ledger_summary.json`
+  (proposal: yes, without returns).
+
+## 12. Glossary
+
+| Term | Definition | Plain language |
+|---|---|---|
+| Sharpe ratio (SR) | Mean excess return divided by its standard deviation, per period | Return per unit of risk |
+| Annualized Sharpe | Per-period SR × √(periods per year) | The same, scaled to a year |
+| Skewness / kurtosis | Third / fourth standardized moments of returns; kurtosis 3 = normal | Lopsidedness / fat tails of the return distribution |
+| PSR (Probabilistic Sharpe Ratio) | Probability that the true SR exceeds a benchmark SR*, given sample length, skew and kurtosis | "How sure are we this Sharpe is above X?" |
+| DSR (Deflated Sharpe Ratio) | PSR with the benchmark set to the expected best SR among N trials of pure noise | Sharpe after charging for how many things you tried |
+| Selection bias / multiple testing | Reporting the best of many trials as if it were the only one | Flip 200 coins, report the luckiest |
+| Trial family | The set of trials competing for the same claim; N for DSR | All the attempts at one idea |
+| Overfitting | A model that fits noise in the sample and fails out of sample | Memorizing the test instead of learning |
+| IS / OOS | In-sample (used to choose or fit) / out-of-sample (held out) | Practice data / exam data |
+| PBO (Probability of Backtest Overfitting) | Probability that the in-sample best configuration ranks below median out of sample | How often the "winner" turns out average or worse |
+| CSCV | Combinatorially symmetric cross-validation: all half/half splits of S blocks | Try every way of splitting the history into practice and exam |
+| Logit | ln(p / (1 − p)) | Turns a 0–1 rank into a number centred on 0 |
+| Benjamini–Hochberg (BH) | Procedure that controls the false discovery rate across several tests | Limits the share of "discoveries" that are flukes |
+| FDR | Expected share of false positives among the results called significant | Of what we call real, how much is noise |
+| p-value | Probability of a result at least this extreme if there were no effect | "How surprising if nothing is there?" |
+| Cross-validation (CV) | Repeated train/test splits to estimate out-of-sample performance | Several practice/exam rounds |
+| Walk-forward | Train on the past, test on the next block, roll forward | Re-run history one step at a time |
+| Purging | Dropping training rows whose labels overlap the test period | Remove practice questions that contain exam answers |
+| Embargo | Dropping training rows just after the test period | A buffer zone so neighbouring data cannot leak |
+| Label / label horizon | The outcome to predict / how far ahead it looks | The answer / how long until we know it |
+| Label leakage | Training data containing information about test labels | The answer key leaks into practice |
+| CPCV | Combinatorial purged CV: many purged train/test combinations, many backtest paths | Many purged practice/exam arrangements |
+| Brier score / skill score | Mean squared error of probability forecasts / improvement over a reference forecast | How wrong the probabilities are / how much better than guessing the average |
+| AUC | Probability a random positive is ranked above a random negative | How well scores separate yes from no |
+| Calibration | Agreement between predicted probabilities and observed frequencies | When we say 30 %, it happens about 30 % of the time |
+| Block bootstrap | Resampling contiguous blocks of data to estimate uncertainty with serial correlation | Re-shuffling chunks of history to get error bars |
+| IC (information coefficient) | Correlation between a signal and the next-period outcome across entities | How well the score lines up with what happened next |
+| Turnover | Share of the portfolio traded per period | How much we trade |
+| Delay canary | Re-running with an extra lag to see whether performance depends on timing | If one day's delay kills it, suspect a peek |
+| Look-ahead bias | Using information not available at decision time | Peeking at the future |
+| Survivorship bias | Testing only on entities that still exist at the end of the sample | Ignoring the companies that went bust |
+| Ledger | Append-only log of every registered trial and its outcome | The lab notebook nobody can erase |
+| Serial correlation | Correlation of a series with its own past values | Today looks like yesterday |

@@ -1,0 +1,26 @@
+# Decision records
+
+One file per decision that had real alternatives. A record is never rewritten once accepted; a
+change of mind is a new record that supersedes the old one, so the reasoning at each point stays visible.
+
+File name: `NNNN-short-title.md`. Status: `proposed` → `accepted` → (`superseded by NNNN`).
+
+```text
+# NNNN — Title
+Status: proposed | accepted | superseded by NNNN    Date: YYYYMMDDTHHMM ET
+## Context      the problem and the constraints
+## Options      each option with its main pro and con
+## Decision     what was chosen
+## Consequences what becomes easier, what becomes harder, how we will know if it was wrong
+```
+
+| # | Decision | Status |
+|---|---|---|
+| [0001](0001-one-platform-shared-layers.md) | One platform with shared data layer and one referee | accepted |
+| [0002](0002-p2-first-owns-contracts.md) | Build the validation engine first; it owns the result contracts | accepted |
+| [0003](0003-conservative-available-at.md) | Choose the later timestamp when availability is ambiguous | accepted |
+| [0004](0004-equal-weight-composite.md) | Equal-weight factor composite, no fitted weights | proposed |
+| [0005](0005-p5-expression-language.md) | p5 hypotheses in a restricted expression language (D3) | proposed |
+| D1 | Bond-level data source (plan A / B / C) | open, due Thu 23:00 |
+| D2 | p4 sectors | open |
+| D4 | p3 text source | open |

@@ -35,8 +35,9 @@ This file holds the rules that are easy to break and expensive to get wrong.
 ## Neutral content
 
 Tracked files describe a generic research platform. Do not name real organizations or people
-other than public data sources. The pre-commit hook scans staged files against `.local/denylist.txt`; if it
-fires, rewrite the text — never bypass the hook.
+other than public data sources, and do not describe who the repository is shared with or why.
+The pre-commit hook scans staged files against `.local/denylist.txt`; if it fires, rewrite the
+text — never bypass the hook.
 
 ## Engineering
 
@@ -48,6 +49,22 @@ fires, rewrite the text — never bypass the hook.
   never import higher ones.
 - Versions: `<YYYYMMDDTHHMM>_v<semver>` (US Eastern) in `CHANGELOG.md`; release via the `release` skill.
 - Do not rewrite pushed history.
+
+## Documentation
+
+- Design documents live in `docs/design/` (one per module). Update the design document in the same
+  commit as any change to a contract, method or scope it describes.
+- Diagrams are Mermaid, never ASCII art. Every design document ends with a glossary
+  (term | definition | plain language); add new jargon to it when you introduce it.
+
+## Journal and decisions (the build's evolution is a deliverable)
+
+- After each meaningful step, append an entry to `docs/journal.md` using the `journal` skill:
+  a decision, an experiment and its numbers, a failure, a fix, a surprising result, a cut.
+  Failures and rejected signals are recorded, never deleted or softened.
+- A decision with real alternatives gets a record in `docs/decisions/` (never edited once
+  accepted; superseded by a new record).
+- Link entries to evidence: commit hashes, report paths, ledger trial ids.
 
 ## Reviewers
 

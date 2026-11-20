@@ -10,6 +10,7 @@ Version format: `<compact timestamp>_v<semver>` (US Eastern).
 - Hooks: Stop runs tests when Python changed; SessionStart shows the local build schedule;
   the Bash guard also blocks `+refspec` pushes, branch deletion and history rewrites, with a table test in CI.
 - `.env.example` for the SEC User-Agent and FRED API key.
+- Design documents in `docs/design/`: platform contracts and one document per module.
 
 ## 20261119T2030_v0.1.0
 

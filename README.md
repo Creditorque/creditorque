@@ -4,21 +4,34 @@ A point-in-time research platform for corporate credit, built on public data onl
 Five modules share one data layer and one statistical referee: every backtest and every
 signal has to pass the same validation engine before it is reported.
 
+```mermaid
+flowchart BT
+    subgraph L1["Layer 1 · Data foundation"]
+        C["common<br/>fetchers · PIT store · as-of queries<br/>every row carries available_at"]
+    end
+    subgraph L2["Layer 2 · Referee"]
+        P2["p2 Research validation engine<br/>ledger · purged CV · DSR · PBO · bias checks"]
+    end
+    subgraph L3["Layer 3 · Research modules"]
+        P1["p1 Systematic credit<br/>500-name scoring, portfolio, backtest"]
+        P3["p3 Predictive signals<br/>call / refinancing event prediction"]
+        P4["p4 Knowledge layer<br/>bitemporal facts, theses, alerts"]
+    end
+    subgraph L4["Layer 4 · Automation"]
+        P5["p5 Autonomous research agent<br/>propose → implement → validate → write back"]
+    end
+
+    L1 ==>|"data for every module"| L2
+    P2 ==>|"judges every backtest"| P1
+    P2 ==>|"judges every signal"| P3
+    P2 ==>|"scores replays"| P4
+    P1 ==>|"backtest harness"| P5
+    P4 ==>|"hypothesis context, write-back"| P5
 ```
-Layer 5  p5  Autonomous research agent   hypothesis → factor code → p2 validation → write back to p4
-             │ calls                      │ calls
-Layer 4  p1  Systematic credit            p3  Predictive signals
-             (500-name scoring, portfolio,     (time series + text; bond call /
-              backtest, attribution)            refinancing event prediction)
-             │ every backtest must pass
-Layer 3  p2  Research validation engine   look-ahead checks, purged CV, DSR, PBO,
-                                          LLM look-ahead tests, experiment ledger
-             ▲ text features and hypothesis sources
-Layer 2  p4  Knowledge layer              issuers, macro themes, market events, theses
-                                          (bitemporal: valid time + knowledge time)
-             ▲
-Layer 1  common  Point-in-time data layer every record carries the time it became available
-```
+
+Read it bottom-up: each layer is built on the ones below it and never imports the ones above.
+Arrows mean "is the foundation for". p4 also hands text features to p3 as files (no code
+dependency), so that flow is not drawn as a layer link.
 
 **One-line story:** the knowledge layer turns analyst judgment into structured data; systematic
 credit and predictive signals turn it into tradable signals; the research agent proposes and
@@ -48,6 +61,11 @@ Python ≥ 3.11. Dependencies are managed with [uv](https://docs.astral.sh/uv/).
 | `reports/` | Per-module analysis reports | — |
 | `data/` | Raw and processed data — **not committed** (see `data/README.md`) | — |
 | `tests/` | Unit tests | — |
+| `docs/design/` | Design documents: shared contracts (00) and one per module (01–07) | draft |
+| `docs/journal.md`, `docs/decisions/` | Engineering journal (tried, failed, learned) and decision records | ongoing |
+
+Start with [`docs/design/00_overview.md`](docs/design/00_overview.md) for the contracts between
+modules, then the module documents.
 
 ## Principles
 

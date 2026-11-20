@@ -1,0 +1,229 @@
+# Design 01 — `common`: point-in-time data layer
+
+Status: draft v0.1 (20261119T2110) · Depends on: nothing · Used by: every module
+
+## 1. Purpose
+
+Give every module the same answer to "what was knowable at time `t`?". The data layer fetches
+public data, stamps every row with `available_at`, stores it immutably, and serves as-of views.
+If this layer is right, look-ahead bias can only enter through code that bypasses it, and the
+p2 look-ahead check catches that.
+
+## 2. Scope
+
+| Minimum | Stretch |
+|---|---|
+| EDGAR submissions index, XBRL company facts, filing documents on demand | Full-text section splitter for 10-K / 10-Q (shared with p4) |
+| FRED / ALFRED series with vintages | Vintage-aware revisions report |
+| Equity prices snapshot (one public source) | Second source and reconciliation |
+| Point-in-time universe table with exits | Corporate actions table |
+| Shared LLM wrapper with disk cache (`common/llm.py`) | Cost and latency dashboard |
+| Fetch log and post-fetch checks | |
+
+**Non-goals:** a database server, streaming ingestion, licensed vendor data.
+
+## 3. Storage layout
+
+```mermaid
+flowchart LR
+    subgraph Sources["Public sources"]
+        E["SEC EDGAR<br/>filings + XBRL"]
+        F["FRED / ALFRED<br/>rates, spreads, macro"]
+        P["Public prices"]
+    end
+    H["fetch/http.py<br/>User-Agent · rate limit · retry"]
+    R[("data/raw/<br/>immutable responses")]
+    N["normalize.py<br/>stamp available_at"]
+    T[("data/pit/*.parquet<br/>point-in-time tables")]
+    A["pit.as_of / latest_as_of"]
+    M["p1 · p2 · p3 · p4 · p5"]
+    L[("data/fetch_log.jsonl")]
+
+    E --> H
+    F --> H
+    P --> H
+    H --> R
+    H --> L
+    R --> N --> T --> A --> M
+```
+
+Directory layout:
+
+```text
+data/                      (untracked)
+  raw/<source>/...         immutable raw responses, path derived from the request
+  pit/<table>.parquet      normalized point-in-time tables
+  llm_cache/<task>.jsonl   cached LLM responses
+  ledger/                  p2 experiment ledger
+  fetch_log.jsonl          one line per fetch run
+```
+
+Raw files are never modified. Normalized tables are rebuilt from raw files by a deterministic
+`normalize` step, so a schema change never requires re-fetching.
+
+## 4. Tables
+
+All timestamps are tz-aware UTC. `available_at` is non-null in every table.
+
+| Table | Key | Main columns | `available_at` |
+|---|---|---|---|
+| `filings` | `doc_id` | `issuer_id`, `form`, `filed_date`, `accepted_at`, `period_of_report`, `primary_doc_url` | `accepted_at` |
+| `xbrl_facts` | (`issuer_id`, `concept`, `unit`, `period_start`, `period_end`, `doc_id`) | `value`, `form`, `fy`, `fp`, `first_reported` | acceptance time of `doc_id` |
+| `macro_series` | (`series_id`, `obs_date`, `realtime_start`) | `value`, `realtime_end`, `license_note` | see Design 00 §2 |
+| `prices` | (`ticker`, `date`, `snapshot_id`) | `close`, `adj_close`, `volume`, `source`, `retrieved_at` | `date` 16:00 ET |
+| `security_master` | (`ticker`, `valid_from`) | `issuer_id`, `valid_to`, `exchange` | `valid_from` |
+| `universe` | (`issuer_id`, `entry_at`) | `exit_at`, `exit_reason` (default, acquired, deregistered, other), `sector` | `entry_at` |
+| `bond_panel` (plan A only) | (`bond_id`, `as_of_date`) | `issuer_id`, `coupon`, `maturity`, `price`, `yield`, `duration`, `rating_bucket`, `weight` | as-of + 1 business day 09:00 ET |
+
+```mermaid
+erDiagram
+    UNIVERSE ||--o{ FILINGS : "issuer_id"
+    FILINGS ||--o{ XBRL_FACTS : "doc_id"
+    SECURITY_MASTER }o--|| UNIVERSE : "issuer_id"
+    SECURITY_MASTER ||--o{ PRICES : "ticker + validity"
+    UNIVERSE ||--o{ BOND_PANEL : "issuer_id (plan A)"
+    UNIVERSE {
+        string issuer_id
+        timestamp entry_at
+        timestamp exit_at
+        string exit_reason
+    }
+    FILINGS {
+        string doc_id
+        string form
+        timestamp accepted_at
+    }
+    XBRL_FACTS {
+        string concept
+        date period_end
+        float value
+        bool first_reported
+    }
+```
+
+**XBRL first-reported rule.** For each (`issuer_id`, `concept`, `period_end`) the row from the
+earliest filing gets `first_reported = True`. Amended values are separate rows with their own
+`available_at`. A backtest at time `t` sees the latest value with `available_at <= t`, which is the
+value the market saw then, not the restated one.
+
+## 5. Components and API
+
+```
+common/
+  pit.py          as_of, latest_as_of, assert_no_look_ahead          (exists)
+  store.py        read_table(name) / write_table(name, df) with schema validation
+  schemas.py      column → dtype maps and required columns per table
+  calendar.py     business days (NYSE), month-end decision times, next_trading_close(t)
+  universe.py     universe_as_of(t) -> DataFrame
+  fetch/
+    http.py       session with User-Agent, shared rate limiter, retry with backoff, raw-file cache
+    edgar.py      submissions(cik), companyfacts(cik), document(cik, accession, name)
+    fred.py       series(series_id, vintages=bool)
+    prices.py     daily_prices(tickers, start, end) -> snapshot
+  normalize.py    raw → pit tables
+  llm.py          call(task, template, inputs, schema) -> validated dict (see §7)
+```
+
+Key signatures:
+
+```python
+def read_table(name: str, columns: list[str] | None = None) -> pd.DataFrame
+def write_table(name: str, df: pd.DataFrame) -> None          # validates schema, atomic replace
+def universe_as_of(t: pd.Timestamp) -> pd.DataFrame          # entry_at <= t < exit_at (or open)
+def decision_times(start, end, freq="M") -> pd.DatetimeIndex  # month-end 21:00 UTC
+def next_trading_close(t: pd.Timestamp) -> pd.Timestamp       # execution time for a decision at t
+```
+
+## 6. Fetching rules
+
+- **EDGAR:** `SEC_USER_AGENT` from the environment; fail at import time of the fetcher if unset.
+  A process-wide token bucket at 8 requests/second (limit is 10). Backoff on 403/429:
+  1 s, 2 s, 4 s, then fail that request and log it. CIKs zero-padded to 10 digits.
+- **FRED:** `FRED_API_KEY` from the environment. Macro series fetched with all vintages; market
+  series fetched as current values. The series' license note is stored in `macro_series`.
+  Series with redistribution limits are flagged `restricted = True`; exporters refuse to write
+  their raw values to `site/` or `reports/`.
+- **Prices:** each pull is a snapshot with `snapshot_id` and `retrieved_at`. Adjusted closes are
+  treated as known at `retrieved_at` (they change retroactively); signals use unadjusted closes
+  plus splits where it matters.
+- **Idempotency:** a request whose raw file exists is not re-sent. `--refresh` overrides for
+  endpoints that change (submissions index).
+
+## 7. LLM wrapper (`common/llm.py`)
+
+One function used by p3, p4, p5:
+
+```python
+def call(task: str, template: Template, inputs: dict, schema: dict, *, model: str | None = None) -> dict
+```
+
+1. `call_id = sha256(template.name, template.version, canonical_json(inputs), canonical_json(schema))`.
+2. If `data/llm_cache/<task>.jsonl` has `call_id`, return the cached `output` (no subprocess).
+3. Otherwise run `claude -p --output-format json` with the rendered prompt; parse; validate
+   against `schema` (jsonschema subset: types, required, enums, string length).
+4. On invalid output retry once with the validation error appended; on second failure store a
+   record with `status = "invalid"` and raise `LLMOutputError`.
+5. Append `{call_id, task, template, template_version, inputs_digest, output, status, created_at, latency_s}`.
+
+Source spans: any schema with a `quote` field is checked by `verify_quote(doc_text, quote)`
+(whitespace-normalized exact match). Failed quotes mark the item `unverified`; downstream
+modules drop unverified items by default.
+
+## 8. Universe construction (shared by p1, p3)
+
+Candidates: US issuers with SEC filings, an equity listing, and reported long-term debt
+(`LongTermDebt` or `LongTermDebtNoncurrent` > 0 in XBRL). At each month end the eligible set is
+those with a 10-K or 10-Q accepted in the previous 15 months. Ranking for the 500-name cap uses
+total debt as of that month end (point in time), so the universe changes over time.
+
+Exits are recorded from filing behaviour: Form 15 (deregistration), 8-K Item 1.03 (bankruptcy),
+Item 2.01 completion of acquisition as target, or no periodic filing for 15 months. Issuers
+that exit stay in history up to `exit_at` — this is what prevents survivorship bias.
+
+## 9. Validation
+
+- Unit tests: `as_of` boundaries (exist); first-reported XBRL selection; calendar month ends and
+  holidays; universe membership on dates before and after an exit; cache key stability for `llm.call`.
+- Post-fetch checks (logged, fail the run on violation): no null `available_at`; no
+  `available_at < period_end` for XBRL facts; row counts within ±20 % of the previous fetch.
+- A tiny fixture dataset under `tests/fixtures/` (synthetic, not real filings) for offline tests.
+
+## 10. Limitations
+
+- Acceptance time is when the SEC received the filing; dissemination can lag by minutes. Daily
+  and monthly decisions are unaffected.
+- XBRL coverage starts in 2009–2011 depending on filer size; earlier history is not available.
+- The price source is a public endpoint without a service-level guarantee; snapshots make runs
+  reproducible but not independently verifiable.
+- Exit reasons inferred from filings miss private-market restructurings that produce no 8-K.
+
+## 11. Open decisions
+
+- D1 (Design 00) decides whether `bond_panel` exists.
+- Price source: chosen during the data check; recorded in `data/README.md`.
+
+## 12. Glossary
+
+| Term | Definition | Plain language |
+|---|---|---|
+| SEC EDGAR | The SEC's public database of company filings | Where US public companies' official reports live |
+| 10-K / 10-Q / 8-K | Annual report / quarterly report / current report on a material event | Yearly report, quarterly report, "something important happened" notice |
+| Form 15 | Notice that a company is deregistering its securities | The company stops public reporting |
+| XBRL | Machine-readable tagging of financial statement values in filings | The spreadsheet hidden inside each filing |
+| Company facts API | SEC endpoint returning every XBRL value a company has filed | All of a company's reported numbers in one JSON |
+| Acceptance datetime | Time the SEC accepted a filing | The official "received" timestamp |
+| Restatement / amendment | A later filing that changes previously reported values | The company corrects old numbers |
+| First-reported value | The value as originally filed, before any restatement | What the market saw at the time |
+| FRED / ALFRED | Federal Reserve Bank of St. Louis data service / its archive of past data versions | Economic data, and what that data looked like on each past date |
+| Vintage | A version of a data series as published on a given date | The data as it read on that day |
+| Survivorship bias | Testing only on entities that still exist today | Ignoring the companies that went bust |
+| Universe | The set of entities eligible for a strategy at a given date | Which issuers we are allowed to pick from that month |
+| Rate limiter (token bucket) | A mechanism that caps requests per second | Polite pacing so the SEC does not block us |
+| Exponential backoff | Retrying after waits that double each time | Wait 1 s, 2 s, 4 s before giving up |
+| Idempotent fetch | A fetch that has no extra effect when repeated | Re-running never downloads twice |
+| Parquet | Columnar file format for tables | A compact, fast table file |
+| Snapshot | A copy of data as retrieved at one time | A photo of the data on download day |
+| Cache key / hash | A fixed-length fingerprint of the inputs, used to look up a stored result | Same question → same stored answer |
+| Data plan A / B / C | The three candidate sources for bond-level history (Design 00 §8, D1) | Which bond data we can actually get |
+| ETF holdings file | A fund's published list of the bonds it holds, with prices and weights, as of a date | A bond fund's shopping list, published daily or monthly |
+| tz-aware UTC | Timestamps stored with an explicit time zone, normalized to UTC | Every time carries its time zone, so no mix-ups |

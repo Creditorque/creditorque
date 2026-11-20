@@ -1,0 +1,197 @@
+# Design 03 — `p1_systematic_credit`: multi-factor credit scoring and backtest
+
+Status: draft v0.1 (20261119T2110) · Depends on: `common`, `p2` · Used by: p5 (backtest harness)
+
+## 1. Purpose
+
+Score about 500 credit issuers each month on transparent factor groups, form portfolios from the
+scores, and backtest them net of costs, with every result judged by p2. The deliverable is not
+a high Sharpe ratio; it is a factor pipeline whose every number can be traced and reproduced,
+with an honest verdict.
+
+## 2. Scope
+
+| Minimum | Stretch |
+|---|---|
+| 500-name point-in-time universe (`common.universe`) | Constrained optimizer (duration match, issuer and sector caps) |
+| Four factor groups: value, quality, momentum, low risk | Text factor from p4 / p3 (commitment follow-through, tone change) |
+| Sector-neutral z-scores, equal-weight composite | Cost sensitivity grid beyond 0×/1×/2× |
+| Quintile sort backtest, monthly rebalance, costs on | Attribution by factor group via cross-sectional regression |
+| p2 report for the composite and each factor group | |
+
+**Non-goals:** fitting factor weights (equal weights avoid an extra layer of trials),
+intraday execution, a production risk model.
+
+## 3. Monthly pipeline
+
+```mermaid
+flowchart LR
+    U["Universe as of t<br/>(~500 issuers)"] --> F["Raw factors<br/>value · quality · momentum · low risk"]
+    F --> W["Winsorize 1/99 %<br/>within sector"]
+    W --> Z["Sector z-score<br/>sign so higher = better"]
+    Z --> G["Group scores<br/>(mean of factors)"]
+    G --> C["Composite<br/>(mean of groups)"]
+    C --> Q["Quintile sort<br/>within duration terciles"]
+    Q --> B["Backtest: fill next close,<br/>costs on"]
+    B --> R["StrategyResult"] --> P2["p2 verdict"]
+```
+
+## 4. Data plan dependency (decision D1)
+
+The target and the value factor depend on the bond data available. The code isolates this
+behind one interface, `CreditPanel`, with two implementations:
+
+| | Plan A/B: `BondPanel` | Plan C: `IssuerPanel` |
+|---|---|---|
+| Unit | Bond, aggregated to issuer for scoring | Issuer |
+| Monthly return | Bond total return from price + accrued coupon; excess return over duration-matched Treasury | Issuer credit proxy: rating-bucket index excess return (FRED) + equity-implied idiosyncratic component (§6.4) |
+| Value factor | Spread minus peer median (same rating bucket, sector, maturity bucket) | Market leverage and distance to default vs rating-bucket median |
+| Honesty label | "Bond-level backtest on public holdings data" | "Pipeline demonstration; production would use TRACE or vendor spreads" |
+
+Plan B (public trade data) produces the same `BondPanel` shape as plan A.
+
+```python
+class CreditPanel(Protocol):
+    def entities_as_of(self, t: pd.Timestamp) -> pd.DataFrame       # entity_id, issuer_id, sector, rating_bucket
+    def forward_return(self, t: pd.Timestamp) -> pd.Series          # next period's excess return, execution-lagged
+    def characteristics_as_of(self, t: pd.Timestamp) -> pd.DataFrame  # spread, duration, etc., with available_at
+```
+
+## 5. Factor definitions
+
+All inputs read through `common.pit.as_of` at `decision_at`; each factor row carries
+`feature_available_at` = max `available_at` of its inputs.
+
+| Group | Factor | Definition | Sign |
+|---|---|---|---|
+| Value | Relative spread (A/B) | OAS or yield spread minus median of peers in the same rating bucket × sector × maturity bucket | + |
+| Value | Market leverage (C) | Total debt / (total debt + equity market cap), relative to rating-bucket median | − |
+| Quality | Leverage | Total debt / trailing-12-month EBITDA (XBRL) | − |
+| Quality | Interest coverage | TTM EBIT / TTM interest expense, capped at 20 | + |
+| Quality | FCF to debt | TTM (operating cash flow − capex) / total debt | + |
+| Momentum | Equity momentum | 12-month equity return skipping the latest month | + |
+| Momentum | Spread momentum (A/B) | −(change in spread over 6 months) | + |
+| Low risk | Duration (A/B) | Modified duration | − |
+| Low risk | Equity volatility | 12-month daily return volatility | − |
+
+TTM values sum the latest four quarterly XBRL values available at `decision_at`, using
+first-reported values (Design 01 §4). Missing inputs leave the factor missing for that issuer;
+an issuer needs at least three of the four groups to receive a composite.
+
+**Standardization.** Within each sector at each date: winsorize at the 1st / 99th percentile,
+z-score, and flip signs so higher is better. Group score = mean of its factor z-scores.
+Composite = mean of available group scores.
+
+## 6. Portfolio and backtest
+
+### 6.1 Minimum: quintile sort
+- Each month end, sort eligible issuers into quintiles by composite score within duration
+  terciles (a simple duration neutralization). Equal weight within quintile.
+- Reported portfolios: Q5 (best), Q1 (worst), Q5 − Q1, and the equal-weight universe as benchmark.
+
+### 6.2 Stretch: constrained optimizer
+Maximize composite exposure subject to: portfolio duration within ±0.5 years of benchmark,
+issuer weight ≤ 2 %, sector weight within ±5 % of benchmark, one-way turnover ≤ 20 % per month.
+Solved with `scipy.optimize` (linear program).
+
+### 6.3 Costs
+One-way transaction cost by rating bucket: IG 20 bps, HY 50 bps of traded value (assumption,
+stated in every report). Reported at 0×, 1×, 2× of these values; the 1× run is the one judged by p2.
+
+### 6.4 Plan C return proxy
+`r_issuer = r_bucket + β · (r_equity − β_mkt · r_market)` where `r_bucket` is the monthly excess
+return of the issuer's rating-bucket index and the second term is the equity-implied idiosyncratic
+move scaled by a sensitivity `β` set from the issuer's market leverage (Merton-style hedge ratio).
+This is a modelling assumption, not observed bond returns, and every plan C report says so.
+
+### 6.5 Timing
+Decision at month-end 21:00 UTC; fill at the next trading close; the period return runs from
+that close to the next month's fill. p2's execution check (Design 02 §5.4) verifies this alignment.
+
+## 7. Trials and validation
+
+- Family `p1_composite`: the composite with 8 pre-declared variants (winsorization 1 % / 2.5 %,
+  sector-neutral on/off, momentum skip on/off). All 8 are registered before running; p2 computes
+  DSR and PBO over the family.
+- Family `p1_groups`: each factor group alone (4 trials), BH-adjusted.
+- Splits: walk-forward, 60-month initial window, 12-month test blocks. The composite has no
+  fitted parameters, so the training window only matters for the stretch optimizer and for the
+  winsorization thresholds.
+- Outputs per trial: p2 report, plus a p1 report with yearly returns table, factor group
+  correlations, turnover, cost sensitivity, and quintile monotonicity (Q1…Q5 mean returns).
+
+## 8. Components and API
+
+```
+p1_systematic_credit/
+  panel.py       CreditPanel protocol; BondPanel; IssuerPanel
+  factors.py     one function per factor: (panel, t) -> pd.Series indexed by entity_id
+  scoring.py     winsorize, sector_zscore, group_scores, composite
+  portfolio.py   quintile_weights, optimizer (stretch)
+  backtest.py    run_backtest(panel, weights_fn, cost_model) -> p2 StrategyResult
+  attribution.py yearly table, group contribution, cost sensitivity
+  run.py         `uv run python -m p1_systematic_credit.run --plan {a,c}`
+```
+
+`run_backtest` is the harness p5 reuses: it accepts any function `(panel, t) -> scores` and
+returns a `StrategyResult`, so a p5 hypothesis is evaluated by the same code path as p1's own factors.
+
+## 9. Tests
+
+- Factor functions on a fixture panel with hand-computed values (leverage, coverage cap, TTM sum).
+- `sector_zscore`: mean 0 and standard deviation 1 within each sector; invariant to sector order.
+- `quintile_weights`: weights sum to 1 per quintile; each issuer in exactly one quintile.
+- `run_backtest`: a constant-score strategy equals the benchmark minus costs; a strategy with
+  perfect foresight on the fixture is caught by p2's look-ahead check (integration test).
+
+## 10. Limitations
+
+- Plan C returns are modelled, not observed; plan A covers only bonds held by the chosen ETFs,
+  which skews toward large, liquid issues.
+- XBRL tag usage varies across filers; the leverage and coverage inputs use a fallback list of
+  concepts per field, and the coverage rate per field is reported.
+- Costs are flat assumptions by rating bucket; no size or liquidity dependence.
+- 500 names over roughly 2012–2025 gives limited breadth for small-cap high-yield behaviour.
+
+## 11. Open decisions
+
+- D1 (Thu 23:00): plan A, B or C.
+- Duration terciles vs optimizer for duration neutrality in the minimum version (proposal: terciles).
+
+## 12. Glossary
+
+| Term | Definition | Plain language |
+|---|---|---|
+| Systematic credit | Rule-based selection of credit instruments using quantitative factors | Picking bonds by a fixed recipe, not by gut |
+| Factor | A characteristic expected to explain or predict returns across instruments | A trait like "low debt" that tends to pay off |
+| Value factor | Spread relative to similar peers | Paid more than similar borrowers for the same risk |
+| Quality factor | Balance-sheet strength: leverage, coverage, cash flow | How healthy the borrower is |
+| Momentum factor | Recent price or spread trend | What has been improving lately tends to keep improving |
+| Low-risk factor | Lower duration or volatility | Calmer bonds tend to give better risk-adjusted returns |
+| Leverage | Total debt / EBITDA | Years of earnings needed to repay the debt |
+| EBITDA / EBIT | Earnings before interest, taxes, depreciation and amortization / before interest and taxes | Operating profit, two common versions |
+| Interest coverage | EBIT / interest expense | How many times over the company can pay its interest |
+| FCF (free cash flow) | Operating cash flow minus capital expenditure | Cash left after running and maintaining the business |
+| OAS | Option-adjusted spread: spread after removing the value of embedded options | Spread net of the call option's effect |
+| Duration (modified) | Percentage price change for a 1 % change in yield | Sensitivity to interest-rate moves |
+| Rating bucket | Grouping by credit rating (e.g. AAA–A, BBB, BB, B, CCC) | Grade band of the borrower |
+| IG / HY | Investment grade (BBB− and above) / high yield (below BBB−) | Safer / riskier borrowers |
+| Excess return | Bond return minus the return of duration-matched Treasuries | Return earned for credit risk only |
+| Distance to default | Merton-model number of standard deviations between asset value and default point | How far the company is from going bust, measured with its stock |
+| Winsorize | Cap values at chosen percentiles | Trim extreme outliers |
+| z-score | (value − mean) / standard deviation | How unusual a value is in its group |
+| Sector-neutral | Standardized within each sector | Compare banks with banks, not with utilities |
+| Composite score | Combination of factor group scores | The overall rating we rank by |
+| Quintile sort | Ranking into five equal groups by score | Top 20 %, next 20 %, … |
+| Q5 − Q1 | Return of the best quintile minus the worst | The long–short spread of the recipe |
+| Benchmark | The reference portfolio (equal-weight universe) | What we compare against |
+| Rebalance | Periodic reset of portfolio weights | Monthly re-pick |
+| Transaction cost (bps) | Trading cost in basis points (1 bp = 0.01 %) of traded value | The toll paid each time we trade |
+| Attribution | Decomposition of returns into sources | Which ingredient earned the money |
+| Optimizer (LP) | Linear program maximizing score exposure under constraints | Best portfolio within the rules |
+| TRACE | FINRA's reporting system for US corporate bond trades | The official record of bond trades (licensed for history) |
+| TTM | Trailing twelve months: sum of the last four quarterly values | The last year's total |
+| Tercile | One of three equal-size groups | Short / medium / long |
+| Merton model | Model treating equity as a call option on the firm's assets, giving default probability from equity value and volatility | Reading credit risk from the stock price |
+
+DSR, PBO and walk-forward are defined in the [Design 02 glossary](02_p2_validation_engine.md#12-glossary).

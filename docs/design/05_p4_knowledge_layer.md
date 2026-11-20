@@ -1,0 +1,240 @@
+# Design 05 — `p4_knowledge_layer`: bitemporal facts, theses and alerts
+
+Status: draft v0.1 (20261119T2110) · Depends on: `common`, `p2` (replay evaluation) · Feeds: p3, p5
+
+## 1. Purpose
+
+Turn issuer filings into structured, sourced, time-stamped facts; let an analyst state an
+investment thesis as explicit premises over those facts; and raise an alert, with evidence,
+when a new filing weakens a premise. Every fact answers two questions: when was it true, and
+when could we have known it.
+
+## 2. Scope
+
+| Minimum | Stretch |
+|---|---|
+| 30 issuers in two leverage-heavy sectors (decision D2) | 50 issuers |
+| Extraction from 10-K, 10-Q and 8-K, each fact with a verified quote | Earnings-call transcripts |
+| Bitemporal fact store | Interactive graph view on the site |
+| Thesis objects with premises and falsifiers | Macro theme linkage (several themes) |
+| Alert rules: premise breach, commitment missed, contradiction | Peer contagion alerts |
+| One historical replay of a real past event | Point-in-time replay of several events |
+| Extraction accuracy table on a hand-labeled sample | |
+
+**Non-goals:** a graph database server, real-time ingestion, sentiment scores without a source quote.
+
+## 3. Ontology
+
+| Entity | Key attributes |
+|---|---|
+| `Issuer` | `issuer_id` (CIK), name, sector |
+| `DebtInstrument` | issuer, description, coupon, maturity, amount, secured / unsecured, call terms (if stated) |
+| `Metric` | issuer, name (net leverage, liquidity, capex, …), value, unit, period |
+| `Commitment` | issuer, statement (e.g. leverage target), target value, deadline, source |
+| `Event` | issuer, type (refinancing, downgrade, covenant amendment, asset sale, M&A, default), date |
+| `MacroTheme` | name (e.g. "rates higher for longer"), exposure rule |
+| `Thesis` | issuer, direction, premises[], falsifiers[], owner, created_at |
+| `Premise` | thesis, testable condition over facts (e.g. `net_leverage <= 4.0` by FY end), status |
+
+
+```mermaid
+erDiagram
+    ISSUER ||--o{ DEBT_INSTRUMENT : issues
+    ISSUER ||--o{ METRIC : reports
+    ISSUER ||--o{ COMMITMENT : commits_to
+    EVENT }o--|| ISSUER : affects
+    ISSUER }o--o{ MACRO_THEME : exposed_to
+    ISSUER ||--o{ THESIS : "subject of"
+    THESIS ||--|{ PREMISE : has
+    METRIC }o--o{ PREMISE : "supports / contradicts"
+    EVENT }o--o{ PREMISE : "supports / contradicts"
+```
+
+Relations: `issues`, `reports`, `commits_to`, `affects`, `supports`, `contradicts`, `exposed_to`.
+
+## 4. Bitemporal fact store
+
+One table, `data/p4/facts.parquet`; rows are never updated in place.
+
+| Column | Meaning |
+|---|---|
+| `fact_id` | sha256 of (subject, predicate, object, valid_from, doc_id) |
+| `subject`, `predicate`, `object` | Triple; `object` is a value or another entity id |
+| `value`, `unit` | Numeric facts |
+| `valid_from`, `valid_to` | When the fact holds in the world (valid time); `valid_to` null = open |
+| `recorded_at` | When it became knowable = `available_at` of the source document (knowledge time) |
+| `doc_id`, `char_start`, `char_end`, `quote` | Source span; `quote` ≤ 25 words, verified |
+| `extractor`, `template_version`, `call_id` | Provenance of the extraction |
+| `supersedes` | `fact_id` of the fact this one corrects, if any |
+
+**Queries.** `facts_known_at(t)`: rows with `recorded_at <= t`, minus rows superseded by a fact
+also known at `t`. `facts_true_at(v, known_at=t)`: of those, rows with
+`valid_from <= v < valid_to`. A restatement adds a row with a later `recorded_at` and
+`supersedes`; querying at an earlier `t` still returns the original fact.
+
+
+Example: a leverage figure restated in a later filing.
+
+```mermaid
+timeline
+    title Knowledge time of one fact (valid time FY2023 for both rows)
+    2024-02-20 : 10-K accepted : fact A recorded, net leverage FY2023 = 3.8x
+    2024-08-05 : 10-K/A accepted : fact B recorded, FY2023 restated to 4.3x, supersedes A
+```
+
+| Query | Valid time asked | Known at | Returns |
+|---|---|---|---|
+| What was FY2023 leverage? | FY2023 | 2024-06-01 | A: 3.8x |
+| What was FY2023 leverage? | FY2023 | 2024-09-01 | B: 4.3x |
+
+Both facts have the same valid time (fiscal year 2023); they differ in knowledge time
+(`recorded_at`). A backtest at June 2024 must see 3.8x.
+
+The graph used by alerts and the site is built in memory (dictionary of adjacency lists, or
+`networkx` if added) from `facts_known_at(t)`; it is a view, not a second store.
+
+## 5. Extraction pipeline
+
+```mermaid
+flowchart LR
+    D["Filings known at t<br/>(10-K, 10-Q, 8-K)"] --> SP["Section split"]
+    SP --> EX["LLM extraction<br/>(schema per task)"]
+    EX --> QV{"Quote found<br/>in text?"}
+    QV -->|no| DR["Drop + count"]
+    QV -->|yes| ER["Entity resolution"]
+    ER --> FS[("Bitemporal<br/>fact store")]
+    FS --> TH["Evaluate thesis premises"]
+    TH --> AL["Alerts with evidence"]
+```
+
+1. **Select documents** per issuer from `common` `filings`: latest 10-K, all 10-Qs and 8-Ks since
+   (window set in config).
+2. **Section split:** MD&A, liquidity and capital resources, debt footnote, risk factors (10-K);
+   8-K items. Rule-based on item headings.
+3. **Extract** with `common.llm.call` per section, task-specific schemas: metrics, debt instruments,
+   commitments, events. Each item must include a `quote`.
+4. **Verify quotes** against the section text; unverified items are dropped and counted.
+5. **Resolve entities:** issuers by CIK; instruments by (coupon, maturity year, issuer);
+   duplicates across filings merged into one entity with several facts.
+6. **Write facts** with `recorded_at` = document acceptance time.
+
+Rollout: 5 issuers first, inspect, fix templates (bumping `template_version`), then the rest in
+batches of 10. All calls cached, so a template fix re-runs only the affected task.
+
+## 6. Theses and alerts
+
+A thesis is a small YAML file under `p4_knowledge_layer/theses/` with premises written as
+conditions over facts, e.g.:
+
+```yaml
+issuer: "0000000000"
+direction: positive
+premises:
+  - id: deleveraging
+    condition: "metric(net_leverage) <= 4.0"
+    by: "FY2024"
+falsifiers:
+  - "event(type=debt_funded_acquisition)"
+```
+
+Alert rules run each time a new document's facts are written:
+
+| Rule | Fires when | Evidence attached |
+|---|---|---|
+| Premise breach | A premise condition evaluates false on newly known facts | The fact(s) and quotes |
+| Commitment at risk | A commitment's deadline is within 2 quarters and the latest metric is off target by > 10 % | Commitment quote, latest metric quote |
+| Contradiction | Two facts with the same subject and predicate known at the same time disagree (numeric gap > 5 % or opposite categorical values) | Both quotes |
+| Theme exposure (stretch) | A macro theme rule (e.g. "maturities > 25 % of debt in 24 months and floating share > 30 %") newly matches an issuer | The matching facts |
+| Peer contagion (stretch) | An event at one issuer and a peer shares the exposure that drove it | Event and peer facts |
+
+Each alert records `fired_at` = `recorded_at` of the triggering fact, so its timeliness can be
+measured against the market event.
+
+## 7. Historical replay (acceptance demo)
+
+Pick one past credit event for an issuer in scope (e.g. a downgrade, a distressed exchange or a
+missed deleveraging target), chosen from public information before running anything. Replay:
+for each filing date in the 24 months before the event, run extraction and alerts on documents
+known at that date only. Output: a timeline of alerts with dates and quotes, and the lead time
+between the first relevant alert and the event.
+
+Caveat stated on the page: the LLM may know the outcome. The replay is repeated with issuer
+names, tickers and dates masked in the inputs, and both timelines are shown.
+
+## 8. Evaluation
+
+- **Extraction accuracy:** hand-label at least 30 extracted items per type (or 10 %, whichever is
+  larger): precision (is the fact correct and supported by the quote), numeric accuracy (value
+  within rounding), quote verification rate. Reported as a table with sample sizes.
+- **Alert usefulness (replay):** lead time and the count of alerts that a reader would judge
+  irrelevant (false alarms) in the replay window, stated as a count, not a rate, given the sample.
+
+## 9. Components and API
+
+```
+p4_knowledge_layer/
+  ontology.py    entity and relation types, schemas for extraction tasks
+  sections.py    filing section splitter
+  extract.py     per-section extraction via common.llm, quote verification, entity resolution
+  store.py       append_facts, facts_known_at, facts_true_at
+  theses.py      load theses, evaluate premises against facts
+  alerts.py      alert rules -> alerts table
+  replay.py      point-in-time replay of one event
+  export.py      JSON for the site: issuer cards, fact timeline, alerts, accuracy table
+  run.py         `uv run python -m p4_knowledge_layer.run`
+```
+
+Outputs consumed by other modules: `data/p4/facts.parquet` (p3 text features, p5 hypothesis
+context) and `reports/p4/` (site).
+
+## 10. Tests
+
+- `facts_known_at`: a restated fact returns the old value before the restatement's `recorded_at`
+  and the new value after.
+- Quote verification: whitespace and line-break differences pass; a paraphrase fails.
+- Premise evaluation on a fixture fact set; alert fires exactly once on the triggering document.
+- Replay uses no document with acceptance time after the replay date (assertion inside `replay.py`).
+
+## 11. Limitations
+
+- Extraction precision is measured on a small hand-labeled sample; the interval is wide and is reported.
+- Rule-based section splitting fails on unusual filing layouts; those sections are skipped and counted.
+- Theses are written by a person; the system tests them, it does not originate them (p5 does that,
+  for quantitative hypotheses).
+- The masked replay reduces, but does not eliminate, the model's knowledge of real outcomes.
+
+## 12. Open decisions
+
+- D2: the two sectors (proposal: telecom/cable plus one other sector with high leverage and
+  frequent refinancing).
+- Which past event to replay (chosen from public information before the replay is run).
+
+## 13. Glossary
+
+| Term | Definition | Plain language |
+|---|---|---|
+| Knowledge layer | Structured, sourced store of facts about issuers, events and themes | The team's memory, as data |
+| Ontology | Defined set of entity types and relation types | The vocabulary of things and links |
+| Entity / relation / triple | A thing / a typed link / (subject, predicate, object) | Noun / verb / one sentence of fact |
+| Knowledge graph | Entities as nodes and relations as edges | A map of who is connected to what |
+| Bitemporal | Recording both valid time and knowledge (transaction) time | When it was true, and when we found out |
+| Valid time | Period in which a fact holds in the world | When it was true |
+| Knowledge time (`recorded_at`) | When the fact became knowable to us | When we could have known |
+| Supersede | A later fact that corrects an earlier one without deleting it | A correction that keeps the original on file |
+| Extraction | Turning document text into structured items | Reading a filing and filling in a form |
+| Source span / quote verification | Document position and exact quote backing a fact, checked against the text | Proof it actually says that |
+| Entity resolution | Deciding when two mentions refer to the same thing | Knowing "the 2029 notes" and "5.25 % notes due 2029" are one bond |
+| Thesis | An investment view stated with premises and falsifiers | Why we like or dislike this credit |
+| Premise | A testable condition the thesis depends on | Something that must stay true |
+| Falsifier | An observation that would invalidate the thesis | What would prove us wrong |
+| Commitment | A management statement of a future target with a deadline | "We will cut debt to 3x by next year" |
+| Alert | A generated notice that a premise or commitment is at risk, with evidence | A tap on the shoulder with receipts |
+| Peer contagion | Risk spreading to similar issuers after an event at one | Trouble at one company hinting at trouble for its look-alikes |
+| Macro theme | A market-wide driver such as rate levels | Big-picture forces |
+| Historical replay | Running the system as of past dates with only then-available documents | "What would it have said back then?" |
+| Lead time | Time between the first alert and the market event | How early the warning came |
+| Distressed exchange | Debt swapped for new debt on worse terms to avoid default | A soft default |
+| Covenant | Contractual condition in a debt agreement | A rule the borrower promised to follow |
+| CIK | SEC Central Index Key, permanent company identifier | SEC's ID number for a company |
+| 10-K/A | An amended annual report | A corrected yearly report |
+| Masked replay | Replay with issuer names, tickers and dates hidden from the LLM | Hide the names so the model cannot use hindsight |

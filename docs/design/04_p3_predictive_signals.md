@@ -1,0 +1,188 @@
+# Design 04 — `p3_predictive_signals`: call and refinancing event prediction
+
+Status: draft v0.1 (20261119T2110) · Depends on: `common`, `p2`; reads p4 outputs as files
+
+## 1. Purpose
+
+Predict whether an issuer will redeem or refinance outstanding debt in the next six months,
+from structured fundamentals, the rate environment and (stretch) management's own words. The
+labels come from public SEC filings, so this module works under every data plan (D1).
+
+The questions the module answers, each with a stated test:
+
+1. Is there predictive skill beyond the base rate? (Brier skill score with block-bootstrap interval)
+2. Are the probabilities calibrated? (calibration curve, event rate by decile)
+3. Does skill hold in both low-rate and high-rate regimes? (split evaluation)
+4. Does text add information beyond structured features? (nested model comparison, stretch)
+
+## 2. Scope
+
+| Minimum | Stretch |
+|---|---|
+| Event labels from 8-K and 424B filings, with a precision audit | Bond-level labels with call schedules |
+| Structured and rate features | Text features from MD&A liquidity sections (decision D4) |
+| Logistic baseline and gradient-boosted trees | Regime-split evaluation as a separate trial family |
+| Purged walk-forward, calibration, decile event rates | LLM look-ahead control on text features |
+| p2 signal report | M&A event model |
+
+**Non-goals:** deep learning (the sample is a few thousand issuer-quarters; trees and a linear
+baseline are the right size), price-based trading of the signal.
+
+## 3. Unit of observation and label
+
+- **Unit:** issuer-quarter. `decision_at` = 45 days after each calendar quarter end, 21:00 UTC,
+  so the quarter's 10-Q is usually available (features still check `available_at`).
+- **Event:** within `(decision_at, decision_at + 182 days]`, at least one of:
+  1. An 8-K whose text announces a redemption, tender offer or call of notes
+     (Item 8.01 or 7.01 with a redemption notice, or an exhibit press release saying so).
+  2. A 424B2 / 424B5 debt prospectus whose use of proceeds states repayment, redemption or
+     refinancing of existing debt.
+- `label_start = decision_at`, `label_end = decision_at + 182 days`. The 6-month horizon is the
+  purge length and the default embargo.
+
+```mermaid
+gantt
+    title One issuer-quarter observation
+    dateFormat YYYY-MM-DD
+    axisFormat %b %Y
+    section Quarter
+    Calendar quarter              :done,   q, 2023-01-01, 2023-03-31
+    10-Q filing window (45 days)  :        f, 2023-03-31, 2023-05-15
+    section Decision
+    decision_at                   :milestone, d, 2023-05-15, 0d
+    section Label
+    Event window (182 days)       :active, l, 2023-05-15, 2023-11-13
+```
+
+Features may use only filings accepted before `decision_at`; the label is 1 if a redemption or
+refinancing filing is accepted inside the event window.
+
+**Label construction.**
+1. Candidate filings: form type filter, then a keyword screen (`redeem`, `redemption`, `tender
+   offer`, `notes due`, `refinanc`, `repay`) on the relevant section.
+2. Each candidate is classified by `common.llm.call` with schema
+   `{is_event: bool, event_type: enum, instrument: str, quote: str}`. The quote is verified
+   against the document; unverified items are dropped.
+3. **Precision audit:** a random sample of 60 classified candidates (30 positive, 30 negative),
+   labeled by hand, reported as precision and recall of the pipeline vs the hand labels.
+   Labels are not used for modelling until the audit shows precision ≥ 0.9.
+
+## 4. Features
+
+All computed as of `decision_at` through `common.pit`; each row carries `feature_available_at`.
+
+| Group | Feature | Definition |
+|---|---|---|
+| Refinancing incentive | Coupon gap | Implied average cost of debt (TTM interest expense / average total debt) minus current rate for the issuer's rating bucket (Treasury yield at matching tenor + bucket spread) |
+| Maturity wall | Near maturities | Debt maturing in the next 12 and 24 months / total debt (XBRL maturity schedule) |
+| Balance sheet | Leverage, cash / debt, interest coverage | As in Design 03 §5 |
+| Rate environment | 10-year yield level and 3-month change; bucket spread level and 3-month change | FRED |
+| Market access | Equity 3-month return; any debt issuance in the last 12 months | prices, filings |
+| History | Count of events in the past 24 months | labels, lagged |
+| Text (stretch) | Stated intent to refinance, liquidity confidence, explicit maturity plans | LLM extraction from the latest 10-Q / 10-K MD&A liquidity section (or p4 facts), each with a quote |
+
+```mermaid
+flowchart LR
+    subgraph Labels
+        C["8-K / 424B candidates"] --> K["Keyword screen"] --> J["LLM classify<br/>+ verified quote"] --> A["Hand audit<br/>(60 items)"]
+    end
+    subgraph Features
+        X["XBRL fundamentals"] --> FP["Feature panel<br/>feature_available_at"]
+        R["FRED rates, spreads"] --> FP
+        T["MD&A text (stretch)"] --> FP
+    end
+    A --> M["Purged walk-forward<br/>logit + GBM + calibration"]
+    FP --> M
+    M --> S["SignalResult"] --> P2["p2 verdict"]
+```
+
+## 5. Models
+
+- **Baseline:** logistic regression on standardized structured features (L2, C chosen inside
+  each training fold by inner time-ordered split).
+- **Main:** `sklearn.ensemble.HistGradientBoostingClassifier`, shallow trees (max depth 3),
+  early stopping on an inner validation block at the end of the training window.
+- **Calibration:** isotonic regression fit on the inner validation block, applied to the test block.
+- **Base-rate model (the "no skill" reference):** event frequency in the training fold.
+
+All hyperparameter choices are listed in the config and registered in the ledger; each
+configuration actually run is a trial.
+
+## 6. Validation (through p2 `evaluate_signal`)
+
+- Splits: purged walk-forward, expanding window, 4-quarter test blocks, purge and embargo = 6 months.
+- Metrics: Brier score and Brier skill vs base rate (95 % moving-block bootstrap), log loss, AUC,
+  calibration curve (10 bins), event rate by predicted-probability decile.
+- Regime split: report the same metrics for test blocks in 2012–2021 (low rates) and 2022 onward
+  (high rates).
+- Incremental value of text (stretch): structured-only vs structured + text, same folds;
+  difference in Brier with paired block bootstrap; reported whatever the sign.
+- LLM look-ahead control (stretch): rerun text extraction with issuer names, tickers and dates
+  masked; if the masked text features lose most of their incremental value, the gain is
+  attributed to model memory, not text content.
+
+## 7. Components and API
+
+```
+p3_predictive_signals/
+  labels.py      candidate_filings, classify_candidates, build_labels, audit_sample
+  features.py    one function per feature group -> panel with feature_available_at
+  text.py        MD&A section extraction and LLM text features (stretch)
+  models.py      fit_predict(train, test, config) for baseline and GBM, with calibration
+  evaluate.py    walk-forward loop -> p2 SignalResult
+  run.py         `uv run python -m p3_predictive_signals.run`
+```
+
+## 8. Tests
+
+- `build_labels`: fixture filings with known dates produce the expected label windows;
+  an event on the day of `decision_at` is not counted (strictly after).
+- Features: coupon gap on a hand-computed fixture; maturity wall with missing schedule tags.
+- `evaluate`: predictions exist only for test rows; every test row's training data respects purge
+  (re-checked by p2's split check).
+- Calibration: isotonic output is monotone in the raw score.
+
+## 9. Limitations
+
+- Issuer-level labels mix many bonds; a single small redemption counts the same as a large refinancing.
+- 8-K coverage of redemptions is incomplete: some issuers announce calls only through the
+  trustee or a press release not filed with the SEC; recall in the audit quantifies this.
+- The coupon gap uses an implied average cost of debt, not bond-level coupons and call prices.
+- Text features from LLMs can reflect the model's memory of later events; the masked control
+  measures this but cannot remove it entirely.
+
+## 10. Open decisions
+
+- D4: text source (proposal: MD&A liquidity sections, which are complete and free).
+- Horizon: 6 months (proposal) vs 12 months; changes purge and embargo accordingly.
+
+## 11. Glossary
+
+| Term | Definition | Plain language |
+|---|---|---|
+| Call / redemption | Issuer repays a bond before maturity, as allowed by its terms | The company pays the loan back early |
+| Refinancing | Replacing existing debt with new debt, usually at different terms | Taking a new loan to pay off the old one |
+| Call schedule / call price | Dates and prices at which a bond can be redeemed early | When and at what price early repayment is allowed |
+| Tender offer | Offer to buy back bonds from holders | The company offers to buy its bonds back |
+| Use of proceeds | Prospectus section saying what the new money is for | "We will use this money to …" |
+| Maturity wall | Amount of debt coming due in a near window | A lump of debt due soon |
+| Coupon gap | Current cost of the issuer's debt minus the rate it could borrow at today | How much it would save by refinancing |
+| Rate regime | Period defined by the level of interest rates (e.g. near-zero vs higher) | Low-rate era vs high-rate era |
+| Base rate | Overall frequency of the event | How often it happens on average |
+| Logistic regression | Linear model of the log-odds of a binary outcome | Simple yes/no probability model |
+| Gradient-boosted trees (GBM) | Ensemble of shallow decision trees fit sequentially to residual errors | Many small if-then rules added together |
+| Early stopping | Stop adding trees when validation error stops improving | Stop training before it memorizes |
+| Isotonic regression | Monotone, non-parametric mapping from scores to probabilities | Reshapes scores into honest probabilities |
+| Calibration curve | Predicted probability vs observed frequency by bin | Do our 30 % predictions happen 30 % of the time? |
+| Event rate by decile | Observed event rate in each tenth of predicted probability | Top 10 % most likely: how many actually did it? |
+| Log loss | Average negative log-likelihood of the observed outcomes | Penalty that punishes confident wrong answers |
+| Precision / recall | Share of flagged items that are correct / share of true items that were flagged | How clean / how complete our labels are |
+| Nested model comparison | Comparing a model with and without a feature group on the same folds | Does adding text actually help? |
+| Paired bootstrap | Resampling the same rows for two models to compare them | Error bars on the difference between two models |
+| MD&A | Management's Discussion and Analysis section of 10-K / 10-Q | Management explains the numbers in words |
+| Masked-entity control | Re-running with names and dates hidden to test whether an LLM relies on memorized outcomes | Hide the names so the model cannot cheat from memory |
+| 424B2 / 424B5 | Final prospectus for a debt or securities offering | The document filed when a company sells new bonds |
+| TTM | Trailing twelve months | The last year's total |
+
+Brier skill score, AUC, purge, embargo, walk-forward, label horizon and block bootstrap are
+defined in the [Design 02 glossary](02_p2_validation_engine.md#12-glossary).

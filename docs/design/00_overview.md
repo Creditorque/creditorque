@@ -1,0 +1,206 @@
+# Design 00 — Platform overview and shared contracts
+
+Status: draft v0.1 (20261119T2110) · Applies to: all modules
+
+This document fixes the decisions that more than one module depends on: layering, time
+conventions, identifiers, the data shapes passed between modules, and the build order. Each
+module has its own design document:
+
+| Doc | Module | Role |
+|---|---|---|
+| [01_common_data_layer.md](01_common_data_layer.md) | `common` | Point-in-time store, fetchers, LLM wrapper |
+| [02_p2_validation_engine.md](02_p2_validation_engine.md) | `p2_research_validation` | The referee: ledger, splits, DSR, PBO, bias checks |
+| [03_p1_systematic_credit.md](03_p1_systematic_credit.md) | `p1_systematic_credit` | Multi-factor scoring, portfolio, backtest |
+| [04_p3_predictive_signals.md](04_p3_predictive_signals.md) | `p3_predictive_signals` | Call / refinancing event prediction |
+| [05_p4_knowledge_layer.md](05_p4_knowledge_layer.md) | `p4_knowledge_layer` | Bitemporal facts, theses, alerts |
+| [06_p5_autonomous_research.md](06_p5_autonomous_research.md) | `p5_autonomous_research` | Generator–judge hypothesis loop |
+| [07_site_and_reports.md](07_site_and_reports.md) | `site/`, `reports/` | Static site and report exports |
+
+Every module document uses the same sections: purpose, scope (minimum / stretch), inputs and
+outputs, data model, components and API, method, validation, limitations, open decisions, and a
+glossary at the end. Diagrams are Mermaid, which GitHub renders inline.
+
+## 1. Layering
+
+```mermaid
+flowchart BT
+    common["Layer 1 · common<br/>point-in-time data"]
+    p2["Layer 2 · p2 validation<br/>the referee"]
+    p1["Layer 3 · p1<br/>systematic credit"]
+    p3["Layer 3 · p3<br/>predictive signals"]
+    p4["Layer 3 · p4<br/>knowledge layer"]
+    p5["Layer 4 · p5<br/>research agent"]
+
+    common ==> p2
+    common ==> p1
+    common ==> p3
+    common ==> p4
+    p2 ==> p1
+    p2 ==> p3
+    p2 ==> p4
+    p1 ==> p5
+    p2 ==> p5
+    p4 ==> p5
+```
+
+Read bottom-up. An arrow from A to B means "B imports A": A is part of B's foundation.
+p4 also passes extracted facts to p3 as files; that is a data flow, not an import, so it is
+not drawn here (see §4).
+
+**Import rule:** `common` (Layer 1) ← `p2` (Layer 2) ← `p1`, `p3`, `p4` (Layer 3) ← `p5`
+(Layer 4). A module imports only from layers below it. p4 sits beside p1 and p3: it needs
+`common` and, to score its replays, `p2`. p3 reads p4 outputs as files, not imports, so p3
+never blocks on p4.
+
+*Why the knowledge layer is not lower down.* An earlier sketch put p4 directly above the data
+layer, because conceptually it is a source of features. In the code it uses p2, so placing it
+below p2 would break the import rule; the layer number follows the code, and the data flow
+p4 → p3 is drawn separately as a file dependency.
+
+**Why p2 sits under p1 and p3:** p2 defines the contracts (`StrategyResult`, `SignalResult`,
+ledger trial) that the higher modules produce. The higher modules depend on p2; p2 never
+depends on them. This is what makes "one referee" enforceable rather than a convention.
+
+## 2. Time conventions
+
+| Concept | Definition |
+|---|---|
+| `available_at` | First moment a record could have been known. Stored as tz-aware UTC. |
+| `decision_at` | Moment a signal is computed. Monthly modules use the last NYSE business day of the month, 21:00 UTC (after the 16:00 ET close). |
+| Execution | Trades fill at the **next** business day's close. Returns accrue from that close. A signal never earns the return of the close it was computed on. |
+| `valid_from` / `valid_to` | p4 facts and `common.security_master`: when a fact was true in the world (bitemporal valid time). |
+| Display | All reports and the site show US Eastern time. |
+
+Source-specific `available_at` rules (detailed in Design 01):
+
+| Source | `available_at` |
+|---|---|
+| SEC filing / XBRL fact | Filing `acceptanceDateTime` |
+| FRED macro series (revised) | End of the ALFRED vintage's `realtime_start` day (23:59:59 ET) |
+| FRED market series (Treasury yields, spread indices) | Next business day 09:00 ET after the observation date (FRED posts them with a lag) |
+| Equity prices | Observation date 16:00 ET |
+| ETF holdings file (data plan A) | As-of date + 1 business day, 09:00 ET |
+| LLM-derived field | `available_at` of its newest input document |
+
+One monthly decision cycle, from data to measured return:
+
+```mermaid
+sequenceDiagram
+    participant D as Data (filings, prices)
+    participant S as Signal code
+    participant X as Execution
+    participant R as Return measurement
+    D->>S: rows with available_at ≤ decision_at
+    Note over S: decision_at = month end, 21:00 UTC
+    S->>X: target weights
+    Note over X: fill at next trading close
+    X->>R: return accrues from that close<br/>to the next fill
+    Note over R: the signal never earns the close<br/>it was computed on
+```
+
+The rule for ambiguous cases: choose the **later** plausible timestamp. A conservative lag
+costs a little signal; an optimistic one invalidates the backtest.
+
+## 3. Identifiers
+
+| Entity | ID | Notes |
+|---|---|---|
+| Issuer | `issuer_id` = SEC CIK, 10-digit zero-padded string | Stable across name and ticker changes |
+| Security (equity) | `ticker` with validity interval in the security master | Tickers are reused; never join on ticker without dates |
+| Security (bond) | `bond_id` = first 16 hex chars of sha256(CUSIP) | CUSIPs are licensed identifiers; raw CUSIPs stay in `data/`, derived outputs use `bond_id` |
+| Document | `doc_id` = SEC accession number | |
+| Trial | `trial_id` = UUID4, assigned at registration | |
+| LLM call | `call_id` = sha256(template name, template version, input, schema) | Also the cache key |
+
+## 4. Data shapes passed between modules
+
+All tables are pandas DataFrames in long format. Column names are snake_case.
+
+**Point-in-time table (common → everyone).** Any table with `available_at` plus a key. Read with
+`common.pit.as_of(df, t)` or `latest_as_of(df, t, key)`.
+
+**Feature panel (p1, p3, p5 → p2 bias checks).**
+One row per (`decision_at`, `entity_id`). Columns: features, plus `feature_available_at`
+= the maximum `available_at` over every input that fed that row. `common.pit.assert_no_look_ahead`
+runs on this panel with `col="feature_available_at"`.
+
+**Label panel (p3).** One row per (`decision_at`, `entity_id`) with `label`, `label_start`,
+`label_end`. `label_end` drives purging: training rows whose `[label_start, label_end]` overlaps
+the test window, plus an embargo, are removed.
+
+**`StrategyResult` (p1, p5 → p2).** Defined in p2 (Design 02 §4):
+net returns per period, gross returns, turnover, weights panel, universe panel, feature panel,
+cost assumptions, `periods_per_year`.
+
+**`SignalResult` (p3 → p2).** Predicted probability or score per (`decision_at`, `entity_id`),
+realized label, fold id, and the label panel.
+
+**Validation report (p2 → site).** `reports/validation/<trial_id>.json` with a fixed schema
+(Design 02 §6). The site renders only this JSON; it never recomputes statistics.
+
+## 5. Reproducibility
+
+- One command per module: `uv run python -m <module>.run [--config <path>]`.
+  Each module README states the command and its expected runtime.
+- Every run records: git commit and dirty flag, config hash, random seeds, data snapshot
+  (row counts and max `available_at` per input table). These go into the ledger.
+- LLM outputs are cached; a re-run with a warm cache makes no LLM calls and gives identical output.
+- Randomness: `numpy.random.default_rng(seed)` passed explicitly; no global seeding.
+
+## 6. Dependencies
+
+Runtime: `numpy`, `pandas`, `scipy`, `pyarrow` (parquet), `scikit-learn` (p3 models, calibration),
+`matplotlib` (static report charts), `requests` (fetchers). No deep-learning framework, no
+database server, no web backend. Additional packages need a stated reason in the PR that adds them.
+
+## 7. Build order and cut lines
+
+| Order | Module | Minimum version done when | Cut first if late |
+|---|---|---|---|
+| 1 | p2 | Four demo cases judged correctly; 200-trial simulation deflated; tests green | CPCV, LLM look-ahead experiment |
+| 2 | common | EDGAR + FRED fetchers with fetch log; universe table | Price fetcher (use a cached snapshot) |
+| 3 | p1 | 500 names, four factor groups, quintile backtest, p2 report | Optimizer, text factor |
+| 4 | p4 | 30 issuers extracted, bitemporal store, thesis objects, one replayed alert | Theme linkage, interactive graph |
+| 5 | p3 | Event labels, structured features, GBM, calibration and decile hit rate | Text features, regime split |
+| 6 | p5 | One run of 30 hypotheses, funnel, run log | Point-in-time re-run of discovery |
+| 7 | site | Overview + five module pages from report JSON | Interactive charts → static PNG |
+
+## 8. Open decisions
+
+| ID | Decision | Options | Owner / deadline | Affects |
+|---|---|---|---|---|
+| D1 | Bond-level data source | A: ETF holdings history · B: public trade data · C: issuer-level model | Thu 23:00 | p1 targets and value factor; p3 unaffected |
+| D2 | p4 sectors | Telecom/cable + one other high-leverage sector | Fri | p4, p3 text features |
+| D3 | p5 hypothesis form | Restricted expression DSL (recommended) vs free Python in a sandbox | Before p5 | p5 safety and evaluation cost |
+| D4 | p3 text source | 10-Q/10-K MD&A liquidity section (free, reliable) vs earnings-call transcripts (partial coverage) | Before p3 | p3 stretch scope |
+
+Each decision, once made, gets a record in [`docs/decisions/`](../decisions/README.md) with the
+options considered and why one was chosen. The running account of what was tried, what failed
+and what was learned is in [`docs/journal.md`](../journal.md).
+
+## 9. Glossary
+
+| Term | Definition | Plain language |
+|---|---|---|
+| Point in time (PIT) | Data as it was known at a past moment, excluding later revisions and later records | Only use what you could have seen on that day |
+| `available_at` | Timestamp of the first moment a record could be known | The "you could have known this from" time stamped on every row |
+| Look-ahead bias | Using information in a decision that was not available when the decision was made | Accidentally peeking at the future |
+| Backtest | Simulation of a strategy's past performance under stated rules and costs | "If I had followed this rule, what would have happened?" |
+| Signal / factor | A per-entity score expected to predict future returns or events | A number that ranks issuers from more to less attractive |
+| Issuer | A company that has issued debt (bonds, loans) | The borrower |
+| Credit spread | Yield of a bond minus the yield of a government bond with the same maturity | Extra interest paid for the risk the borrower defaults |
+| Trial | One evaluated configuration of a strategy or signal | One attempt |
+| Ledger | Append-only record of every trial | The lab notebook nobody can erase |
+| Referee (p2) | The single module that issues validation verdicts | The judge every result must face |
+| CIK | SEC Central Index Key, a permanent numeric company identifier | SEC's ID number for a company |
+| CUSIP | Licensed 9-character identifier of a security | A bond's serial number (licensed, so not published here) |
+| Accession number | SEC identifier of one filing | The receipt number of one filing |
+| Contract (interface) | The agreed data shape one module hands to another | The plug shape modules agree on |
+| Stretch scope | Work done only after every module's minimum version is finished | Nice to have |
+| Cut line | The point at which a task is reduced to its minimum version to protect the schedule | Where we stop and simplify |
+| Bitemporal / valid time | Storing both when a fact was true and when it became known | Two clocks per fact (Design 05) |
+| ALFRED vintage | The value of a data series as published on a given past date | The number as it read back then (Design 01) |
+
+Statistical terms used above (DSR, PBO, purging, embargo, CPCV) are defined in the
+[Design 02 glossary](02_p2_validation_engine.md#12-glossary); GBM in
+[Design 04](04_p3_predictive_signals.md#11-glossary); DSL in [Design 06](06_p5_autonomous_research.md#13-glossary).
