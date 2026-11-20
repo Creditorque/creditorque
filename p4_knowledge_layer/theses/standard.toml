@@ -1,0 +1,22 @@
+# The standard thesis (ADR-0015): one thesis, the same for every issuer, written before the
+# replay ran. It is the view of a holder of the issuer's bonds: "this credit is sound while it
+# can meet its next twelve months of maturities from cash and committed lines, and its
+# leverage stays below the level where refinancing gets hard". Changing it needs a new ADR.
+name = "standard"
+direction = "positive"
+max_age_days = 200  # older figures are stale: one filing lag (up to 90 days) plus a missed quarter
+
+[[premises]]
+id = "liquidity_covers_maturities"
+# No free parameter: debt due within a year must be payable without new financing.
+test = "cash + revolver_availability >= debt_maturing_next_12m"
+
+[[premises]]
+id = "leverage_ceiling"
+# 6.0x is a convention (a level commonly treated as distressed for these sectors), not derived.
+test = "net_leverage <= 6.0"
+
+[falsifiers]
+# Events that break the thesis however the numbers look. A rating action is left out: the
+# extracted event does not say whether it is an upgrade or a downgrade.
+events = ["default_or_bankruptcy", "covenant_amendment"]

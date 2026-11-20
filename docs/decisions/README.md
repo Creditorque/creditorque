@@ -30,4 +30,5 @@ Status: proposed | accepted | superseded by NNNN    Date: YYYYMMDDTHHMM ET
 | [0012](0012-p1-v0-simplifications.md) | p1 v0 simplifications to Design 03 (no duration terciles, flat cost, exit at 0) | accepted |
 | [0013](0013-p4-issuers-and-replay-rule.md) | p4 issuers, sectors (D2), pilot set and replay-event rule | accepted |
 | [0014](0014-p4-precision-labelled-by-agents.md) | p4 precision sample labelled by two independent LLM agents | accepted |
+| [0015](0015-p4-standard-thesis-and-alert-rules.md) | p4 standard thesis, alert rules and replay expectations (pre-registered) | accepted |
 | D4 | p3 text source | open |
