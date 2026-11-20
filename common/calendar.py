@@ -69,9 +69,14 @@ def trading_days(start, end) -> pd.DatetimeIndex:
 
 
 def decision_times(start, end) -> pd.DatetimeIndex:
-    """Last trading day of each month in [start, end], 21:00 UTC (after the 16:00 ET close)."""
-    days = trading_days(start, end).to_series()
+    """Last trading day of each complete month in [start, end], 21:00 UTC (after the close).
+
+    A month whose last trading day is after ``end`` is not over yet and is left out.
+    """
+    end = pd.Timestamp(end).tz_localize(None)
+    days = trading_days(start, end + pd.offsets.MonthEnd(0)).to_series()
     last = days.groupby(days.dt.to_period("M")).max()
+    last = last[last <= end.normalize()]
     return pd.DatetimeIndex(last.values).tz_localize("UTC") + pd.Timedelta(hours=21)
 
 

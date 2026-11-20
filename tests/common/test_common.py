@@ -31,6 +31,11 @@ def test_decision_time_is_last_trading_day_after_close():
     assert list(d) == [ts("2024-03-28 21:00")]
 
 
+def test_decision_times_leave_out_an_unfinished_month():
+    d = calendar.decision_times("2024-01-01", "2024-02-20")
+    assert list(d) == [ts("2024-01-31 21:00")]
+
+
 def test_next_trading_close_skips_weekend_and_holiday():
     t = ts("2024-08-30 21:00")  # Friday; Monday 2024-09-02 is Labor Day
     assert calendar.next_trading_close(t) == pd.Timestamp("2024-09-03 16:00", tz=calendar.ET)

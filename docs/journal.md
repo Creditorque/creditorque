@@ -451,3 +451,16 @@ Found while fetching:
 - No `.env` yet, so the SEC steps (bulk company facts, 1.4 GB) wait for a contact User-Agent.
 Tags: build, data
 
+## 20261120T0715b — First full data run
+
+`python -m common.run`, about 14 minutes. Company facts: 20,606 companies, 4,508 candidates (debt
+ever ≥ \$100 M), 3.43 M fact rows, 353 facts dropped as filed before their period ended.
+Universe: 202 complete months, 1,462 distinct issuers; full 500 names from 2010-08, when the
+smallest member has \$435 M of debt, so the \$100 M candidate cut never binds after that.
+Jan–Jul 2010 have 257–341 names (smaller filers began XBRL later). p1 starts 2010-08.
+Price coverage: 85 % of current members, 40 % of exited ones. Most missing tickers are bond
+issuers without stock (utility operating companies, finance subsidiaries), not lost delistings.
+Equity-based factors are therefore survivorship-exposed, as Design 01 §10 expected.
+Fix: decision times included the unfinished current month (20 Nov); now only complete months.
+Tags: data, finding, fix
+
