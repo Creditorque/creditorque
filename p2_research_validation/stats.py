@@ -15,8 +15,10 @@ import pandas as pd
 from scipy import stats as sps
 
 EULER_GAMMA = 0.5772156649015329
-# Autocorrelation above this switches tests to an effective sample size
-# (Design 02, "Why these choices").
+# Lags used for the effective sample size: one year of monthly data (ADR-0008 item 5).
+EFFECTIVE_T_LAGS = 12
+# Lag-1 autocorrelation above this also applies the AR(1) correction (Design 02, "Why these
+# choices"); it is the only one that keeps shrinking T as returns approach a random walk.
 RHO_THRESHOLD = 0.1
 # Fewer completed trials than this: the cross-sectional variance of Sharpe ratios is too noisy.
 MIN_TRIALS_FOR_VARIANCE = 5
@@ -42,18 +44,30 @@ def autocorr1(returns) -> float:
     return float(np.corrcoef(r[:-1], r[1:])[0, 1])
 
 
-def effective_t(returns) -> tuple[float, float]:
-    """(T used by tests, rho1). T_eff = T(1 - rho)/(1 + rho) when rho1 > RHO_THRESHOLD.
+def autocorr(returns, k: int) -> float:
+    r = _clean(returns)
+    if len(r) <= k + 2 or r.std() == 0:
+        return 0.0
+    return float(np.corrcoef(r[:-k], r[k:])[0, 1])
 
-    Smoothed returns hold less independent information than their count suggests; the
-    per-period Sharpe is unchanged, its standard error is not.
+
+def effective_t(returns, max_lag: int = EFFECTIVE_T_LAGS) -> tuple[float, float]:
+    """(T used by tests, rho1). T_eff = T / f, where f is the larger of
+    - 1 (negative autocorrelation never inflates T: that would be the optimistic side),
+    - the Bartlett long-run variance factor 1 + 2 sum_k (1 - k/(L+1)) rho_k, k = 1..L,
+      L = min(max_lag, T // 4) (ADR-0008 item 5: catches smoothing at lags beyond 1, e.g.
+      r_t = e_t + 0.8 e_(t-3), whose rho1 is 0),
+    - the AR(1) factor (1 + rho1)/(1 - rho1) when rho1 > RHO_THRESHOLD (the truncated sum
+      is capped at 1 + L, so it alone would let a near random walk keep T_eff around T/13).
     """
     r = _clean(returns)
-    rho = autocorr1(r)
     t = float(len(r))
+    rho = autocorr1(r)
+    lags = min(max_lag, len(r) // 4)
+    factor = 1.0 + 2.0 * sum((1 - k / (lags + 1)) * autocorr(r, k) for k in range(1, lags + 1))
     if rho > RHO_THRESHOLD:
-        t = t * (1 - rho) / (1 + rho)
-    return t, rho
+        factor = max(factor, (1 + rho) / (1 - rho) if rho < 1 else np.inf)
+    return t / max(1.0, factor), rho
 
 
 def annualize(sr: float, periods_per_year: int, returns=None) -> float:
@@ -228,7 +242,9 @@ def pbo_cscv(
     is_w, oos_w = is_sr[idx, best], oos_sr[idx, best]
     slope = float(np.polyfit(is_w, oos_w, 1)[0]) if np.ptp(is_w) > 0 else float("nan")
     return PBOResult(
-        pbo=float((logits <= 0).mean()),
+        # A winner exactly at the OOS median (logit 0, possible when N is odd) counts as half:
+        # the paper counts it as overfit, which biases noise PBO above 0.5 (ADR-0008 item 4).
+        pbo=float((logits < 0).mean() + 0.5 * (logits == 0).mean()),
         status="assessed",
         S=S,
         n_splits=len(picks),
@@ -280,7 +296,28 @@ def brier_skill_interval(
     seed: int = 0,
     date_col: str = "decision_at",
 ) -> tuple[float, float, float]:
-    """BSS with a moving-block bootstrap interval over decision dates.
+    """BSS with a moving-block bootstrap interval over decision dates: (point, low, high)."""
+    point, draws = brier_skill_bootstrap(df, block, n_boot, seed, date_col)
+    lo, hi = np.nanquantile(draws, [(1 - level) / 2, (1 + level) / 2])
+    return point, float(lo), float(hi)
+
+
+def bootstrap_pvalue(draws: np.ndarray) -> float:
+    """One-sided p-value for "skill <= 0" from bootstrap draws of the skill score: the share
+    of draws at or below 0, with the +1 correction so it is never exactly 0. A percentile
+    approximation (the draws are not re-centred under the null), used for BH ranking."""
+    d = draws[np.isfinite(draws)]
+    return float((1 + (d <= 0).sum()) / (1 + len(d)))
+
+
+def brier_skill_bootstrap(
+    df: pd.DataFrame,
+    block: int,
+    n_boot: int = 1000,
+    seed: int = 0,
+    date_col: str = "decision_at",
+) -> tuple[float, np.ndarray]:
+    """(point BSS, ``n_boot`` moving-block bootstrap draws over decision dates).
 
     ``df`` has columns ``date_col``, ``label``, ``score``, ``ref``. Blocks are ``block``
     consecutive decision dates (the label horizon), so overlapping labels stay together.
@@ -300,8 +337,20 @@ def brier_skill_interval(
         picked = np.concatenate([np.arange(st, st + block) for st in starts])[:n_dates]
         rows = np.concatenate([by_date[k] for k in picked])
         draws[b] = brier_skill(y[rows], s[rows], r[rows])
-    lo, hi = np.nanquantile(draws, [(1 - level) / 2, (1 + level) / 2])
-    return point, float(lo), float(hi)
+    return point, draws
+
+
+def past_base_rate(labels: pd.DataFrame) -> pd.Series:
+    """p2's own no-skill reference (ADR-0008 item 3): for each row, the event rate of all
+    labels already resolved (``label_end`` strictly before its ``decision_at``). NaN until
+    the first label resolves. Uses only the past, so it cannot be tuned by the caller."""
+    resolved = labels.sort_values("label_end")
+    ends = resolved["label_end"].to_numpy()
+    cum = np.concatenate([[0.0], np.cumsum(resolved["label"].to_numpy(float))])
+    k = np.searchsorted(ends, labels["decision_at"].to_numpy(), side="left")
+    with np.errstate(divide="ignore", invalid="ignore"):
+        rate = np.where(k > 0, cum[k] / k, np.nan)
+    return pd.Series(rate, index=labels.index)
 
 
 def auc(y, score) -> float:

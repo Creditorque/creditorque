@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 
 from p2_research_validation import synthetic as sy
@@ -148,3 +149,61 @@ def test_in_sample_predictions_fail_the_out_of_fold_check():
     )
     assert check_out_of_fold(mk(oof)).status == PASS
     assert check_out_of_fold(mk(ins)).status == FAIL
+
+
+def test_caps_and_bh_never_create_a_pass():
+    assert decide([], dsr=0.99, pbo=0.2, caps=["survivorship: not checked"]).verdict == (
+        "INCONCLUSIVE"
+    )
+    assert decide([], dsr=0.5, pbo=0.2, caps=["x"]).verdict == "REJECT"
+    assert decide([], bss_low=0.05, bh_rejected=False).verdict == "INCONCLUSIVE"
+    assert decide([], bss_low=0.05, bh_rejected=True).verdict == "PASS"
+
+
+def test_delay_canary_catches_look_ahead_behind_honest_timestamps():
+    from p2_research_validation import demo
+    from p2_research_validation.bias import WARN, check_delay_canary
+
+    panel = sy.make_panel(n_issuers=200, n_months=120, seed=3)
+    q = panel.quality.sort_values(["entity_id", "period_end"])
+    nxt = q.groupby("entity_id")["x"].shift(-1)
+    leak = pd.DataFrame(
+        {
+            "decision_at": q["period_end"],
+            "entity_id": q["entity_id"],
+            "score": nxt,
+            "feature_available_at": q["period_end"],  # the lie
+        }
+    ).dropna()
+    honest = leak.assign(score=q.loc[leak.index, "x"])
+    assert check_delay_canary(demo._strategy(panel, leak, panel.universe)).status == WARN
+    assert check_delay_canary(demo._strategy(panel, honest, panel.universe)).status == PASS
+
+
+def test_past_base_rate_uses_only_resolved_labels():
+    from p2_research_validation.stats import past_base_rate
+
+    d = pd.to_datetime(["2020-01-31", "2020-02-29", "2020-03-31"])
+    lab = pd.DataFrame(
+        {
+            "decision_at": d,
+            "label": [1, 0, 0],
+            "label_start": d,
+            "label_end": d + pd.Timedelta(1, "D"),
+        }
+    )
+    r = past_base_rate(lab)
+    assert np.isnan(r.iloc[0]) and r.iloc[1] == 1.0 and r.iloc[2] == 0.5
+
+
+def test_closed_family_refuses_new_trials(tmp_path):
+    import pytest
+
+    from p2_research_validation.ledger import Ledger
+
+    led = Ledger(tmp_path)
+    led.register("f", "m", "h", trial_id="a")
+    led.close_family("f")
+    assert led.family_closed("f")
+    with pytest.raises(ValueError, match="closed"):
+        led.register("f", "m", "h2", trial_id="b")

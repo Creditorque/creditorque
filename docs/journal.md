@@ -323,3 +323,29 @@ hour earlier: its REJECT branch may almost never fire, and its own falsification
 run first. That test is item 9 of ADR-0008.
 Learned: a referee tested only on honest inputs has shown only that it agrees with honest inputs.
 Tags: review, failure, fix
+
+## 20261120T0330 — ADR-0008 applied; ADR-0007 survives its own test
+Context: the project owner accepted all nine items of ADR-0008 (item 2 as BH).
+Done:
+- Caps: unverified checks and zero-cost backtests cap the verdict at INCONCLUSIVE; waivers are
+  reported.
+- Delay canary: p2 refills every trade one period later.
+- PBO counts a tie at the median as half.
+- T_eff = T / max(1, Bartlett 12-lag factor, AR(1) factor).
+- Signals: skill must also beat p2's past base rate; BH runs across the family.
+- Families can be closed; reports on open families are provisional.
+- Ending trials early can't switch PBO off.
+Results:
+- 52 tests pass. Cases 1–5 unchanged on 5 seeds (case 4: 3 PASS, 2 INCONCLUSIVE).
+- Delay canary: case 1 keeps 14 % of its Sharpe, case 4 keeps 97 %.
+- Case 6b, whole families, criteria fixed before the run: noise 0 % PASS; all-good 0–0.5 % REJECT
+  (ADR-0007 rescues 35–44 %); one good among noise 63 % PASS. All met, so ADR-0007 stands.
+- Market-beta noise PASSes 13–15 % (the zero benchmark; reported, not judged).
+Failure: the new lag-3 smoothed generator has false positives of 8.4 %, 8.4 % and 7.0 % (bound 7 %).
+Bartlett weights estimate its variance factor at 1.75 against a true 1.98. Not tuned against the
+same generator; open item.
+Cost: 5-year fat-tailed power fell from 58 % to 44 %.
+A first try with the Bartlett factor alone let a near random walk PASS (T_eff 4.7, DSR ≈ 1) where
+the old rule rejected it; an existing test caught it, so now the larger of both factors is used.
+Learned: corrections for "less information than it looks" always cost power on honest data.
+Tags: decision, experiment, failure, fix

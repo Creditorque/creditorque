@@ -1,6 +1,6 @@
 # 0008 — Harden the verdict against careless callers
 
-Status: proposed    Date: 20261120T0215 ET
+Status: accepted 20261120 (all nine items; item 2 as Benjamini–Hochberg)    Date: 20261120T0215 ET
 
 ## Context
 Quant review 1 of p2 (20261120) found that a PASS currently rests on what the caller supplies:
@@ -52,3 +52,12 @@ toward INCONCLUSIVE or REJECT; none can create a PASS.
 - More verdicts become INCONCLUSIVE; none become PASS. Demo cases 1, 2, 3, 5 stay REJECT.
 - Case 4 must be re-checked under 4 (N = 8 is even, so no change expected) and 8.
 - How we will know it was wrong: case 6 power at true Sharpe 1.0 over 20 years drops below 80 %.
+
+## Outcome (20261120, applied in Design 02 v0.6)
+- Items 1–8 implemented. Item 2 uses BH (q = 0.10, p = 1 for unfinished trials). Item 8 is
+  computed by p2 from the weights (one extra period of fill delay), not by re-running the caller.
+- Item 5 fell short on its own test: the lag-3 smoothed generator still shows 7.0 % to 8.4 %
+  false positives (bound 7 %). Bartlett weights under-estimate that variance factor (1.75 vs
+  1.98). Left open rather than tuned against the same generator.
+- Item 9 ran: all three pre-registered family criteria met, so ADR-0007 stands (Design 02 §8).
+- Power check: Sharpe 1.0 over 20 years still passes 95.4 % to 99.8 % (bound 80 %).

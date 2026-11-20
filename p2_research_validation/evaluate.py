@@ -19,6 +19,24 @@ from .verdict import DSR_PASS, Verdict, decide
 
 PBO_S = 16
 PBO_SENSITIVITY = (8, 24)
+# Checks whose WARN caps a strategy at INCONCLUSIVE unless waived (ADR-0008 items 1 and 8).
+STRATEGY_CAPPING = (
+    "look-ahead (features)",
+    "look-ahead (execution)",
+    "survivorship",
+    "delay canary",
+)
+SIGNAL_CAPPING = ("look-ahead (features)", "label leakage (splits)", "out-of-fold predictions")
+
+
+def _caps(checks: list[bias.CheckResult], capping: tuple[str, ...], waivers: dict) -> list[str]:
+    """WARN on a capping check limits the verdict, unless the caller waived it with a reason
+    (the waiver is reported)."""
+    return [
+        f"{c.name}: {c.reason}"
+        for c in checks
+        if c.status == bias.WARN and c.name in capping and c.name not in waivers
+    ]
 
 
 @dataclass
@@ -68,7 +86,11 @@ def evaluate_strategy(
     trial_id: str,
     ledger: Ledger,
     reference_universe: pd.DataFrame | None = None,
+    waivers: dict[str, str] | None = None,
 ) -> Evaluation:
+    """``waivers``: {check name: reason} for capping checks the caller knowingly cannot supply;
+    each is reported and lifts that check's cap."""
+    waivers = waivers or {}
     raw = result.returns.sort_index()
     r = raw.dropna()
     trial = _open_trial(ledger, trial_id, r)
@@ -80,7 +102,12 @@ def evaluate_strategy(
         bias.check_execution(result),
         bias.check_survivorship(bias.traded_universe(result), reference_universe),
         bias.check_ic(result.features, result.asset_returns),
+        bias.check_delay_canary(result),
     ]
+    caps = _caps(checks, STRATEGY_CAPPING, waivers)
+    zero_cost = not result.cost_model
+    if zero_cost:
+        caps.append("zero-cost backtest (no cost model supplied)")
 
     sr = st.sharpe(r)
     if trial["status"] != "complete":
@@ -107,7 +134,18 @@ def evaluate_strategy(
 
     assessed = pbo is not None and pbo.status == "assessed"
     winner_pos = float(np.mean(pbo.oos_sharpe > 0)) if assessed else None
-    verdict = decide(checks, dsr=test.dsr, pbo=pbo_value, winner_oos_positive=winner_pos)
+    n_done = fam_ret.shape[1]
+    if not assessed and n_family >= st.MIN_TRIALS_FOR_PBO and pbo_status != "low variety":
+        # ADR-0008 item 6: ending trials early must not switch PBO off.
+        caps.append(
+            f"PBO not assessed ({pbo_status}): {n_done} of {n_family} registered trials completed"
+        )
+    verdict = decide(checks, dsr=test.dsr, pbo=pbo_value, winner_oos_positive=winner_pos, caps=caps)
+    if not ledger.family_closed(family_id):
+        verdict.reasons.append(
+            f"provisional: family '{family_id}' is open, N = {n_family} may grow; re-evaluate "
+            "after closing it"
+        )
     if verdict.verdict == "PASS" and test_project.dsr < DSR_PASS:
         verdict.reasons.append(
             "passes at family level only: DSR with project-wide "
@@ -133,6 +171,9 @@ def evaluate_strategy(
         "dsr": test.dsr,
         "dsr_project": test_project.dsr,
         "n_trials": n_family,
+        "family_closed": ledger.family_closed(family_id),
+        "zero_cost": zero_cost,
+        "waivers": waivers,
         "n_trials_project": n_project,
         "var_sr": test.var_sr,
         "var_sr_source": test.var_sr_source,
@@ -166,20 +207,47 @@ def _horizon_periods(labels: pd.DataFrame) -> int:
     return max(1, int(np.ceil(horizon / step))) if pd.notna(step) and step > pd.Timedelta(0) else 1
 
 
+def _bh_for_trial(ledger: Ledger, family_id: str, trial_id: str) -> tuple[bool, float, int]:
+    """Benjamini-Hochberg across every registered trial of the family (ADR-0008 item 2).
+    Trials without a p-value yet (running, failed, abandoned) enter as p = 1, so an open
+    family is judged conservatively. Returns (rejected, adjusted p, m)."""
+    fam = ledger.family(family_id)
+    ids = [t.trial_id for t in fam]
+    p = [t.metrics.get("p_value", 1.0) if t.status == "complete" else 1.0 for t in fam]
+    p = [1.0 if v is None else v for v in p]
+    rejected, adjusted = st.benjamini_hochberg(p)
+    k = ids.index(trial_id)
+    return bool(rejected[k]), float(adjusted[k]), len(p)
+
+
 def evaluate_signal(
-    result: SignalResult, trial_id: str, ledger: Ledger, seed: int = 0
+    result: SignalResult,
+    trial_id: str,
+    ledger: Ledger,
+    seed: int = 0,
+    waivers: dict[str, str] | None = None,
 ) -> Evaluation:
+    waivers = waivers or {}
     trial = _open_trial(ledger, trial_id, None)
     checks = [
         bias.check_look_ahead(result.features),
         *bias.check_label_leakage(result),
         bias.check_out_of_fold(result),
     ]
+    caps = _caps(checks, SIGNAL_CAPPING, waivers)
 
     keys = ["decision_at", "entity_id"]
-    df = result.predictions.merge(result.labels[[*keys, "label"]], on=keys).reset_index(drop=True)
+    labels = result.labels.assign(ref_p2=st.past_base_rate(result.labels))
+    df = result.predictions.merge(labels[[*keys, "label", "ref_p2"]], on=keys)
+    df = df.reset_index(drop=True)
     block = _horizon_periods(result.labels)
-    bss, lo, hi = st.brier_skill_interval(df, block=block, seed=seed)
+    # Skill must hold against the caller's reference and against p2's past base rate.
+    bss, draws = st.brier_skill_bootstrap(df, block=block, seed=seed)
+    lo, hi = (float(x) for x in np.nanquantile(draws, [0.025, 0.975]))
+    own = df.dropna(subset=["ref_p2"]).assign(ref=lambda d: d["ref_p2"])
+    bss_p2, draws_p2 = st.brier_skill_bootstrap(own, block=block, seed=seed)
+    lo_p2, hi_p2 = (float(x) for x in np.nanquantile(draws_p2, [0.025, 0.975]))
+    p_value = max(st.bootstrap_pvalue(draws), st.bootstrap_pvalue(draws_p2))
     y, p = df["label"].to_numpy(float), df["score"].to_numpy(float)
 
     bins = np.clip((p * 10).astype(int), 0, 9)
@@ -196,16 +264,31 @@ def evaluate_signal(
         "brier_ref": st.brier(y, df["ref"]),
         "bss": bss,
         "bss_ci": [lo, hi],
+        "bss_vs_past_base_rate": bss_p2,
+        "bss_vs_past_base_rate_ci": [lo_p2, hi_p2],
+        "p_value": p_value,
         "bootstrap_block_periods": block,
         "auc": st.auc(y, p),
         "event_rate": float(y.mean()),
         "n": len(df),
         "reference_model": result.reference_model,
-        "n_trials": ledger.n_trials(trial["family_id"]),
     }
     if trial["status"] != "complete":
-        ledger.complete(trial_id, None, {k: metrics[k] for k in ("bss", "auc", "n")})
-    verdict = decide(checks, bss_low=lo)
+        ledger.complete(trial_id, None, {k: metrics[k] for k in ("bss", "auc", "n", "p_value")})
+    family_id = trial["family_id"]
+    bh, p_adj, m = _bh_for_trial(ledger, family_id, trial_id)
+    metrics |= {
+        "n_trials": m,
+        "p_value_bh": p_adj,
+        "family_closed": ledger.family_closed(family_id),
+        "waivers": waivers,
+    }
+    verdict = decide(checks, bss_low=min(lo, lo_p2), caps=caps, bh_rejected=bh)
+    if not ledger.family_closed(family_id):
+        verdict.reasons.append(
+            f"provisional: family '{family_id}' is open, N = {m} may grow; re-evaluate "
+            "after closing it"
+        )
     series = {
         "calibration": calib.reset_index().round(4).to_dict(orient="list"),
         "decile_event_rate": decile_rates.round(4).tolist(),

@@ -13,6 +13,9 @@ from .splits import check_splits
 PASS, WARN, FAIL = "PASS", "WARN", "FAIL"
 SURVIVORSHIP_TOLERANCE = 0.01
 IMPLAUSIBLE_IC = 0.3
+# Delay canary (ADR-0008 item 8): one extra period of delay keeping less than this share of
+# the Sharpe ratio means the edge lives in the first period after the decision, where leaks live.
+CANARY_KEEP = 0.4
 
 
 @dataclass(frozen=True)
@@ -52,7 +55,7 @@ def _portfolio_returns(weights: pd.DataFrame, asset_returns: pd.DataFrame, lag: 
     periods = np.sort(asset_returns["period_end"].unique())
     d = weights["decision_at"].to_numpy()
     side = "right" if lag else "left"
-    i = np.searchsorted(periods, d, side=side)
+    i = np.searchsorted(periods, d, side=side) + max(lag - 1, 0)
     ok = i < len(periods)
     if not lag:
         ok &= periods[np.minimum(i, len(periods) - 1)] == d
@@ -92,6 +95,26 @@ def traded_universe(result: StrategyResult) -> pd.DataFrame:
     if result.features is not None and not result.features.empty:
         return result.features[keys].drop_duplicates()
     return result.universe
+
+
+def check_delay_canary(result: StrategyResult) -> CheckResult:
+    """Re-derive gross returns with every trade filled one period later than honest execution.
+    A genuine signal on slow-moving information keeps most of its Sharpe; an edge that comes
+    from information leaking into the first period (look-ahead hidden behind honest-looking
+    timestamps) mostly vanishes. Needs no caller timestamps."""
+    name = "delay canary"
+    if result.asset_returns is None or result.weights is None or result.weights.empty:
+        return CheckResult(name, WARN, "no weights or per-entity returns; not checked")
+    on_time = _portfolio_returns(result.weights, result.asset_returns, 1)
+    late = _portfolio_returns(result.weights, result.asset_returns, 2)
+    sr_on, sr_late = on_time.mean() / on_time.std(), late.mean() / late.std()
+    if not np.isfinite(sr_on) or sr_on <= 0:
+        return CheckResult(name, PASS, f"no positive edge to test (Sharpe {sr_on:.2f})")
+    keep = sr_late / sr_on
+    msg = f"one period of extra delay keeps {keep:.0%} of the per-period Sharpe"
+    if keep < CANARY_KEEP:
+        return CheckResult(name, WARN, msg + "; edge sits in the first period, check for leaks", 1)
+    return CheckResult(name, PASS, msg)
 
 
 def check_survivorship(universe: pd.DataFrame, reference: pd.DataFrame | None) -> CheckResult:

@@ -1,6 +1,6 @@
 # Design 02 — `p2_research_validation`: the validation engine
 
-Status: draft v0.5 (20261120), review fixes (quant review 1); v0.4 PBO rule per ADR-0007; v0.3 first implementation; v0.2 revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common` · Used by: p1, p3, p4 (replay), p5
+Status: draft v0.6 (20261120), ADR-0008 applied; v0.5 review fixes (quant review 1); v0.4 PBO rule per ADR-0007; v0.3 first implementation; v0.2 revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common` · Used by: p1, p3, p4 (replay), p5
 
 ## In plain words
 
@@ -44,7 +44,7 @@ Three ways a research result goes wrong, and the p2 component that catches each:
 | Experiment ledger with trial families | Effective trial count from return correlations |
 | Walk-forward and purged k-fold with embargo | Combinatorial purged CV (CPCV) |
 | Sharpe, PSR, DSR, PBO (CSCV), Benjamini–Hochberg | Minimum track record length |
-| Bias checks: look-ahead, survivorship, label leakage | Delay canary (re-run with features lagged one extra period) |
+| Bias checks: look-ahead, survivorship, label leakage, delay canary (v0.6) | Re-running the caller's strategy code (p2 only sees its outputs) |
 | Verdict rules and report (Markdown + JSON) | LLM look-ahead test (original vs masked text) |
 | Five demo cases (incl. 200-trial selection) + referee calibration study (case 6) | |
 
@@ -126,6 +126,9 @@ Append-only JSONL at `data/ledger/ledger.jsonl`, written under a file lock. Each
   (checked under the same lock as the write). A failed or abandoned trial cannot be evaluated
   later, and a completed one is evaluated only on returns whose hash matches the one stored
   at completion. Otherwise a caller could swap in a better series without adding a trial. *(v0.5)*
+- **Closing a family.** `close_family` records that no more trials will join; registering into a
+  closed family is refused. A report on an open family carries the reason "provisional: N may
+  grow" and is re-evaluated after closing (ADR-0008 item 7). Every report records the N it used.
 - **Family.** `family_id` groups the trials that compete for the same claim (a parameter sweep,
   one p5 run). N for the Deflated Sharpe is the number of registered trials in the family, of any
   status. Returns of completed trials are stored at `data/ledger/returns/<trial_id>-<hash>.parquet` and
@@ -202,7 +205,10 @@ Input: matrix `M` of per-period returns, `T` rows × `N` trials (the family).
    out-of-sample (OOS).
 3. Pick the trial `n*` with the highest IS Sharpe. Compute its OOS Sharpe rank `r` among the `N`
    trials, `ω = r / (N + 1)`, `λ = ln(ω / (1 − ω))`.
-4. `PBO = share of combinations with λ ≤ 0` (the IS winner is at or below the OOS median).
+4. `PBO = share of combinations with λ < 0, plus half the share with λ = 0` (the IS winner is
+   below the OOS median; exactly at it counts as half). *v0.6 (ADR-0008 item 4):* the paper counts
+   λ = 0 as overfit, which with an odd N puts pure-noise PBO at about 0.60 (N = 5); counting it as
+   half restores 0.5. This departs from the paper and is stated in every report.
 
 ```mermaid
 flowchart TD
@@ -211,7 +217,7 @@ flowchart TD
     C --> W["Best trial in IS"]
     W --> R["Its rank in OOS<br/>ω = rank / (N+1)"]
     R --> G["λ = logit(ω)"]
-    G --> P["PBO = share of splits<br/>with λ ≤ 0"]
+    G --> P["PBO = share of splits<br/>with λ < 0 (λ = 0 counts half)"]
 ```
 
 The report also gives the regression slope of OOS Sharpe on IS Sharpe (performance degradation)
@@ -231,8 +237,11 @@ passes only at family level is labelled so.
 which makes volatility look lower and Sharpe higher. Two corrections, because the per-period
 Sharpe itself is unchanged by autocorrelation; what is wrong is how much independent information
 the sample holds and how it scales to a year:
-- **Tests:** when the first-order autocorrelation ρ₁ exceeds 0.1, PSR and DSR use an effective
-  sample size `T_eff = T · (1 − ρ₁) / (1 + ρ₁)` (AR(1) approximation) in place of `T`.
+- **Tests:** PSR and DSR use an effective sample size `T_eff = T / f` in place of `T`, where `f`
+  is the largest of 1, the Bartlett long-run variance factor `1 + 2 Σ_{k≤L} (1 − k/(L+1)) ρ_k`
+  with `L = min(12, T/4)`, and, when ρ₁ > 0.1, the AR(1) factor `(1 + ρ₁)/(1 − ρ₁)`. *v0.6
+  (ADR-0008 item 5):* ρ₁ alone misses smoothing at longer lags; the truncated sum alone is capped
+  at 1 + L and would let a near random walk keep T/13 observations, so both are applied.
 - **Display:** the annualized Sharpe uses Lo's (2002) factor `η(q)` with `q = 12` and all 11 lags,
   instead of `√12`.
 
@@ -242,6 +251,11 @@ p-values `1 − PSR(0)` are adjusted with Benjamini–Hochberg at FDR `q = 0.10`
 **Signals (binary events).** Brier skill score against the caller's reference model (for p3, the
 naive history model), `BSS = 1 − Brier_model / Brier_reference`, with a 95 % moving-block bootstrap interval
 (block = label horizon). Also AUC, calibration curve (10 bins), and event rate by score decile.
+*v0.6 (ADR-0008 items 2, 3):* the same interval is computed against p2's own reference, the event
+rate of labels already resolved at each decision, and the lower end used for the verdict is the
+smaller of the two. Each signal trial stores a one-sided bootstrap p-value (share of draws ≤ 0,
+the larger of the two references); Benjamini–Hochberg at q = 0.10 runs over every registered
+trial of the family, with p = 1 for trials not completed.
 
 ### 5.4 Bias checks
 
@@ -257,7 +271,13 @@ Each check returns `PASS`, `WARN` or `FAIL` with a one-line reason and the offen
 | Out-of-fold predictions | Each prediction row lies in the test set of the split its `fold` names, and no row is tested twice *(v0.5)* | FAIL |
 | Label leakage (timing) | `label_start < decision_at` for any row (a label may start at the decision, never before it) | FAIL |
 | Implausible skill | Out-of-fold cross-sectional IC of a single feature with forward return > 0.3 in absolute value | WARN |
-| Delay canary (stretch) | Re-run with features lagged one extra period; Sharpe falls by more than 60 % | WARN |
+| Delay canary | p2 re-derives gross returns with every trade filled one period later; the delayed Sharpe keeps less than 40 % of the on-time Sharpe *(v0.6, ADR-0008 item 8: needs no caller timestamps)* | WARN (caps) |
+
+*v0.6 (ADR-0008 item 1):* a WARN from look-ahead (features or execution), survivorship or the
+delay canary, and for signals from label leakage (splits) or out-of-fold predictions, limits the
+verdict to INCONCLUSIVE: what p2 could not verify cannot support a PASS. The caller can waive a
+check with a written reason, which is printed in the report. A backtest without a cost model is
+capped the same way and labelled zero-cost.
 
 ### 5.5 Verdict
 
@@ -287,8 +307,13 @@ flowchart TD
     D -->|no| IN["INCONCLUSIVE"]
 ```
 
-For signals, DSR is replaced by the lower end of the BSS bootstrap interval > 0 (PASS) and the
-BH-adjusted p-value when several signals are tested together.
+For signals, DSR is replaced by the lower end of the BSS bootstrap interval > 0 (against both
+references), and PASS also needs Benjamini–Hochberg across the family to reject "no skill".
+
+**Caps (v0.6, ADR-0008).** After the rules above, any of these limits the verdict to INCONCLUSIVE
+(never changes a REJECT): a capping check that returned WARN and was not waived (§5.4), a
+zero-cost backtest, PBO not assessed because trials ended early while 4 or more were registered,
+and for signals, BH not rejecting.
 
 These thresholds are conventions, not laws; they are fixed before any demo case is run and
 recorded in the report so a reader can apply different ones. **Pre-registration:** thresholds,
@@ -359,6 +384,24 @@ the fat-tailed 5-year cell, one strategy over the 7 % bound; power at true Sharp
 years is 98.8 % to 100 %. The expectations above are left as pre-registered; results are in
 `reports/p2_demo/summary.md`.
 
+**After ADR-0008 (20261120).** Cases 1–5 are unchanged on all 5 seeds (case 4: 3 PASS, 2
+INCONCLUSIVE). Case 1 is now caught twice: by its timestamps and by the delay canary, which keeps
+14 % of the Sharpe after one more period of delay (case 4's selected variant keeps 97 %). Case 6:
+with the multi-lag T_eff the Gaussian and fat-tailed false positive rates are 3.4 % to 6.6 % (all
+inside 7 %), power at Sharpe 1.0 over 20 years is 95.4 % to 99.8 %, and fat-tailed 5-year power
+fell from 57.6 % to 43.6 %. The new lag-3 smoothed generator is **outside the bound** at 5 and 10
+years (8.4 %) and 7.0 % at 20 years: the Bartlett taper estimates its variance factor at about 1.75
+against a true 1.98. Not tuned here, because the generator that shows the gap cannot also confirm
+the fix; a pre-registered fix with a different smoothing pattern is an open item.
+
+**Case 6b, whole families (ADR-0008 item 9), 200 families per cell, 20 years.** Criteria fixed
+before the first run: noise families PASS ≤ 7 %, all-good families REJECT ≤ 20 %, one good among
+noise PASS ≥ 50 %. Measured: noise 0 % PASS (N = 5 and 8); all good 0 % and 0.5 % REJECT, with
+ADR-0007 turning 35 % to 44 % of families from REJECT into INCONCLUSIVE; one good among noise 63 %
+PASS. All met, so ADR-0007 stands. Its REJECT branch is not dead: on noise families PBO ≥ 0.6 in
+about a third of them and the winner held up in only 3 % of those. Market-beta noise (zero alpha,
+market Sharpe 0.4) passes 13 % to 15 %: a Sharpe-versus-zero test counts a market premium as skill.
+
 Cases 1–3 also print the headline Sharpe they would have reported, next to the verdict. The
 acceptance test for p2 is that cases 1–5 match this table across 5 seeds, and case 6 meets its
 rates. Case 6 validates the validator. Cases 1–5 are weak at this: a referee that rejects
@@ -413,7 +456,11 @@ alternatives, a decision record.
 | `S = 16` blocks for PBO | A trade-off: more blocks give more split combinations, fewer give longer blocks that keep serial structure. C(16, 8) = 12,870 combinations is enough for a stable share; with 240 months each block is 15 months. S = 8 (70 combinations) and S = 24 are reported to show whether the answer depends on S. | PBO changes by more than 0.1 between S = 8 and S = 24. |
 | PBO "not assessed" when median correlation > 0.95 | When candidates are near copies, which one wins is arbitrary, so PBO ≈ 0.5 regardless of skill. Reporting 0.5 would look like evidence of overfitting when it is evidence of nothing. | Case 4 shows PBO informative even for highly correlated families. |
 | Two trial counts (family and project-wide) | A family stops one parameter sweep from penalizing an unrelated claim; but a researcher who tries four families and reports the best has made four tries. Showing both makes the second kind of selection visible. | Never; it is disclosure, not a rule change. |
-| Effective sample size when ρ₁ > 0.1 | Autocorrelated returns hold less independent information than T suggests: T_eff = T(1 − ρ₁)/(1 + ρ₁), so ρ₁ = 0.1 already removes 18 %. The standard error of ρ̂₁ is about 1/√T (0.13 at 60 months), so small estimates are mostly noise; the threshold corrects slightly more often than necessary, which errs toward a lower Sharpe, the safe side. | Smoothing is measured directly (bond-level data under plan A/B). |
+| T_eff from all lags up to 12 plus the AR(1) factor (v0.6) | Lag 1 misses smoothing that sits at longer lags (an MA at lag 3 has ρ₁ = 0 and gave an 11.6 % false PASS rate). The Bartlett taper keeps the estimate positive and stable; the AR(1) factor covers near-random-walk returns that a 12-lag sum cannot. Taking the largest factor errs toward fewer observations. Cost: fat-tailed 5-year power fell from 58 % to 44 %. | The lag-3 smoothed generator stays above 7 % (it does: 8.4 %); a fix must be checked on a different smoothing pattern. |
+| Unverified checks cap at INCONCLUSIVE (v0.6) | A referee is worth the cheapest way to get a PASS out of it. A check that could not run is no evidence of absence. Waivers keep it usable when an input truly does not exist, and are visible. | Waivers become routine, which would mean the inputs contract is wrong. |
+| Delay canary keeps < 40 % → WARN (v0.6) | A real edge on slow information (credit quality, AR ≈ 0.95) survives one period of delay almost intact (97 % in case 4); a leak of next-period information mostly does not (14 % in case 1). 40 % sits between with room on both sides; it is a convention. | A genuine fast signal (e.g. one-month reversal) falls below 40 %; then waive with a reason or move the threshold by ADR. |
+| Signals: BH across the family, p = 1 for unfinished trials (v0.6) | Testing many signals guarantees some pass by chance; BH controls the share of false discoveries, which is what a research lab cares about, and has more power than Bonferroni. Counting unfinished trials as p = 1 makes an open family conservative, never optimistic. | A family is always closed before verdicts are read; then p for unfinished trials no longer matters. |
+| Effective sample size when ρ₁ > 0.1 (v0.1, superseded in v0.6) | Autocorrelated returns hold less independent information than T suggests: T_eff = T(1 − ρ₁)/(1 + ρ₁), so ρ₁ = 0.1 already removes 18 %. The standard error of ρ̂₁ is about 1/√T (0.13 at 60 months), so small estimates are mostly noise; the threshold corrects slightly more often than necessary, which errs toward a lower Sharpe, the safe side. | Smoothing is measured directly (bond-level data under plan A/B). |
 | Fallback variance `1/(T − 1)` with fewer than 5 trials | A variance estimated from n values has a relative standard error of √(2/(n − 1)): 82 % with 4 trials. Below 5 trials the cross-sectional estimate is too noisy, so the null sampling variance is used. | Never in principle; the cut-off of 5 is a convention. |
 | Benjamini–Hochberg at q = 0.10 | With 30 hypotheses, controlling the chance of any false discovery (Bonferroni, 0.05 / 30 ≈ 0.0017 each) leaves almost no power. Exploratory research can tolerate 10 % of its discoveries being false because each one is re-checked (holdout, p2 verdict). | Results are used directly for decisions without a further check (then use a stricter q). |
 | Embargo = label horizon | The dependence between neighbouring rows comes from overlapping labels and persistent features; the label horizon bounds the first and is a conservative guess for the second. Too long only costs training rows. | Measured feature autocorrelation decays much faster than the horizon. |
@@ -454,7 +501,11 @@ alternatives, a decision record.
 | Block bootstrap | Resampling contiguous blocks of data to estimate uncertainty with serial correlation | Re-shuffling chunks of history to get error bars |
 | IC (information coefficient) | Correlation between a signal and the next-period outcome across entities | How well the score lines up with what happened next |
 | Turnover | Share of the portfolio traded per period | How much we trade |
-| Delay canary | Re-running with an extra lag to see whether performance depends on timing | If one day's delay kills it, suspect a peek |
+| Delay canary | p2 re-derives returns with every trade filled one period later and compares Sharpe ratios | If one period's delay kills it, suspect a peek |
+| Bartlett weights | Weights 1 − k/(L+1) on the lag-k autocorrelations when estimating long-run variance; they keep the estimate positive | Trust nearby lags more than distant ones |
+| Cap | A condition that limits the verdict to INCONCLUSIVE without being a reason to reject | "Can't confirm", not "wrong" |
+| Waiver | A caller's written reason for not supplying an input a capping check needs; printed in the report | Signing for a missing document |
+| Closed family | A family to which no more trials can be added, so its N is final | The tally is locked |
 | Look-ahead bias | Using information not available at decision time | Peeking at the future |
 | Survivorship bias | Testing only on entities that still exist at the end of the sample | Ignoring the companies that went bust |
 | Ledger | Append-only log of every registered trial and its outcome | The lab notebook nobody can erase |

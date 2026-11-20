@@ -19,7 +19,7 @@ from . import synthetic as sy
 from .contracts import SignalResult, StrategyResult
 from .evaluate import Evaluation, evaluate_signal, evaluate_strategy
 from .ledger import Ledger
-from .verdict import DSR_PASS
+from .verdict import DSR_PASS, decide
 
 DEMO_LEDGER = Path("data/ledger/demo")
 COST_BPS = 30.0
@@ -90,6 +90,7 @@ def case1_look_ahead(panel: sy.Panel, seed: int) -> CaseResult:
         seed=seed,
         trial_id=f"s{seed}-case1",
     )
+    led.close_family("case1")  # one pre-declared trial: N is final
     ev = evaluate_strategy(res, tid, led, panel.universe)
     return CaseResult(1, "Look-ahead", f"annualized Sharpe {_ann(res.returns):.2f}", ev)
 
@@ -107,6 +108,7 @@ def case2_survivorship(panel: sy.Panel, seed: int) -> CaseResult:
         seed=seed,
         trial_id=f"s{seed}-case2",
     )
+    led.close_family("case2")  # one pre-declared trial: N is final
     ev = evaluate_strategy(res, tid, led, panel.universe)
     headline = (
         f"annualized Sharpe {_ann(res.returns):.2f} on survivors "
@@ -178,6 +180,7 @@ def case3_leakage(panel: sy.Panel, seed: int) -> CaseResult:
         seed=seed,
         trial_id=f"s{seed}-case3",
     )
+    led.close_family("case3")  # one pre-declared trial: N is final
     ev = evaluate_signal(res, tid, led, seed=seed)
     return CaseResult(3, "Label leakage", f"AUC {ev.metrics['auc']:.2f}", ev)
 
@@ -202,6 +205,7 @@ def case4_clean(panel: sy.Panel, seed: int) -> CaseResult:
         )
         for lb in LOOKBACKS
     }
+    led.close_family("case4")  # all eight declared before any runs
     results = {}
     for lb, tid in ids.items():
         s = q.assign(
@@ -245,6 +249,7 @@ def case5_selection(seed: int, n: int = 200, months: int = 60) -> CaseResult:
         r = pd.Series(rng.normal(0.0, 0.03, months), index=idx)
         led.complete(tid, r, {"sharpe_ann": _ann(r)})
         series[tid] = r
+    led.close_family("case5")
     best = max(series, key=lambda t: st.sharpe(series[t]))
     ev = evaluate_strategy(_bare_strategy(series[best]), best, led)
     return CaseResult(
@@ -275,6 +280,14 @@ def _fat_tailed(rng, n, t, sr, df=5):
     return out + mean
 
 
+def _smoothed(rng, n, t, sr, theta=0.8, lag=3):
+    """Returns smoothed at lag 3 (r_t = e_t + 0.8 e_(t-3)): rho1 is 0, so a lag-1 correction
+    misses it (ADR-0008 item 5). Rescaled to unit variance before adding the mean."""
+    e = rng.standard_normal((n, t + lag))
+    x = e[:, lag:] + theta * e[:, :-lag]
+    return x / np.sqrt(1 + theta**2) + sr
+
+
 def calibration(seed: int = 0, n: int = 500) -> dict:
     """Share of strategies judged PASS when each is the only trial (N = 1, PBO not assessed):
     the false positive rate at true Sharpe 0 and the power at true Sharpe > 0."""
@@ -283,6 +296,7 @@ def calibration(seed: int = 0, n: int = 500) -> dict:
     for gen_name, gen in (
         ("gaussian", _gaussian),
         ("fat-tailed, GARCH, regime shift", _fat_tailed),
+        ("smoothed at lag 3", _smoothed),
     ):
         for years in (5, 10, 20):
             t = 12 * years
@@ -298,6 +312,81 @@ def calibration(seed: int = 0, n: int = 500) -> dict:
                     }
                 )
     return out
+
+
+# --- Case 6b: calibration on whole families (ADR-0008 item 9, tests ADR-0007) ---------------
+
+# Pre-registered before the first run (20261120): noise families PASS at most 7 % (else
+# ADR-0007 is superseded); all-good families REJECTed at most 20 %; one-good-among-noise
+# families PASS at least 50 %. The market-beta noise family is reported, not judged: a zero
+# benchmark counts a market premium as skill, a known limit of the Sharpe-vs-zero test.
+FAMILY_CRITERIA = {
+    "noise": ("PASS", "<=", 0.07),
+    "all good": ("REJECT", "<=", 0.20),
+    "one good among noise": ("PASS", ">=", 0.50),
+}
+
+
+def _family(rng, kind: str, n: int, t: int) -> np.ndarray:
+    """t x n monthly returns of one family (unit idiosyncratic volatility)."""
+    noise = rng.standard_normal((t, n))
+    if kind == "noise":
+        return noise
+    if kind == "all good":  # variants of one real signal: shared component, corr ~0.7
+        common = rng.standard_normal((t, 1))
+        x = np.sqrt(0.7) * common + np.sqrt(0.3) * noise
+        return x + 0.8 / np.sqrt(12)
+    if kind == "one good among noise":
+        noise[:, 0] += 1.0 / np.sqrt(12)
+        return noise
+    if kind == "market-beta noise":  # zero alpha, exposure to a market with Sharpe 0.4
+        market = rng.standard_normal((t, 1)) + 0.4 / np.sqrt(12)
+        return (market + noise) / np.sqrt(2)
+    raise ValueError(kind)
+
+
+def family_calibration(seed: int = 0, n_families: int = 200, years: int = 20) -> dict:
+    """Verdict shares when the full-sample best of a family is judged with the family's N,
+    its Sharpe variance, PBO (S = 16) and the ADR-0007 winner condition. Bias checks are not
+    part of this study (the families are synthetic and honest by construction)."""
+    rng = np.random.default_rng(seed)
+    t = 12 * years
+    cells = []
+    for kind in ("noise", "all good", "one good among noise", "market-beta noise"):
+        for n in (5, 8):
+            counts = {"PASS": 0, "INCONCLUSIVE": 0, "REJECT": 0}
+            adr7_rescued = high_pbo = 0
+            for _ in range(n_families):
+                m = _family(rng, kind, n, t)
+                srs = [st.sharpe(m[:, j]) for j in range(n)]
+                best = int(np.argmax(srs))
+                test = st.sharpe_test(m[:, best], n, srs)
+                pbo = st.pbo_cscv(m, S=16)
+                assessed = pbo.status == "assessed"
+                win = float(np.mean(pbo.oos_sharpe > 0)) if assessed else None
+                v = decide([], dsr=test.dsr, pbo=pbo.pbo, winner_oos_positive=win)
+                counts[v.verdict] += 1
+                if assessed and pbo.pbo >= 0.6:
+                    high_pbo += 1
+                    adr7_rescued += win > 0.5
+            share = {k: c / n_families for k, c in counts.items()}
+            crit = FAMILY_CRITERIA.get(kind)
+            ok = None
+            if crit:
+                v, op, bound = crit
+                ok = share[v] <= bound if op == "<=" else share[v] >= bound
+            cells.append(
+                {
+                    "family": kind,
+                    "n": n,
+                    **{k.lower(): s for k, s in share.items()},
+                    "high_pbo": high_pbo / n_families,
+                    "adr7_rescued": adr7_rescued / n_families,
+                    "criterion": f"{crit[0]} {crit[1]} {crit[2]:.0%}" if crit else "report only",
+                    "met": ok,
+                }
+            )
+    return {"n_families": n_families, "years": years, "cells": cells}
 
 
 def run_cases(seed: int) -> list[CaseResult]:

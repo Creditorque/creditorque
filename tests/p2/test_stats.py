@@ -48,7 +48,7 @@ def test_dsr_equals_psr0_when_one_trial_and_decreases_with_n():
     assert d[0] > d[1] > d[2]
 
 
-def test_effective_t_shrinks_only_above_threshold():
+def test_effective_t_shrinks_for_autocorrelation_at_any_lag():
     rng = np.random.default_rng(2)
     e = rng.standard_normal(5000)
     ar = np.empty_like(e)
@@ -58,7 +58,10 @@ def test_effective_t_shrinks_only_above_threshold():
     t_eff, rho = st.effective_t(ar)
     assert rho == pytest.approx(0.5, abs=0.05)
     assert t_eff == pytest.approx(5000 * (1 - rho) / (1 + rho))
-    assert st.effective_t(e)[0] == 5000
+    assert st.effective_t(e)[0] == pytest.approx(5000, rel=0.05)  # white noise: ~ T
+    ma3 = e[3:] + 0.8 * e[:-3]  # rho1 = 0, smoothed at lag 3: lag 1 alone would miss it
+    assert abs(st.effective_t(ma3)[1]) < 0.05
+    assert st.effective_t(ma3)[0] < 0.65 * len(ma3)  # true factor 1.98, Bartlett ~1.75
 
 
 def test_pbo_low_for_one_strong_trial_among_noise():
@@ -68,11 +71,14 @@ def test_pbo_low_for_one_strong_trial_among_noise():
     assert st.pbo_cscv(m).pbo < 0.05
 
 
-def test_pbo_on_pure_noise_averages_one_half():
+@pytest.mark.parametrize("n", [5, 7, 20])
+def test_pbo_on_pure_noise_averages_one_half(n):
+    # Odd N included: a winner exactly at the median counts as half (ADR-0008 item 4).
+    # Before that fix, N = 5 averaged about 0.60.
     pbos = [
-        st.pbo_cscv(np.random.default_rng(s).standard_normal((240, 20)), S=8).pbo for s in range(20)
+        st.pbo_cscv(np.random.default_rng(s).standard_normal((240, n)), S=8).pbo for s in range(100)
     ]
-    assert 0.4 <= np.mean(pbos) <= 0.6
+    assert 0.45 <= np.mean(pbos) <= 0.55
 
 
 def test_pbo_not_assessed_for_few_or_near_identical_trials():

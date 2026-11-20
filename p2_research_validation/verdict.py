@@ -32,11 +32,16 @@ def decide(
     pbo: float | None = None,
     bss_low: float | None = None,
     winner_oos_positive: float | None = None,
+    caps: list[str] | None = None,
+    bh_rejected: bool | None = None,
 ) -> Verdict:
     """Strategies are judged on DSR and PBO; binary signals on the lower end of the Brier
     skill interval (``bss_low``) instead of DSR. ``pbo=None`` means not assessed.
     ``winner_oos_positive`` is the share of PBO splits in which the in-sample winner's
-    out-of-sample Sharpe is > 0; when it is missing a high PBO rejects (the conservative side)."""
+    out-of-sample Sharpe is > 0; when it is missing a high PBO rejects (the conservative side).
+    ``caps``: reasons that limit the verdict to INCONCLUSIVE (ADR-0008: something p2 could not
+    verify). ``bh_rejected``: for signals, whether Benjamini-Hochberg across the family rejects
+    "no skill" for this trial; False caps the verdict."""
     if dsr is None and bss_low is None:
         raise ValueError("decide() needs dsr (strategies) or bss_low (signals)")
     fails = [c for c in checks if c.status == FAIL]
@@ -95,6 +100,13 @@ def decide(
         reasons.append(f"PBO {pbo:.2f} in [{PBO_PASS}, {PBO_REJECT})")
     else:
         reasons.append(f"PBO {pbo:.2f} < {PBO_PASS}")
+
+    if bh_rejected is False:
+        inconclusive = True
+        reasons.append("not significant after Benjamini-Hochberg across the family")
+    for c in caps or []:
+        inconclusive = True
+        reasons.append(f"not verified (limits the verdict to INCONCLUSIVE): {c}")
 
     if reject:
         return Verdict(REJECT, reasons)

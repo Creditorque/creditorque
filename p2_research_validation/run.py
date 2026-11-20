@@ -35,6 +35,21 @@ def _calibration_table(cal: dict) -> list[str]:
     return lines
 
 
+def _met(ok: bool | None) -> str:
+    return "–" if ok is None else ("yes" if ok else "**no**")
+
+
+def _calibration_misses(cal: dict) -> list[str]:
+    """Pre-registered bounds for case 6: noise PASS <= 7 %, power >= 80 % at Sharpe 1.0 / 20y."""
+    out = []
+    for c in cal["cells"]:
+        if c["true_sharpe_ann"] == 0 and c["pass_rate"] > 0.07:
+            out.append(f"{c['generator']}, {c['years']} y: false positive {c['pass_rate']:.1%}")
+        if c["true_sharpe_ann"] == 1.0 and c["years"] == 20 and c["pass_rate"] < 0.8:
+            out.append(f"{c['generator']}, 20 y: power {c['pass_rate']:.1%}")
+    return out
+
+
 def main(seeds: int = 5, out: Path = OUT) -> dict:
     t0 = time.time()
     shutil.rmtree(out, ignore_errors=True)  # generated output; rebuilt in full each run
@@ -62,11 +77,13 @@ def main(seeds: int = 5, out: Path = OUT) -> dict:
                 write_report(c.evaluation, out / f"case{c.case}")
                 (out / f"case{c.case}" / "headline.txt").write_text(c.headline + "\n")
     cal = demo.calibration(seed=0)
+    fam = demo.family_calibration(seed=0)
     summary = {
         "seeds": seeds,
         "cases": rows,
         "all_match": all(r["verdict"] == r["expected"] for r in rows),
         "calibration": cal,
+        "family_calibration": fam,
         "runtime_s": round(time.time() - t0, 1),
     }
     (out / "summary.json").write_text(json.dumps(summary, indent=1, default=str) + "\n")
@@ -109,6 +126,27 @@ def main(seeds: int = 5, out: Path = OUT) -> dict:
         "true Sharpe 1.0 over 20 years is the power (target ≥ 80 %).",
         "",
         *_calibration_table(cal),
+        "",
+        *(
+            [f"**Outside the pre-registered bounds:** {'; '.join(_calibration_misses(cal))}.", ""]
+            if _calibration_misses(cal)
+            else ["All cells inside the pre-registered bounds.", ""]
+        ),
+        "## Case 6b — calibration on whole families (tests ADR-0007)",
+        "",
+        f"{fam['n_families']} families per cell, {fam['years']} years, the full-sample best "
+        "variant judged with the family's N, DSR, PBO (S = 16) and the ADR-0007 winner condition. "
+        "Criteria were fixed before the first run. *Rescued*: PBO ≥ 0.6 but the winner held up "
+        "out of sample, so INCONCLUSIVE instead of REJECT.",
+        "",
+        "| Family | N | PASS | INCONCLUSIVE | REJECT | PBO ≥ 0.6 | Rescued | Criterion | Met |",
+        "|---|---|---|---|---|---|---|---|---|",
+        *[
+            f"| {c['family']} | {c['n']} | {c['pass']:.1%} | {c['inconclusive']:.1%} "
+            f"| {c['reject']:.1%} | {c['high_pbo']:.1%} | {c['adr7_rescued']:.1%} "
+            f"| {c['criterion']} | {_met(c['met'])} |"
+            for c in fam["cells"]
+        ],
         "",
         f"Runtime: {summary['runtime_s']} s.",
         "",

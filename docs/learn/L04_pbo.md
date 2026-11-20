@@ -1,6 +1,6 @@
 # L04 — Probability of backtest overfitting (PBO)
 
-Version 0.2 · Used by: p2, p1, p5 · Design: [02 §5.3](../design/02_p2_validation_engine.md)
+Version 0.3 · Used by: p2, p1, p5 · Design: [02 §5.3](../design/02_p2_validation_engine.md)
 
 ## 1. The question
 
@@ -114,12 +114,25 @@ PBO ≈ 0.5 regardless of skill, and the design added a "low variety" cut-off at
 The case 4 variants have median correlation 0.74 to 0.81, well below the cut-off, and the same
 thing happened. The issue is not similarity; it is that all candidates are good.
 
+**4. A tie at the median is not overfitting.** With an odd number of candidates the in-sample
+winner can land exactly on the out-of-sample median; the paper's `λ ≤ 0` counts that as overfit.
+On pure noise with N = 5 that gave a mean PBO of 0.60 and a REJECT more than half the time. I had
+tested the "noise ≈ 0.5" property only at N = 20, an even number, so the test could not see it.
+Counting a tie as half restores 0.5 (now tested at N = 5, 7, 20).
+
+**5. Testing the rule I changed.** ADR-0007 was accepted before its own falsification test ran,
+which the review rightly flagged. Run afterwards on 200 synthetic families per cell: noise families
+never PASS, all-good families are almost never rejected (ADR-0007 moves 35–44 % of them from
+REJECT to INCONCLUSIVE), and a family with one real strategy among noise PASSes 63 % of the time.
+The rule held, but the order was wrong; the test belongs before the decision.
+
 ## 9. Revision log
 
 | Version | Date | Change |
 |---|---|---|
 | 0.1 | 20261119 | First version, written before building p2 |
 | 0.2 | 20261120 | Section 8 written from the first p2 build and demo run |
+| 0.3 | 20261120 | Section 8 points 4–5: tie at the median; family-level test of ADR-0007 |
 
 ## References
 

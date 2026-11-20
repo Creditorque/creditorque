@@ -47,6 +47,10 @@ def config_hash(params: dict) -> str:
 TERMINAL = ("complete", "fail", "abandon")
 
 
+def _family_key(family_id: str) -> str:
+    return f"family:{family_id}"
+
+
 def returns_hash(returns: pd.Series) -> str:
     """Content hash of a return series (index and values)."""
     r = returns.sort_index()
@@ -82,20 +86,25 @@ class Ledger:
             try:
                 f.seek(0)
                 evs = [json.loads(x) for x in f if x.strip()]
-                self._check_transition(
-                    event, [e for e in evs if e["trial_id"] == event["trial_id"]]
-                )
+                self._check_transition(event, evs)
                 f.seek(0, 2)
                 f.write(line)
             finally:
                 fcntl.flock(f, fcntl.LOCK_UN)
 
     @staticmethod
-    def _check_transition(event: dict, history: list[dict]) -> None:
+    def _check_transition(event: dict, all_events: list[dict]) -> None:
         tid, kind = event["trial_id"], event["event"]
+        history = [e for e in all_events if e["trial_id"] == tid]
+        if kind == "close_family":
+            if history:
+                raise ValueError(f"family {event['family_id']} already closed")
+            return
         if kind == "register":
             if history:
                 raise ValueError(f"trial {tid} already registered")
+            if any(e["trial_id"] == _family_key(event["family_id"]) for e in all_events):
+                raise ValueError(f"family {event['family_id']} is closed; start a new family")
             return
         if not any(e["event"] == "register" for e in history):
             raise KeyError(f"trial {tid} was not registered before running")
@@ -139,7 +148,7 @@ class Ledger:
     ) -> None:
         """Record a finished trial. ``returns`` (per period) are stored for DSR and PBO;
         signal trials without a return series pass None."""
-        self._check_transition({"trial_id": trial_id, "event": "complete"}, self._history(trial_id))
+        self._check_transition({"trial_id": trial_id, "event": "complete"}, self.events())
         path = digest = None
         if returns is not None:
             digest = returns_hash(returns)
@@ -161,6 +170,16 @@ class Ledger:
 
     def abandon(self, trial_id: str, reason: str) -> None:
         self._append({"event": "abandon", "trial_id": trial_id, "reason": reason})
+
+    def close_family(self, family_id: str) -> None:
+        """No more trials will join this family: its N is final, so reports evaluated after
+        this are no longer provisional (ADR-0008 item 7)."""
+        self._append(
+            {"event": "close_family", "trial_id": _family_key(family_id), "family_id": family_id}
+        )
+
+    def family_closed(self, family_id: str) -> bool:
+        return _family_key(family_id) in self._events_by_trial()
 
     # -- reading ------------------------------------------------------------------------
 

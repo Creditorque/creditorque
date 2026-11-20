@@ -1,6 +1,6 @@
 # L02 — Selection bias and the Deflated Sharpe Ratio
 
-Version 0.2 · Used by: p2 · Design: [02 §5.3](../design/02_p2_validation_engine.md)
+Version 0.3 · Used by: p2 · Design: [02 §5.3](../design/02_p2_validation_engine.md)
 
 ## 1. The question
 
@@ -147,12 +147,27 @@ where the normal approximation behind PSR is weakest. Power at true
 Sharpe 1.0 is 99–100 % over 20 years but only 58–68 % over 5 years: a 5-year backtest cannot reliably
 confirm even a Sharpe of 1.0.
 
+**5. Lag 1 is not enough, and the fix has its own blind spot.** The review built returns smoothed
+at lag 3 (`r_t = e_t + 0.8 e_(t−3)`): ρ₁ is 0, so the lag-1 correction did nothing and noise passed
+11.6 % of the time. Summing all 12 lags with Bartlett weights fixes most of it, but not all: noise
+still passes 7.0 % to 8.4 %, because the taper estimates the variance factor at 1.75 where the
+truth is 1.98. And the 12-lag sum alone is worse than the old rule on a near random walk, since it
+can never shrink T by more than a factor of 13; the code takes the larger of both factors. The
+price is power: 5-year fat-tailed power fell from 58 % to 44 %. Every correction for "less
+information than it looks" costs power on honest data; the trade-off is explicit or it is hidden.
+
+**6. A referee tested on honest callers proved only that it agrees with honest callers.** All
+my demo cases supplied truthful timestamps and universes. The review showed case 1 passing once its
+timestamps lied. The delay canary needs no timestamps: filling every trade one period later kept
+14 % of case 1's Sharpe and 97 % of the genuine strategy's.
+
 ## 9. Revision log
 
 | Version | Date | Change |
 |---|---|---|
 | 0.1 | 20261119 | First version, written before building p2; table values computed from the formula |
 | 0.2 | 20261120 | Section 8 written from the first p2 build and demo run |
+| 0.3 | 20261120 | Section 8 points 5–6, from quant review 1 and ADR-0008 |
 
 ## References
 

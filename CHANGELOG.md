@@ -18,6 +18,12 @@ Version format: `<compact timestamp>_v<semver>` (US Eastern).
   missing feature timestamps FAIL; survivorship is checked on the scored entities; new
   out-of-fold prediction check; audit embargo defaults to the label horizon. ADR-0008 proposes
   the verdict-rule changes from the same review.
+- ADR-0008 accepted and applied (Design 02 v0.6): unverified checks and zero-cost backtests cap
+  the verdict at INCONCLUSIVE (waivers reported); delay canary; PBO counts a median tie as half;
+  T_eff from 12 lags plus AR(1); signals need skill against p2's past base rate and BH across the
+  family; families can be closed and open-family reports are provisional; case 6 adds a smoothed
+  generator and case 6b tests ADR-0007 on whole families (all criteria met). Smoothed generator
+  false positives 7.0–8.4 %, above the 7 % bound: open.
 - `CLAUDE.md`: repository research rules (point in time, one referee, trial accounting, LLM caching).
 - Claude Code skills: `release`, `validate`, `llm-extract`, `fetch-public-data`.
 - Claude Code agents: `quant-reviewer` (methodology review), `release-auditor` (pre-release audit).
