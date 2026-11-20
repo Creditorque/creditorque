@@ -26,14 +26,18 @@ class Thesis:
     premises: list[dict]
     falsifiers: list[str]
     max_age_days: int
+    # Forms whose events count as falsifiers only with a date stated in the text (ADR-0017): in
+    # a 10-Q or 10-K the fallback date is the period end, which makes an old event look new.
+    require_stated_date_in: tuple[str, ...] = ()
 
 
 def load(name: str = "standard") -> Thesis:
     d = tomllib.loads((HERE / f"{name}.toml").read_text())
     for p in d["premises"]:
         parse(p["test"])  # fail on load, not halfway through a replay
-    return Thesis(d["name"], d["direction"], d["premises"],
-                  d.get("falsifiers", {}).get("events", []), d["max_age_days"])  # fmt: skip
+    f = d.get("falsifiers", {})
+    return Thesis(d["name"], d["direction"], d["premises"], f.get("events", []),
+                  d["max_age_days"], tuple(f.get("require_stated_date_in", ())))  # fmt: skip
 
 
 def parse(test: str) -> ast.Compare:

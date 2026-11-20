@@ -241,19 +241,47 @@ def precision_report() -> dict:
 
 
 REPLAY_TRIAL = "p4-replay-standard-unmasked"  # trial 1 of family p4_replay (ADR-0015)
+REPLAY_V2_TRIAL = "p4-replay-standard-v2-unmasked"  # trial 3 of family p4_replay (ADR-0017)
+# Unmasked replays: trial, thesis, alert and report names, the ADR whose E1-E4 apply, and the
+# hypothesis logged at registration. v2 changes one rule (ADR-0017) and keeps E1-E4 as written.
+REPLAYS = {
+    "replay": dict(trial=REPLAY_TRIAL, thesis="standard", alerts="alerts", items=None,
+                   adr="ADR-0015", title="p4 replay: standard thesis and alerts (ADR-0015)",
+                   hypothesis="standard thesis alerts separate the event issuer from its "
+                   "control and peers (ADR-0015 E1-E4)"),
+    "replay_v2": dict(trial=REPLAY_V2_TRIAL, thesis="standard_v2", alerts="alerts_v2",
+                      items="full_items", adr="ADR-0017",
+                      title="p4 replay v2: undated periodic-report events do not fire "
+                      "(ADR-0017)",
+                      hypothesis="standard thesis v2 (periodic-report events need a stated "
+                      "date) alerts separate the event issuer from its control and peers "
+                      "(ADR-0015 E1-E4, restated in ADR-0017)"),
+}  # fmt: skip
 
 
-def replay_report() -> dict:
+def replay_report(name: str = "replay") -> dict:
     # Logged to the p2 ledger (CLAUDE.md rule 2): registered before the run, completed once with
     # its verdict; a rerun of the same trial is not a new trial. p2's DSR and PBO need a return
     # series and do not apply to one replayed event; the ledger keeps the trial count.
+    cfg = REPLAYS[name]
+    trial = cfg["trial"]
     ledger = Ledger()
-    if REPLAY_TRIAL not in {e["trial_id"] for e in ledger.events()}:
-        ledger.register("p4_replay", "p4", "standard thesis alerts separate the event issuer "
-                        "from its control and peers (ADR-0015 E1-E4)",
-                        params={"thesis": "standard", "masked": False},
-                        trial_id=REPLAY_TRIAL)  # fmt: skip
-    _, s = replay.run()
+    # v2 on: the inputs are hashed at registration and checked before completion. v1 registered
+    # no hash; its report stays as first written.
+    hashed = cfg["items"] is not None
+    if trial not in {e["trial_id"] for e in ledger.events()}:
+        params = {"thesis": cfg["thesis"], "masked": False}
+        if hashed:
+            params["inputs_sha256"] = replay.load_inputs(thesis_name=cfg["thesis"],
+                                                         items_name=cfg["items"])[2]  # fmt: skip
+        ledger.register("p4_replay", "p4", cfg["hypothesis"], params=params,
+                        trial_id=trial)  # fmt: skip
+    _, s = replay.run(thesis_name=cfg["thesis"], alerts_name=cfg["alerts"],
+                      items_name=cfg["items"])  # fmt: skip
+    digest = s.pop("inputs_sha256") if not hashed else s["inputs_sha256"]
+    registered = ledger.trial(trial)["params"].get("inputs_sha256")
+    if hashed and registered != digest:
+        raise RuntimeError(f"{trial}: inputs differ from those registered ({registered})")
     e, ev, ct, ot = s["event"], s["event_issuer"], s["control_issuer"], s["others"]
     rel = list(alerts.RELEVANT)
     n_rel = lambda d: sum(d[r] for r in rel)  # noqa: E731
@@ -273,23 +301,24 @@ def replay_report() -> dict:
         return "; ".join(f"`{r['premise']}` {r['true'] + r['false']} of "
                          f"{r['true'] + r['false'] + r['unknown']}" for r in cov)  # fmt: skip
 
-    if ledger.trial(REPLAY_TRIAL)["status"] == "register":  # complete once, even after a crash
-        failed = [k for k, v in s["expectations"].items() if not v]
-        ledger.complete(REPLAY_TRIAL, metrics={"expectations": s["expectations"],
-                                               "verdict": "failed: " + ", ".join(failed)
-                                               if failed else "passed"})  # fmt: skip
-    s["ledger_trial"] = REPLAY_TRIAL
-    out = ROOT / "reports" / "p4" / "replay"
+    if ledger.trial(trial)["status"] == "register":  # complete once, even after a crash
+        failed = [k for k, ok in s["expectations"].items() if not ok]
+        ledger.complete(trial, metrics={"expectations": s["expectations"],
+                                        "verdict": "failed: " + ", ".join(failed)
+                                        if failed else "passed"},
+                        inputs_hash=digest if hashed else None)  # fmt: skip
+    s["ledger_trial"] = trial
+    out = ROOT / "reports" / "p4" / name
     out.mkdir(parents=True, exist_ok=True)
     (out / "summary.json").write_text(json.dumps(s, indent=1, default=str) + "\n")
     lines = [
-        "# p4 replay: standard thesis and alerts (ADR-0015)",
+        f"# {cfg['title']}",
         "",
         f"Event (ADR-0013 rule): issuer {e['cik']}, 8-K Item 1.03 filed {e['filed']}; control "
         f"issuer {e['control_cik']}. Facts: those extracted from documents available in the 24 "
         "months before the event; alerts computed at each document date from facts known then.",
         "",
-        "Thesis `standard`, the same for every issuer: "
+        f"Thesis `{s['thesis']}`, the same for every issuer: "
         + "; ".join(f"`{k}`: `{v}`" for k, v in s["premises"].items())
         + f"; falsifier events: {', '.join(s['falsifiers'])}.",
         "",
@@ -337,7 +366,7 @@ def replay_report() -> dict:
         + ", ".join(f"{k} {v} of {ot['n']}" for k, v in ot["issuers_with_alert"].items())
         + ".",
         "",
-        "## Pre-registered expectations (ADR-0015)",
+        f"## Pre-registered expectations ({cfg['adr']})",
         "",
         "| Expectation | Met |",
         "|---|---|",
@@ -418,6 +447,7 @@ def masked_report(x: dict) -> dict:
     store.facts_path("masked_replay").unlink(missing_ok=True)
     store.append_facts(both, "masked_replay")
     _, s = replay.run("masked_replay", alerts_name="alerts_masked")
+    s.pop("inputs_sha256")  # ADR-0016 registered no inputs hash
     rel = list(alerts.RELEVANT)
     n_rel = lambda d: sum(d[r] for r in rel)  # noqa: E731
     ev, ct = s["event_issuer"], s["control_issuer"]
@@ -678,9 +708,11 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument(
         "--step", default="pilot",
-        choices=["pilot", "full", "sample", "precision", "replay", "confound", "masked"],
+        choices=["pilot", "full", "sample", "precision", "replay", "replay_v2", "confound",
+                 "masked"],
         help="sample: labelling sheet; precision: score the two label files; replay: alerts; "
-        "confound: pilot-issuer check of the replay; masked: masked re-extraction and replay",
+        "replay_v2: replay with ADR-0017's dating rule; confound: pilot-issuer check of the "
+        "replay; masked: masked re-extraction and replay",
     )  # fmt: skip
     ap.add_argument(
         "--retry-failed", action="store_true",
@@ -690,8 +722,9 @@ def main() -> None:
         "--dry-run", action="store_true", help="full, masked: list documents and calls only"
     )
     args = ap.parse_args()
-    if args.step in ("sample", "precision", "replay", "confound"):
+    if args.step in ("sample", "precision", "replay", "replay_v2", "confound"):
         s = {"sample": label_sample, "precision": precision_report, "replay": replay_report,
+             "replay_v2": lambda: replay_report("replay_v2"),
              "confound": confound_report}[args.step]()  # fmt: skip
         print(json.dumps(s, indent=1, default=str))
         return

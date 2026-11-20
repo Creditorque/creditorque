@@ -20,6 +20,8 @@ Replay of the standard thesis and alert rules (ADR-0015): [report](../reports/p4
 that the control's silence is not an extraction miss ([report](../reports/p4/confound/summary.md)).
 `--step masked` re-extracts the event and control issuers with masked inputs and replays them
 (ADR-0016, [report](../reports/p4/replay_masked/summary.md)); `--dry-run` lists calls only.
+`--step replay_v2` reruns the replay with thesis v2, where an undated event in a 10-Q or 10-K is
+not a falsifier (ADR-0017, [report](../reports/p4/replay_v2/summary.md)); no LLM call.
 
 Reproduce: `uv run python -m p4_knowledge_layer.run --step full` (`--dry-run` lists documents and
 calls without any LLM call; `--step pilot` reruns the pilot) (needs `SEC_USER_AGENT` in

@@ -381,3 +381,87 @@ def test_mask_year_shift_edges(text, want):
     from p4_knowledge_layer import mask
 
     assert mask.shift_years(text) == want
+
+
+# ADR-0017: falsifier dating -------------------------------------------------------------------
+def _ev(fid, period, recorded, doc, form, stated, pred="event:covenant_amendment"):
+    return {**_f(fid, pred, None, period, recorded, doc), "form": form, "date_stated": stated}
+
+
+def test_falsifier_older_than_max_age_does_not_fire():
+    from p4_knowledge_layer import alerts, resolve, theses
+
+    th = theses.Thesis("t", "positive", [], ["covenant_amendment"], 200)
+    t = "2020-01-01"
+    for days, fires in ((250, False), (150, True)):
+        when = str((pd.Timestamp(t) - pd.Timedelta(days=days)).date())
+        df = resolve.resolve(pd.DataFrame([_f("a", "event:covenant_amendment", None, when, t)]))
+        assert (len(alerts.run_issuer(df, 7, th, "2020-02-01")) == 1) is fires
+
+
+def test_undated_periodic_event_refires_under_v1_not_v2():
+    from p4_knowledge_layer import alerts, resolve, theses
+
+    # The same old amendment retold without a date in two 10-Qs: the period-end fallback gives
+    # it a new date each quarter. An 8-K event without a date keeps its report date.
+    df = resolve.resolve(pd.DataFrame([
+        _ev("a", "2019-06-30", "2019-08-01", "q2", "10-Q", False),
+        _ev("b", "2019-09-30", "2019-11-01", "q3", "10-Q", False),
+        _ev("c", "2019-10-15", "2019-11-01", "q3", "10-Q", True),  # stated date: news
+        _ev("d", "2019-12-02", "2019-12-03", "k8", "8-K", False),
+    ]))  # fmt: skip
+    v1 = theses.Thesis("t", "positive", [], ["covenant_amendment"], 200)
+    v2 = theses.Thesis("t", "positive", [], ["covenant_amendment"], 200, ("10-Q", "10-K"))
+    assert len(alerts.run_issuer(df, 7, v1, "2020-06-01")) == 4
+    al = alerts.run_issuer(df, 7, v2, "2020-06-01")
+    assert sorted(x[0] for x in al["fact_ids"]) == ["c", "d"]
+    assert theses.load("standard_v2").require_stated_date_in == ("10-Q", "10-K")
+    assert theses.load().require_stated_date_in == ()  # ADR-0015's thesis unchanged
+
+
+def test_alerts_prefix_property():
+    from p4_knowledge_layer import alerts, resolve, theses
+
+    # Point in time: the alerts up to t1 are the alerts up to a later t2, cut at t1.
+    th = theses.Thesis("t", "positive", [{"id": "liq", "test": "cash >= debt_maturing_next_12m"}],
+                       ["default_or_bankruptcy", "covenant_amendment"], 200)  # fmt: skip
+    rows = []
+    for i, (q, rec) in enumerate(
+        [
+            ("2019-03-31", "2019-05-01"),
+            ("2019-06-30", "2019-08-01"),
+            ("2019-09-30", "2019-11-01"),
+            ("2019-12-31", "2020-02-01"),
+        ]
+    ):
+        rows += [_f(f"c{i}", "cash", [100, 10, 120, 9][i], q, rec, f"d{i}"),
+                 _f(f"m{i}", "debt_maturing_next_12m", 50.0, q, rec, f"d{i}"),
+                 _f(f"e{i}", "event:covenant_amendment", None, q, rec, f"d{i}")]  # fmt: skip
+    df = resolve.resolve(pd.DataFrame(rows))
+    full = alerts.run_issuer(df, 7, th, "2020-06-01")
+    assert len(full) > 3
+    for t1 in ("2019-05-01", "2019-08-02", "2019-11-01", "2020-01-01"):
+        cut = full[full["fired_at"] < pd.Timestamp(t1, tz="UTC")].reset_index(drop=True)
+        assert alerts.run_issuer(df, 7, th, t1).to_dict("records") == cut.to_dict("records")
+
+
+def test_date_provenance_joins_on_span():
+    from p4_knowledge_layer import replay
+
+    items = pd.DataFrame([
+        {"kind": "events", "accn": "q3", "type": "covenant_amendment", "date": None,
+         "char_start": 0, "char_end": 1, "form": "10-Q"},
+        {"kind": "metrics", "accn": "k8", "type": None, "date": None, "char_start": 0,
+         "char_end": 1, "form": "8-K"},
+    ])  # fmt: skip
+    facts = pd.DataFrame(
+        [
+            _f("a", "event:covenant_amendment", None, "2019-09-30", "2019-11-01", "q3"),
+            _f("b", "cash", 1.0, "2019-09-30", "2019-11-01", "k8"),
+        ]
+    )
+    out = replay.date_provenance(facts, items).set_index("fact_id")
+    assert out.loc["a", "form"] == "10-Q" and not out.loc["a", "date_stated"]
+    assert out.loc["b", "form"] == "8-K" and out.loc["b", "date_stated"]
+    with pytest.raises(ValueError):
+        replay.date_provenance(facts.assign(char_end=2), items)

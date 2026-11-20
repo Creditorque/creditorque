@@ -782,3 +782,19 @@ return series, so an earlier module's reports drift as later modules add trials.
 intended price of searching more; a report states its N, and the next release refreshes it.
 Next:     release-auditor, tag 20261120T1057_v0.6.0.
 Tags:     release, p1, p4
+
+## 20261120T1130 — p4 thesis v2 pre-registered: one dating rule, inputs hash, tests (ADR-0017)
+Context:  the quant review found that an undated event in a 10-Q or 10-K is dated at the period
+end and can fire again each quarter. ADR-0015's rules may not change after its result.
+Tried:    ADR-0017 and `theses/standard_v2.toml`: ADR-0015's thesis plus one rule, events from
+10-Qs and 10-Ks count as falsifiers only with a date stated in the text (134 of 1,291 events
+lack one; 8-Ks keep the report date, which is the event date). Provenance comes from the
+extracted items joined on the source span (unique; all 1,291 event facts match). The trial
+registers a hash of its inputs and refuses to complete on different inputs. New tests: 200-day
+filter, undated fallback (fires under v1, not v2), point-in-time prefix property, provenance
+join. v1 and the masked replay rerun unchanged after the refactor.
+Result:   not run yet; this entry and the ADR are committed first.
+Learned: this trial cannot be blind: the reviewer already counted its effect (E3 about 21 of 28).
+The ADR says so and calls it a correction; directed falsifiers wait for a v3 written blind.
+Next:     `--step replay_v2`, trial p4-replay-standard-v2-unmasked.
+Tags:     p4, decision

@@ -32,4 +32,5 @@ Status: proposed | accepted | superseded by NNNN    Date: YYYYMMDDTHHMM ET
 | [0014](0014-p4-precision-labelled-by-agents.md) | p4 precision sample labelled by two independent LLM agents | accepted |
 | [0015](0015-p4-standard-thesis-and-alert-rules.md) | p4 standard thesis, alert rules and replay expectations (pre-registered) | accepted |
 | [0016](0016-p4-masked-replay.md) | p4 masked replay: masking rule and expectations (pre-registered) | accepted |
+| [0017](0017-p4-thesis-v2-falsifier-dating.md) | p4 thesis v2: undated periodic-report events are not falsifiers (pre-registered) | accepted |
 | D4 | p3 text source | open |

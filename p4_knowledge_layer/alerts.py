@@ -5,7 +5,9 @@ Rules, each firing once per thing it is about:
 
 - ``premise_breach``: a thesis premise evaluates false where at the previous checkpoint it was
   true or unknown.
-- ``falsifier``: a thesis falsifier event is recorded for the first time.
+- ``falsifier``: a thesis falsifier event is recorded for the first time, dated at most
+  ``max_age_days`` before the checkpoint; with ``require_stated_date_in`` (ADR-0017), an event
+  from those forms needs a date stated in the text (``form`` and ``date_stated`` columns).
 - ``commitment_at_risk``: a ceiling commitment (leverage or debt target) is due within
   ``HORIZON_DAYS`` and the latest figure is more than ``GAP`` above the target.
 - ``contradiction``: one metric entity (issuer, metric, period) gets values more than
@@ -86,6 +88,8 @@ def run_issuer(
         # A filing also recounts old history; only an event dated within the staleness limit
         # is news.
         ev = ev[ev["valid_from"] >= t.tz_convert(None) - pd.Timedelta(days=thesis.max_age_days)]
+        if thesis.require_stated_date_in:  # ADR-0017: no stated date in a periodic report
+            ev = ev[~(ev["form"].isin(thesis.require_stated_date_in) & ~ev["date_stated"])]
         for r in ev.sort_values(["recorded_at", "fact_id"]).to_dict("records"):
             if r["entity_id"] in seen:  # one event found in two sections fires once
                 continue

@@ -1,6 +1,6 @@
 # Design 05 — `p4_knowledge_layer`: bitemporal facts, theses and alerts
 
-Status: v0.5 (20261120T1035): masked replay done, masking did not hide the issuers (§7.2, [ADR-0016](../decisions/0016-p4-masked-replay.md)). v0.4.1 (20261120T1005): pilot-issuer confound checked, not found (§7.1). v0.4 (20261120T1000): entity resolution, standard thesis, alert rules and the unmasked replay done (§7.1, [ADR-0015](../decisions/0015-p4-standard-thesis-and-alert-rules.md)). v0.3 (20261120T0830): D2 and the replay rule decided in [ADR-0013](../decisions/0013-p4-issuers-and-replay-rule.md); extraction pilot done (§5.1). Earlier: draft v0.2 (20261119T2122), self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common`, `p2` (replay evaluation) · Feeds: p3, p5
+Status: v0.6 (20261120T1130): thesis v2 pre-registered, one rule changed: undated events in a 10-Q or 10-K are not falsifiers (§6, §7.3, [ADR-0017](../decisions/0017-p4-thesis-v2-falsifier-dating.md)). v0.5 (20261120T1035): masked replay done, masking did not hide the issuers (§7.2, [ADR-0016](../decisions/0016-p4-masked-replay.md)). v0.4.1 (20261120T1005): pilot-issuer confound checked, not found (§7.1). v0.4 (20261120T1000): entity resolution, standard thesis, alert rules and the unmasked replay done (§7.1, [ADR-0015](../decisions/0015-p4-standard-thesis-and-alert-rules.md)). v0.3 (20261120T0830): D2 and the replay rule decided in [ADR-0013](../decisions/0013-p4-issuers-and-replay-rule.md); extraction pilot done (§5.1). Earlier: draft v0.2 (20261119T2122), self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common`, `p2` (replay evaluation) · Feeds: p3, p5
 
 ## In plain words
 
@@ -233,7 +233,7 @@ Alert rules run each time a new document's facts are written:
 | Rule | Fires when | Evidence attached |
 |---|---|---|
 | Premise breach | A premise evaluates false where at the previous checkpoint it was true or unknown | The fact(s) and quotes |
-| Falsifier | A falsifier event is first recorded, dated at most `max_age_days` before the checkpoint (an old event recounted in a filing is not news) | The event fact and quote |
+| Falsifier | A falsifier event is first recorded, dated at most `max_age_days` before the checkpoint (an old event recounted in a filing is not news); thesis v2: an event from a 10-Q or 10-K also needs a date stated in the text (ADR-0017) | The event fact and quote |
 | Commitment at risk | A commitment's deadline is within 2 quarters and the latest metric is off target by > 10 % | Commitment quote, latest metric quote |
 | Contradiction | Two facts for one metric entity (issuer, metric, period) known at the same time disagree by more than 5 % (categorical contradictions: not built in v0) | Both quotes |
 | Theme exposure (stretch) | A macro theme rule (e.g. "maturities > 25 % of debt in 24 months and floating share > 30 %") newly matches an issuer | The matching facts |
@@ -364,6 +364,15 @@ or move a date into the window (quant review 20261120T1050). A
 stronger test needs stronger masking (people, address, products, counterparties), with the
 probe run first and masking extended until the probe fails, before any extraction call.
 
+### 7.3 Thesis v2 replay (ADR-0017, pre-registered 20261120T1130)
+
+One rule differs from §7.1: an event extracted from a 10-Q or 10-K without a stated date is
+not a falsifier, because its fallback date is the period end and a retold old event would fire
+again each quarter. The fact store does not keep whether a date was stated; the replay takes
+it from the extracted items, joined on the source span. E1–E4 are ADR-0015's, unchanged. The
+trial is a correction, not a blind test: the quant review had already counted the effect
+(E3 about 21 of 28). Result: pending (`--step replay_v2`).
+
 ## 8. Evaluation
 
 - **Extraction accuracy:** 30 extracted items per type from the 25 non-pilot issuers, labelled
@@ -411,6 +420,10 @@ context) and `reports/p4/` (site).
 - Quote verification: whitespace and line-break differences pass; a paraphrase fails.
 - Premise evaluation on a fixture fact set; alert fires exactly once on the triggering document.
 - Replay uses no document with acceptance time after the replay date (assertion inside `replay.py`).
+- Point-in-time prefix property: the alerts up to t1 equal the alerts up to a later t2 cut at t1.
+- Falsifier dating: an event older than `max_age_days` does not fire; an undated 10-Q event
+  retold each quarter fires each quarter under thesis v1 and not under v2; the provenance join
+  fails loudly on an event without a matching item.
 
 ## 11. Limitations
 
@@ -429,6 +442,7 @@ context) and `reports/p4/` (site).
 
 - D2 (sectors), the 30 issuers, the pilot five, the replay event rule and the control issuer:
   [ADR-0013](../decisions/0013-p4-issuers-and-replay-rule.md), written before any extraction ran.
+- Thesis v2, falsifier dating, inputs hash: [ADR-0017](../decisions/0017-p4-thesis-v2-falsifier-dating.md).
 
 ## Why these choices
 
@@ -459,6 +473,8 @@ alternatives, a decision record.
 | Thesis and expectations committed before the replay | A commit hash before the first alert is the only evidence a reader can check that thresholds were not tuned on the result. | Never. |
 | Premise on one period only, at most 200 days old | Cash from June and maturities from December describe no actual moment; a mixed sum can breach or pass by accident. 200 days = filing lag (up to 90) plus one missed quarter; a convention. Costs coverage (§7.1). | Coverage stays low after extraction fixes; then a documented carry-forward rule. |
 | Falsifier events only if dated within 200 days | Filings recount old history; an amendment from three years ago is not news at this checkpoint. | Relevant events are found dated just outside the limit. |
+| v2: periodic-report events need a stated date (ADR-0017) | A 10-Q or 10-K's report date is the period end, not the event's date; using it makes a retold event new each quarter. An 8-K's report date is the event date, so 8-Ks keep the fallback. Costs: real new events whose date the filing omits are lost. | Sampled undated quotes mostly describe events in the reporting quarter. |
+| Replay trial stores a hash of its inputs (ADR-0017) | A ledger entry is evidence only if the run it records can be tied to its inputs; without a hash, a rerun on changed facts or rules would complete the trial silently. | The ledger gains a general inputs check for all trials (then this one moves there). |
 | Contradiction not a credit alert | A contradiction says two extracted values disagree, which is mostly extraction or definition noise; counting it as a warning would reward bad extraction. | Contradictions turn out to track real restatements. |
 | Entity resolution as a view | A merge rule that is wrong must be fixable without losing what was extracted; a view over an append-only store is recomputed, a rewritten store is not. | Never. |
 | Check the pilot confound with a keyword proxy, not by re-extracting or re-picking the control | Re-extracting the control with the same template returns the cached answer; re-picking it after seeing results is a choice made on the outcome. What matters is whether the control's zero is a miss, and that is visible in the text without an LLM call. | The proxy finds dated in-window amendment sentences at the control with no fact. |
@@ -470,6 +486,8 @@ alternatives, a decision record.
 | Term | Definition | Plain language |
 |---|---|---|
 | Knowledge layer | Structured, sourced store of facts about issuers, events and themes | The team's memory, as data |
+| Stated date | An event date written in the source text, as opposed to the report-date fallback used when the text gives none | The filing actually says when it happened |
+| Prefix property | Alerts computed up to t1 are exactly the alerts computed up to any later t2, cut at t1 | Knowing more later never changes what you would have said earlier |
 | Ontology | Defined set of entity types and relation types | The vocabulary of things and links |
 | Entity / relation / triple | A thing / a typed link / (subject, predicate, object) | Noun / verb / one sentence of fact |
 | Knowledge graph | Entities as nodes and relations as edges | A map of who is connected to what |

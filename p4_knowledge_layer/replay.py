@@ -9,13 +9,14 @@ assertions below check that no fact or alert is dated at or after it.
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
 import pandas as pd
 
 from common.store import data_root
-from p4_knowledge_layer import alerts, resolve, store, theses
+from p4_knowledge_layer import alerts, extract, resolve, store, theses
 
 FULL = Path(__file__).parents[1] / "reports" / "p4" / "full" / "summary.json"
 
@@ -34,14 +35,61 @@ def role(cik: int, event: dict) -> str:
     return {event["cik"]: "event", event["control_cik"]: "control"}.get(cik, "other")
 
 
+SPAN = ["doc_id", "char_start", "char_end", "predicate"]
+
+
+def date_provenance(facts: pd.DataFrame, items: pd.DataFrame) -> pd.DataFrame:
+    """Attach ``form`` and ``date_stated`` (the event's date was stated in the text, not the
+    report-date fallback of ``extract.items_to_facts``) to the facts (ADR-0017). The store
+    keeps neither; they come from the extracted items, joined on the source span, which is
+    unique per event item. Non-event rows get ``date_stated`` True (the rule reads events only).
+    """
+    ev = items[items["kind"] == "events"]
+    ev = ev.assign(doc_id=ev["accn"], predicate="event:" + ev["type"],
+                   date_stated=ev["date"].map(extract._date).notna())  # fmt: skip
+    if ev.duplicated(SPAN).any():
+        raise ValueError("event items: source span not unique")
+    forms = items.drop_duplicates("accn").set_index("accn")["form"]
+    out = facts.merge(ev[SPAN + ["date_stated"]], on=SPAN, how="left")
+    is_event = out["predicate"].str.startswith("event:")
+    if out.loc[is_event, "date_stated"].isna().any():
+        raise ValueError("an event fact has no matching extracted item")
+    out["date_stated"] = out["date_stated"].fillna(True).astype(bool)
+    out["form"] = out["doc_id"].map(forms)
+    return out
+
+
+def load_inputs(
+    facts_name: str = "facts", thesis_name: str = "standard", items_name: str | None = None
+) -> tuple[pd.DataFrame, theses.Thesis, str]:
+    """Resolved facts, thesis and a hash of everything the alerts depend on: fact ids, the
+    event provenance, the thesis file, the alert parameters and the event (ADR-0017)."""
+    th = theses.load(thesis_name)
+    raw = store.read_facts(facts_name)
+    if th.require_stated_date_in:
+        items = pd.read_parquet(data_root() / "p4" / f"{items_name}.parquet")
+        raw = date_provenance(raw, items)
+    event, _ = event_and_issuers()
+    cols = [c for c in ("fact_id", "form", "date_stated") if c in raw.columns]
+    blob = json.dumps({
+        "facts": sorted(map(list, raw[cols].astype(str).itertuples(index=False))),
+        "thesis": (theses.HERE / f"{thesis_name}.toml").read_text(),
+        "params": [alerts.HORIZON_DAYS, alerts.GAP, list(alerts.CEILING), resolve.TOL],
+        "event": event,
+    }, sort_keys=True)  # fmt: skip
+    return resolve.resolve(raw), th, hashlib.sha256(blob.encode()).hexdigest()
+
+
 def run(
-    facts_name: str = "facts", thesis_name: str = "standard", alerts_name: str = "alerts"
+    facts_name: str = "facts",
+    thesis_name: str = "standard",
+    alerts_name: str = "alerts",
+    items_name: str | None = None,
 ) -> tuple[pd.DataFrame, dict]:
     event, ciks = event_and_issuers()
     t = pd.Timestamp(event["available_at"])
-    facts = resolve.resolve(store.read_facts(facts_name))
+    facts, th, digest = load_inputs(facts_name, thesis_name, items_name)
     assert (facts["recorded_at"] < t).all(), "a fact was recorded at or after the event"
-    th = theses.load(thesis_name)
     log: list = []
     al = pd.concat([alerts.run_issuer(facts, c, th, t, log) for c in ciks], ignore_index=True)
     al["fired_at"] = pd.to_datetime(al["fired_at"], utc=True)
@@ -51,7 +99,7 @@ def run(
     p = alerts_path(alerts_name)
     p.parent.mkdir(parents=True, exist_ok=True)
     al.to_parquet(p, index=False)
-    return al, summarise(al, facts, event, ciks, th, log)
+    return al, {**summarise(al, facts, event, ciks, th, log), "inputs_sha256": digest}
 
 
 def premise_coverage(log: list) -> list[dict]:
