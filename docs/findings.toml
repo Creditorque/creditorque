@@ -440,3 +440,14 @@ result = "Labels routine 81, unclear 12, distress 5. E1-E4 met: event issuer 1 a
 outcome = "mixed"
 gist = "Giving an event a direction removed the false-alarm base rate, but one label decides the event issuer and the model that chose it may know the issuer, so it is a conditional pass."
 evidence = ["docs/decisions/0018-p4-thesis-v3-directed-amendments.md", "reports/p4/replay_v3/summary.md", "p4_knowledge_layer/direction.py"]
+
+[[finding]]
+id = "F40"
+date = "20261120T1226"
+area = "p4"
+title = "Stronger-masking check of v3: the probe had no power, thread stopped"
+tried = "ADR-0019: mask every capitalised word used by fewer than 10 of 30 issuers, run the identification probe first (with ADR-0018's excerpts as a positive control), then relabel all 98 amendments."
+result = "Probe 26 calls: positive control named the event issuer in 0 of 13 excerpts, level 1 in 0 of 13. The trial was abandoned before relabelling (ADR-0020); v3 stays 'separates this one event, look-ahead not ruled out'."
+outcome = "failed"
+gist = "A recognition probe must first recognise something: on short excerpts it named nobody even with lender and subsidiary names left in, so passing it proved nothing, and one event cannot settle memory against signal."
+evidence = ["docs/decisions/0019-p4-v3-stronger-masking-check.md", "docs/decisions/0020-p4-stop-thesis-thread-at-v3.md"]

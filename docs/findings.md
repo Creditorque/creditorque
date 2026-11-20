@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 10 · Did not work: 8 · Mixed: 10 · Caught before it mattered: 11
+Worked: 10 · Did not work: 9 · Mixed: 10 · Caught before it mattered: 11
 
 ## Gist: worked
 
@@ -31,6 +31,7 @@ Worked: 10 · Did not work: 8 · Mixed: 10 · Caught before it mattered: 11
 - **F23** For investment-grade issuers the Merton hedge ratio is close to 0, so equity moves cannot rank their bond returns.
 - **F33** Lead time on the one issuer that failed means nothing when most peers get the same alert; the pre-registered base rate caught it, and the cause was an event rule without direction.
 - **F36** Masking is a claim to be tested: names and years were hidden, but people, address and products still told the model whom it was reading.
+- **F40** A recognition probe must first recognise something: on short excerpts it named nobody even with lender and subsidiary names left in, so passing it proved nothing, and one event cannot settle memory against signal.
 
 ## All findings
 
@@ -345,3 +346,11 @@ Worked: 10 · Did not work: 8 · Mixed: 10 · Caught before it mattered: 11
 - Tried: ADR-0018: a covenant amendment is a falsifier only if one LLM call on a masked excerpt labels it distress (98 calls, pilot of 20 from peers only, prompt unchanged after review). E1-E4 pre-registered word for word; a pass counts only after a stronger-masking check.
 - Result: Labels routine 81, unclear 12, distress 5. E1-E4 met: event issuer 1 alert, 712 days before; control none; 6 of 28 peers alert (v2: 21); unclear-as-distress sensitivity 9 of 28. The event issuer's pass is one amendment retold in 5 filings, labelled distress 2, unclear 2, routine 1.
 - Evidence: `docs/decisions/0018-p4-thesis-v3-directed-amendments.md`, `reports/p4/replay_v3/summary.md`, `p4_knowledge_layer/direction.py`
+
+### F40 · 20261120T1226 · p4 — Stronger-masking check of v3: the probe had no power, thread stopped
+
+**Outcome: Did not work.** A recognition probe must first recognise something: on short excerpts it named nobody even with lender and subsidiary names left in, so passing it proved nothing, and one event cannot settle memory against signal.
+
+- Tried: ADR-0019: mask every capitalised word used by fewer than 10 of 30 issuers, run the identification probe first (with ADR-0018's excerpts as a positive control), then relabel all 98 amendments.
+- Result: Probe 26 calls: positive control named the event issuer in 0 of 13 excerpts, level 1 in 0 of 13. The trial was abandoned before relabelling (ADR-0020); v3 stays 'separates this one event, look-ahead not ruled out'.
+- Evidence: `docs/decisions/0019-p4-v3-stronger-masking-check.md`, `docs/decisions/0020-p4-stop-thesis-thread-at-v3.md`

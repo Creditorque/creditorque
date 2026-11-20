@@ -29,7 +29,8 @@ falsifier; no LLM call.
 `--step strongmask_probe` asks the identification probe to name the event issuer from its
 excerpts masked more strongly, on a fixed ladder of levels (ADR-0019, 13 to 52 calls);
 `--step strong_direction` relabels all 98 amendments at the chosen level (98 calls);
-`--step replay_v3_strong` reruns v3 on those labels; no LLM call.
+`--step replay_v3_strong` reruns v3 on those labels; no LLM call. The probe had no power (its
+positive control named no issuer), so the check stopped after the probe (ADR-0020).
 
 Reproduce: `uv run python -m p4_knowledge_layer.run --step full` (`--dry-run` lists documents and
 calls without any LLM call; `--step pilot` reruns the pilot) (needs `SEC_USER_AGENT` in

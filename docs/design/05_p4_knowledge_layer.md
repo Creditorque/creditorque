@@ -1,6 +1,6 @@
 # Design 05 — `p4_knowledge_layer`: bitemporal facts, theses and alerts
 
-Status: v0.9 (20261120T1202): stronger-masking check of v3 pre-registered: rare capitalised words masked, probe ladder first, all 98 amendments relabelled ([ADR-0019](../decisions/0019-p4-v3-stronger-masking-check.md)); not run yet. v0.8 (20261120T1148): thesis v3 run, E1–E4 met, a conditional pass resting on one amendment of the event issuer; a stronger-masking check is required before it counts (§7.4). v0.7 (20261120T1126): thesis v3 pre-registered, covenant amendments directed by one LLM call per item on a masked excerpt (§6, [ADR-0018](../decisions/0018-p4-thesis-v3-directed-amendments.md)); not run yet. v0.6 (20261120T1135): thesis v2 run, one rule changed (undated events in a 10-Q or 10-K are not falsifiers); E3 still fails, 21 of 28 (§6, §7.3, [ADR-0017](../decisions/0017-p4-thesis-v2-falsifier-dating.md)). v0.5 (20261120T1035): masked replay done, masking did not hide the issuers (§7.2, [ADR-0016](../decisions/0016-p4-masked-replay.md)). v0.4.1 (20261120T1005): pilot-issuer confound checked, not found (§7.1). v0.4 (20261120T1000): entity resolution, standard thesis, alert rules and the unmasked replay done (§7.1, [ADR-0015](../decisions/0015-p4-standard-thesis-and-alert-rules.md)). v0.3 (20261120T0830): D2 and the replay rule decided in [ADR-0013](../decisions/0013-p4-issuers-and-replay-rule.md); extraction pilot done (§5.1). Earlier: draft v0.2 (20261119T2122), self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common`, `p2` (replay evaluation) · Feeds: p3, p5
+Status: v0.10 (20261120T1226): stronger-masking probe had no power (positive control named the issuer in 0 of 13 excerpts); trial abandoned before relabelling and the single-event thesis thread stopped at v3 (§7.5, [ADR-0020](../decisions/0020-p4-stop-thesis-thread-at-v3.md)). v0.9 (20261120T1202): stronger-masking check of v3 pre-registered: rare capitalised words masked, probe ladder first, all 98 amendments relabelled ([ADR-0019](../decisions/0019-p4-v3-stronger-masking-check.md)); not run yet. v0.8 (20261120T1148): thesis v3 run, E1–E4 met, a conditional pass resting on one amendment of the event issuer; a stronger-masking check is required before it counts (§7.4). v0.7 (20261120T1126): thesis v3 pre-registered, covenant amendments directed by one LLM call per item on a masked excerpt (§6, [ADR-0018](../decisions/0018-p4-thesis-v3-directed-amendments.md)); not run yet. v0.6 (20261120T1135): thesis v2 run, one rule changed (undated events in a 10-Q or 10-K are not falsifiers); E3 still fails, 21 of 28 (§6, §7.3, [ADR-0017](../decisions/0017-p4-thesis-v2-falsifier-dating.md)). v0.5 (20261120T1035): masked replay done, masking did not hide the issuers (§7.2, [ADR-0016](../decisions/0016-p4-masked-replay.md)). v0.4.1 (20261120T1005): pilot-issuer confound checked, not found (§7.1). v0.4 (20261120T1000): entity resolution, standard thesis, alert rules and the unmasked replay done (§7.1, [ADR-0015](../decisions/0015-p4-standard-thesis-and-alert-rules.md)). v0.3 (20261120T0830): D2 and the replay rule decided in [ADR-0013](../decisions/0013-p4-issuers-and-replay-rule.md); extraction pilot done (§5.1). Earlier: draft v0.2 (20261119T2122), self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common`, `p2` (replay evaluation) · Feeds: p3, p5
 
 ## In plain words
 
@@ -418,6 +418,21 @@ What the pass rests on (checked against the labels, counts only in the report):
   subsidiary names (ADR-0016's known limit). Per ADR-0018 the pass counts only after a
   stronger-masking trial shows the event issuer's labels do not depend on recognising it.
 
+### 7.5 Stronger-masking check of v3 (ADR-0019, 20261120T1226): no power, stopped
+
+| Probe on the event issuer's 13 excerpts | Named | Named, high confidence | Real year guessed |
+|---|---|---|---|
+| ADR-0018 masking (positive control) | 0 | 0 | 0 |
+| Strong masking, level 1 | 0 | 0 | 0 |
+
+26 calls. Level 1 passes, so S1 holds as written, but the positive control fails: at about 800
+to 1,000 characters the probe cannot name the issuer even with lender and subsidiary names left
+in, so a pass shows nothing about recognition. Trial `p4-replay-standard-v3-strongmask` is
+registered and abandoned before any relabelling ([ADR-0020](../decisions/0020-p4-stop-thesis-thread-at-v3.md)).
+v3 stands as "separates this one event, look-ahead not ruled out".
+Learned: a probe's positive control has to pass before its treatment result means anything, and
+whether a label comes from memory cannot be settled on one event; only more events can.
+
 ## 8. Evaluation
 
 - **Extraction accuracy:** 30 extracted items per type from the 25 non-pilot issuers, labelled
@@ -494,7 +509,8 @@ context) and `reports/p4/` (site).
   a second LLM call (ADR-0018); the model chooses that label and may recognise the issuer, so a
   v3 pass needs a stronger-masking check before it counts (ADR-0019). That check's probe asks
   the model to name the company; a model that recognises the sector and era without naming the
-  issuer passes it.
+  issuer passes it. On excerpts it named no issuer even at ADR-0018's masking, so it had no
+  power and the check was stopped (§7.5, ADR-0020); look-ahead is not ruled out for v3.
 
 ## 12. Decisions
 
@@ -503,6 +519,7 @@ context) and `reports/p4/` (site).
 - Thesis v2, falsifier dating, inputs hash: [ADR-0017](../decisions/0017-p4-thesis-v2-falsifier-dating.md).
 - Thesis v3, directed covenant amendments: [ADR-0018](../decisions/0018-p4-thesis-v3-directed-amendments.md).
 - Stronger-masking check of v3: [ADR-0019](../decisions/0019-p4-v3-stronger-masking-check.md).
+- Stop the single-event thesis thread at v3: [ADR-0020](../decisions/0020-p4-stop-thesis-thread-at-v3.md).
 
 ## Why these choices
 
@@ -540,6 +557,7 @@ alternatives, a decision record.
 | ADR-0019: mask capitalised words used by fewer than 10 of the 30 issuers | A word identifies an issuer only if few issuers use it; counting issuers needs no list of who is who, and a lender common to many issuers is kept because it singles none out. 10 (a third) is a convention. | The probe names the issuer at every level of the ladder. |
 | ADR-0019: probe first, on a fixed ladder; labels only after | Masking without measuring it proves nothing (ADR-0016); fixing the ladder in advance and letting only the probe pick the level means no masking choice is made on labels. | Never. |
 | ADR-0019: relabel all 98, not just the event issuer's 13 | If stronger masking makes text harder to read, every issuer's `distress` labels fall; only the peers' change separates that from memory. | Never. |
+| ADR-0020: stop after the probe, before relabelling | The positive control named none, so the probe cannot show recognition was removed; relabelling would answer a narrower question than registered, and one event cannot separate signal from recall at any masking. | More replay events exist, chosen by a rule written before replay. |
 | Replay trial stores a hash of its inputs (ADR-0017) | A ledger entry is evidence only if the run it records can be tied to its inputs; without a hash, a rerun on changed facts or rules would complete the trial silently. | The ledger gains a general inputs check for all trials (then this one moves there). |
 | Contradiction not a credit alert | A contradiction says two extracted values disagree, which is mostly extraction or definition noise; counting it as a warning would reward bad extraction. | Contradictions turn out to track real restatements. |
 | Entity resolution as a view | A merge rule that is wrong must be fixable without losing what was extracted; a view over an append-only store is recomputed, a rewritten store is not. | Never. |

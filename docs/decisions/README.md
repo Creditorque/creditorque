@@ -35,4 +35,5 @@ Status: proposed | accepted | superseded by NNNN    Date: YYYYMMDDTHHMM ET
 | [0017](0017-p4-thesis-v2-falsifier-dating.md) | p4 thesis v2: undated periodic-report events are not falsifiers (pre-registered) | accepted |
 | [0018](0018-p4-thesis-v3-directed-amendments.md) | p4 thesis v3: only covenant amendments that show distress are falsifiers (pre-registered) | accepted |
 | [0019](0019-p4-v3-stronger-masking-check.md) | p4 thesis v3: stronger-masking check of the direction labels (pre-registered) | accepted |
+| [0020](0020-p4-stop-thesis-thread-at-v3.md) | p4: stop the single-event thesis thread at v3 (stronger-masking probe had no power) | accepted |
 | D4 | p3 text source | open |

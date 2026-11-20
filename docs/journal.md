@@ -869,3 +869,20 @@ Learned: the earlier estimate (under 30 calls, event issuer only) left nothing t
 masking effect against; relabelling all 98 costs 111 to 150 calls.
 Next:     `--step strongmask_probe`, `--step strong_direction`, `--step replay_v3_strong`.
 Tags:     p4, decision
+
+## 20261120T1226 — p4 stronger-masking probe has no power; thesis thread stopped (ADR-0020)
+Context:  ADR-0019 pre-registered a probe-first stronger-masking check of thesis v3 (711b961).
+Tried:    `--step strongmask_probe` (26 calls): the identification probe on the event issuer's 13
+excerpts, at ADR-0018's masking (positive control) and at strong-masking level 1.
+Result:   positive control named the issuer in 0 of 13, level 1 in 0 of 13 (high confidence 0,
+real year 0 in both). Level 1 chosen, S1 holds as written. Trial
+`p4-replay-standard-v3-strongmask` registered and abandoned before any relabelling (no power).
+Learned: an excerpt of about 800 to 1,000 characters is too short for the probe to name the
+issuer even with lender and subsidiary names left in, so "named none" cannot show recognition was
+removed. ADR-0019 noted the risk but did not make a powerless probe stop the trial; a probe check
+needs its positive control to pass before the treatment means anything. Five trials on one event
+cannot separate a signal from recall.
+Next:     v3 stands as "separates this one event, look-ahead not ruled out". p4 thesis work
+resumes only with more replay events chosen by a rule written first; the build moves to the
+other modules.
+Tags:     p4, failure, decision
