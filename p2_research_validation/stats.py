@@ -119,7 +119,9 @@ class SharpeTest:
     var_sr_source: str  # "family" or "null"
 
 
-def sharpe_test(returns, n_trials: int = 1, family_sharpes=None) -> SharpeTest:
+def sharpe_test(
+    returns, n_trials: int = 1, family_sharpes=None, max_lag: int = EFFECTIVE_T_LAGS
+) -> SharpeTest:
     """PSR and DSR for one return series selected from ``n_trials`` tries.
 
     ``family_sharpes``: per-period Sharpe ratios of the family's completed trials. With fewer
@@ -127,7 +129,7 @@ def sharpe_test(returns, n_trials: int = 1, family_sharpes=None) -> SharpeTest:
     """
     r = _clean(returns)
     sr = sharpe(r)
-    t_eff, rho = effective_t(r)
+    t_eff, rho = effective_t(r, max_lag)  # max_lag = periods per year (ADR-0008 item 5)
     skew = float(sps.skew(r, bias=False)) if len(r) > 3 else 0.0
     kurt = float(sps.kurtosis(r, fisher=False, bias=False)) if len(r) > 4 else 3.0
     fam = None if family_sharpes is None else _clean(family_sharpes)

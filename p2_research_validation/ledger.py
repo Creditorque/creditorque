@@ -126,6 +126,8 @@ class Ledger:
     ) -> str:
         """Record a trial before it runs. Returns its id."""
         trial_id = trial_id or uuid.uuid4().hex[:12]
+        if trial_id.startswith("family:"):
+            raise ValueError("trial ids starting with 'family:' are reserved")
         commit, dirty = git_state()
         params = params or {}
         self._append(
@@ -146,12 +148,16 @@ class Ledger:
         return trial_id
 
     def complete(
-        self, trial_id: str, returns: pd.Series | None = None, metrics: dict | None = None
+        self,
+        trial_id: str,
+        returns: pd.Series | None = None,
+        metrics: dict | None = None,
+        inputs_hash: str | None = None,
     ) -> None:
         """Record a finished trial. ``returns`` (per period) are stored for DSR and PBO;
         signal trials without a return series pass None."""
         self._check_transition({"trial_id": trial_id, "event": "complete"}, self.events())
-        path = digest = None
+        path, digest = None, inputs_hash
         if returns is not None:
             digest = returns_hash(returns)
             self.returns_dir.mkdir(parents=True, exist_ok=True)
@@ -163,7 +169,7 @@ class Ledger:
                 "trial_id": trial_id,
                 "metrics": metrics or {},
                 "returns_path": str(path) if path else None,
-                "returns_hash": digest,
+                "inputs_hash": digest,
             }
         )
 
@@ -200,9 +206,9 @@ class Ledger:
     def _history(self, trial_id: str) -> list[dict]:
         return self._events_by_trial().get(trial_id, [])
 
-    def stored_returns_hash(self, trial_id: str) -> str | None:
+    def stored_inputs_hash(self, trial_id: str) -> str | None:
         done = [e for e in self._history(trial_id) if e["event"] == "complete"]
-        return done[-1].get("returns_hash") if done else None
+        return done[-1].get("inputs_hash") if done else None
 
     def trial(self, trial_id: str) -> dict:
         """The register event of a trial, merged with its latest status."""

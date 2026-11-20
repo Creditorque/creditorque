@@ -349,3 +349,35 @@ A first try with the Bartlett factor alone let a near random walk PASS (T_eff 4.
 the old rule rejected it; an existing test caught it, so now the larger of both factors is used.
 Learned: corrections for "less information than it looks" always cost power on honest data.
 Tags: decision, experiment, failure, fix
+
+## 20261120T0500 — Quant review 2: seven more paths to PASS; five closed now
+Context: a second quant-reviewer pass probed the ADR-0008 build the way a careless or adversarial
+caller would.
+Result: 7 blockers, 4 should-fix, 4 minor. Two of the review-1 fixes could be undone: waiving the
+delay canary, and dropping the feature panel so survivorship fell back to the declared universe.
+Other PASSes it produced:
+- fabricated net returns (net = gross + 40 bp);
+- losing months set to NaN;
+- re-judging a completed signal on new predictions;
+- dropping the event rows a model scored low;
+- abandoning 195 of 200 noise trials and completing near-copies of the best.
+Fixed in code (they enforce rules the design already intends):
+- cost reconciliation, and zero-cost taken from realised costs;
+- return-gap FAIL;
+- only missing-input WARNs can be waived, with a reason; waivers are printed;
+- implausible-skill and cost WARNs cap the verdict;
+- survivorship without features counts as not checked;
+- signal inputs hashed at completion; every tested row needs exactly one prediction;
+- the audit embargo can't be shrunk; T_eff's lag window equals periods per year;
+- `provisional` field and `report.is_stale`; `family:` trial ids reserved;
+- a low-variety PBO caused by ended trials now caps.
+Re-ran the reviewer's probe scripts: every one now gives INCONCLUSIVE, REJECT or a refusal.
+62 tests. Demo unchanged.
+Open (ADR-0009, proposed): the Sharpe variance taken only from completed trials (selective
+completion), splitting trials into families, and verdicts on open families. These change the
+statistics, so they need a decision. Also open: the 7–8.4 % smoothing shortfall (daily lag 21
+gives 8.3 %). Not fixed: the ledger re-reads its whole file on every append, which is fine for
+p1–p4 but must change before p5.
+Learned: each fix of the form "trust the caller less" creates a new input the caller can omit;
+the defaults for missing inputs matter as much as the checks.
+Tags: review, failure, fix

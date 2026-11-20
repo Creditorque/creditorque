@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 
 from .evaluate import Evaluation
+from .ledger import Ledger
 
 SCHEMA_VERSION = 1
 DEFAULT_DIR = Path("reports/validation")
@@ -64,7 +65,8 @@ def to_markdown(d: dict) -> str:
     lines = [
         f"# Validation report — {d['trial_id']}",
         "",
-        f"**Verdict: {d['verdict']}**",
+        f"**Verdict: {d['verdict']}**"
+        + (" (provisional: family still open)" if m.get("provisional") else ""),
         "",
         *[f"- {r}" for r in d["reasons"]],
         "",
@@ -85,6 +87,15 @@ def to_markdown(d: dict) -> str:
         *[f"| {k} | {_fmt(v)} |" for k, v in m.items() if not isinstance(v, dict | list)],
         "",
     ]
+    if m.get("waivers"):
+        lines += [
+            "## Waivers",
+            "",
+            "Checks the caller declared it could not supply inputs for, with its reasons:",
+            "",
+            *[f"- **{k}**: {v}" for k, v in m["waivers"].items()],
+            "",
+        ]
     if d["family"]:
         n = len(d["family"])
         done = sum(1 for f in d["family"] if f["status"] == "complete")
@@ -105,3 +116,10 @@ def write_report(ev: Evaluation, out_dir: Path | str = DEFAULT_DIR) -> tuple[Pat
     jp.write_text(json.dumps(d, indent=1) + "\n")
     mp.write_text(to_markdown(d))
     return jp, mp
+
+
+def is_stale(report: dict, ledger: Ledger) -> bool:
+    """True when the report's family has more registered trials now than when the report was
+    written: its DSR used too small an N and must be re-evaluated (ADR-0008 item 7)."""
+    n_then = report["metrics"].get("n_trials")
+    return n_then is not None and ledger.n_trials(report["family_id"]) > n_then

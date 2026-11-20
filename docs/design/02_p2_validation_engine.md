@@ -1,6 +1,6 @@
 # Design 02 — `p2_research_validation`: the validation engine
 
-Status: draft v0.6 (20261120), ADR-0008 applied; v0.5 review fixes (quant review 1); v0.4 PBO rule per ADR-0007; v0.3 first implementation; v0.2 revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common` · Used by: p1, p3, p4 (replay), p5
+Status: draft v0.7 (20261120), quant review 2 fixes; v0.6 ADR-0008 applied; v0.5 review fixes (quant review 1); v0.4 PBO rule per ADR-0007; v0.3 first implementation; v0.2 revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common` · Used by: p1, p3, p4 (replay), p5
 
 ## In plain words
 
@@ -117,7 +117,7 @@ Append-only JSONL at `data/ledger/ledger.jsonl`, written under a file lock. Each
 | Event | Fields |
 |---|---|
 | `register` | `trial_id`, `family_id`, `module`, `hypothesis` (one sentence), `params`, `data_range`, `git_commit`, `git_dirty`, `config_hash`, `seed`, `created_at` |
-| `complete` | `trial_id`, `metrics` (Sharpe, T, skew, kurtosis, …), `returns_path`, `returns_hash` |
+| `complete` | `trial_id`, `metrics` (Sharpe, T, skew, kurtosis, …), `returns_path`, `inputs_hash` (returns, or a signal's predictions, labels and splits) |
 | `fail` / `abandon` | `trial_id`, `reason` |
 
 - **Register before running.** A trial is registered before its results exist, so an abandoned
@@ -125,7 +125,9 @@ Append-only JSONL at `data/ledger/ledger.jsonl`, written under a file lock. Each
 - **A trial ends once.** `complete`, `fail` and `abandon` are terminal; a second one is refused
   (checked under the same lock as the write). A failed or abandoned trial cannot be evaluated
   later, and a completed one is evaluated only on returns whose hash matches the one stored
-  at completion. Otherwise a caller could swap in a better series without adding a trial. *(v0.5)*
+  at completion. Otherwise a caller could swap in a better series without adding a trial. *(v0.5;
+  v0.7 extends it to signals: predictions, labels and splits are hashed.)* Trial ids starting with
+  `family:` are reserved.
 - **Closing a family.** `close_family` records that no more trials will join; registering into a
   closed family is refused. A report on an open family carries the reason "provisional: N may
   grow" and is re-evaluated after closing (ADR-0008 item 7). Every report records the N it used.
@@ -239,7 +241,7 @@ Sharpe itself is unchanged by autocorrelation; what is wrong is how much indepen
 the sample holds and how it scales to a year:
 - **Tests:** PSR and DSR use an effective sample size `T_eff = T / f` in place of `T`, where `f`
   is the largest of 1, the Bartlett long-run variance factor `1 + 2 Σ_{k≤L} (1 − k/(L+1)) ρ_k`
-  with `L = min(12, T/4)`, and, when ρ₁ > 0.1, the AR(1) factor `(1 + ρ₁)/(1 − ρ₁)`. *v0.6
+  with `L = min(periods per year, T/4)` (v0.7: was 12 at every frequency), and, when ρ₁ > 0.1, the AR(1) factor `(1 + ρ₁)/(1 − ρ₁)`. *v0.6
   (ADR-0008 item 5):* ρ₁ alone misses smoothing at longer lags; the truncated sum alone is capped
   at 1 + L and would let a near random walk keep T/13 observations, so both are applied.
 - **Display:** the annualized Sharpe uses Lo's (2002) factor `η(q)` with `q = 12` and all 11 lags,
@@ -265,19 +267,24 @@ Each check returns `PASS`, `WARN` or `FAIL` with a one-line reason and the offen
 |---|---|---|
 | Look-ahead (features) | `feature_available_at <= decision_at` for every feature row (`common.pit.assert_no_look_ahead`); a missing timestamp counts as a violation *(v0.5)* | FAIL |
 | Look-ahead (execution) | Each period's return comes from weights decided before the period starts (`decision_at < period_start`, with execution at `next_trading_close`) | FAIL |
-| Survivorship | Compare the entities the strategy actually scored (its feature panel; the declared universe only when no features are supplied) at each decision with `common.universe.universe_as_of`. Entities eligible then and later exited but missing: share > 1 % | FAIL |
+| Survivorship | Compare the entities the strategy actually scored (its feature panel; without one the check is "not checked", v0.7) at each decision with `common.universe.universe_as_of`. Entities eligible then and later exited but missing: share > 1 % | FAIL |
 | Survivorship (no reference) | Sample longer than 3 years and zero entities ever exit | WARN |
-| Label leakage (splits) | Recompute, from the splits actually used and the label panel, whether any training row's label interval overlaps its test fold or the embargo. The audit embargo defaults to the label horizon when the caller gives none *(v0.5)* | FAIL |
-| Out-of-fold predictions | Each prediction row lies in the test set of the split its `fold` names, and no row is tested twice *(v0.5)* | FAIL |
+| Label leakage (splits) | Recompute, from the splits actually used and the label panel, whether any training row's label interval overlaps its test fold or the embargo. The audit embargo is the largest of the caller's embargo, the caller's horizon and the longest label in the data *(v0.5; v0.7: cannot be shrunk)* | FAIL |
+| Out-of-fold predictions | Each prediction row lies in the test set of the split its `fold` names, no row is tested twice, and every tested row has exactly one prediction *(v0.5; coverage v0.7)* | FAIL |
+| Return gaps | A missing value inside the return series span *(v0.7)*: dropping losing periods looks like a data gap | FAIL |
+| Costs | Net above gross in any period → FAIL; gross − net differs from `2 × turnover × one_way_bps` → WARN (caps); no `one_way_bps` → not checked (caps) *(v0.7)*. The verdict is computed on net returns, which nothing else ties to the weights. | FAIL / WARN |
 | Label leakage (timing) | `label_start < decision_at` for any row (a label may start at the decision, never before it) | FAIL |
 | Implausible skill | Out-of-fold cross-sectional IC of a single feature with forward return > 0.3 in absolute value | WARN |
 | Delay canary | p2 re-derives gross returns with every trade filled one period later; the delayed Sharpe keeps less than 40 % of the on-time Sharpe *(v0.6, ADR-0008 item 8: needs no caller timestamps)* | WARN (caps) |
 
 *v0.6 (ADR-0008 item 1):* a WARN from look-ahead (features or execution), survivorship or the
 delay canary, and for signals from label leakage (splits) or out-of-fold predictions, limits the
-verdict to INCONCLUSIVE: what p2 could not verify cannot support a PASS. The caller can waive a
-check with a written reason, which is printed in the report. A backtest without a cost model is
-capped the same way and labelled zero-cost.
+verdict to INCONCLUSIVE: what p2 could not verify cannot support a PASS. *v0.7:* implausible
+skill and costs also cap. A waiver (non-empty written reason) lifts a cap only when the check
+lacked an input; a WARN that measured something (a canary decay, an IC above 0.3, a cost
+mismatch) is evidence and cannot be waived. Waivers appear in the verdict reasons and the
+report. A backtest whose gross equals its net is capped and labelled zero-cost, whatever its
+cost model says.
 
 ### 5.5 Verdict
 
@@ -506,6 +513,7 @@ alternatives, a decision record.
 | Cap | A condition that limits the verdict to INCONCLUSIVE without being a reason to reject | "Can't confirm", not "wrong" |
 | Waiver | A caller's written reason for not supplying an input a capping check needs; printed in the report | Signing for a missing document |
 | Closed family | A family to which no more trials can be added, so its N is final | The tally is locked |
+| Stale report | A report whose family has more registered trials now than when it was written (`report.is_stale`) | The scoreboard has moved since |
 | Look-ahead bias | Using information not available at decision time | Peeking at the future |
 | Survivorship bias | Testing only on entities that still exist at the end of the sample | Ignoring the companies that went bust |
 | Ledger | Append-only log of every registered trial and its outcome | The lab notebook nobody can erase |

@@ -6,6 +6,8 @@ checks run first; statistics use the family's N from the ledger, not the caller'
 
 from __future__ import annotations
 
+import hashlib
+import math
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -19,24 +21,59 @@ from .verdict import DSR_PASS, Verdict, decide
 
 PBO_S = 16
 PBO_SENSITIVITY = (8, 24)
-# Checks whose WARN caps a strategy at INCONCLUSIVE unless waived (ADR-0008 items 1 and 8).
+# Checks whose WARN caps the verdict at INCONCLUSIVE (ADR-0008 items 1 and 8, review 2).
 STRATEGY_CAPPING = (
     "look-ahead (features)",
     "look-ahead (execution)",
     "survivorship",
     "delay canary",
+    "implausible skill",
+    "costs",
 )
 SIGNAL_CAPPING = ("look-ahead (features)", "label leakage (splits)", "out-of-fold predictions")
 
 
-def _caps(checks: list[bias.CheckResult], capping: tuple[str, ...], waivers: dict) -> list[str]:
-    """WARN on a capping check limits the verdict, unless the caller waived it with a reason
-    (the waiver is reported)."""
-    return [
-        f"{c.name}: {c.reason}"
-        for c in checks
-        if c.status == bias.WARN and c.name in capping and c.name not in waivers
-    ]
+def _caps(
+    checks: list[bias.CheckResult], capping: tuple[str, ...], waivers: dict[str, str]
+) -> tuple[list[str], list[str]]:
+    """(caps, waiver notes). A WARN on a capping check limits the verdict. A waiver lifts the
+    cap only when the check lacked an input (``missing_input``) and the reason is not empty;
+    a WARN that measured something is evidence and cannot be waived (review 2)."""
+    for name, why in waivers.items():
+        if not str(why).strip():
+            raise ValueError(f"waiver for '{name}' needs a reason")
+    caps, notes = [], []
+    for c in checks:
+        if c.status != bias.WARN or c.name not in capping:
+            continue
+        if c.name in waivers and c.missing_input:
+            notes.append(f"waived by the caller: {c.name} ({waivers[c.name]})")
+        else:
+            caps.append(f"{c.name}: {c.reason}")
+    return caps, notes
+
+
+def _provisional(verdict: Verdict, ledger: Ledger, family_id: str, n: int) -> bool:
+    """ADR-0008 item 7: a verdict on an open family is provisional; ``is_stale`` in report.py
+    tells later readers when N has grown since."""
+    if ledger.family_closed(family_id):
+        return False
+    verdict.reasons.append(
+        f"provisional: family '{family_id}' is open, N = {n} may grow; re-evaluate after closing it"
+    )
+    return True
+
+
+def signal_inputs_hash(result: SignalResult) -> str:
+    """Content hash of what a signal verdict rests on: predictions, labels and splits."""
+    h = hashlib.sha256()
+    for df in (result.predictions, result.labels):
+        d = df.sort_values(["decision_at", "entity_id"]).reset_index(drop=True)
+        h.update(pd.util.hash_pandas_object(d, index=False).to_numpy().tobytes())
+    for tr, te in result.splits:
+        h.update(np.asarray(tr, dtype=np.int64).tobytes() + b"|")
+        h.update(np.asarray(te, dtype=np.int64).tobytes() + b";")
+    return h.hexdigest()[:16]
 
 
 @dataclass
@@ -49,17 +86,18 @@ class Evaluation:
     series: dict = field(default_factory=dict)
 
 
-def _open_trial(ledger: Ledger, trial_id: str, returns: pd.Series | None) -> dict:
+def _open_trial(ledger: Ledger, trial_id: str, digest: str) -> dict:
     """The trial being judged. A failed or abandoned trial cannot be revived; a completed one
-    is judged only on the exact series stored when it completed."""
+    is judged only on the exact inputs (returns, or a signal's predictions, labels and
+    splits) whose hash was stored when it completed."""
     trial = ledger.trial(trial_id)
     if trial["status"] in ("fail", "abandon"):
         raise ValueError(f"trial {trial_id} ended as '{trial['status']}' and cannot be evaluated")
-    if trial["status"] == "complete" and returns is not None:
-        stored = ledger.stored_returns_hash(trial_id)
-        if stored != returns_hash(returns):
+    if trial["status"] == "complete":
+        stored = ledger.stored_inputs_hash(trial_id)
+        if stored != digest:
             raise ValueError(
-                f"returns for trial {trial_id} differ from those stored when it completed; "
+                f"inputs for trial {trial_id} differ from those stored when it completed; "
                 "register a new trial instead"
             )
     return trial
@@ -88,26 +126,30 @@ def evaluate_strategy(
     reference_universe: pd.DataFrame | None = None,
     waivers: dict[str, str] | None = None,
 ) -> Evaluation:
-    """``waivers``: {check name: reason} for capping checks the caller knowingly cannot supply;
-    each is reported and lifts that check's cap."""
+    """``waivers``: {check name: reason} for capping checks whose input the caller knowingly
+    cannot supply; each is printed in the verdict reasons and the report."""
     waivers = waivers or {}
     raw = result.returns.sort_index()
     r = raw.dropna()
-    trial = _open_trial(ledger, trial_id, r)
+    trial = _open_trial(ledger, trial_id, returns_hash(r))
     family_id = trial["family_id"]
     q = result.periods_per_year
 
     checks = [
+        bias.check_return_gaps(raw),
         bias.check_look_ahead(result.features),
         bias.check_execution(result),
-        bias.check_survivorship(bias.traded_universe(result), reference_universe),
+        bias.check_costs(result),
+        bias.check_strategy_survivorship(result, reference_universe),
         bias.check_ic(result.features, result.asset_returns),
         bias.check_delay_canary(result),
     ]
-    caps = _caps(checks, STRATEGY_CAPPING, waivers)
-    zero_cost = not result.cost_model
+    caps, waiver_notes = _caps(checks, STRATEGY_CAPPING, waivers)
+    # Zero cost is what happened, not what the cost model dict says (review 2).
+    paid = (result.gross_returns - result.returns).reindex(r.index).fillna(0.0)
+    zero_cost = bool(paid.abs().sum() <= 1e-12)
     if zero_cost:
-        caps.append("zero-cost backtest (no cost model supplied)")
+        caps.append("zero-cost backtest (gross equals net)")
 
     sr = st.sharpe(r)
     if trial["status"] != "complete":
@@ -117,8 +159,8 @@ def evaluate_strategy(
     fam_sharpes = [st.sharpe(fam_ret[c]) for c in fam_ret.columns]
     n_family = ledger.n_trials(family_id)
     n_project = ledger.n_trials()
-    test = st.sharpe_test(r, n_family, fam_sharpes)
-    test_project = st.sharpe_test(r, n_project, fam_sharpes)
+    test = st.sharpe_test(r, n_family, fam_sharpes, max_lag=q)
+    test_project = st.sharpe_test(r, n_project, fam_sharpes, max_lag=q)
 
     pbo = _pbo(fam_ret, PBO_S) if fam_ret.shape[1] >= st.MIN_TRIALS_FOR_PBO else None
     if pbo is None and fam_ret.shape[1] >= st.MIN_TRIALS_FOR_PBO:
@@ -135,17 +177,20 @@ def evaluate_strategy(
     assessed = pbo is not None and pbo.status == "assessed"
     winner_pos = float(np.mean(pbo.oos_sharpe > 0)) if assessed else None
     n_done = fam_ret.shape[1]
-    if not assessed and n_family >= st.MIN_TRIALS_FOR_PBO and pbo_status != "low variety":
-        # ADR-0008 item 6: ending trials early must not switch PBO off.
+    ended_early = n_done < n_family
+    if (
+        not assessed
+        and n_family >= st.MIN_TRIALS_FOR_PBO
+        and (pbo_status != "low variety" or ended_early)
+    ):
+        # ADR-0008 item 6: ending trials early must not switch PBO off, including by leaving
+        # only near-copies completed ("low variety", review 2).
         caps.append(
             f"PBO not assessed ({pbo_status}): {n_done} of {n_family} registered trials completed"
         )
     verdict = decide(checks, dsr=test.dsr, pbo=pbo_value, winner_oos_positive=winner_pos, caps=caps)
-    if not ledger.family_closed(family_id):
-        verdict.reasons.append(
-            f"provisional: family '{family_id}' is open, N = {n_family} may grow; re-evaluate "
-            "after closing it"
-        )
+    verdict.reasons.extend(waiver_notes)
+    provisional = _provisional(verdict, ledger, family_id, n_family)
     if verdict.verdict == "PASS" and test_project.dsr < DSR_PASS:
         verdict.reasons.append(
             "passes at family level only: DSR with project-wide "
@@ -171,7 +216,8 @@ def evaluate_strategy(
         "dsr": test.dsr,
         "dsr_project": test_project.dsr,
         "n_trials": n_family,
-        "family_closed": ledger.family_closed(family_id),
+        "family_closed": not provisional,
+        "provisional": provisional,
         "zero_cost": zero_cost,
         "waivers": waivers,
         "n_trials_project": n_project,
@@ -228,13 +274,14 @@ def evaluate_signal(
     waivers: dict[str, str] | None = None,
 ) -> Evaluation:
     waivers = waivers or {}
-    trial = _open_trial(ledger, trial_id, None)
+    digest = signal_inputs_hash(result)
+    trial = _open_trial(ledger, trial_id, digest)
     checks = [
         bias.check_look_ahead(result.features),
         *bias.check_label_leakage(result),
         bias.check_out_of_fold(result),
     ]
-    caps = _caps(checks, SIGNAL_CAPPING, waivers)
+    caps, waiver_notes = _caps(checks, SIGNAL_CAPPING, waivers)
 
     keys = ["decision_at", "entity_id"]
     labels = result.labels.assign(ref_p2=st.past_base_rate(result.labels))
@@ -274,21 +321,25 @@ def evaluate_signal(
         "reference_model": result.reference_model,
     }
     if trial["status"] != "complete":
-        ledger.complete(trial_id, None, {k: metrics[k] for k in ("bss", "auc", "n", "p_value")})
+        ledger.complete(
+            trial_id,
+            None,
+            {k: metrics[k] for k in ("bss", "auc", "n", "p_value")},
+            inputs_hash=digest,
+        )
     family_id = trial["family_id"]
     bh, p_adj, m = _bh_for_trial(ledger, family_id, trial_id)
     metrics |= {
         "n_trials": m,
         "p_value_bh": p_adj,
-        "family_closed": ledger.family_closed(family_id),
         "waivers": waivers,
     }
-    verdict = decide(checks, bss_low=min(lo, lo_p2), caps=caps, bh_rejected=bh)
-    if not ledger.family_closed(family_id):
-        verdict.reasons.append(
-            f"provisional: family '{family_id}' is open, N = {m} may grow; re-evaluate "
-            "after closing it"
-        )
+    # min() would silently skip a NaN in its second argument; any NaN bound is undefined.
+    low = min(lo, lo_p2) if not (math.isnan(lo) or math.isnan(lo_p2)) else float("nan")
+    verdict = decide(checks, bss_low=low, caps=caps, bh_rejected=bh)
+    verdict.reasons.extend(waiver_notes)
+    provisional = _provisional(verdict, ledger, family_id, m)
+    metrics |= {"family_closed": not provisional, "provisional": provisional}
     series = {
         "calibration": calib.reset_index().round(4).to_dict(orient="list"),
         "decile_event_rate": decile_rates.round(4).tolist(),

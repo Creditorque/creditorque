@@ -24,6 +24,13 @@ class CheckResult:
     status: str
     reason: str
     n_offending: int = 0
+    # True when the check could not run for lack of an input. Only such WARNs can be waived;
+    # a WARN that measured something (a decay, an implausible IC) is evidence (review 2).
+    missing_input: bool = False
+
+
+def _missing(name: str, reason: str) -> CheckResult:
+    return CheckResult(name, WARN, reason, 0, True)
 
 
 def check_look_ahead(features: pd.DataFrame) -> CheckResult:
@@ -31,7 +38,7 @@ def check_look_ahead(features: pd.DataFrame) -> CheckResult:
     availability time at all (unknown availability cannot be shown to be point in time)."""
     name = "look-ahead (features)"
     if features is None or features.empty:
-        return CheckResult(name, WARN, "no feature panel supplied; not checked")
+        return _missing(name, "no feature panel supplied; not checked")
     missing = features["feature_available_at"].isna() | features["decision_at"].isna()
     if missing.any():
         n = int(missing.sum())
@@ -71,7 +78,7 @@ def check_execution(result: StrategyResult, tol: float = 1e-8) -> CheckResult:
     earning the period they were decided in."""
     name = "look-ahead (execution)"
     if result.asset_returns is None:
-        return CheckResult(name, WARN, "no per-entity returns supplied; execution lag not checked")
+        return _missing(name, "no per-entity returns supplied; execution lag not checked")
     gross = result.gross_returns.dropna()
     lagged = _portfolio_returns(result.weights, result.asset_returns, 1).reindex(gross.index)
     same = _portfolio_returns(result.weights, result.asset_returns, 0).reindex(gross.index)
@@ -88,13 +95,22 @@ def check_execution(result: StrategyResult, tol: float = 1e-8) -> CheckResult:
     )
 
 
-def traded_universe(result: StrategyResult) -> pd.DataFrame:
-    """The (decision_at, entity_id) pairs the strategy actually scored: the feature panel if
-    supplied, else the declared universe. The declared universe alone is a claim, not evidence."""
+def traded_universe(result: StrategyResult) -> pd.DataFrame | None:
+    """The (decision_at, entity_id) pairs the strategy actually scored: its feature panel.
+    None without one: the declared universe alone is a claim, not evidence (review 2)."""
     keys = ["decision_at", "entity_id"]
     if result.features is not None and not result.features.empty:
         return result.features[keys].drop_duplicates()
-    return result.universe
+    return None
+
+
+def check_strategy_survivorship(
+    result: StrategyResult, reference: pd.DataFrame | None
+) -> CheckResult:
+    scored = traded_universe(result)
+    if scored is None:
+        return _missing("survivorship", "no feature panel: the scored entities are unknown")
+    return check_survivorship(scored, reference)
 
 
 def check_delay_canary(result: StrategyResult) -> CheckResult:
@@ -104,7 +120,7 @@ def check_delay_canary(result: StrategyResult) -> CheckResult:
     timestamps) mostly vanishes. Needs no caller timestamps."""
     name = "delay canary"
     if result.asset_returns is None or result.weights is None or result.weights.empty:
-        return CheckResult(name, WARN, "no weights or per-entity returns; not checked")
+        return _missing(name, "no weights or per-entity returns; not checked")
     on_time = _portfolio_returns(result.weights, result.asset_returns, 1)
     late = _portfolio_returns(result.weights, result.asset_returns, 2)
     sr_on, sr_late = on_time.mean() / on_time.std(), late.mean() / late.std()
@@ -126,7 +142,7 @@ def check_survivorship(universe: pd.DataFrame, reference: pd.DataFrame | None) -
     """
     name = "survivorship"
     if universe is None or universe.empty:
-        return CheckResult(name, WARN, "no universe supplied; not checked")
+        return _missing(name, "no universe supplied; not checked")
     if reference is None:
         dates = np.sort(universe["decision_at"].unique())
         span = pd.Timestamp(dates[-1]) - pd.Timestamp(dates[0])
@@ -136,7 +152,7 @@ def check_survivorship(universe: pd.DataFrame, reference: pd.DataFrame | None) -
             return CheckResult(
                 name, WARN, "no reference universe, and no entity ever leaves the sample"
             )
-        return CheckResult(name, WARN, "no reference universe supplied; not checked")
+        return _missing(name, "no reference universe supplied; not checked")
     ref = reference[reference["exit_at"].notna()]
     if ref.empty:
         return CheckResult(name, PASS, "no exits in the reference universe")
@@ -164,12 +180,16 @@ def check_label_leakage(result: SignalResult) -> list[CheckResult]:
         )
     )
     if not result.splits:
-        out.append(CheckResult("label leakage (splits)", WARN, "no splits supplied; not checked"))
+        out.append(_missing("label leakage (splits)", "no splits supplied; not checked"))
         return out
-    # The audit embargo defaults to the label horizon; the caller cannot switch it off.
-    embargo = result.embargo if result.embargo is not None else result.label_horizon
-    if embargo is None:
-        embargo = (labels["label_end"] - labels["label_start"]).max()
+    # The audit embargo is the largest of the caller's embargo, the caller's horizon and the
+    # longest label in the data, so the caller cannot shrink it (review 2).
+    data_h = (labels["label_end"] - labels["label_start"]).max()
+    ref = labels["decision_at"].max()
+    candidates = [data_h] + [
+        (ref + x) - ref for x in (result.embargo, result.label_horizon) if x is not None
+    ]
+    embargo = max(candidates)
     rep = check_splits(labels, result.splits, embargo)
     if rep.leaked:
         out.append(
@@ -193,7 +213,7 @@ def check_ic(features: pd.DataFrame, asset_returns: pd.DataFrame | None) -> Chec
     exceeds 0.3 in absolute value: far above published single-factor ICs, so more likely a leak."""
     name = "implausible skill"
     if asset_returns is None or features is None or features.empty:
-        return CheckResult(name, WARN, "no per-entity returns; not checked")
+        return _missing(name, "no per-entity returns; not checked")
     periods = np.sort(asset_returns["period_end"].unique())
     nxt = dict(zip(periods[:-1], periods[1:], strict=True))
     f = features.assign(period_end=features["decision_at"].map(nxt)).dropna(subset=["period_end"])
@@ -222,7 +242,7 @@ def check_out_of_fold(result: SignalResult) -> CheckResult:
     about the predictions."""
     name = "out-of-fold predictions"
     if not result.splits:
-        return CheckResult(name, WARN, "no splits supplied; not checked")
+        return _missing(name, "no splits supplied; not checked")
     keys = ["decision_at", "entity_id"]
     pos = result.labels[keys].reset_index(drop=True).reset_index(names="pos")
     pred = result.predictions.merge(pos, on=keys, how="left")
@@ -237,13 +257,58 @@ def check_out_of_fold(result: SignalResult) -> CheckResult:
     fold = pred.loc[pred["pos"].notna(), "fold"].to_numpy()
     wrong = int((owner[p] != fold).sum())
     multi = int((times[p] > 1).sum())
-    n = unmatched + wrong + multi
+    # Coverage (review 2): every tested row has exactly one prediction, so rows cannot be
+    # dropped after seeing how they scored.
+    counts = np.bincount(p, minlength=len(pos))
+    tested = times > 0
+    uncovered = int((tested & (counts == 0)).sum())
+    duplicated = int((counts > 1).sum())
+    n = unmatched + wrong + multi + uncovered + duplicated
     if n:
         return CheckResult(
             name,
             FAIL,
             f"{wrong} predictions not in their fold's test set, {multi} rows tested more than "
-            f"once, {unmatched} without a label row",
+            f"once, {unmatched} without a label row, {uncovered} tested rows without a "
+            f"prediction, {duplicated} rows predicted more than once",
             n,
         )
     return CheckResult(name, PASS, f"all {len(pred)} predictions come from their fold's test set")
+
+
+def check_return_gaps(returns: pd.Series) -> CheckResult:
+    """FAIL on a missing value inside the series span: dropping periods (say, the losing
+    ones) changes the Sharpe ratio while looking like a data gap (review 2)."""
+    name = "return gaps"
+    r = returns.sort_index()
+    valid = r.notna().to_numpy()
+    if not valid.any():
+        return CheckResult(name, FAIL, "no returns", len(r))
+    first, last = np.argmax(valid), len(valid) - 1 - np.argmax(valid[::-1])
+    gaps = int((~valid[first : last + 1]).sum())
+    if gaps:
+        return CheckResult(name, FAIL, f"{gaps} missing periods inside the return series", gaps)
+    return CheckResult(name, PASS, f"{last - first + 1} consecutive periods, none missing")
+
+
+def check_costs(result: StrategyResult, tol: float = 1e-8) -> CheckResult:
+    """Net returns must not exceed gross in any period, and gross minus net must equal the
+    cost the cost model implies for the reported turnover. The verdict is computed on net
+    returns, which nothing else ties to the weights (review 2)."""
+    name = "costs"
+    net, gross = result.returns.sort_index(), result.gross_returns.sort_index()
+    gap = (gross - net).reindex(net.index)
+    if (gap < -tol).any():
+        n = int((gap < -tol).sum())
+        return CheckResult(name, FAIL, f"net return above gross in {n} periods", n)
+    bps = result.cost_model.get("one_way_bps") if result.cost_model else None
+    if bps is None:
+        return _missing(name, "cost model has no 'one_way_bps'; costs not re-derived")
+    # One-way turnover is half the traded notional; each traded unit pays one_way_bps.
+    implied = (2 * result.turnover * bps / 1e4).reindex(net.index).fillna(0.0)
+    err = float((gap.fillna(0.0) - implied).abs().max())
+    if err > max(tol, 1e-6):
+        return CheckResult(
+            name, WARN, f"gross − net differs from turnover × cost model by up to {err:.2e}", 1
+        )
+    return CheckResult(name, PASS, f"net = gross − turnover × {bps} bps one way")
