@@ -2,6 +2,18 @@
 
 Status: draft v0.2 (20261119T2122), revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common`, `p1` (backtest harness), `p2`, `p4`
 
+## In plain words
+
+**What it does:** an LLM proposes about 30 ideas for new credit factors. A separate step turns each
+idea into a precise formula, ordinary code backtests it with p1, and p2 judges it while counting
+all 30 ideas as trials. The few that pass get one final test on data kept untouched until then. A
+separate LLM critic comments on the result but cannot change the verdict.
+
+**Why:** "let the AI find strategies" is the fastest way to fool yourself: a model can generate
+thousands of ideas and one will look great by luck. This module shows an automated research loop
+that cannot inflate its own results: every idea is counted, the proposer never judges, and the
+final test data is used once. An honest "0 of 30 survived" is a successful run.
+
 ## 1. Purpose
 
 Run a closed research loop with an LLM proposing credit factor hypotheses and a deterministic

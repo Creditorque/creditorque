@@ -2,6 +2,20 @@
 
 Status: draft v0.2 (20261119T2122), revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: nothing · Used by: every module
 
+## In plain words
+
+**What it does:** downloads public data (SEC filings, interest rates and macro series from FRED,
+stock prices) and stamps every row with `available_at`, the first moment anyone could have known
+it. Nothing is overwritten: when a company corrects a number, the correction is a new row with its
+own date. Every other module asks this layer one question: *what was known on date X?*
+
+**Why:** the most common way a backtest lies is by using the future without noticing, for example a
+strategy "trading" in January on a revenue figure published in late February. Doing the
+time-keeping once, in one place, makes every module above it honest by default.
+
+**Analogy:** a newspaper archive. You read the paper as it was printed that morning, not a later
+edition with the corrections.
+
 ## 1. Purpose
 
 Give every module the same answer to "what was knowable at time `t`?". The data layer fetches

@@ -2,6 +2,27 @@
 
 Status: draft v0.2 (20261119T2122), revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common` · Used by: p1, p3, p4 (replay), p5
 
+## In plain words
+
+**What it does:** every strategy or prediction from the other modules is handed to p2, which returns
+PASS, INCONCLUSIVE or REJECT with the reasons. It catches three kinds of self-deception:
+
+1. **Peeking at the future:** data used before it was available, checked against the `available_at` stamps.
+2. **Picking the best of many tries:** try 200 random strategies and one will look excellent by luck.
+   The ledger records every attempt, including failed and abandoned ones, and the Deflated Sharpe
+   Ratio asks whether the winner beats what the luckiest of 200 coin-flippers would show.
+3. **Overfitting:** a strategy tuned to the past that does not hold up afterwards. Time-ordered
+   splits and PBO ask how often the best strategy in one period is mediocre in the next.
+
+It also tests itself: on pure noise it should rarely say PASS; on a real effect it should usually
+catch it (demo case 6).
+
+**Why:** anyone can produce a beautiful backtest. What is rare is a process that separates real from
+lucky and says "this failed" when it did. Everything else reports to the referee, so it is built first.
+
+**Analogy:** a drug trial's independent statistician, who knows how many trials were run, not only
+the one someone wants to publish.
+
 ## 1. Purpose
 
 Decide whether a backtest or a signal is evidence or noise, and say why. Every evaluation in

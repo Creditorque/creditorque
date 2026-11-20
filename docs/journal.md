@@ -191,3 +191,16 @@ Learned: I did not check CI after pushing the docs commit; the failure was found
 Checking CI is now part of every push, and "docs-only" is not a reason to skip `make lint`.
 Next: build p2.
 Tags: failure, fix
+
+## 20261119T2242 — Plain-language summary at the top of every design document
+Context: the design documents start with contracts and jargon; reading one cold, I could not say
+in two sentences what the module does or why it exists.
+Tried: wrote an "In plain words" section (what it does, why, an analogy where one helps) for each
+of Designs 00–07, placed before section 1 so section numbers and links are unchanged.
+Result: each module now opens with its purpose in everyday language; the overview adds the
+one-line story of the whole platform.
+Learned: being able to say why a module exists without jargon is a test of the design. p2's
+"why" (separating real from lucky) is the reason it is built first, and p5's "why" makes an
+honest "0 of 30 survived" a successful run rather than a failure.
+Next: build p2.
+Tags: docs, learning

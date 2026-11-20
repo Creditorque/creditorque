@@ -2,6 +2,19 @@
 
 Status: draft v0.2 (20261119T2122), revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common`, `p2`; reads p4 outputs as files
 
+## In plain words
+
+**What it does:** asks one question per company each quarter: *will it redeem or refinance its debt
+in the next six months?* The historical answers come from SEC filings in which companies announce
+redemptions or new debt raised to repay old debt; simple rules label the clear cases and an LLM
+reads only the ambiguous ones. A simple model and a stronger model are trained and scored against a
+naive guess (company size and past habits). The module also checks that a "30 % chance" happens
+about 30 % of the time, and that skill holds when rates are low and when they are high.
+
+**Why:** when a company pays a bond back early, the bondholder's return changes, so the prediction is
+useful. It runs on free public data alone, and it covers the prediction side of quantitative work,
+next to p1's ranking. Beating a naive baseline, not zero, is what keeps the result honest.
+
 ## 1. Purpose
 
 Predict whether an issuer will redeem or refinance outstanding debt in the next six months,

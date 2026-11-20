@@ -2,6 +2,16 @@
 
 Status: draft v0.2 (20261119T2122), revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: report JSON from every module
 
+## In plain words
+
+**What it does:** a simple static website and report files, one page per module: the problem, the
+method in one diagram, the results with the p2 verdict, and what did not work. The site computes
+nothing; it only displays numbers already saved in committed report files.
+
+**Why:** a reader should understand each module in a few minutes without running code, and every
+number shown should trace back to a file and a command that reproduces it. The site is hidden
+from search engines and reachable only by link.
+
 ## 1. Purpose
 
 Let a reader understand each module in a few minutes without running anything, while keeping

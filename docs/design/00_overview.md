@@ -2,6 +2,20 @@
 
 Status: draft v0.2 (20261119T2122), revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Applies to: all modules
 
+## In plain words
+
+**What it does:** builds nothing itself. It fixes the agreements every module relies on: who may
+use whom, how time is recorded, how a company or bond is identified, and the order things are built.
+
+**Why:** five separately written modules would otherwise disagree on basics. If one module dates a
+number by the quarter it describes and another by the day it was published, their results cannot
+be combined, and one of them is quietly using the future.
+
+**The whole platform in one line:** first an honest archive (`common`) and a strict referee (p2);
+then three kinds of credit research on top of them: ranking (p1), predicting (p3) and reading
+documents (p4); then an automated researcher (p5) held to the same referee. The claim throughout
+is not "this strategy is great" but "this process can tell a real result from a lucky one".
+
 This document fixes the decisions that more than one module depends on: layering, time
 conventions, identifiers, the data shapes passed between modules, and the build order. Each
 module has its own design document:

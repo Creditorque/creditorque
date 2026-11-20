@@ -2,6 +2,19 @@
 
 Status: draft v0.2 (20261119T2122), revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common`, `p2` · Used by: p5 (backtest harness)
 
+## In plain words
+
+**What it does:** each month, takes about 500 companies that borrow money and scores each on four
+classic traits: **value** (paid well for the risk), **quality** (healthy finances), **momentum**
+(improving recently) and **low risk** (stable). Companies are compared only with others in their
+own sector. The four scores are averaged, companies are split into five groups from best to worst,
+and the backtest checks whether the best group beat the worst after trading costs. p2 judges the result.
+
+**Why:** this is the standard method of systematic credit investing. The goal is not a record
+return; it is a pipeline where every number can be traced and reproduced, with an honest verdict
+even if the factors turn out not to work here. The weights are deliberately plain equal averages:
+tuning them would add trials and invite overfitting.
+
 ## 1. Purpose
 
 Score about 500 credit issuers each month on transparent factor groups, form portfolios from the

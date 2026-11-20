@@ -2,6 +2,20 @@
 
 Status: draft v0.2 (20261119T2122), revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common`, `p2` (replay evaluation) · Feeds: p3, p5
 
+## In plain words
+
+**What it does:** for about 30 companies, an LLM reads their filings and extracts facts: debt
+amounts and maturities, leverage, and promises management made (for example "net leverage below
+3× by year-end"). Every fact keeps the exact quote it came from and two dates: when it was true and
+when it could have been known. An analyst writes an investment thesis as checkable conditions
+("this works only while leverage stays under 4×"); when a new filing breaks a condition, or a
+promise is missed, the system raises an alert with the evidence. A replay of a real past event
+shows the alert would have fired in time using only what was known then.
+
+**Why:** much of credit analysis is reading documents and tracking whether the story still holds.
+Doing that with an LLM is trustworthy only if every fact is sourced and time-stamped, because a
+model "remembers" what happened later. This module shows an LLM used carefully and auditably.
+
 ## 1. Purpose
 
 Turn issuer filings into structured, sourced, time-stamped facts; let an analyst state an
