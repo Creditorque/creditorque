@@ -5,9 +5,9 @@
  "module": "p2_demo",
  "hypothesis": "High-yield quintile earns its carry",
  "params": {},
- "registered_at": "2026-11-20T10:28:44.858445+00:00",
- "reported_at": "2026-11-20T10:28:52.363277+00:00",
- "git_commit": "5a0f238ba7dc12633736f949d6b74628cdf36041",
+ "registered_at": "2026-11-20T10:47:42.679612+00:00",
+ "reported_at": "2026-11-20T10:47:50.084245+00:00",
+ "git_commit": "cf5928f588bc4b9dc91bf4738b5cc67ca33e0ee6",
  "git_dirty": false,
  "verdict": "REJECT",
  "reasons": [
@@ -32,6 +32,7 @@
   "dsr_project": 0.999241318970843,
   "n_trials": 1,
   "family_closed": true,
+  "provisional": false,
   "zero_cost": false,
   "waivers": {},
   "n_trials_project": 1,
@@ -51,34 +52,53 @@
  },
  "bias_checks": [
   {
+   "name": "return gaps",
+   "status": "PASS",
+   "reason": "240 consecutive periods, none missing",
+   "n_offending": 0,
+   "missing_input": false
+  },
+  {
    "name": "look-ahead (features)",
    "status": "PASS",
    "reason": "all 67096 feature rows available at decision time",
-   "n_offending": 0
+   "n_offending": 0,
+   "missing_input": false
   },
   {
    "name": "look-ahead (execution)",
    "status": "PASS",
    "reason": "gross returns reproduce with a one-period execution lag",
-   "n_offending": 0
+   "n_offending": 0,
+   "missing_input": false
+  },
+  {
+   "name": "costs",
+   "status": "PASS",
+   "reason": "net = gross \u2212 turnover \u00d7 30.0 bps one way",
+   "n_offending": 0,
+   "missing_input": false
   },
   {
    "name": "survivorship",
    "status": "FAIL",
    "reason": "100.0% of eligible-then-exited entity-dates missing from the strategy universe",
-   "n_offending": 28904
+   "n_offending": 28904,
+   "missing_input": false
   },
   {
    "name": "implausible skill",
    "status": "PASS",
    "reason": "largest mean rank IC -0.00",
-   "n_offending": 0
+   "n_offending": 0,
+   "missing_input": false
   },
   {
    "name": "delay canary",
    "status": "PASS",
    "reason": "one period of extra delay keeps 85% of the per-period Sharpe",
-   "n_offending": 0
+   "n_offending": 0,
+   "missing_input": false
   }
  ],
  "family": [

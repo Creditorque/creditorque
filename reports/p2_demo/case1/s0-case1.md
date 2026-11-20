@@ -5,14 +5,16 @@
 - look-ahead (features): 96000 feature rows available after decision (median 31 days 00:00:00)
 
 Hypothesis: Next month's fundamentals rank issuers  
-Module: `p2_demo` · family `case1` · commit `5a0f238`
+Module: `p2_demo` · family `case1` · commit `cf5928f`
 
 ## Bias checks
 
 | Check | Status | Reason |
 |---|---|---|
+| return gaps | PASS | 240 consecutive periods, none missing |
 | look-ahead (features) | FAIL | 96000 feature rows available after decision (median 31 days 00:00:00) |
 | look-ahead (execution) | PASS | gross returns reproduce with a one-period execution lag |
+| costs | PASS | net = gross − turnover × 30.0 bps one way |
 | survivorship | PASS | 0.0% of eligible-then-exited entity-dates missing from the strategy universe |
 | implausible skill | PASS | largest mean rank IC 0.16 |
 | delay canary | WARN | one period of extra delay keeps 14% of the per-period Sharpe; edge sits in the first period, check for leaks |
@@ -39,6 +41,7 @@ Module: `p2_demo` · family `case1` · commit `5a0f238`
 | dsr_project | 1.000 |
 | n_trials | 1 |
 | family_closed | True |
+| provisional | False |
 | zero_cost | False |
 | n_trials_project | 1 |
 | var_sr | 0.005 |

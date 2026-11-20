@@ -81,9 +81,11 @@
     "PBO 0.28 < 0.5",
     "not verified (limits the verdict to INCONCLUSIVE): look-ahead (features): no feature panel supplied; not checked",
     "not verified (limits the verdict to INCONCLUSIVE): look-ahead (execution): no per-entity returns supplied; execution lag not checked",
-    "not verified (limits the verdict to INCONCLUSIVE): survivorship: no universe supplied; not checked",
+    "not verified (limits the verdict to INCONCLUSIVE): costs: cost model has no 'one_way_bps'; costs not re-derived",
+    "not verified (limits the verdict to INCONCLUSIVE): survivorship: no feature panel: the scored entities are unknown",
+    "not verified (limits the verdict to INCONCLUSIVE): implausible skill: no per-entity returns; not checked",
     "not verified (limits the verdict to INCONCLUSIVE): delay canary: no weights or per-entity returns; not checked",
-    "not verified (limits the verdict to INCONCLUSIVE): zero-cost backtest (no cost model supplied)"
+    "not verified (limits the verdict to INCONCLUSIVE): zero-cost backtest (gross equals net)"
    ]
   },
   {
@@ -166,9 +168,11 @@
     "PBO 0.57 in [0.5, 0.6)",
     "not verified (limits the verdict to INCONCLUSIVE): look-ahead (features): no feature panel supplied; not checked",
     "not verified (limits the verdict to INCONCLUSIVE): look-ahead (execution): no per-entity returns supplied; execution lag not checked",
-    "not verified (limits the verdict to INCONCLUSIVE): survivorship: no universe supplied; not checked",
+    "not verified (limits the verdict to INCONCLUSIVE): costs: cost model has no 'one_way_bps'; costs not re-derived",
+    "not verified (limits the verdict to INCONCLUSIVE): survivorship: no feature panel: the scored entities are unknown",
+    "not verified (limits the verdict to INCONCLUSIVE): implausible skill: no per-entity returns; not checked",
     "not verified (limits the verdict to INCONCLUSIVE): delay canary: no weights or per-entity returns; not checked",
-    "not verified (limits the verdict to INCONCLUSIVE): zero-cost backtest (no cost model supplied)"
+    "not verified (limits the verdict to INCONCLUSIVE): zero-cost backtest (gross equals net)"
    ]
   },
   {
@@ -251,9 +255,11 @@
     "PBO 0.53 in [0.5, 0.6)",
     "not verified (limits the verdict to INCONCLUSIVE): look-ahead (features): no feature panel supplied; not checked",
     "not verified (limits the verdict to INCONCLUSIVE): look-ahead (execution): no per-entity returns supplied; execution lag not checked",
-    "not verified (limits the verdict to INCONCLUSIVE): survivorship: no universe supplied; not checked",
+    "not verified (limits the verdict to INCONCLUSIVE): costs: cost model has no 'one_way_bps'; costs not re-derived",
+    "not verified (limits the verdict to INCONCLUSIVE): survivorship: no feature panel: the scored entities are unknown",
+    "not verified (limits the verdict to INCONCLUSIVE): implausible skill: no per-entity returns; not checked",
     "not verified (limits the verdict to INCONCLUSIVE): delay canary: no weights or per-entity returns; not checked",
-    "not verified (limits the verdict to INCONCLUSIVE): zero-cost backtest (no cost model supplied)"
+    "not verified (limits the verdict to INCONCLUSIVE): zero-cost backtest (gross equals net)"
    ]
   },
   {
@@ -336,9 +342,11 @@
     "PBO 0.39 < 0.5",
     "not verified (limits the verdict to INCONCLUSIVE): look-ahead (features): no feature panel supplied; not checked",
     "not verified (limits the verdict to INCONCLUSIVE): look-ahead (execution): no per-entity returns supplied; execution lag not checked",
-    "not verified (limits the verdict to INCONCLUSIVE): survivorship: no universe supplied; not checked",
+    "not verified (limits the verdict to INCONCLUSIVE): costs: cost model has no 'one_way_bps'; costs not re-derived",
+    "not verified (limits the verdict to INCONCLUSIVE): survivorship: no feature panel: the scored entities are unknown",
+    "not verified (limits the verdict to INCONCLUSIVE): implausible skill: no per-entity returns; not checked",
     "not verified (limits the verdict to INCONCLUSIVE): delay canary: no weights or per-entity returns; not checked",
-    "not verified (limits the verdict to INCONCLUSIVE): zero-cost backtest (no cost model supplied)"
+    "not verified (limits the verdict to INCONCLUSIVE): zero-cost backtest (gross equals net)"
    ]
   },
   {
@@ -421,9 +429,11 @@
     "PBO 0.48 < 0.5",
     "not verified (limits the verdict to INCONCLUSIVE): look-ahead (features): no feature panel supplied; not checked",
     "not verified (limits the verdict to INCONCLUSIVE): look-ahead (execution): no per-entity returns supplied; execution lag not checked",
-    "not verified (limits the verdict to INCONCLUSIVE): survivorship: no universe supplied; not checked",
+    "not verified (limits the verdict to INCONCLUSIVE): costs: cost model has no 'one_way_bps'; costs not re-derived",
+    "not verified (limits the verdict to INCONCLUSIVE): survivorship: no feature panel: the scored entities are unknown",
+    "not verified (limits the verdict to INCONCLUSIVE): implausible skill: no per-entity returns; not checked",
     "not verified (limits the verdict to INCONCLUSIVE): delay canary: no weights or per-entity returns; not checked",
-    "not verified (limits the verdict to INCONCLUSIVE): zero-cost backtest (no cost model supplied)"
+    "not verified (limits the verdict to INCONCLUSIVE): zero-cost backtest (gross equals net)"
    ]
   }
  ],
@@ -744,5 +754,5 @@
    }
   ]
  },
- "runtime_s": 56.3
+ "runtime_s": 54.2
 }

@@ -5,9 +5,9 @@
  "module": "p2_demo",
  "hypothesis": "Nearest neighbours predict default",
  "params": {},
- "registered_at": "2026-11-20T10:28:45.045746+00:00",
- "reported_at": "2026-11-20T10:28:52.363916+00:00",
- "git_commit": "5a0f238ba7dc12633736f949d6b74628cdf36041",
+ "registered_at": "2026-11-20T10:47:42.859482+00:00",
+ "reported_at": "2026-11-20T10:47:50.084859+00:00",
+ "git_commit": "cf5928f588bc4b9dc91bf4738b5cc67ca33e0ee6",
  "git_dirty": false,
  "verdict": "REJECT",
  "reasons": [
@@ -34,33 +34,38 @@
   "reference_model": "overall default frequency in the training fold",
   "n_trials": 1,
   "p_value_bh": 0.000999000999000999,
+  "waivers": {},
   "family_closed": true,
-  "waivers": {}
+  "provisional": false
  },
  "bias_checks": [
   {
    "name": "look-ahead (features)",
    "status": "PASS",
    "reason": "all 91200 feature rows available at decision time",
-   "n_offending": 0
+   "n_offending": 0,
+   "missing_input": false
   },
   {
    "name": "label leakage (timing)",
    "status": "PASS",
    "reason": "every label starts at or after its decision",
-   "n_offending": 0
+   "n_offending": 0,
+   "missing_input": false
   },
   {
    "name": "label leakage (splits)",
    "status": "FAIL",
    "reason": "364800 training rows overlap the test labels and 0 sit in the embargo, in 5 of 5 folds",
-   "n_offending": 364800
+   "n_offending": 364800,
+   "missing_input": false
   },
   {
    "name": "out-of-fold predictions",
    "status": "PASS",
    "reason": "all 91200 predictions come from their fold's test set",
-   "n_offending": 0
+   "n_offending": 0,
+   "missing_input": false
   }
  ],
  "family": [

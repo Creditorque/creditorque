@@ -6,14 +6,16 @@
 - PBO 0.22 < 0.5
 
 Hypothesis: Quality, 18-month average  
-Module: `p2_demo` · family `case4` · commit `5a0f238`
+Module: `p2_demo` · family `case4` · commit `cf5928f`
 
 ## Bias checks
 
 | Check | Status | Reason |
 |---|---|---|
+| return gaps | PASS | 240 consecutive periods, none missing |
 | look-ahead (features) | PASS | all 96000 feature rows available at decision time |
 | look-ahead (execution) | PASS | gross returns reproduce with a one-period execution lag |
+| costs | PASS | net = gross − turnover × 30.0 bps one way |
 | survivorship | PASS | 0.0% of eligible-then-exited entity-dates missing from the strategy universe |
 | implausible skill | PASS | largest mean rank IC 0.00 |
 | delay canary | PASS | one period of extra delay keeps 97% of the per-period Sharpe |
@@ -40,6 +42,7 @@ Module: `p2_demo` · family `case4` · commit `5a0f238`
 | dsr_project | 1.000 |
 | n_trials | 8 |
 | family_closed | True |
+| provisional | False |
 | zero_cost | False |
 | n_trials_project | 8 |
 | var_sr | 0.003 |

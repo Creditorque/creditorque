@@ -7,9 +7,9 @@
  "params": {
   "i": 99
  },
- "registered_at": "2026-11-20T10:28:49.424209+00:00",
- "reported_at": "2026-11-20T10:28:52.364947+00:00",
- "git_commit": "5a0f238ba7dc12633736f949d6b74628cdf36041",
+ "registered_at": "2026-11-20T10:47:47.146083+00:00",
+ "reported_at": "2026-11-20T10:47:50.085772+00:00",
+ "git_commit": "cf5928f588bc4b9dc91bf4738b5cc67ca33e0ee6",
  "git_dirty": false,
  "verdict": "REJECT",
  "reasons": [
@@ -17,9 +17,11 @@
   "PBO 0.28 < 0.5",
   "not verified (limits the verdict to INCONCLUSIVE): look-ahead (features): no feature panel supplied; not checked",
   "not verified (limits the verdict to INCONCLUSIVE): look-ahead (execution): no per-entity returns supplied; execution lag not checked",
-  "not verified (limits the verdict to INCONCLUSIVE): survivorship: no universe supplied; not checked",
+  "not verified (limits the verdict to INCONCLUSIVE): costs: cost model has no 'one_way_bps'; costs not re-derived",
+  "not verified (limits the verdict to INCONCLUSIVE): survivorship: no feature panel: the scored entities are unknown",
+  "not verified (limits the verdict to INCONCLUSIVE): implausible skill: no per-entity returns; not checked",
   "not verified (limits the verdict to INCONCLUSIVE): delay canary: no weights or per-entity returns; not checked",
-  "not verified (limits the verdict to INCONCLUSIVE): zero-cost backtest (no cost model supplied)"
+  "not verified (limits the verdict to INCONCLUSIVE): zero-cost backtest (gross equals net)"
  ],
  "metrics": {
   "sharpe_per_period": 0.4726169229372201,
@@ -40,6 +42,7 @@
   "dsr_project": 0.7076060789802793,
   "n_trials": 200,
   "family_closed": true,
+  "provisional": false,
   "zero_cost": true,
   "waivers": {},
   "n_trials_project": 200,
@@ -60,34 +63,53 @@
  },
  "bias_checks": [
   {
+   "name": "return gaps",
+   "status": "PASS",
+   "reason": "60 consecutive periods, none missing",
+   "n_offending": 0,
+   "missing_input": false
+  },
+  {
    "name": "look-ahead (features)",
    "status": "WARN",
    "reason": "no feature panel supplied; not checked",
-   "n_offending": 0
+   "n_offending": 0,
+   "missing_input": true
   },
   {
    "name": "look-ahead (execution)",
    "status": "WARN",
    "reason": "no per-entity returns supplied; execution lag not checked",
-   "n_offending": 0
+   "n_offending": 0,
+   "missing_input": true
+  },
+  {
+   "name": "costs",
+   "status": "WARN",
+   "reason": "cost model has no 'one_way_bps'; costs not re-derived",
+   "n_offending": 0,
+   "missing_input": true
   },
   {
    "name": "survivorship",
    "status": "WARN",
-   "reason": "no universe supplied; not checked",
-   "n_offending": 0
+   "reason": "no feature panel: the scored entities are unknown",
+   "n_offending": 0,
+   "missing_input": true
   },
   {
    "name": "implausible skill",
    "status": "WARN",
    "reason": "no per-entity returns; not checked",
-   "n_offending": 0
+   "n_offending": 0,
+   "missing_input": true
   },
   {
    "name": "delay canary",
    "status": "WARN",
    "reason": "no weights or per-entity returns; not checked",
-   "n_offending": 0
+   "n_offending": 0,
+   "missing_input": true
   }
  ],
  "family": [

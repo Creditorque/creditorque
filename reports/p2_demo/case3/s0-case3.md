@@ -5,7 +5,7 @@
 - label leakage (splits): 364800 training rows overlap the test labels and 0 sit in the embargo, in 5 of 5 folds
 
 Hypothesis: Nearest neighbours predict default  
-Module: `p2_demo` · family `case3` · commit `5a0f238`
+Module: `p2_demo` · family `case3` · commit `cf5928f`
 
 ## Bias checks
 
@@ -33,6 +33,7 @@ Module: `p2_demo` · family `case3` · commit `5a0f238`
 | n_trials | 1 |
 | p_value_bh | 0.001 |
 | family_closed | True |
+| provisional | False |
 
 ## Family
 
