@@ -201,7 +201,8 @@ flowchart TD
 ```
 
 The report also gives the regression slope of OOS Sharpe on IS Sharpe (performance degradation)
-and PBO at `S = 8` and `S = 24` as a sensitivity check. PBO needs `N ≥ 4` completed trials;
+and PBO at `S = 8` and `S = 24` as a sensitivity check (S = 24 has 2,704,156 splits, so a seeded
+random sample of 20,000 is used). PBO needs `N ≥ 4` completed trials;
 otherwise it is reported as "not assessed". It is also "not assessed (low variety)" when the median
 pairwise correlation of the family's returns exceeds 0.95: when candidates barely differ, which one
 wins is arbitrary and PBO sits near 0.5 regardless of skill (L04). Both thresholds are pre-registered.
@@ -359,6 +360,30 @@ the p2 report, so a reader can see how large an effect the engine can detect.
 - Whether the ledger summary per release is also committed as `reports/ledger_summary.json`
   (proposal: yes, without returns).
 
+## Why these choices
+
+Each choice below is argued from what is fundamentally true about the problem, not from habit.
+Where a number is a convention, the row says so and says what it trades off. "Revisit if" names
+the evidence that would change the choice; a change goes in the journal and, for real
+alternatives, a decision record.
+
+| Choice | Reasoning from first principles | Revisit if |
+|---|---|---|
+| Register a trial before it runs | The count of tries is the input that turns a Sharpe ratio into evidence. Trials recorded after the fact are biased toward the ones that worked; registering first makes the count complete by construction. | Never. |
+| DSR ≥ 0.95 to PASS | With one trial, DSR is PSR(0), and PSR(0) ≥ 0.95 is a one-sided test at 5 %: the familiar error rate, and the one case 6 measures. A false PASS is costlier than a false REJECT, because a rejected idea can be retested with more data while a passed one gets built on. | Case 6 shows the false positive rate above 7 % or power below 80 %. |
+| DSR < 0.80 to REJECT, INCONCLUSIVE between | Below 0.80 the odds that the result beats luck are under 4 to 1; between 0.80 and 0.95 the evidence is real but not enough. A third verdict avoids forcing a weak result into PASS or REJECT. | Convention; revisit only with case 6 evidence, never after seeing a real result. |
+| PBO < 0.5 to PASS, ≥ 0.6 to REJECT | 0.5 is what pure noise produces: if the in-sample winner is random, it lands below the out-of-sample median half the time. PASS needs better than a coin flip; the 0.1 margin to REJECT covers the spread of PBO on noise across seeds (case 5 expects 0.4 to 0.6). | Case 5 shows the noise spread is wider than 0.4 to 0.6. |
+| `S = 16` blocks for PBO | A trade-off: more blocks give more split combinations, fewer give longer blocks that keep serial structure. C(16, 8) = 12,870 combinations is enough for a stable share; with 240 months each block is 15 months. S = 8 (70 combinations) and S = 24 are reported to show whether the answer depends on S. | PBO changes by more than 0.1 between S = 8 and S = 24. |
+| PBO "not assessed" when median correlation > 0.95 | When candidates are near copies, which one wins is arbitrary, so PBO ≈ 0.5 regardless of skill. Reporting 0.5 would look like evidence of overfitting when it is evidence of nothing. | Case 4 shows PBO informative even for highly correlated families. |
+| Two trial counts (family and project-wide) | A family stops one parameter sweep from penalizing an unrelated claim; but a researcher who tries four families and reports the best has made four tries. Showing both makes the second kind of selection visible. | Never; it is disclosure, not a rule change. |
+| Effective sample size when ρ₁ > 0.1 | Autocorrelated returns hold less independent information than T suggests: T_eff = T(1 − ρ₁)/(1 + ρ₁), so ρ₁ = 0.1 already removes 18 %. The standard error of ρ̂₁ is about 1/√T (0.13 at 60 months), so small estimates are mostly noise; the threshold corrects slightly more often than necessary, which errs toward a lower Sharpe, the safe side. | Smoothing is measured directly (bond-level data under plan A/B). |
+| Fallback variance `1/(T − 1)` with fewer than 5 trials | A variance estimated from n values has a relative standard error of √(2/(n − 1)): 82 % with 4 trials. Below 5 trials the cross-sectional estimate is too noisy, so the null sampling variance is used. | Never in principle; the cut-off of 5 is a convention. |
+| Benjamini–Hochberg at q = 0.10 | With 30 hypotheses, controlling the chance of any false discovery (Bonferroni, 0.05 / 30 ≈ 0.0017 each) leaves almost no power. Exploratory research can tolerate 10 % of its discoveries being false because each one is re-checked (holdout, p2 verdict). | Results are used directly for decisions without a further check (then use a stricter q). |
+| Embargo = label horizon | The dependence between neighbouring rows comes from overlapping labels and persistent features; the label horizon bounds the first and is a conservative guess for the second. Too long only costs training rows. | Measured feature autocorrelation decays much faster than the horizon. |
+| Survivorship FAIL at more than 1 % missing exits | Some mismatch is identifier noise (CIK changes, mergers). Above 1 % the gap is systematic, and missing exits are the bad ones (defaults), so even a small share biases returns upward. | The universe reconciliation shows identifier noise alone exceeds 1 %. |
+| WARN when a single feature's IC > 0.3 | Published single-factor monthly ICs are usually below 0.1. An IC above 0.3 is much more likely to be a leak than a discovery, but not certainly, so it warns rather than fails. | Never as a FAIL; the level is a convention. |
+| PBO sensitivity at S = 24: sample combinations | C(24, 12) = 2,704,156 splits is too many to enumerate cheaply; a seeded random sample of 20,000 estimates the same share to within about ±0.007 (95 %). Changed in this pass (§5.3). | Runtime allows full enumeration. |
+
 ## 12. Glossary
 
 | Term | Definition | Plain language |
@@ -396,3 +421,5 @@ the p2 report, so a reader can see how large an effect the engine can detect.
 | Survivorship bias | Testing only on entities that still exist at the end of the sample | Ignoring the companies that went bust |
 | Ledger | Append-only log of every registered trial and its outcome | The lab notebook nobody can erase |
 | Serial correlation | Correlation of a series with its own past values | Today looks like yesterday |
+| Standard error | The standard deviation of an estimate across repeated samples | How much a number would wobble if you reran history |
+| Bonferroni correction | Test each of m hypotheses at level α/m, which bounds the chance of any false discovery at α | Very strict: with many tests, almost nothing passes |

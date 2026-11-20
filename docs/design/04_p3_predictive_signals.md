@@ -128,7 +128,9 @@ flowchart TD
   each training fold by inner time-ordered split).
 - **Main:** `sklearn.ensemble.HistGradientBoostingClassifier`, shallow trees (max depth 3),
   early stopping on an inner validation block at the end of the training window.
-- **Calibration:** isotonic regression fit on the inner validation block, applied to the test block.
+- **Calibration:** Platt scaling (a fitted sigmoid) on the inner validation block, applied to the test
+  block; isotonic regression only when that block holds at least 1,000 rows (it needs that many
+  points to beat a two-parameter fit; see "Why these choices").
 - **Reference models.** Two "no skill" references, both fit on the training fold:
   (1) the overall event frequency, and (2) a **naive history model**: event frequency by debt-size
   decile and by "had an event in the past 24 months". Large issuers refinance often, so beating the
@@ -170,7 +172,7 @@ p3_predictive_signals/
 - Features: coupon gap on a hand-computed fixture; maturity wall with missing schedule tags.
 - `evaluate`: predictions exist only for test rows; every test row's training data respects purge
   (re-checked by p2's split check).
-- Calibration: isotonic output is monotone in the raw score.
+- Calibration: calibrated output is monotone in the raw score.
 
 ## 9. Limitations
 
@@ -185,6 +187,26 @@ p3_predictive_signals/
 
 - D4: text source (proposal: MD&A liquidity sections, which are complete and free).
 - Horizon: 6 months (proposal) vs 12 months; changes purge and embargo accordingly.
+
+## Why these choices
+
+Each choice below is argued from what is fundamentally true about the problem, not from habit.
+Where a number is a convention, the row says so and says what it trades off. "Revisit if" names
+the evidence that would change the choice; a change goes in the journal and, for real
+alternatives, a decision record.
+
+| Choice | Reasoning from first principles | Revisit if |
+|---|---|---|
+| Issuer-quarter unit, decision 45 days after quarter end | 10-Qs are due 40 days after quarter end for larger filers and 45 for the rest, so at 45 days most quarters' fundamentals are public. Deciding earlier would use stale data; later would waste lead time. | Many issuers' 10-Qs arrive after day 45 (check in the data). |
+| 6-month event horizon | Longer horizons give more positive labels (more power) but staler features and a longer purge; shorter horizons give too few events per quarter. Six months is about two reporting cycles, which is how far quarterly fundamentals plausibly see. | The event rate at 6 months is too low to train on (then 12 months, registered as a new family). |
+| Rules first, LLM only for the ambiguous rest | Standard redemption notices use fixed wording, so a rule labels them exactly and for free. An LLM is needed only where wording varies; sending everything to it would multiply cost and add errors without adding accuracy. | Rule precision in the audit falls below 0.95. |
+| Precision ≥ 0.9 before modelling | Label noise caps measurable skill and distorts calibration: with 10 % false positives, a perfect model still looks imperfect. Above about 90 % the distortion is small next to sampling error. | The model's skill is close enough to zero that label noise could explain it. |
+| Audit 30 positives, 30 negatives, 30 non-candidates | With 0 errors in 30 items, the 95 % upper bound on the error rate is about 10 % (rule of three, 3/30). That is the precision the decision needs; recall needs the non-candidate stratum because missed events never become candidates. | The interval is too wide to decide (grow the sample to 60). |
+| Reference model = naive history, not overall frequency | Large issuers refinance often. A model that only learns "large issuers refinance" beats the overall frequency easily; skill means beating what size and past behaviour already say. | Never; it is the definition of skill here. |
+| Logistic baseline plus shallow trees (depth 3) | A few thousand issuer-quarters with a few hundred events: enough for two-way interactions (falling rates × high coupon) but not for deep trees, which would memorize issuers. The linear baseline shows whether interactions add anything at all. | The trees beat the baseline by nothing (keep the baseline). |
+| Platt (sigmoid) calibration by default; isotonic with ≥ 1,000 validation rows | Isotonic regression fits a free-form step function and needs about a thousand points to beat a two-parameter sigmoid; the inner validation block holds a few hundred rows. Changed in this pass (§5): the first version used isotonic everywhere. | The validation block grows past 1,000 rows. |
+| Bootstrap blocks = label horizon | Overlapping 6-month labels make neighbouring rows dependent over about one horizon; resampling single rows would understate the interval. | Never; it follows from the label definition. |
+| Regime split at 2022 | Policy rates rose from near zero in 2022, which changes the incentive to refinance at its root (new debt became more expensive than old). A model that works only in one regime should be reported as such. | Never; it is a fixed historical break, set before results. |
 
 ## 11. Glossary
 
@@ -202,6 +224,7 @@ p3_predictive_signals/
 | Logistic regression | Linear model of the log-odds of a binary outcome | Simple yes/no probability model |
 | Gradient-boosted trees (GBM) | Ensemble of shallow decision trees fit sequentially to residual errors | Many small if-then rules added together |
 | Early stopping | Stop adding trees when validation error stops improving | Stop training before it memorizes |
+| Platt scaling | Calibration by fitting a sigmoid (two parameters) from raw scores to probabilities | Bends scores into honest probabilities with little data |
 | Isotonic regression | Monotone, non-parametric mapping from scores to probabilities | Reshapes scores into honest probabilities |
 | Calibration curve | Predicted probability vs observed frequency by bin | Do our 30 % predictions happen 30 % of the time? |
 | Event rate by decile | Observed event rate in each tenth of predicted probability | Top 10 % most likely: how many actually did it? |
@@ -213,6 +236,7 @@ p3_predictive_signals/
 | Masked-entity control | Re-running with names and dates hidden to test whether an LLM relies on memorized outcomes | Hide the names so the model cannot cheat from memory |
 | 424B2 / 424B5 | Final prospectus for a debt or securities offering | The document filed when a company sells new bonds |
 | TTM | Trailing twelve months | The last year's total |
+| Rule of three | With 0 events in n trials, the 95 % upper bound on the event rate is about 3/n | Seeing no errors in 30 checks still allows up to ~10 % |
 
 Brier skill score, AUC, purge, embargo, walk-forward, label horizon and block bootstrap are
 defined in the [Design 02 glossary](02_p2_validation_engine.md#12-glossary).

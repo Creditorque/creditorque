@@ -93,7 +93,9 @@ not as arbitrary Python.
   p2 computes DSR with N = all hypotheses registered in the run, and PBO across the family's
   completed backtests.
 - **Holdout:** hypotheses that PASS on discovery are evaluated once on the holdout. The holdout
-  result is reported as is; nothing is re-tuned after seeing it.
+  result is reported as is; nothing is re-tuned after seeing it. Over 36 months the standard error
+  of an annualized Sharpe is about 0.59, so the holdout can catch a sign flip or a collapse but
+  cannot confirm a modest effect; it is reported with its interval.
 - **Multiple testing:** BH at q = 0.10 over the discovery p-values, reported alongside DSR.
 
 ## 6. Funnel and run log
@@ -157,6 +159,23 @@ p5_autonomous_research/
 
 - D3: expression language (proposal) vs sandboxed Python.
 - Holdout length: 36 months (proposal).
+
+## Why these choices
+
+Each choice below is argued from what is fundamentally true about the problem, not from habit.
+Where a number is a convention, the row says so and says what it trades off. "Revisit if" names
+the evidence that would change the choice; a change goes in the journal and, for real
+alternatives, a decision record.
+
+| Choice | Reasoning from first principles | Revisit if |
+|---|---|---|
+| Restricted expression language, not free Python | Look-ahead in generated code is hard to detect after the fact. A language with no negative lag and no access to returns makes it impossible by construction, needs no sandbox, and keeps every hypothesis readable in one line. | The language blocks a hypothesis class that matters (decision D3). |
+| Register at generation, before parsing | Hypotheses that fail to parse or crash were still tries; the generator saw the context and produced them. Counting only the ones that ran would understate N. | Never. |
+| Proposer and judge are separate | A process that grades its own work drifts toward passing. The judge is deterministic code plus p2; the LLM critic comments but cannot change a verdict. | Never. |
+| About 30 hypotheses per run | Each try raises the bar: the expected best Sharpe of N noise trials grows roughly with √(2 ln N). 30 keeps the bar reachable for a real effect while being enough to show the funnel; it also fits the LLM budget (about 90 calls). | Case 6-style power analysis shows a real effect cannot pass at N = 30 with this sample. |
+| Holdout evaluated once | A holdout looked at twice is a second discovery period. Once means the holdout result cannot have been tuned on. | Never. |
+| What a 36-month holdout can show | Under no skill, the standard error of an annualized Sharpe over 36 months is about √(12/35) ≈ 0.59. The holdout can catch a sign flip or a collapse, not confirm a modest effect; it is reported with its interval and read that way. Added in this pass (§5). | A longer holdout becomes available (a later data cut). |
+| Rejections fed back to the generator | Without memory, the generator re-proposes similar ideas, which adds to N without new information. | The feedback makes the generator converge on near-copies of passed ideas (check the correlation of its proposals). |
 
 ## 13. Glossary
 

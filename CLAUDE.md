@@ -58,6 +58,9 @@ text — never bypass the hook.
   Before building a module, write or update the notes it relies on; while building, add what the
   implementation and results taught to the note's section 8 and its revision log. Never rewrite a
   note to hide an earlier misunderstanding.
+- Every design choice and parameter has a stated rationale argued from first principles (what is
+  fundamentally true about the problem, the trade-off, and what evidence would change it); a
+  number that is only a convention says so. Each design document keeps a "Why these choices" table.
 - Diagrams are Mermaid, never ASCII art; layered diagrams read bottom-up (foundation at the bottom). Every design document ends with a glossary
   (term | definition | plain language); add new jargon to it when you introduce it.
 

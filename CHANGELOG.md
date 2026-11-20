@@ -12,6 +12,9 @@ Version format: `<compact timestamp>_v<semver>` (US Eastern).
 - `.env.example` for the SEC User-Agent and FRED API key.
 - Design documents in `docs/design/`: platform contracts and one document per module.
 - Design documents open with an "In plain words" summary of what each module does and why.
+- Design documents gain a "Why these choices" table: first-principles rationale and revisit
+  condition for each choice. p3 calibration switched to Platt scaling by default; p2 samples
+  S = 24 PBO splits; p5 states what a 36-month holdout can show.
 
 ## 20261119T2030_v0.1.0
 

@@ -218,6 +218,23 @@ Each decision, once made, gets a record in [`docs/decisions/`](../decisions/READ
 options considered and why one was chosen. The running account of what was tried, what failed
 and what was learned is in [`docs/journal.md`](../journal.md).
 
+## Why these choices
+
+Each choice below is argued from what is fundamentally true about the problem, not from habit.
+Where a number is a convention, the row says so and says what it trades off. "Revisit if" names
+the evidence that would change the choice; a change goes in the journal and, for real
+alternatives, a decision record.
+
+| Choice | Reasoning from first principles | Revisit if |
+|---|---|---|
+| p2 (the referee) is built before any research module | A research result is only worth what its evaluation is worth. If the referee came last, every earlier result would have been produced without it, and its contracts would be bent to fit them. | Never for this platform: it is the core claim. |
+| Layers defined by imports, lower never imports higher | A cycle means two modules cannot be tested or understood apart. Imports are mechanically checkable; prose about "conceptual layers" is not. | A real need for an upward call appears: then pass data as files (as p4 → p3 does) rather than import. |
+| Ambiguous timestamps take the later plausible time | The two errors are not symmetric: too late loses a little signal; too early can make an impossible strategy look profitable, and nothing downstream can detect it. | Never; only the specific timestamp rules are refined when better information about a source appears. |
+| `decision_at` = month end 21:00 UTC | 16:00 ET is 21:00 UTC in winter and 20:00 UTC in summer, so 21:00 UTC is at or after the close all year, with one fixed UTC rule. | Daily strategies are added (they need exchange-calendar times, not a fixed UTC hour). |
+| Fill at the next close, not the decision close | The decision close is an input to the signal; nobody can trade at a price that was needed to decide the trade. | Never. |
+| Monthly decisions | Credit fundamentals update quarterly, bond trading costs are high, and free data is reliable at monthly frequency. A faster cycle adds cost and noise without new information. | A signal with information that decays within a month (event-driven text) is studied. |
+| Files (parquet, JSONL), no database server | One user, batch jobs, immutable data: a database adds operations and state without solving a problem this platform has. | Several people write concurrently, or data no longer fits on one machine. |
+
 ## 9. Glossary
 
 | Term | Definition | Plain language |

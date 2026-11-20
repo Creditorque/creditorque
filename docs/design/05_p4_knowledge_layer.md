@@ -234,6 +234,26 @@ context) and `reports/p4/` (site).
   frequent refinancing).
 - The replay window and event-selection rule (written down before the replay is run).
 
+## Why these choices
+
+Each choice below is argued from what is fundamentally true about the problem, not from habit.
+Where a number is a convention, the row says so and says what it trades off. "Revisit if" names
+the evidence that would change the choice; a change goes in the journal and, for real
+alternatives, a decision record.
+
+| Choice | Reasoning from first principles | Revisit if |
+|---|---|---|
+| Two time axes (valid time and knowledge time) | "What was leverage in FY2023?" and "what did we know about it in June 2024?" are different questions whenever filings are restated. One time axis forces a choice between correct history and a correct backtest. | Never. |
+| Facts are never updated, only superseded | An update destroys what was known before it; a superseding row keeps both, so any past query can be reproduced. | Never. |
+| Every fact carries a verified quote of at most 25 words | An unsourced fact from an LLM cannot be checked. A quote makes every fact checkable by a person in seconds, and the short limit keeps quotation within fair use. | Never. |
+| 30 issuers in two sectors | Depth over breadth: the demo needs a replay and a hand-checked accuracy table, and both need issuers whose filings a person can actually read. Two leverage-heavy sectors give the alerts something to fire on. At about 28 calls per issuer, 30 issuers is about 70 minutes of LLM time. | The pilot shows the per-issuer cost far from the estimate. |
+| One combined extraction call per section | Calls dominate cost and time. One schema covering metrics, instruments, commitments and events per section reads the text once instead of four times. | Accuracy of the combined schema is clearly worse than separate tasks in the pilot. |
+| Pilot on 5 issuers before scaling | Template errors are systematic: they repeat on every issuer. Finding them on 5 costs a sixth of finding them on 30. | Never. |
+| Contradiction threshold of 5 % | Figures are restated in different units and rounding (millions vs thousands, one decimal); small gaps are formatting. Above 5 % the difference is unlikely to be rounding. | The audit shows many false contradictions from unit handling. |
+| A control issuer in the replay | An alert system that fires on everything would look prescient on the one company that later failed. The control's alert count is the false-alarm baseline the replay is judged against. | Never. |
+| Replay event chosen by a written rule | Browsing for a case where the system looks good is selection bias with N unknown. A rule written first makes N = 1 true. | Never. |
+| Masked-name rerun of the replay | The LLM may know how the story ended. If alerts survive with names and dates masked, they come from the text; if they vanish, they came from the model's memory. | Never. |
+
 ## 13. Glossary
 
 | Term | Definition | Plain language |

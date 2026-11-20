@@ -182,6 +182,28 @@ returns a `StrategyResult`, so a p5 hypothesis is evaluated by the same code pat
 - D1 (Thu 23:00): plan A, B or C.
 - Duration terciles vs optimizer for duration neutrality in the minimum version (proposal: terciles).
 
+## Why these choices
+
+Each choice below is argued from what is fundamentally true about the problem, not from habit.
+Where a number is a convention, the row says so and says what it trades off. "Revisit if" names
+the evidence that would change the choice; a change goes in the journal and, for real
+alternatives, a decision record.
+
+| Choice | Reasoning from first principles | Revisit if |
+|---|---|---|
+| About 500 issuers | Quintiles of 500 hold 100 names each. One default at a 60 % loss costs 0.6 % of a 100-name equal-weight portfolio but 1.2 % of a 50-name one, so smaller portfolios measure single defaults, not the factor. 500 is also what the free data supports with enough history. | Plan A/B coverage is much smaller or larger. |
+| Quintiles, not deciles or terciles | More extreme groups show the factor more strongly but hold fewer names (more noise from single defaults); terciles dilute the factor. Quintiles are the usual balance and leave about 33 names per duration-tercile cell. | The universe shrinks below about 300 (use terciles). |
+| Sort within duration terciles | Most of a bond's return variation comes from duration and the overall spread level. Without neutralizing, a "quality" portfolio can just be a short-duration portfolio. Terciles do this with no fitted parameters. | The stretch optimizer is built (it matches duration directly). |
+| Sector-neutral z-scores | Normal leverage differs by sector (utilities run high, software low). Comparing across sectors would make each factor partly a sector bet; comparing within sector isolates the company. | Sector bets are wanted as a separate, labelled strategy. |
+| Winsorize at 1 % / 99 % | A ratio with a near-zero denominator (EBITDA close to zero) produces values like 500×, and one such value dominates a z-score. Clipping the tails keeps one company from setting the scale. 2.5 % is a registered variant, so the choice is tested, not assumed. | The 1 % and 2.5 % variants disagree in sign. |
+| Equal-weight composite | Estimating weights adds parameters and trials, and with a few hundred months the estimation error usually exceeds the gain: equal weights often beat optimized weights out of sample. It also removes a whole layer of selection. | A fitted-weight variant is registered as its own family and passes p2. |
+| At least three of four groups for a composite | A composite from one or two groups is a different strategy with the same name; requiring three keeps the meaning stable across issuers. | Data coverage leaves too few issuers (report coverage first). |
+| Interest coverage capped at 20 | Above 20×, interest is under 5 % of operating profit and more coverage barely changes default risk, while the ratio explodes as interest approaches zero. | Never; the cap only removes a scale artefact. |
+| Equity momentum skips the latest month | The most recent month's return tends to reverse (short-term reversal, bid–ask bounce), which contaminates a 12-month trend measure. | Never; standard construction. |
+| Costs 20 bps IG, 50 bps HY, run at 0×, 1×, 2× | High-yield bonds trade less and at wider bid–ask spreads than investment grade. The exact level is uncertain, so the result is shown at three cost levels and judged at 1×. | Plan B trade data allows measuring the spread directly. |
+| 40 % recovery for a default with no price | Long-run average recovery on senior unsecured bonds is close to 40 %, and it is the market's standard assumption in CDS pricing. Using a price when one exists keeps the assumption rare. | Defaults with prices show a very different recovery in this sample. |
+| 8 pre-declared composite variants | PBO needs at least 4 completed trials; 8 lets it work while keeping N small and declared before running, so the variants cannot be chosen after the results. | Never after results are seen. |
+
 ## 12. Glossary
 
 | Term | Definition | Plain language |
@@ -217,5 +239,8 @@ returns a `StrategyResult`, so a p5 hypothesis is evaluated by the same code pat
 | TTM | Trailing twelve months: sum of the last four quarterly values | The last year's total |
 | Tercile | One of three equal-size groups | Short / medium / long |
 | Merton model | Model treating equity as a call option on the firm's assets, giving default probability from equity value and volatility | Reading credit risk from the stock price |
+| Short-term reversal | Tendency of the most recent month's return to partly reverse the next month | Last month's jump often gives some back |
+| Bid–ask spread | Gap between the price dealers pay and the price they charge | The cost of a round trip, paid on every trade |
+| CDS (credit default swap) | Contract paying the loss on a borrower's default in exchange for a regular premium | Insurance against a company not paying its debt |
 
 DSR, PBO and walk-forward are defined in the [Design 02 glossary](02_p2_validation_engine.md#12-glossary).

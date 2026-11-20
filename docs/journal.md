@@ -219,3 +219,22 @@ Learned: a diagram that fits on my screen can still be unreadable in its real vi
 rendered width, not the source.
 Next: build p2.
 Tags: docs, fix
+
+## 20261119T2301 — Every design choice argued from first principles
+Context: the design documents stated many numbers (DSR 0.95, PBO 0.5 / 0.6, S = 16, q = 0.10,
+quintiles, 1 % winsorization, 40 % recovery, 6-month horizon, 30 hypotheses) without saying why.
+A threshold without a reason cannot be defended or sensibly changed.
+Tried: for each document, a "Why these choices" table: the choice, the reasoning from what is
+fundamentally true about the problem (with the arithmetic where there is some), and the evidence
+that would make me revisit it. Conventions are labelled as conventions.
+Result: working out the consequences found three problems, now fixed in the designs:
+- p3 calibration used isotonic regression, which needs about 1,000 points to beat a two-parameter
+  sigmoid; the inner validation block holds a few hundred rows. Now Platt scaling by default.
+- p2's PBO sensitivity at S = 24 would enumerate C(24, 12) = 2,704,156 splits. Now a seeded
+  sample of 20,000 (±0.007 on the share).
+- p5's 36-month holdout has a standard error of about 0.59 on annualized Sharpe; it can catch a
+  sign flip, not confirm a modest effect. The design now says so instead of implying more.
+Learned: writing "why" is not documentation overhead; computing the consequence of each number
+(a standard error, a count, a cost) is where the design errors showed up.
+Next: build p2.
+Tags: design, fix, learning

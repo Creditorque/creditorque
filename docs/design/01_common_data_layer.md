@@ -224,6 +224,23 @@ that exit stay in history up to `exit_at` — this is what prevents survivorship
 - D1 (Design 00) decides whether `bond_panel` exists.
 - Price source: chosen during the data check; recorded in `data/README.md`.
 
+## Why these choices
+
+Each choice below is argued from what is fundamentally true about the problem, not from habit.
+Where a number is a convention, the row says so and says what it trades off. "Revisit if" names
+the evidence that would change the choice; a change goes in the journal and, for real
+alternatives, a decision record.
+
+| Choice | Reasoning from first principles | Revisit if |
+|---|---|---|
+| Store every response raw and immutable; normalize separately | Restatements and revisions mean "the data" changes over time. Only the original response proves what was known at fetch time, and keeping it lets normalization bugs be fixed by re-running, not re-fetching. | Storage becomes a constraint (it will not at this scale). |
+| SEC bulk archives before per-company API calls | Universe construction needs several thousand filers. One bulk file replaces thousands of requests, so the rate limit and partial failures stop mattering. | The bulk archives change format or lose history. |
+| 8 requests per second against a limit of 10 | Headroom: the limit is enforced per client across all processes, and retries arrive in bursts. 20 % headroom avoids being blocked for the cost of a slightly slower first fetch. | The SEC changes its limit. |
+| Eligible if a 10-K or 10-Q was accepted in the last 15 months | An annual filer files once a year and may file up to about 3 months late; 12 + 3 months keeps genuine filers in and drops companies that stopped reporting. | Many genuine issuers are dropped (a sign the grace period is too short). |
+| Universe ranked by total debt at each month end | The question is about credit, so size is measured by debt, not equity; ranking at each date (not today) keeps the universe point in time. | Plan A/B data allows ranking by bonds outstanding directly. |
+| Exits recorded from filing behaviour | Free price sources drop delisted names, so price data cannot tell who left. Filings (Form 15, bankruptcy 8-K, acquisition 8-K, silence) record the exit at the time it was public. | A licensed source with delisting records is available. |
+| Exact quote match for every LLM-extracted item | The main failure of an LLM extractor is a plausible fact that is not in the text. A mechanical string match removes fabricated items at no cost; misreadings that do quote real text are left to the hand audit. | The match rejects many correct items for formatting reasons (then normalize more, never loosen to fuzzy match silently). |
+
 ## 12. Glossary
 
 | Term | Definition | Plain language |
