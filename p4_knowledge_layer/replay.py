@@ -61,18 +61,22 @@ def date_provenance(facts: pd.DataFrame, items: pd.DataFrame) -> pd.DataFrame:
 
 
 def load_inputs(
-    facts_name: str = "facts", thesis_name: str = "standard", items_name: str | None = None
+    facts_name: str = "facts",
+    thesis_name: str = "standard",
+    items_name: str | None = None,
+    labels_name: str = "amendment_direction",
 ) -> tuple[pd.DataFrame, theses.Thesis, str]:
     """Resolved facts, thesis and a hash of everything the alerts depend on: fact ids, the
     event provenance, the direction labels (ADR-0018), the thesis file, the alert parameters
-    and the event (ADR-0017)."""
+    and the event (ADR-0017). ``labels_name``: the direction labels file (ADR-0019 adds a
+    strongly masked one)."""
     th = theses.load(thesis_name)
     raw = store.read_facts(facts_name)
     if th.require_stated_date_in:
         items = pd.read_parquet(data_root() / "p4" / f"{items_name}.parquet")
         raw = date_provenance(raw, items)
     if th.require_direction:
-        raw = direction.attach(raw, pd.read_parquet(direction.labels_path()))
+        raw = direction.attach(raw, pd.read_parquet(direction.labels_path(labels_name)))
     event, _ = event_and_issuers()
     cols = [c for c in ("fact_id", "form", "date_stated", "direction") if c in raw.columns]
     blob = json.dumps({
@@ -89,10 +93,11 @@ def run(
     thesis_name: str = "standard",
     alerts_name: str = "alerts",
     items_name: str | None = None,
+    labels_name: str = "amendment_direction",
 ) -> tuple[pd.DataFrame, dict]:
     event, ciks = event_and_issuers()
     t = pd.Timestamp(event["available_at"])
-    facts, th, digest = load_inputs(facts_name, thesis_name, items_name)
+    facts, th, digest = load_inputs(facts_name, thesis_name, items_name, labels_name)
     assert (facts["recorded_at"] < t).all(), "a fact was recorded at or after the event"
     log: list = []
     al = pd.concat([alerts.run_issuer(facts, c, th, t, log) for c in ciks], ignore_index=True)
@@ -171,23 +176,36 @@ def summarise(al: pd.DataFrame, facts: pd.DataFrame, event: dict, ciks, th, log)
     }
 
 
-def direction_counts(event: dict) -> list[dict]:
+def direction_counts(event: dict, labels_name: str = "amendment_direction") -> list[dict]:
     """Direction labels per role (ADR-0018): counts only, no text."""
-    lab = pd.read_parquet(direction.labels_path())
+    lab = pd.read_parquet(direction.labels_path(labels_name))
     lab = lab.assign(role=lab["cik"].map(lambda c: role(int(c), event)))
     g = lab.groupby(["role", "direction"]).agg(items=("cik", "size"), issuers=("cik", "nunique"))
     return g.reset_index().to_dict("records")
 
 
-def unclear_as_distress(thesis_name: str, items_name: str) -> dict:
+def unclear_as_distress(
+    thesis_name: str, items_name: str, labels_name: str = "amendment_direction"
+) -> dict:
     """ADR-0018's pre-registered sensitivity: E3's count when ``unclear`` amendments also count
     as falsifiers. Reported beside the verdict; it does not change it."""
     event, ciks = event_and_issuers()
     t = pd.Timestamp(event["available_at"])
-    facts, th, _ = load_inputs(thesis_name=thesis_name, items_name=items_name)
+    facts, th, _ = load_inputs(thesis_name=thesis_name, items_name=items_name,
+                               labels_name=labels_name)  # fmt: skip
     wide = {k: [*v, "unclear"] for k, v in th.require_direction.items()}
     th = dataclasses.replace(th, require_direction=wide)
     others = [c for c in ciks if role(c, event) == "other"]
     n = sum(bool(alerts.run_issuer(facts, c, th, t)["rule"].isin(alerts.RELEVANT).any())
             for c in others)  # fmt: skip
     return {"others_with_relevant_alert": int(n), "of": len(others)}
+
+
+def label_agreement(a_name: str, b_name: str, cik: int) -> dict:
+    """Items of one issuer labelled the same in two label files (ADR-0019): counts only."""
+    a, b = (pd.read_parquet(direction.labels_path(n)) for n in (a_name, b_name))
+    m = a[a["cik"] == cik].merge(b, on=SPAN, suffixes=("_a", "_b"))
+    pairs = m.groupby(["direction_a", "direction_b"]).size()
+    rows = [{"from": i, "to": j, "items": int(n)} for (i, j), n in pairs.items()]
+    return {"items": len(m), "same": int((m["direction_a"] == m["direction_b"]).sum()),
+            "pairs": rows}  # fmt: skip

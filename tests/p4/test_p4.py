@@ -554,3 +554,101 @@ def test_direction_classify_failed_call_is_counted_not_guessed(monkeypatch):
     lab = direction.classify(rows, ["e1", "e2"], workers=1)
     assert lab["direction"].tolist() == ["distress", "failed"]
     assert set(lab.columns) >= set(direction.SPAN) and "excerpt" not in lab.columns
+
+
+# Stronger masking (ADR-0019) ----------------------------------------------------------------
+def test_generic_words_need_min_issuers():
+    from p4_knowledge_layer import strongmask as S
+
+    texts = {i: [f"The Credit Agreement with Lender{i % 2}."] for i in range(4)}
+    assert S.generic_words(texts, min_issuers=3) == {"The", "Credit", "Agreement"}
+    assert "Lender0" in S.generic_words(texts, min_issuers=2)
+
+
+def test_strong_masks_rare_names_consistently_and_keeps_placeholders():
+    from p4_knowledge_layer import strongmask as S
+
+    gen = {"The", "Credit", "Agreement", "On"}
+    ex = ("The Credit Agreement with Zorbank and Quill Rig; Zorbank waived. Issuer (TICKR) "
+          "ir@issuer.example 555-123-4567")  # fmt: skip
+    out = S.strong(ex, gen, 1)
+    assert out.count("Name1") == 2 and "Name2 Name3" in out  # Zorbank twice; Quill, Rig
+    assert "Issuer" in out and "TICKR" in out and "[contact]" in out and "555" not in out
+    assert S.residual(out, gen) == 0 and S.residual(ex, gen) > 0
+
+
+def test_strong_ladder_amounts_then_dates_and_ratios_stay():
+    from p4_knowledge_layer import strongmask as S
+
+    gen = {"On", "January"}
+    ex = (
+        "On January 25, 2030 the ratio rose from 5.00 to 5.25 and $275 million was drawn at 4.375%."
+    )
+    one, two, three = (S.strong(ex, gen, k) for k in (1, 2, 3))
+    assert "$275 million" in one and "January 25, 2030" in two
+    assert "[amount]" in two and "[month] 2030" in three
+    assert all("5.00 to 5.25" in x and "4.375%" in x for x in (one, two, three))
+    with pytest.raises(ValueError):
+        S.strong(ex, gen, 4)
+
+
+def test_label_agreement_counts_same_and_changed(monkeypatch, tmp_path):
+    from p4_knowledge_layer import direction, replay
+
+    base = {"doc_id": ["a", "b", "c"], "char_start": [0, 1, 2], "char_end": [1, 2, 3],
+            "predicate": "event:covenant_amendment", "cik": [7, 7, 8]}  # fmt: skip
+    for name, d in (("x", ["distress", "routine", "distress"]),
+                    ("y", ["unclear", "routine", "routine"])):  # fmt: skip
+        pd.DataFrame({**base, "direction": d}).to_parquet(tmp_path / f"{name}.parquet")
+    monkeypatch.setattr(direction, "labels_path", lambda n: tmp_path / f"{n}.parquet")
+    ag = replay.label_agreement("x", "y", 7)
+    assert ag["items"] == 2 and ag["same"] == 1
+    assert {"from": "distress", "to": "unclear", "items": 1} in ag["pairs"]
+
+
+@pytest.mark.parametrize("ex", [
+    "Zorbank N.A. and the Quill Rig, (555) 123-4567, www.zorbank.example, $1.5 billion",
+    "On March 3, 2031 Issuer and Velta LLC amended the Credit Agreement; McXyz signed.",
+    "",
+])  # fmt: skip
+def test_strong_property_no_rare_word_left_and_levels_nest(ex):
+    from p4_knowledge_layer import strongmask as S
+
+    gen = {"The", "Credit", "Agreement", "On", "March", "N.A"}
+    outs = [S.strong(ex, gen, k) for k in S.LEVELS]
+    assert all(S.residual(x, gen) == 0 for x in outs)
+    assert outs == [S.strong(ex, gen, k) for k in S.LEVELS]  # deterministic
+    # Levels nest: each is the level below plus its own substitution, nothing else changes.
+    assert outs[1] == S._AMOUNT.sub("[amount]", outs[0])
+    assert outs[2] == S._DATE.sub("[month]", outs[1])
+
+
+def test_strongmask_probe_no_level_passes_abandons_trial(monkeypatch, tmp_path):
+    from p2_research_validation.ledger import Ledger
+    from p4_knowledge_layer import run as R
+
+    rows = pd.DataFrame({"cik": [7, 7], "accn": ["a", "b"]})
+    monkeypatch.setattr(R, "load_env", lambda: None)
+    monkeypatch.setattr(R, "sec_fetcher", lambda: None)
+    monkeypatch.setattr(R, "strong_setup", lambda f: (rows, rows, {}, {"The"}, "h"))
+    monkeypatch.setattr(R.replay, "event_and_issuers", lambda: ({"cik": 7}, [7]))
+    monkeypatch.setattr(R, "masked_excerpts", lambda *a: (["Zorbank one", "Zorbank two"],
+                                                          {7: None}))  # fmt: skip
+    monkeypatch.setattr(R, "identify", lambda *a: {"ok": True, "named_issuer": True,
+                                                   "confidence": "high",
+                                                   "real_year_guessed": False})  # fmt: skip
+    monkeypatch.setattr(R, "probe_path", lambda: tmp_path / "probe.json")
+    monkeypatch.setattr(R, "Ledger", lambda: Ledger(tmp_path / "ledger"))
+    monkeypatch.setattr("p2_research_validation.ledger.git_state", lambda: ("x", False))
+    out = R.strongmask_probe()
+    assert out["level"] is None and len(out["levels"]) == len(R.strongmask.LEVELS)
+    assert Ledger(tmp_path / "ledger").trial(R.STRONG_TRIAL)["status"] == "abandon"
+    with pytest.raises(RuntimeError):
+        R.strong_direction()
+
+
+def test_strong_keeps_possessive_and_hyphenated_placeholders():
+    from p4_knowledge_layer import strongmask as S
+
+    out = S.strong("Issuer's lenders and TICKR-listed notes; Zorbank's consent.", set(), 1)
+    assert "Issuer's" in out and "TICKR-listed" in out and "Name1's" in out

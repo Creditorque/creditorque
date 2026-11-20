@@ -1,6 +1,6 @@
 # Design 05 — `p4_knowledge_layer`: bitemporal facts, theses and alerts
 
-Status: v0.8 (20261120T1148): thesis v3 run, E1–E4 met, a conditional pass resting on one amendment of the event issuer; a stronger-masking check is required before it counts (§7.4). v0.7 (20261120T1126): thesis v3 pre-registered, covenant amendments directed by one LLM call per item on a masked excerpt (§6, [ADR-0018](../decisions/0018-p4-thesis-v3-directed-amendments.md)); not run yet. v0.6 (20261120T1135): thesis v2 run, one rule changed (undated events in a 10-Q or 10-K are not falsifiers); E3 still fails, 21 of 28 (§6, §7.3, [ADR-0017](../decisions/0017-p4-thesis-v2-falsifier-dating.md)). v0.5 (20261120T1035): masked replay done, masking did not hide the issuers (§7.2, [ADR-0016](../decisions/0016-p4-masked-replay.md)). v0.4.1 (20261120T1005): pilot-issuer confound checked, not found (§7.1). v0.4 (20261120T1000): entity resolution, standard thesis, alert rules and the unmasked replay done (§7.1, [ADR-0015](../decisions/0015-p4-standard-thesis-and-alert-rules.md)). v0.3 (20261120T0830): D2 and the replay rule decided in [ADR-0013](../decisions/0013-p4-issuers-and-replay-rule.md); extraction pilot done (§5.1). Earlier: draft v0.2 (20261119T2122), self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common`, `p2` (replay evaluation) · Feeds: p3, p5
+Status: v0.9 (20261120T1202): stronger-masking check of v3 pre-registered: rare capitalised words masked, probe ladder first, all 98 amendments relabelled ([ADR-0019](../decisions/0019-p4-v3-stronger-masking-check.md)); not run yet. v0.8 (20261120T1148): thesis v3 run, E1–E4 met, a conditional pass resting on one amendment of the event issuer; a stronger-masking check is required before it counts (§7.4). v0.7 (20261120T1126): thesis v3 pre-registered, covenant amendments directed by one LLM call per item on a masked excerpt (§6, [ADR-0018](../decisions/0018-p4-thesis-v3-directed-amendments.md)); not run yet. v0.6 (20261120T1135): thesis v2 run, one rule changed (undated events in a 10-Q or 10-K are not falsifiers); E3 still fails, 21 of 28 (§6, §7.3, [ADR-0017](../decisions/0017-p4-thesis-v2-falsifier-dating.md)). v0.5 (20261120T1035): masked replay done, masking did not hide the issuers (§7.2, [ADR-0016](../decisions/0016-p4-masked-replay.md)). v0.4.1 (20261120T1005): pilot-issuer confound checked, not found (§7.1). v0.4 (20261120T1000): entity resolution, standard thesis, alert rules and the unmasked replay done (§7.1, [ADR-0015](../decisions/0015-p4-standard-thesis-and-alert-rules.md)). v0.3 (20261120T0830): D2 and the replay rule decided in [ADR-0013](../decisions/0013-p4-issuers-and-replay-rule.md); extraction pilot done (§5.1). Earlier: draft v0.2 (20261119T2122), self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common`, `p2` (replay evaluation) · Feeds: p3, p5
 
 ## In plain words
 
@@ -449,6 +449,9 @@ p4_knowledge_layer/
   theses.py      load theses, parse premise tests, evaluate premises at a checkpoint
   alerts.py      alert rules -> alerts table, per issuer and checkpoint
   replay.py      point-in-time replay of the event, control and base rate
+  mask.py        masked inputs: issuer names, tickers, abbreviations, year shift (ADR-0016)
+  direction.py   direction labels of covenant amendments on masked excerpts (ADR-0018)
+  strongmask.py  stronger masking of those excerpts: rare capitalised words, ladder (ADR-0019)
   confound.py    pilot-issuer confound check (yield, covenant-amendment recall proxy)
   precision.py   labelling sample and precision table (ADR-0014)
   export.py      (not built) JSON for the site: issuer cards, fact timeline, alerts
@@ -472,6 +475,9 @@ context) and `reports/p4/` (site).
 - Directed amendments (ADR-0018): only a `distress` amendment fires, a default fires whatever its
   label; the label join fails loudly on an amendment without a label; the pilot never draws the
   event or control issuer; a direction excerpt keeps no issuer name and shifts years.
+- Stronger masking (ADR-0019): a capitalised word is kept only if enough issuers use it; rare
+  words become numbered names consistently, contacts are removed, the ladder adds amounts and
+  then dates while ratios and percentages stay; labels from two files are compared per item.
 
 ## 11. Limitations
 
@@ -486,7 +492,9 @@ context) and `reports/p4/` (site).
 - Covenant amendments are extracted without direction (relief from a breach or a routine
   extension), so as a falsifier they fire on most issuers. Thesis v3 adds a direction label from
   a second LLM call (ADR-0018); the model chooses that label and may recognise the issuer, so a
-  v3 pass needs a stronger-masking check before it counts.
+  v3 pass needs a stronger-masking check before it counts (ADR-0019). That check's probe asks
+  the model to name the company; a model that recognises the sector and era without naming the
+  issuer passes it.
 
 ## 12. Decisions
 
@@ -494,6 +502,7 @@ context) and `reports/p4/` (site).
   [ADR-0013](../decisions/0013-p4-issuers-and-replay-rule.md), written before any extraction ran.
 - Thesis v2, falsifier dating, inputs hash: [ADR-0017](../decisions/0017-p4-thesis-v2-falsifier-dating.md).
 - Thesis v3, directed covenant amendments: [ADR-0018](../decisions/0018-p4-thesis-v3-directed-amendments.md).
+- Stronger-masking check of v3: [ADR-0019](../decisions/0019-p4-v3-stronger-masking-check.md).
 
 ## Why these choices
 
@@ -528,6 +537,9 @@ alternatives, a decision record.
 | v3: covenant amendments labelled by direction with one LLM call each (ADR-0018) | A holder's thesis breaks on relief from lenders, not on an amendment as such; the reason for an amendment is in the surrounding sentences, which a 25-word quote or a keyword list often misses. 98 calls is small. Costs: the model chooses the label and may remember the issuer, so a pass is conditional on a masking check. | `unclear` is the majority label, or the pilot review finds the definitions themselves wrong. |
 | v3 pilot drawn only from the 28 other issuers | A prompt revised after reading pilot labels is fitted to those items; keeping the event and control issuers out means no revision is fitted to the two issuers the verdict compares. | Never. |
 | v3: `unclear` amendments do not fire | The thesis should break on evidence of distress; an amendment whose text gives no reason is not evidence. The opposite choice is reported as a sensitivity. | The sensitivity and the verdict disagree on E3; then the label quality, not the rule, decides. |
+| ADR-0019: mask capitalised words used by fewer than 10 of the 30 issuers | A word identifies an issuer only if few issuers use it; counting issuers needs no list of who is who, and a lender common to many issuers is kept because it singles none out. 10 (a third) is a convention. | The probe names the issuer at every level of the ladder. |
+| ADR-0019: probe first, on a fixed ladder; labels only after | Masking without measuring it proves nothing (ADR-0016); fixing the ladder in advance and letting only the probe pick the level means no masking choice is made on labels. | Never. |
+| ADR-0019: relabel all 98, not just the event issuer's 13 | If stronger masking makes text harder to read, every issuer's `distress` labels fall; only the peers' change separates that from memory. | Never. |
 | Replay trial stores a hash of its inputs (ADR-0017) | A ledger entry is evidence only if the run it records can be tied to its inputs; without a hash, a rerun on changed facts or rules would complete the trial silently. | The ledger gains a general inputs check for all trials (then this one moves there). |
 | Contradiction not a credit alert | A contradiction says two extracted values disagree, which is mostly extraction or definition noise; counting it as a warning would reward bad extraction. | Contradictions turn out to track real restatements. |
 | Entity resolution as a view | A merge rule that is wrong must be fixable without losing what was extracted; a view over an append-only store is recomputed, a rewritten store is not. | Never. |
@@ -541,6 +553,8 @@ alternatives, a decision record.
 |---|---|---|
 | Knowledge layer | Structured, sourced store of facts about issuers, events and themes | The team's memory, as data |
 | Direction label | One of `distress`, `routine`, `unclear` given to a covenant amendment from a masked excerpt of its filing (ADR-0018) | Was the company asking its lenders for relief, or just tidying the loan? |
+| Strong masking | ADR-0019's masking of a direction excerpt: every capitalised word used by fewer than 10 of the 30 issuers replaced by a numbered name, contacts removed, and on a fixed ladder amounts and dates | Hide anything only this company's filings would say |
+| Positive control (probe) | The probe run on excerpts known to carry identifying words, to show it can name the issuer at all | Check the test can catch what it is looking for |
 | Stated date | An event date written in the source text, as opposed to the report-date fallback used when the text gives none | The filing actually says when it happened |
 | Prefix property | Alerts computed up to t1 are exactly the alerts computed up to any later t2, cut at t1 | Knowing more later never changes what you would have said earlier |
 | Ontology | Defined set of entity types and relation types | The vocabulary of things and links |

@@ -26,6 +26,10 @@ not a falsifier (ADR-0017, [report](../reports/p4/replay_v2/summary.md)); no LLM
 (one LLM call each on a masked excerpt, ADR-0018); `--step direction` labels all 98;
 `--step replay_v3` reruns the replay with thesis v3, where only a `distress` amendment is a
 falsifier; no LLM call.
+`--step strongmask_probe` asks the identification probe to name the event issuer from its
+excerpts masked more strongly, on a fixed ladder of levels (ADR-0019, 13 to 52 calls);
+`--step strong_direction` relabels all 98 amendments at the chosen level (98 calls);
+`--step replay_v3_strong` reruns v3 on those labels; no LLM call.
 
 Reproduce: `uv run python -m p4_knowledge_layer.run --step full` (`--dry-run` lists documents and
 calls without any LLM call; `--step pilot` reruns the pilot) (needs `SEC_USER_AGENT` in
@@ -44,5 +48,7 @@ calls without any LLM call; `--step pilot` reruns the pilot) (needs `SEC_USER_AG
 | `alerts.py` | Alert rules per issuer and checkpoint |
 | `replay.py` | Event, control and base-rate replay (ADR-0015) |
 | `mask.py` | Masked inputs: issuer names, tickers, abbreviations; year shift and shift back |
+| `direction.py` | Direction labels of covenant amendments on masked excerpts (ADR-0018) |
+| `strongmask.py` | Stronger masking of direction excerpts: rare capitalised words, contacts, then amounts and dates (ADR-0019) |
 | `confound.py` | Pilot-issuer confound check: yield and covenant-amendment recall proxy |
 | `run.py` | Reproduce command |

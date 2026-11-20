@@ -851,3 +851,21 @@ has not yet shown that the event issuer's label does not come from memory.
 Next:     the stronger-masking trial ADR-0018 requires (new ADR, pre-registered, probe first);
 label stability across retellings of one amendment as a check in it.
 Tags:     p4, experiment
+
+## 20261120T1202 — p4 v3 stronger-masking check pre-registered (ADR-0019)
+Context:  v3 passed E1–E4 conditionally (72f1e7a); the pass rests on one amendment and the model
+that labels it may remember the issuer; masked excerpts still name lenders and subsidiaries.
+Tried:    ADR-0019 and `strongmask.py`: on top of ADR-0016's masker, every capitalised word used
+by fewer than 10 of the 30 issuers becomes `NameN`, contacts go; a fixed ladder adds amounts
+(level 2) and month and day (level 3). The probe runs first on the event issuer's 13 excerpts
+(plus the ADR-0018 excerpts as a positive control) and picks the first level where it names the
+issuer in none; then all 98 amendments are relabelled with the prompt unchanged and v3 replays.
+Pre-registered: S1 (a level passes the probe), E1–E4 word for word, and how each outcome is
+read, including when a fall in labels means masking rather than memory. Checked with no call:
+all 98 excerpts build at every level with no rare capitalised word left (1,602 generic words).
+Result:   not run yet. Not blind: the ADR-0018 labels and excerpts were read in the v3 review;
+no probe or label exists for any strongly masked excerpt.
+Learned: the earlier estimate (under 30 calls, event issuer only) left nothing to compare a
+masking effect against; relabelling all 98 costs 111 to 150 calls.
+Next:     `--step strongmask_probe`, `--step strong_direction`, `--step replay_v3_strong`.
+Tags:     p4, decision

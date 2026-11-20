@@ -20,6 +20,7 @@ Reports go to ``reports/p4/<step>/summary.{json,md}`` (counts only; quotes stay 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import time
 
@@ -48,6 +49,7 @@ from p4_knowledge_layer import (
     resolve,
     sections,
     store,
+    strongmask,
     theses,
 )
 from p4_knowledge_layer.prompts import identify_issuer as ID
@@ -260,6 +262,8 @@ def precision_report() -> dict:
 REPLAY_TRIAL = "p4-replay-standard-unmasked"  # trial 1 of family p4_replay (ADR-0015)
 REPLAY_V2_TRIAL = "p4-replay-standard-v2-unmasked"  # trial 3 of family p4_replay (ADR-0017)
 REPLAY_V3_TRIAL = "p4-replay-standard-v3-directed"  # trial 4 of family p4_replay (ADR-0018)
+STRONG_TRIAL = "p4-replay-standard-v3-strongmask"  # trial 5 of family p4_replay (ADR-0019)
+STRONG_LABELS = "amendment_direction_strong"
 # Unmasked replays: trial, thesis, alert and report names, the ADR whose E1-E4 apply, and the
 # hypothesis logged at registration. v2 changes one rule (ADR-0017) and keeps E1-E4 as written.
 REPLAYS = {
@@ -281,7 +285,27 @@ REPLAYS = {
                       hypothesis="standard thesis v3 (v2 plus directed covenant amendments) "
                       "alerts separate the event issuer from its control and peers (ADR-0015 "
                       "E1-E4, restated in ADR-0018)"),
+    "replay_v3_strong": dict(trial=STRONG_TRIAL, thesis="standard_v3", alerts="alerts_v3_strong",
+                             items="full_items", labels=STRONG_LABELS, adr="ADR-0019",
+                             title="p4 replay v3, direction labels on strongly masked excerpts "
+                             "(ADR-0019)",
+                             hypothesis="thesis v3 alerts still separate the event issuer when "
+                             "every direction label is made on a strongly masked excerpt the "
+                             "probe cannot attribute to the event issuer (ADR-0019; E1-E4 of "
+                             "ADR-0015)"),
 }  # fmt: skip
+
+
+def masked_excerpts(f, rows: pd.DataFrame, window: pd.DataFrame, texts: dict[str, str]):
+    """ADR-0018's masked excerpt of each row, and the issuers' maskers. Each masker is built from
+    all the issuer's window filings, as in the masked step, so an excerpt masks the same way
+    whichever rows are asked for (and its cached label is reused)."""
+    w = window[window["cik"].isin(set(rows["cik"]))]
+    maskers = {int(c): issuer_masker(f, int(c), [texts[x] for x in g["accn"]])
+               for c, g in w.groupby("cik")}  # fmt: skip
+    ex = [direction.excerpt(texts[r["accn"]], int(r["char_start"]), int(r["char_end"]),
+                            maskers[int(r["cik"])]) for r in rows.to_dict("records")]  # fmt: skip
+    return ex, maskers
 
 
 def direction_labels(pilot: bool, retry_failed: bool = False) -> dict:
@@ -294,14 +318,8 @@ def direction_labels(pilot: bool, retry_failed: bool = False) -> dict:
     event, _ = replay.event_and_issuers()
     rows = direction.pilot_rows(a, [event["cik"], event["control_cik"]]) if pilot else a
     _, _, window = replay_setup(f, issuers.load_issuers())
-    # Each masker is built from all the issuer's window filings, as in the masked step, so an
-    # excerpt masks the same way in the pilot and the full run (and its cached label is reused).
     window = window[window["cik"].isin(set(rows["cik"]))]
-    texts = window_texts(f, window, window["accn"])
-    maskers = {int(c): issuer_masker(f, int(c), [texts[x] for x in g["accn"]])
-               for c, g in window.groupby("cik")}  # fmt: skip
-    ex = [direction.excerpt(texts[r["accn"]], int(r["char_start"]), int(r["char_end"]),
-                            maskers[int(r["cik"])]) for r in rows.to_dict("records")]  # fmt: skip
+    ex, _ = masked_excerpts(f, rows, window, window_texts(f, window, window["accn"]))
     lab = direction.classify(rows, ex, retry_failed=retry_failed)
     lab["excerpt"] = ex  # stays in data/ for review; never in reports
     p = direction.labels_path("amendment_direction_pilot" if pilot else "amendment_direction")
@@ -309,6 +327,123 @@ def direction_labels(pilot: bool, retry_failed: bool = False) -> dict:
     return {"step": "direction_pilot" if pilot else "direction", "items": len(lab),
             "issuers": int(lab["cik"].nunique()), "calls_made": int((~lab["cached"]).sum()),
             "labels": lab["direction"].value_counts().to_dict(), "written": str(p)}  # fmt: skip
+
+
+def probe_path():
+    return data_root() / "p4" / "strongmask_probe.json"
+
+
+def strong_setup(f):
+    """Covenant amendments, the window, every window filing's text and the generic words of the
+    30 issuers (ADR-0019); the words' hash ties the probe to the labels."""
+    a = direction.amendments(pd.read_parquet(data_root() / "p4" / "full_items.parquet"))
+    _, _, window = replay_setup(f, issuers.load_issuers())
+    texts = window_texts(f, window, window["accn"])
+    gen = strongmask.generic_words({int(c): [texts[x] for x in g["accn"]]
+                                    for c, g in window.groupby("cik")})  # fmt: skip
+    digest = hashlib.sha256("\n".join(sorted(gen)).encode()).hexdigest()
+    return a, window, texts, gen, digest
+
+
+def strongmask_probe(retry_failed: bool = False) -> dict:
+    """ADR-0019 step 1: the identification probe on each of the event issuer's excerpts, masked
+    as in ADR-0018 (the positive control) and then at each level of the fixed ladder, stopping
+    at the first level where the probe names the issuer in none. Counts only."""
+    load_env()
+    f = sec_fetcher()
+    a, window, texts, gen, digest = strong_setup(f)
+    event, _ = replay.event_and_issuers()
+    cik = int(event["cik"])
+    rows = a[a["cik"] == cik]
+    std, maskers = masked_excerpts(f, rows, window, texts)
+    docs = window[window["cik"] == cik].to_dict("records")
+
+    def probe(exs: list[str]) -> dict:
+        res = [identify(cik, x, maskers[cik], docs, retry_failed) for x in exs]
+        if not all(r["ok"] for r in res):
+            raise RuntimeError("a probe call failed: rerun --step strongmask_probe --retry-failed")
+        return {"excerpts": len(res), "named": sum(r["named_issuer"] for r in res),
+                "named_high_confidence": sum(r["named_issuer"] and r["confidence"] == "high"
+                                             for r in res),
+                "real_year_guessed": sum(r["real_year_guessed"] for r in res)}  # fmt: skip
+
+    out = {"step": "strongmask_probe", "cik": cik, "min_issuers": strongmask.MIN_ISSUERS,
+           "generic_words": len(gen), "generic_sha256": digest,
+           "standard": probe(std), "levels": {}, "level": None}  # fmt: skip
+    for lvl in strongmask.LEVELS:
+        ex = [strongmask.strong(x, gen, lvl) for x in std]
+        if any(strongmask.residual(x, gen) for x in ex):
+            raise ValueError("rare capitalised word left in a strongly masked excerpt")
+        out["levels"][lvl] = probe(ex)
+        if out["levels"][lvl]["named"] == 0:
+            out["level"] = lvl
+            break
+    probe_path().write_text(json.dumps(out, indent=1) + "\n")
+    if out["level"] is None:  # the trial cannot run; count it as abandoned (CLAUDE.md rule 2)
+        ledger = Ledger()
+        if STRONG_TRIAL not in {e["trial_id"] for e in ledger.events()}:
+            ledger.register("p4_replay", "p4", REPLAYS["replay_v3_strong"]["hypothesis"],
+                            params={"thesis": "standard_v3", "masked": "strong"},
+                            trial_id=STRONG_TRIAL)  # fmt: skip
+            ledger.abandon(STRONG_TRIAL, "not testable: the probe named the event issuer at "
+                           "every masking level (ADR-0019 S1)")  # fmt: skip
+    return out
+
+
+def strong_direction(retry_failed: bool = False) -> dict:
+    """ADR-0019 step 2: every covenant amendment relabelled, prompt unchanged, on its excerpt
+    masked at the level the probe step chose. Counts only are returned."""
+    pr = json.loads(probe_path().read_text())
+    if pr["level"] is None:
+        raise RuntimeError("no masking level passed the probe (ADR-0019 S1); nothing to label")
+    load_env()
+    f = sec_fetcher()
+    a, window, texts, gen, digest = strong_setup(f)
+    if digest != pr["generic_sha256"]:
+        raise RuntimeError("generic words differ from those the probe used")
+    std, _ = masked_excerpts(f, a, window, texts)
+    ex = [strongmask.strong(x, gen, pr["level"]) for x in std]
+    if any(strongmask.residual(x, gen) for x in ex):
+        raise ValueError("rare capitalised word left in a strongly masked excerpt")
+    lab = direction.classify(a, ex, retry_failed=retry_failed)
+    lab["excerpt"] = ex  # stays in data/ for review; never in reports
+    lab["mask_level"] = pr["level"]
+    p = direction.labels_path(STRONG_LABELS)
+    lab.to_parquet(p, index=False)
+    return {"step": "strong_direction", "level": pr["level"], "items": len(lab),
+            "calls_made": int((~lab["cached"]).sum()),
+            "labels": lab["direction"].value_counts().to_dict(), "written": str(p)}  # fmt: skip
+
+
+def strong_lines(s: dict) -> list[str]:
+    """ADR-0019's report section: probe counts per masking level and the event issuer's labels
+    against ADR-0018's. Counts only."""
+    pr, ag = s["strongmask_probe"], s["event_label_agreement"]
+
+    def row(name, r):
+        return (f"| {name} | {r['excerpts']} | {r['named']} | {r['named_high_confidence']} | "
+                f"{r['real_year_guessed']} |")  # fmt: skip
+
+    return [
+        "## Stronger masking (ADR-0019)",
+        "",
+        "Identification probe on the event issuer's excerpts. Named: the guess contains a word of "
+        f"the issuer's names. Level used for every label: {pr['level']}.",
+        "",
+        "| Masking | Excerpts | Named | Named, high confidence | Real year guessed |",
+        "|---|---|---|---|---|",
+        row("ADR-0018 (positive control)", pr["standard"]),
+        *[row(f"level {k}", r) for k, r in pr["levels"].items()],
+        "",
+        f"Event issuer, labels on strong against ADR-0018 excerpts: {ag['same']} of "
+        f"{ag['items']} the same; "
+        + "; ".join(f"{x['from']} to {x['to']} {x['items']}" for x in ag["pairs"])
+        + ". ADR-0018 labels: "
+        + "; ".join(f"{r['role']} {r['direction']} {r['items']} ({r['issuers']} issuers)"
+                    for r in s["direction_labels_adr0018"])
+        + ".",
+        "",
+    ]  # fmt: skip
 
 
 def replay_report(name: str = "replay") -> dict:
@@ -322,21 +457,29 @@ def replay_report(name: str = "replay") -> dict:
     # no hash; its report stays as first written.
     hashed = cfg["items"] is not None
     if trial not in {e["trial_id"] for e in ledger.events()}:
-        params = {"thesis": cfg["thesis"], "masked": False}
+        params = {"thesis": cfg["thesis"], "masked": "strong" if "labels" in cfg else False}
         if hashed:
             params["inputs_sha256"] = replay.load_inputs(thesis_name=cfg["thesis"],
                                                          items_name=cfg["items"])[2]  # fmt: skip
         ledger.register("p4_replay", "p4", cfg["hypothesis"], params=params,
                         trial_id=trial)  # fmt: skip
+    labels = cfg.get("labels", "amendment_direction")
     al, s = replay.run(thesis_name=cfg["thesis"], alerts_name=cfg["alerts"],
-                       items_name=cfg["items"])  # fmt: skip
+                       items_name=cfg["items"], labels_name=labels)  # fmt: skip
     if hashed:  # not in v1's report, which stays as first written
         s["falsifier_by_type"] = replay.falsifier_by_type(al)
-    if name == "replay_v3":  # ADR-0018: label counts and the pre-registered sensitivity
-        s["direction_labels"] = replay.direction_counts(s["event"])
+    if cfg["thesis"] == "standard_v3":  # ADR-0018: label counts and the sensitivity
+        s["direction_labels"] = replay.direction_counts(s["event"], labels)
         s["sensitivity_unclear_as_distress"] = replay.unclear_as_distress(
-            cfg["thesis"], cfg["items"]
+            cfg["thesis"], cfg["items"], labels
         )
+    if labels == STRONG_LABELS:  # ADR-0019: the probe, and labels against ADR-0018's
+        pr = json.loads(probe_path().read_text())
+        s["strongmask_probe"] = {k: pr[k] for k in ("level", "standard", "levels")}
+        s["event_label_agreement"] = replay.label_agreement(
+            "amendment_direction", STRONG_LABELS, s["event"]["cik"]
+        )
+        s["direction_labels_adr0018"] = replay.direction_counts(s["event"])
     digest = s.pop("inputs_sha256") if not hashed else s["inputs_sha256"]
     registered = ledger.trial(trial)["params"].get("inputs_sha256")
     if hashed and registered != digest:
@@ -453,6 +596,7 @@ def replay_report(name: str = "replay") -> dict:
             if "direction_labels" in s
             else []
         ),  # fmt: skip
+        *(strong_lines(s) if "strongmask_probe" in s else []),
         f"## Pre-registered expectations ({cfg['adr']})",
         "",
         "| Expectation | Met |",
@@ -622,11 +766,12 @@ def masked_report(x: dict) -> dict:
     return s
 
 
-def identify(cik: int, text: str, m: mask.Masker, docs: list[dict]) -> dict:
+def identify(cik: int, text: str, m: mask.Masker, docs: list[dict],
+             retry_failed: bool = False) -> dict:  # fmt: skip
     """Identification probe on the longest masked section (ADR-0016). Only whether the guess
     names the issuer is reported; the guessed name stays in the LLM cache under ``data/``."""
     r = llm.call(ID.TASK, ID.VERSION, ID.SYSTEM, ID.TEMPLATE.format(text=text), ID.SCHEMA,
-                 f"{cik}#probe")  # fmt: skip
+                 f"{cik}#probe", retry_failed=retry_failed)  # fmt: skip
     if not r.ok:
         return {"ok": False}
     guess = r.output["company"].lower()
@@ -794,11 +939,13 @@ def main() -> None:
     ap.add_argument(
         "--step", default="pilot",
         choices=["pilot", "full", "sample", "precision", "replay", "replay_v2", "replay_v3",
-                 "direction_pilot", "direction", "confound", "masked"],
+                 "direction_pilot", "direction", "strongmask_probe", "strong_direction",
+                 "replay_v3_strong", "confound", "masked"],
         help="sample: labelling sheet; precision: score the two label files; replay: alerts; "
         "replay_v2: replay with ADR-0017's dating rule; direction_pilot, direction: "
         "covenant-amendment direction labels (ADR-0018); replay_v3: replay with directed "
-        "amendments; confound: pilot-issuer check of the "
+        "amendments; strongmask_probe, strong_direction, replay_v3_strong: the "
+        "stronger-masking check of v3 (ADR-0019); confound: pilot-issuer check of the "
         "replay; masked: masked re-extraction and replay",
     )  # fmt: skip
     ap.add_argument(
@@ -814,6 +961,9 @@ def main() -> None:
               "replay_v3": lambda: replay_report("replay_v3"),
               "direction_pilot": lambda: direction_labels(True, args.retry_failed),
               "direction": lambda: direction_labels(False, args.retry_failed),
+              "strongmask_probe": lambda: strongmask_probe(args.retry_failed),
+              "strong_direction": lambda: strong_direction(args.retry_failed),
+              "replay_v3_strong": lambda: replay_report("replay_v3_strong"),
               "confound": confound_report}  # fmt: skip
     if args.step in simple:
         s = simple[args.step]()
