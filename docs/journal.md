@@ -880,7 +880,7 @@ real year 0 in both). Level 1 chosen, S1 holds as written. Trial
 Learned: an excerpt of about 800 to 1,000 characters is too short for the probe to name the
 issuer even with lender and subsidiary names left in, so "named none" cannot show recognition was
 removed. ADR-0019 noted the risk but did not make a powerless probe stop the trial; a probe check
-needs its positive control to pass before the treatment means anything. Five trials on one event
+needs its positive control to pass before the treatment means anything. Four trials run on one event
 cannot separate a signal from recall.
 Next:     v3 stands as "separates this one event, look-ahead not ruled out". p4 thesis work
 resumes only with more replay events chosen by a rule written first; the build moves to the
