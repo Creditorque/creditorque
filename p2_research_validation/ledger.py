@@ -36,7 +36,9 @@ def _git(*args: str) -> str:
 def git_state() -> tuple[str, bool]:
     """(commit hash, dirty flag) of the working tree, or ("", False) outside git."""
     commit = _git("rev-parse", "HEAD")
-    dirty = bool(_git("status", "--porcelain", "--untracked-files=no")) if commit else False
+    # Generated reports are outputs: a run that rewrites them must not mark itself dirty.
+    status = _git("status", "--porcelain", "--untracked-files=no", "--", ".", ":(exclude)reports")
+    dirty = bool(status) if commit else False
     return commit, dirty
 
 
