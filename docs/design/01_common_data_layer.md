@@ -39,7 +39,7 @@ p2 look-ahead check catches that.
 ## 3. Storage layout
 
 ```mermaid
-flowchart LR
+flowchart TD
     subgraph Sources["Public sources"]
         E["SEC EDGAR<br/>filings + XBRL"]
         F["FRED / ALFRED<br/>rates, spreads, macro"]

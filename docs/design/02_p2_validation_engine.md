@@ -191,7 +191,7 @@ Input: matrix `M` of per-period returns, `T` rows × `N` trials (the family).
 4. `PBO = share of combinations with λ ≤ 0` (the IS winner is at or below the OOS median).
 
 ```mermaid
-flowchart LR
+flowchart TD
     M["Trial matrix<br/>T periods × N trials"] --> B["Cut into S blocks"]
     B --> C["Each of C(S, S/2) splits:<br/>half the blocks IS, half OOS"]
     C --> W["Best trial in IS"]

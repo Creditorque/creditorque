@@ -31,7 +31,7 @@ every number traceable to a committed report file and a reproduce command.
 ## 3. Pages
 
 ```mermaid
-flowchart LR
+flowchart TD
     M["Module run<br/>uv run python -m pX.run"] --> J[("reports/*.json<br/>committed")]
     J --> E["site export<br/>copies referenced files"]
     E --> S["site/<br/>static HTML + JS"]

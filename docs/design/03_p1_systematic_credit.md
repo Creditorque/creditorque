@@ -38,7 +38,7 @@ intraday execution, a production risk model.
 ## 3. Monthly pipeline
 
 ```mermaid
-flowchart LR
+flowchart TD
     U["Universe as of t<br/>(~500 issuers)"] --> F["Raw factors<br/>value · quality · momentum · low risk"]
     F --> W["Winsorize 1/99 %<br/>within sector"]
     W --> Z["Sector z-score<br/>sign so higher = better"]

@@ -108,14 +108,14 @@ All computed as of `decision_at` through `common.pit`; each row carries `feature
 | Text (stretch) | Stated intent to refinance, liquidity confidence, explicit maturity plans | LLM extraction from the latest 10-Q / 10-K MD&A liquidity section (or p4 facts), each with a quote |
 
 ```mermaid
-flowchart LR
+flowchart TD
     subgraph Labels
         C["8-K / 424B candidates"] --> K["Keyword screen"] --> J["LLM classify<br/>+ verified quote"] --> A["Hand audit<br/>(60 items)"]
     end
     subgraph Features
-        X["XBRL fundamentals"] --> FP["Feature panel<br/>feature_available_at"]
-        R["FRED rates, spreads"] --> FP
-        T["MD&A text (stretch)"] --> FP
+        X["XBRL<br/>fundamentals"] --> FP["Feature panel<br/>feature_<br/>available_at"]
+        R["FRED rates,<br/>spreads"] --> FP
+        T["MD&A text<br/>(stretch)"] --> FP
     end
     A --> M["Purged walk-forward<br/>logit + GBM + calibration"]
     FP --> M

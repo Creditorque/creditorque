@@ -204,3 +204,18 @@ Learned: being able to say why a module exists without jargon is a test of the d
 honest "0 of 30 survived" a successful run rather than a failure.
 Next: build p2.
 Tags: docs, learning
+
+## 20261119T2247 — Long charts rendered with tiny text
+Context: GitHub scales a Mermaid chart down to the page width (about 900 px), so a long
+left-to-right chain shrinks its text. Rendering every chart and reading its natural width showed
+eleven charts wider than the page; the p1 monthly pipeline was 2,430 px, about 37 % text size.
+Tried: linear pipelines switched from left-to-right to top-to-bottom (Designs 01–07, L04); long
+labels broken over lines; the learning-notes concept map lost its four side-by-side group boxes,
+which forced the width, and shows the groups by colour instead. `direction LR` on the p4
+ontology was tried and dropped: this Mermaid version draws it as two extra entities.
+Result: every flowchart is now at most about 1,050 px wide (most under 750); the p4 ontology stays at
+1,144 px, about 80 % text size.
+Learned: a diagram that fits on my screen can still be unreadable in its real viewer; measure the
+rendered width, not the source.
+Next: build p2.
+Tags: docs, fix

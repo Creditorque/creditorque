@@ -100,7 +100,7 @@ not as arbitrary Python.
 
 
 ```mermaid
-flowchart LR
+flowchart TD
     A["Proposed<br/>n₁"] --> B["Parsed<br/>n₂"] --> C["Evaluated<br/>n₃"] --> D["Passed discovery gate<br/>n₄"] --> E["Passed holdout<br/>n₅"] --> F["Written back<br/>n₆"]
 ```
 

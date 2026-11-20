@@ -91,9 +91,9 @@ Example: a leverage figure restated in a later filing.
 
 ```mermaid
 timeline
-    title Knowledge time of one fact (valid time FY2023 for both rows)
-    2024-02-20 : 10-K accepted : fact A recorded, net leverage FY2023 = 3.8x
-    2024-08-05 : 10-K/A accepted : fact B recorded, FY2023 restated to 4.3x, supersedes A
+    title Knowledge time of one fact (valid time FY2023)
+    2024-02-20 : 10-K accepted : fact A recorded : net leverage FY2023 = 3.8x
+    2024-08-05 : 10-K/A accepted : fact B recorded : FY2023 restated to 4.3x : supersedes A
 ```
 
 | Query | Valid time asked | Known at | Returns |
@@ -110,7 +110,7 @@ The graph used by alerts and the site is built in memory (dictionary of adjacenc
 ## 5. Extraction pipeline
 
 ```mermaid
-flowchart LR
+flowchart TD
     D["Filings known at t<br/>(10-K, 10-Q, 8-K)"] --> SP["Section split"]
     SP --> EX["LLM extraction<br/>(schema per task)"]
     EX --> QV{"Quote found<br/>in text?"}

@@ -7,30 +7,23 @@ has to*, with a worked example for each idea.
 
 ## How the ideas build on each other
 
-Read bottom-up: each idea needs the ones below it.
+Read bottom-up: each idea needs the ones below it. Colours: grey = foundations, blue = validation
+(p2), green = credit (p1, p3), amber = knowledge and agents (p4, p5).
 
 ```mermaid
 flowchart BT
-    subgraph F["Foundations"]
-        PIT["L01 Point in time<br/>what could you have known, and when?"]
-        RET["Returns, risk, Sharpe ratio"]
-    end
-    subgraph V["Validation (p2)"]
-        SEL["L02 Selection bias and the Deflated Sharpe Ratio<br/>the best of many tries is not one try"]
-        CV["L03 Time-series cross-validation<br/>purging and embargo"]
-        PBO["L04 Probability of backtest overfitting<br/>does the in-sample winner stay a winner?"]
-        CAL["Validating the validator<br/>false positive rate and power"]
-    end
-    subgraph C["Credit (p1, p3)"]
-        CB["L05 Credit basics<br/>spread, duration, rating, default, recovery"]
-        FAC["L06 Credit factors<br/>value, quality, momentum, low risk"]
-        EV["L07 Event prediction and calibration"]
-    end
-    subgraph K["Knowledge, agents (p4, p5)"]
-        BT["L08 Bitemporal data and knowledge graphs"]
-        LLM["L09 LLM extraction you can audit"]
-        AG["L10 Automated research without fooling yourself"]
-    end
+    PIT["L01 Point in time<br/>what could you know,<br/>and when?"]
+    RET["Returns, risk,<br/>Sharpe ratio"]
+    SEL["L02 Selection bias,<br/>Deflated Sharpe<br/>best of many ≠ one try"]
+    CV["L03 Time-series CV<br/>purging, embargo"]
+    PBO["L04 Backtest<br/>overfitting (PBO)<br/>does the winner stay?"]
+    CAL["Validating<br/>the validator<br/>false alarms, power"]
+    CB["L05 Credit basics<br/>spread, duration,<br/>default, recovery"]
+    FAC["L06 Credit factors<br/>value, quality,<br/>momentum, low risk"]
+    EV["L07 Event prediction<br/>and calibration"]
+    BT["L08 Bitemporal data,<br/>knowledge graphs"]
+    LLM["L09 LLM extraction<br/>you can audit"]
+    AG["L10 Automated research<br/>without fooling yourself"]
 
     PIT --> CV
     RET --> SEL
@@ -49,6 +42,15 @@ flowchart BT
     LLM --> AG
     CAL --> AG
     FAC --> AG
+
+    classDef found fill:#f1f5f9,stroke:#475569,color:#0f172a
+    classDef valid fill:#dbeafe,stroke:#1d4ed8,color:#0f172a
+    classDef credit fill:#dcfce7,stroke:#15803d,color:#0f172a
+    classDef know fill:#fef3c7,stroke:#b45309,color:#0f172a
+    class PIT,RET found
+    class SEL,CV,PBO,CAL valid
+    class CB,FAC,EV credit
+    class BT,LLM,AG know
 ```
 
 ## Notes

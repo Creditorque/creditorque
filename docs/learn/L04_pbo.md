@@ -19,7 +19,7 @@ pick a winner, the other half to see how the winner ranks. Do this for every way
 blocks in half. The share of splits in which the winner lands in the bottom half out of sample is PBO.
 
 ```mermaid
-flowchart LR
+flowchart TD
     M["Returns of N configurations<br/>over T periods"] --> B["Cut time into S blocks"]
     B --> C["For every way to pick S/2 blocks:<br/>in-sample = those, out-of-sample = the rest"]
     C --> W["Pick the in-sample winner"]
