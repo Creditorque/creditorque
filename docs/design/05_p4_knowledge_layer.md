@@ -1,6 +1,6 @@
 # Design 05 — `p4_knowledge_layer`: bitemporal facts, theses and alerts
 
-Status: v0.4 (20261120T1000): entity resolution, standard thesis, alert rules and the unmasked replay done (§7.1, [ADR-0015](../decisions/0015-p4-standard-thesis-and-alert-rules.md)). v0.3 (20261120T0830): D2 and the replay rule decided in [ADR-0013](../decisions/0013-p4-issuers-and-replay-rule.md); extraction pilot done (§5.1). Earlier: draft v0.2 (20261119T2122), self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common`, `p2` (replay evaluation) · Feeds: p3, p5
+Status: v0.4.1 (20261120T1005): pilot-issuer confound checked, not found (§7.1). v0.4 (20261120T1000): entity resolution, standard thesis, alert rules and the unmasked replay done (§7.1, [ADR-0015](../decisions/0015-p4-standard-thesis-and-alert-rules.md)). v0.3 (20261120T0830): D2 and the replay rule decided in [ADR-0013](../decisions/0013-p4-issuers-and-replay-rule.md); extraction pilot done (§5.1). Earlier: draft v0.2 (20261119T2122), self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common`, `p2` (replay evaluation) · Feeds: p3, p5
 
 ## In plain words
 
@@ -303,8 +303,20 @@ extension, neutral or positive for credit. The 712 days is the first checkpoint 
 window and the amendment predates the window, so the lead time is censored by the window and
 says nothing about timing. With 22 of 28 peers alerting, a control with no alert happens about
 one time in five by chance. The event issuer is one of the five pilot issuers the template was
-tuned on; the control is not, so extraction quality differs between them (the control has no
-covenant-amendment facts at all).
+tuned on; the control is not, and the control has no covenant-amendment facts at all.
+
+Confound check (`--step confound`, [report](../../reports/p4/confound/summary.md), no LLM call):
+was the control's silence an extraction miss? Three answers, all no. (1) None of the event
+issuer's 4 alerts comes from the documents the template was tuned on. (2) Pilot issuers do not
+yield more: median 6.1 facts per document against 8.4 for the other 25. (3) A keyword recall
+proxy (sentences in the extracted sections that mention an amendment or waiver of a credit
+agreement, facility, indenture or covenant) finds 6 distinct such sentences at the control and
+none states a date from which an amendment could fire in the window; read by hand, they all
+retell one 2017 amendment that is older than the window. The event issuer has 20 dated in-window
+sentences. So the control's zero is a true negative under the rules, and re-extracting or
+re-picking it would not change E2. The proxy also shows misses elsewhere (one non-pilot peer: 15
+dated in-window sentences, 1 fact), which lowers peers' alert counts, so if anything it makes
+E3 look better than it is.
 
 The premises, which could carry a signal, were never tested: they could be evaluated at 28 %
 (liquidity) and 18 % (leverage) of checkpoints, for the event issuer at 1 and 0 of 13, because
@@ -348,6 +360,7 @@ p4_knowledge_layer/
   theses.py      load theses, parse premise tests, evaluate premises at a checkpoint
   alerts.py      alert rules -> alerts table, per issuer and checkpoint
   replay.py      point-in-time replay of the event, control and base rate
+  confound.py    pilot-issuer confound check (yield, covenant-amendment recall proxy)
   precision.py   labelling sample and precision table (ADR-0014)
   export.py      (not built) JSON for the site: issuer cards, fact timeline, alerts
   run.py         `uv run python -m p4_knowledge_layer.run`
@@ -413,6 +426,7 @@ alternatives, a decision record.
 | Falsifier events only if dated within 200 days | Filings recount old history; an amendment from three years ago is not news at this checkpoint. | Relevant events are found dated just outside the limit. |
 | Contradiction not a credit alert | A contradiction says two extracted values disagree, which is mostly extraction or definition noise; counting it as a warning would reward bad extraction. | Contradictions turn out to track real restatements. |
 | Entity resolution as a view | A merge rule that is wrong must be fixable without losing what was extracted; a view over an append-only store is recomputed, a rewritten store is not. | Never. |
+| Check the pilot confound with a keyword proxy, not by re-extracting or re-picking the control | Re-extracting the control with the same template returns the cached answer; re-picking it after seeing results is a choice made on the outcome. What matters is whether the control's zero is a miss, and that is visible in the text without an LLM call. | The proxy finds dated in-window amendment sentences at the control with no fact. |
 | Masked-name rerun of the replay | The LLM may know how the story ended. If alerts survive with names and dates masked, they come from the text; if they vanish, they came from the model's memory. | Never. |
 
 ## 13. Glossary
@@ -458,3 +472,4 @@ alternatives, a decision record.
 | Premise coverage | Share of checkpoints at which a premise could be evaluated (all its metrics known for one recent period) | How often the test could be run at all |
 | Base rate (false alarms) | Share of issuers without the event that also get an alert under the same rules | How often it cries wolf |
 | Pre-registration | Writing down rules and expected results, with a timestamp, before running the test | Calling the shot before taking it |
+| Recall proxy | A cheap, rule-based count of places in the text where an item could be, compared with what was extracted; bounds misses, does not measure recall | Counting where the answer could be, to see if the extractor skipped it |

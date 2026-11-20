@@ -9,7 +9,7 @@ extracted in batches of 10 issuers. ``--dry-run`` lists documents and calls with
 
 sample, precision: the agent-labelled precision sample (ADR-0014). replay: entity resolution,
 the standard thesis and alert rules over the stored facts, event against control and the other
-28 issuers (ADR-0015); no LLM call.
+28 issuers (ADR-0015); no LLM call. confound: the pilot-issuer check of the replay; no LLM call.
 
 Reports go to ``reports/p4/<step>/summary.{json,md}`` (counts only; quotes stay in ``data/p4``).
 """
@@ -26,7 +26,18 @@ from common.env import ROOT, load_env
 from common.fetch.edgar import filing_document, filing_exhibits, filing_index, sec_fetcher
 from common.store import data_root
 from p2_research_validation.ledger import Ledger
-from p4_knowledge_layer import alerts, extract, issuers, precision, replay, sections, store
+from p4_knowledge_layer import (
+    alerts,
+    confound,
+    extract,
+    issuers,
+    precision,
+    replay,
+    resolve,
+    sections,
+    store,
+    theses,
+)
 from p4_knowledge_layer.prompts import section_facts as P
 
 PILOT_AS_OF = pd.Timestamp("2019-06-30 23:59:59", tz="America/New_York").tz_convert("UTC")
@@ -338,6 +349,72 @@ def replay_report() -> dict:
     return s
 
 
+def confound_report() -> dict:
+    """Pilot-issuer confound check of the replay (``confound`` module); no LLM call."""
+    load_env()
+    f = sec_fetcher()
+    chosen = issuers.load_issuers()
+    event, t, window = replay_setup(f, chosen)
+    facts = resolve.resolve(store.read_facts("facts"))
+    pil = set(issuers.pilot(chosen)["cik"].astype(int))
+    texts: dict[int, list[str]] = {}
+    for _, r in window.iterrows():
+        d = load_document(f, r)
+        texts.setdefault(int(r["cik"]), []).extend(
+            s.text for s in sections.split(d["text"], d["form"])[0]
+        )
+    # An amendment can fire as a falsifier if dated up to max_age_days before a checkpoint.
+    lo = t.tz_convert(None) - WINDOW - pd.Timedelta(days=theses.load().max_age_days)
+    table = confound.scan(texts, facts, lo, t.tz_convert(None))
+    al = pd.read_parquet(replay.alerts_path())
+    rel = al[al["rule"] == "falsifier"].groupby("cik").size()
+    table["falsifier_alerts"] = table["cik"].map(rel).fillna(0).astype(int)
+    table["role"] = table["cik"].map(lambda c: replay.role(c, event))
+    table["pilot"] = table["cik"].isin(pil)
+    tuned = store.read_facts("pilot_facts")["doc_id"].unique()
+    ev_al = al[(al["cik"] == event["cik"]) & al["rule"].isin(alerts.RELEVANT)]
+    from_tuned = int(ev_al["doc_ids"].map(lambda ds: any(d in tuned for d in ds)).sum())
+    s = {"step": "confound", "event_cik": event["cik"], "control_cik": event["control_cik"],
+         "amendment_dates_from": str(lo.date()), "yield": confound.yield_by_group(
+             facts, pil).to_dict("records"),
+         "event_relevant_alerts": len(ev_al), "event_alerts_from_tuning_documents": from_tuned,
+         "issuers": table.sort_values(["role", "cik"]).to_dict("records")}  # fmt: skip
+    out = ROOT / "reports" / "p4" / "confound"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "summary.json").write_text(json.dumps(s, indent=1, default=str) + "\n")
+    cols = ["cik", "role", "pilot", "amend_sentences", "amend_sentences_in_window",
+            "covenant_amendment_facts", "falsifier_alerts"]  # fmt: skip
+    lines = [
+        "# p4 replay: pilot-issuer confound check",
+        "",
+        "The extraction prompt was tuned on the five pilot issuers, which include the event "
+        "issuer but not the control. Checks, no LLM call (Design 05 §7.1):",
+        "",
+        f"- Event-issuer relevant alerts from the documents the prompt was tuned on: "
+        f"{from_tuned} of {len(ev_al)}.",
+        "- Yield, median per issuer:",
+        "",
+        "| group | issuers | facts | documents | facts per document |",
+        "|---|---|---|---|---|",
+        *[
+            f"| {r['group']} | {r['issuers']} | {r['facts']} | {r['docs']} | {r['facts_per_doc']} |"
+            for r in s["yield"]
+        ],
+        "",
+        "- Recall proxy for `covenant_amendment`: sentences in the extracted sections that "
+        "mention an amendment or waiver of a credit agreement, facility, indenture or covenant "
+        f"(each distinct sentence once), and those stating a date from {s['amendment_dates_from']}"
+        " on (early enough to fire in the window). A keyword proxy: it bounds a miss, it does "
+        "not measure recall.",
+        "",
+        "| " + " | ".join(cols) + " |",
+        "|" + "---|" * len(cols),
+        *["| " + " | ".join(str(r[c]) for c in cols) + " |" for r in s["issuers"]],
+    ]
+    (out / "summary.md").write_text("\n".join(lines) + "\n")
+    return s
+
+
 def summarise(chosen, docs_log, calls, items, wall, added) -> dict:
     c = pd.DataFrame(calls)
     by_kind = pd.Series([i["kind"] for i in items]).value_counts().to_dict() if items else {}
@@ -428,8 +505,10 @@ def write_report(s: dict) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument(
-        "--step", choices=["pilot", "full", "sample", "precision", "replay"], default="pilot",
-        help="sample: labelling sheet; precision: score the two label files; replay: alerts",
+        "--step", default="pilot",
+        choices=["pilot", "full", "sample", "precision", "replay", "confound"],
+        help="sample: labelling sheet; precision: score the two label files; replay: alerts; "
+        "confound: pilot-issuer check of the replay",
     )  # fmt: skip
     ap.add_argument(
         "--retry-failed", action="store_true",
@@ -437,9 +516,9 @@ def main() -> None:
     )  # fmt: skip
     ap.add_argument("--dry-run", action="store_true", help="full: list documents and calls only")
     args = ap.parse_args()
-    if args.step in ("sample", "precision", "replay"):
-        s = {"sample": label_sample, "precision": precision_report,
-             "replay": replay_report}[args.step]()  # fmt: skip
+    if args.step in ("sample", "precision", "replay", "confound"):
+        s = {"sample": label_sample, "precision": precision_report, "replay": replay_report,
+             "confound": confound_report}[args.step]()  # fmt: skip
         print(json.dumps(s, indent=1, default=str))
         return
     if args.step == "pilot":

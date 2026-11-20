@@ -17,6 +17,8 @@ Version format: `<compact timestamp>_v<semver>` (US Eastern).
   pre-registered in 1ed3bfe; `--step replay`, `reports/p4/replay/`): 4,143 facts → 2,923
   entities. Event issuer alerted 712 days before the event and the control not at all, but 22 of
   28 other issuers also alerted (E3 failed): the alerts do not separate the event issuer.
+- **p4** pilot-issuer confound check (`--step confound`, `reports/p4/confound/`, no LLM call):
+  the control's zero alerts is a true negative, not an extraction miss; E2 stands as read.
 
 ## 20261120T0815_v0.5.0 — p1 systematic credit prototype v0 (milestone M4), findings and site v0
 

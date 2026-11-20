@@ -385,3 +385,14 @@ result = "Premises could be evaluated at 28 % (liquidity) and 18 % (leverage) of
 outcome = "mixed"
 gist = "Point-in-time correctness held, coverage did not: measure how often a rule can run before judging what it says."
 evidence = ["reports/p4/replay/summary.md", "p4_knowledge_layer/theses.py"]
+
+[[finding]]
+id = "F35"
+date = "20261120T1005"
+area = "p4"
+title = "Pilot-issuer confound in the replay: checked, not found"
+tried = "The event issuer was a pilot issuer the template was tuned on, the control was not. Instead of re-extracting (same template, cached answer) or re-picking the control (a choice made on the outcome), check without an LLM call whether the control's zero alerts is an extraction miss: alerts from tuning documents, yield of pilot vs other issuers, and a keyword recall proxy for covenant amendments."
+result = "0 of the event issuer's 4 alerts come from tuning documents; pilot issuers yield 6.1 facts per document against 8.4 for the rest; the control has 6 amendment sentences, none dated early enough to fire in the window (all retell one amendment older than the window). One non-pilot peer has 15 dated in-window sentences and 1 fact, so misses exist and lower peers' counts."
+outcome = "worked"
+gist = "Before re-running an expensive step to remove a confound, check whether the confound changes the answer; here the control's silence was real."
+evidence = ["reports/p4/confound/summary.md", "p4_knowledge_layer/confound.py"]

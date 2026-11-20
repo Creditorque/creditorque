@@ -689,3 +689,26 @@ Nothing was retuned after the result. Logged as ledger trial `p4-replay-standard
 Next:     masked-name replay (needs re-extraction of the event and control documents); then a v2
 thesis only as a new ADR and a new trial.
 Tags:     experiment, failure, decision (ADR-0015)
+
+## 20261120T1005 — p4 replay: the pilot-issuer confound checked, not found
+Context:  the quant review flagged that the event issuer is a pilot issuer (template tuned on its
+filings) and the control is not, so E2 (control has fewer alerts) might reflect extraction
+quality. Re-extracting the control with the same template returns the cached answer, and
+re-picking the control after seeing the result is a choice made on the outcome; neither tests
+the worry.
+Tried:    `--step confound` (`confound.py`, no LLM call): which documents the event issuer's
+alerts came from; facts per document, pilot vs other issuers; and a keyword recall proxy, the
+sentences in the extracted sections that mention an amendment or waiver of a credit agreement,
+facility, indenture or covenant, and those stating a date from which an amendment could fire.
+Result:   0 of the event issuer's 4 alerts come from the tuning documents. Pilot issuers yield
+6.1 facts per document (median), the other 25 yield 8.4. The control has 6 distinct amendment
+sentences, none dated in range; read by hand, all retell one amendment older than the window.
+The event issuer has 20 dated in-range sentences and 13 facts
+([report](../reports/p4/confound/summary.md)).
+Learned: the control's zero is a true negative under the rules, so E2 stands as read (still weak:
+about one in five by chance). The proxy also shows misses at peers (one has 15 dated sentences
+and 1 fact): extraction recall for events is uneven, and better recall would make E3 fail by more,
+not less. Checking whether a confound changes the answer cost nothing; re-running would have cost
+an extraction and tested nothing.
+Next:     masked-name replay of the event and control documents (approval for the LLM cost).
+Tags:     check, confound, experiment

@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 10 · Did not work: 7 · Mixed: 7 · Caught before it mattered: 10
+Worked: 11 · Did not work: 7 · Mixed: 7 · Caught before it mattered: 10
 
 ## Gist: worked
 
@@ -20,6 +20,7 @@ Worked: 10 · Did not work: 7 · Mixed: 7 · Caught before it mattered: 10
 - **F28** The quote failure rate rose off the tuning set, as expected; it is the first honest rate. Precision still needs the labelled sample.
 - **F30** A missing section on the control issuer would bias the false-alarm baseline; coverage of the replay pair matters more than the overall rate.
 - **F32** A merge rule in a view can be wrong and fixed later; a merge written into the store cannot.
+- **F35** Before re-running an expensive step to remove a confound, check whether the confound changes the answer; here the control's silence was real.
 
 ## Gist: did not work
 
@@ -304,3 +305,11 @@ Worked: 10 · Did not work: 7 · Mixed: 7 · Caught before it mattered: 10
 - Tried: Evaluate each premise on the latest period, at most 200 days old, at which every metric it names is known; never mix periods.
 - Result: Premises could be evaluated at 28 % (liquidity) and 18 % (leverage) of 522 checkpoints; for the event issuer at 1 and 0 of 13. Net leverage is stated by 6 of 30 issuers. One premise breach in the whole run, so the thresholds were never tested.
 - Evidence: `reports/p4/replay/summary.md`, `p4_knowledge_layer/theses.py`
+
+### F35 · 20261120T1005 · p4 — Pilot-issuer confound in the replay: checked, not found
+
+**Outcome: Worked.** Before re-running an expensive step to remove a confound, check whether the confound changes the answer; here the control's silence was real.
+
+- Tried: The event issuer was a pilot issuer the template was tuned on, the control was not. Instead of re-extracting (same template, cached answer) or re-picking the control (a choice made on the outcome), check without an LLM call whether the control's zero alerts is an extraction miss: alerts from tuning documents, yield of pilot vs other issuers, and a keyword recall proxy for covenant amendments.
+- Result: 0 of the event issuer's 4 alerts come from tuning documents; pilot issuers yield 6.1 facts per document against 8.4 for the rest; the control has 6 amendment sentences, none dated early enough to fire in the window (all retell one amendment older than the window). One non-pilot peer has 15 dated in-window sentences and 1 fact, so misses exist and lower peers' counts.
+- Evidence: `reports/p4/confound/summary.md`, `p4_knowledge_layer/confound.py`

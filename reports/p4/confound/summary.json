@@ -1,0 +1,296 @@
+{
+ "step": "confound",
+ "event_cik": 20520,
+ "control_cik": 1437107,
+ "amendment_dates_from": "2017-09-28",
+ "yield": [
+  {
+   "group": "other",
+   "issuers": 25,
+   "facts": 130.0,
+   "docs": 16.0,
+   "facts_per_doc": 8.4
+  },
+  {
+   "group": "pilot",
+   "issuers": 5,
+   "facts": 118.0,
+   "docs": 13.0,
+   "facts_per_doc": 6.12
+  }
+ ],
+ "event_relevant_alerts": 4,
+ "event_alerts_from_tuning_documents": 0,
+ "issuers": [
+  {
+   "cik": 1437107,
+   "amend_sentences": 6,
+   "amend_sentences_in_window": 0,
+   "covenant_amendment_facts": 0,
+   "falsifier_alerts": 0,
+   "role": "control",
+   "pilot": false
+  },
+  {
+   "cik": 20520,
+   "amend_sentences": 46,
+   "amend_sentences_in_window": 20,
+   "covenant_amendment_facts": 13,
+   "falsifier_alerts": 4,
+   "role": "event",
+   "pilot": true
+  },
+  {
+   "cik": 6769,
+   "amend_sentences": 1,
+   "amend_sentences_in_window": 0,
+   "covenant_amendment_facts": 0,
+   "falsifier_alerts": 0,
+   "role": "other",
+   "pilot": false
+  },
+  {
+   "cik": 18926,
+   "amend_sentences": 56,
+   "amend_sentences_in_window": 13,
+   "covenant_amendment_facts": 9,
+   "falsifier_alerts": 4,
+   "role": "other",
+   "pilot": false
+  },
+  {
+   "cik": 45012,
+   "amend_sentences": 0,
+   "amend_sentences_in_window": 0,
+   "covenant_amendment_facts": 0,
+   "falsifier_alerts": 0,
+   "role": "other",
+   "pilot": true
+  },
+  {
+   "cik": 72207,
+   "amend_sentences": 5,
+   "amend_sentences_in_window": 0,
+   "covenant_amendment_facts": 1,
+   "falsifier_alerts": 1,
+   "role": "other",
+   "pilot": false
+  },
+  {
+   "cik": 87347,
+   "amend_sentences": 0,
+   "amend_sentences_in_window": 0,
+   "covenant_amendment_facts": 0,
+   "falsifier_alerts": 0,
+   "role": "other",
+   "pilot": false
+  },
+  {
+   "cik": 101778,
+   "amend_sentences": 38,
+   "amend_sentences_in_window": 6,
+   "covenant_amendment_facts": 1,
+   "falsifier_alerts": 1,
+   "role": "other",
+   "pilot": false
+  },
+  {
+   "cik": 101830,
+   "amend_sentences": 65,
+   "amend_sentences_in_window": 16,
+   "covenant_amendment_facts": 10,
+   "falsifier_alerts": 8,
+   "role": "other",
+   "pilot": false
+  },
+  {
+   "cik": 314808,
+   "amend_sentences": 24,
+   "amend_sentences_in_window": 5,
+   "covenant_amendment_facts": 9,
+   "falsifier_alerts": 6,
+   "role": "other",
+   "pilot": false
+  },
+  {
+   "cik": 732712,
+   "amend_sentences": 0,
+   "amend_sentences_in_window": 0,
+   "covenant_amendment_facts": 1,
+   "falsifier_alerts": 0,
+   "role": "other",
+   "pilot": false
+  },
+  {
+   "cik": 732717,
+   "amend_sentences": 24,
+   "amend_sentences_in_window": 10,
+   "covenant_amendment_facts": 3,
+   "falsifier_alerts": 3,
+   "role": "other",
+   "pilot": true
+  },
+  {
+   "cik": 732834,
+   "amend_sentences": 0,
+   "amend_sentences_in_window": 0,
+   "covenant_amendment_facts": 0,
+   "falsifier_alerts": 0,
+   "role": "other",
+   "pilot": false
+  },
+  {
+   "cik": 773910,
+   "amend_sentences": 7,
+   "amend_sentences_in_window": 4,
+   "covenant_amendment_facts": 2,
+   "falsifier_alerts": 2,
+   "role": "other",
+   "pilot": false
+  },
+  {
+   "cik": 797468,
+   "amend_sentences": 26,
+   "amend_sentences_in_window": 9,
+   "covenant_amendment_facts": 4,
+   "falsifier_alerts": 2,
+   "role": "other",
+   "pilot": false
+  },
+  {
+   "cik": 821189,
+   "amend_sentences": 0,
+   "amend_sentences_in_window": 0,
+   "covenant_amendment_facts": 0,
+   "falsifier_alerts": 0,
+   "role": "other",
+   "pilot": true
+  },
+  {
+   "cik": 895126,
+   "amend_sentences": 25,
+   "amend_sentences_in_window": 15,
+   "covenant_amendment_facts": 4,
+   "falsifier_alerts": 3,
+   "role": "other",
+   "pilot": false
+  },
+  {
+   "cik": 1001082,
+   "amend_sentences": 4,
+   "amend_sentences_in_window": 4,
+   "covenant_amendment_facts": 2,
+   "falsifier_alerts": 1,
+   "role": "other",
+   "pilot": false
+  },
+  {
+   "cik": 1090012,
+   "amend_sentences": 5,
+   "amend_sentences_in_window": 2,
+   "covenant_amendment_facts": 2,
+   "falsifier_alerts": 1,
+   "role": "other",
+   "pilot": false
+  },
+  {
+   "cik": 1091667,
+   "amend_sentences": 17,
+   "amend_sentences_in_window": 6,
+   "covenant_amendment_facts": 2,
+   "falsifier_alerts": 2,
+   "role": "other",
+   "pilot": false
+  },
+  {
+   "cik": 1105705,
+   "amend_sentences": 2,
+   "amend_sentences_in_window": 2,
+   "covenant_amendment_facts": 0,
+   "falsifier_alerts": 0,
+   "role": "other",
+   "pilot": false
+  },
+  {
+   "cik": 1157806,
+   "amend_sentences": 7,
+   "amend_sentences_in_window": 3,
+   "covenant_amendment_facts": 5,
+   "falsifier_alerts": 3,
+   "role": "other",
+   "pilot": false
+  },
+  {
+   "cik": 1166691,
+   "amend_sentences": 20,
+   "amend_sentences_in_window": 8,
+   "covenant_amendment_facts": 4,
+   "falsifier_alerts": 3,
+   "role": "other",
+   "pilot": false
+  },
+  {
+   "cik": 1308161,
+   "amend_sentences": 36,
+   "amend_sentences_in_window": 15,
+   "covenant_amendment_facts": 5,
+   "falsifier_alerts": 5,
+   "role": "other",
+   "pilot": false
+  },
+  {
+   "cik": 1400891,
+   "amend_sentences": 8,
+   "amend_sentences_in_window": 2,
+   "covenant_amendment_facts": 3,
+   "falsifier_alerts": 4,
+   "role": "other",
+   "pilot": false
+  },
+  {
+   "cik": 1451505,
+   "amend_sentences": 18,
+   "amend_sentences_in_window": 4,
+   "covenant_amendment_facts": 4,
+   "falsifier_alerts": 4,
+   "role": "other",
+   "pilot": false
+  },
+  {
+   "cik": 1560385,
+   "amend_sentences": 8,
+   "amend_sentences_in_window": 0,
+   "covenant_amendment_facts": 1,
+   "falsifier_alerts": 1,
+   "role": "other",
+   "pilot": false
+  },
+  {
+   "cik": 1570585,
+   "amend_sentences": 33,
+   "amend_sentences_in_window": 5,
+   "covenant_amendment_facts": 3,
+   "falsifier_alerts": 3,
+   "role": "other",
+   "pilot": true
+  },
+  {
+   "cik": 1609253,
+   "amend_sentences": 20,
+   "amend_sentences_in_window": 10,
+   "covenant_amendment_facts": 9,
+   "falsifier_alerts": 5,
+   "role": "other",
+   "pilot": false
+  },
+  {
+   "cik": 1702780,
+   "amend_sentences": 56,
+   "amend_sentences_in_window": 15,
+   "covenant_amendment_facts": 1,
+   "falsifier_alerts": 1,
+   "role": "other",
+   "pilot": false
+  }
+ ]
+}

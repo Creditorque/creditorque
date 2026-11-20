@@ -324,3 +324,20 @@ def test_falsifier_found_twice_in_one_filing_fires_once():
         _f("b", "event:covenant_amendment", None, "2019-10-01", "2019-11-01", "d1"),  # 2nd section
     ]))  # fmt: skip
     assert alerts.run_issuer(df, 7, th, "2020-01-01")["rule"].tolist() == ["falsifier"]
+
+
+def test_confound_amendment_proxy_counts_dated_sentences_once():
+    from p4_knowledge_layer import confound, resolve
+
+    old = "The credit agreement, as amended on May 11, 2017, requires a leverage ratio."
+    new = "On March 15, 2019, we entered into an amendment to the revolving credit facility."
+    other = "Revenue grew on higher subscriber counts."
+    assert confound.amendment_sentences(f"{other} {old}") == [old]
+    lo, hi = pd.Timestamp("2018-01-01"), pd.Timestamp("2020-01-01")
+    assert not confound.dated_between(old, lo, hi) and confound.dated_between(new, lo, hi)
+    df = resolve.resolve(pd.DataFrame([
+        _f("a", "event:covenant_amendment", None, "2019-03-15", "2019-05-01", "d1"),
+    ]))  # fmt: skip
+    t = confound.scan({7: [f"{old} {new}", old]}, df, lo, hi).iloc[0]  # old retold: counted once
+    assert (t["amend_sentences"], t["amend_sentences_in_window"]) == (2, 1)
+    assert t["covenant_amendment_facts"] == 1
