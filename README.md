@@ -9,23 +9,21 @@ flowchart BT
     SRC["<b>Public sources</b><br/>SEC EDGAR · FRED · prices"]
     C["<b>common</b><br/>Layer 1 · point-in-time store, universe with exits,<br/>LLM wrapper with cache and quotes"]
     P2["<b>p2 referee</b><br/>Layer 2 · ledger · bias checks · splits<br/>DSR · PBO · verdict"]
-    P1["<b>p1 systematic credit</b><br/>Layer 3 · factor scores → portfolios"]
-    P3["<b>p3 predictive signals</b><br/>Layer 3 · refinancing in 6 months?"]
-    P4["<b>p4 knowledge layer</b><br/>Layer 3 · sourced facts, theses, alerts"]
     P5["<b>p5 research agent</b><br/>Layer 4 · LLM proposes, code judges"]
     SITE["<b>site and reports</b><br/>every number traceable"]
+    subgraph L3["Layer 3 · research modules"]
+        P1["<b>p1 systematic credit</b><br/>factor scores → portfolios"]
+        P3["<b>p3 predictive signals</b><br/>refinancing in 6 months?"]
+        P4["<b>p4 knowledge layer</b><br/>sourced facts, theses, alerts"]
+    end
 
     SRC ==>|"stamped with available_at"| C
-    C ==> P2
-    C ==> P1
-    C ==> P3
-    C ==> P4
-    P2 ==>|"judges"| P1
-    P2 ==>|"judges"| P3
-    P2 ==>|"judges replay"| P4
+    C ==>|"point-in-time data"| P2
+    C ==>|"point-in-time data"| L3
+    P2 ==>|"judges every trial"| L3
     P1 ==>|"backtest harness"| P5
-    P2 ==>|"counts every hypothesis"| P5
     P4 -.->|"facts in, evidence out"| P5
+    P2 ==>|"counts every hypothesis"| P5
     P5 ~~~ SITE
     P2 -.->|"verdicts, report JSON"| SITE
 
@@ -39,13 +37,15 @@ flowchart BT
     class P2 ref
     class P1,P3,P4 res
     class P5,SITE auto
+    style L3 fill:#ffffff,stroke:#15803d,stroke-dasharray:4 3,color:#15803d
 ```
 
 Read it bottom-up: each layer is built on the ones below it and never imports the ones above.
 Thick arrows mean "is the foundation for"; dotted arrows are data handed over as files. Colours:
 grey = sources, blue = data layer, red = referee, green = research modules, amber = automation and
-output. p4 also hands text features to p3 as files (no code dependency); that flow is left out
-because drawing it pulls p3 out of its layer.
+output. The arrows into the dashed box reach all three research modules: each reads `common`
+directly and each is judged by p2 (for p4, the replay of its alerts). p4 also hands text features
+to p3 as files (no code dependency); that flow is left out to keep the chart free of crossings.
 
 **One-line story:** the knowledge layer turns analyst judgment into structured data; systematic
 credit and predictive signals turn it into tradable signals; the research agent proposes and

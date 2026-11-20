@@ -276,3 +276,15 @@ drawing it lifts p3 above its layer.
 Learned: in layered diagrams, one cross-layer edge can move a node up a rank; the edges decide
 the layout as much as the nodes do.
 Tags: docs
+
+## 20261120T0105 — Architecture graph without crossing arrows
+Context: in the 20261119T2355 graph, the arrows from `common` to p1/p3/p4 crossed p2's "judges"
+arrows. This can't be fixed by reordering nodes: two sources below a row of shared targets
+(a complete bipartite fan) always cross in a layered drawing.
+Tried: put the three research modules in one dashed "Layer 3" box. `common` and p2 each send one
+arrow to the box instead of three arrows to the modules.
+Result: no crossings, 784 px wide (was 1,209). Lost: the per-module "judges replay" label for p4,
+now stated in the caption.
+Learned: when every node in a layer gets the same edge, draw one edge to a group box; a single
+group box doesn't widen the layout the way one box per layer did.
+Tags: docs
