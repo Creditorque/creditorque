@@ -317,8 +317,11 @@ proxy (sentences in the extracted sections that mention an amendment or waiver o
 agreement, facility, indenture or covenant) finds 6 distinct such sentences at the control and
 none states a date from which an amendment could fire in the window; read by hand, they all
 retell one 2017 amendment that is older than the window. The event issuer has 20 dated in-window
-sentences. So the control's zero is a true negative under the rules, and re-extracting or
-re-picking it would not change E2. The proxy also shows misses elsewhere (one non-pilot peer: 15
+sentences. So no dated in-window amendment was found in the control's extracted sections, and
+the confound does not explain E2 as far as this proxy can see. It cannot show a true negative:
+it reads only the sections the splitter found (the control's 10-Qs matched only through fallback
+headings), and it recognises only "Month D, YYYY" dates, not "in March 2019" or "the 2019
+Amendment" (quant review 20261120T1050). The proxy also shows misses elsewhere (one non-pilot peer: 15
 dated in-window sentences, 1 fact), which lowers peers' alert counts, so if anything it makes
 E3 look better than it is.
 
@@ -354,7 +357,10 @@ with M4 failing is not evidence against memory: the model could still tell whom 
 
 What the run does show: the dates came back identical after the +12 shift and back, so the
 extracted events follow the text's dates, and every fact still has its quote verified in the
-masked text, so memory could at most change which stated events are picked, not invent one. A
+masked text, so every fact rests on a real text span. That bounds memory less than it seems:
+an event's type and date are labels the model assigns and are not checked against the quote,
+so a model that knows the issuer could still type a routine extension as a covenant amendment
+or move a date into the window (quant review 20261120T1050). A
 stronger test needs stronger masking (people, address, products, counterparties), with the
 probe run first and masking extended until the probe fails, before any extraction call.
 

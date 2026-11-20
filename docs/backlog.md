@@ -56,7 +56,7 @@ PASS as a lead to re-test until the first two signal rows below are done.
 |---|---|---|
 | Hosting and deploy on push (static host, `noindex`, link-only) | Design 07 §5 | M8 |
 | p1 writes `summary.json` (the site parses `summary.md` for quintiles and the proxy check) | Design 07 §7 | Next p1 run |
-| Module pages for p3, p4, p5 from their report JSON | Design 07 §3 | When each module has a report |
+| Module pages for p3 and p5 from their report JSON (p4 done 20261120T1045) | Design 07 §3 | When each module has a report |
 | Report provenance on the site: accept only default-ledger reports, show project N (see p2 rows) | Quant review 3 | Before the site is shared |
 
 ## p4 knowledge layer (pilot, 20261120)
@@ -77,5 +77,11 @@ PASS as a lead to re-test until the first two signal rows below are done.
 | Event dates come from the LLM and are not checked against the quote; 20 of 1,291 are after their own `recorded_at` (month-end dating) | Quant review | Before event dates feed timing measures |
 | Covenant-amendment recall: one non-pilot peer has 15 dated in-window amendment sentences and 1 fact (`reports/p4/confound/`) | Confound check | Before a v2 thesis relies on amendments |
 | Stronger masking (people, address, products, counterparties), probe run first and masking widened until the probe fails; a new trial | Masked replay (M4 failed) | Before claiming alerts are free of model memory |
+| Undated events in a 10-Q or 10-K get the period end as `valid_from`, pass the 200-day filter and can fire each quarter (9 of 30 falsifier alerts from 10-Q/10-K); month-only dates go to month end, once after the filing date. Fix in the v2 thesis: undated periodic-report events do not fire, events keyed by month | Quant review 20261120T1050 | Before a v2 thesis (new ADR, new trial) |
+| Replay trials store no hash of facts, rule constants (`HORIZON_DAYS`, `GAP`, `TOL`, `max_age_days`) or thesis; a rerun after a code change reuses the trial id. Add `inputs_hash` and refuse to overwrite on a different hash | Quant review | Before the next replay trial |
+| Masked facts keep masked quotes and offsets into the masked text; flag them `masked` or remap spans | Quant review | Before masked facts are shown as evidence |
+| Masking residual check ignores real years (two-digit, before 1950, spelled out) and CamelCase name words; the probe matches names by substring | Quant review | Before the stronger-masking trial |
+| Tests: 200-day filter, undated-event fallback, `until` boundary, masked prompt dates, premise false → unknown → false, and a prefix property (alerts up to t1 equal alerts up to t2 > t1 cut at t1) | Quant review | Before the v2 thesis code |
+| Design 05 §7.1 counts (distinct amendments, events by type) are not in any committed output; add a by-type breakdown to `replay.summarise`. The replay report says one checkpoint per document but checkpoints come from documents with at least one fact. The 28 peers include an issuer bankrupt before the window | Quant review | Next replay run |
 | Tracked replay report has no quotes (they can name organisations); evidence quotes stay in `data/p4/replay/` | Replay | When the p4 site page shows evidence |
 

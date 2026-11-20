@@ -248,8 +248,7 @@ def replay_report() -> dict:
     # its verdict; a rerun of the same trial is not a new trial. p2's DSR and PBO need a return
     # series and do not apply to one replayed event; the ledger keeps the trial count.
     ledger = Ledger()
-    new = REPLAY_TRIAL not in {e["trial_id"] for e in ledger.events()}
-    if new:
+    if REPLAY_TRIAL not in {e["trial_id"] for e in ledger.events()}:
         ledger.register("p4_replay", "p4", "standard thesis alerts separate the event issuer "
                         "from its control and peers (ADR-0015 E1-E4)",
                         params={"thesis": "standard", "masked": False},
@@ -274,7 +273,7 @@ def replay_report() -> dict:
         return "; ".join(f"`{r['premise']}` {r['true'] + r['false']} of "
                          f"{r['true'] + r['false'] + r['unknown']}" for r in cov)  # fmt: skip
 
-    if new:
+    if ledger.trial(REPLAY_TRIAL)["status"] == "register":  # complete once, even after a crash
         failed = [k for k, v in s["expectations"].items() if not v]
         ledger.complete(REPLAY_TRIAL, metrics={"expectations": s["expectations"],
                                                "verdict": "failed: " + ", ".join(failed)

@@ -22,6 +22,12 @@ Version format: `<compact timestamp>_v<semver>` (US Eastern).
 - **p4** masked replay (ADR-0016, `--step masked`, `reports/p4/replay_masked/`): event and
   control re-extracted with names, tickers and abbreviations masked and years shifted; alerts
   unchanged (M1–M3 yes), but an identification probe still named both issuers (M4 failed).
+- **site** p4 page (`#p4`): extraction, precision, replay expectations with falsifier alerts per
+  issuer, confound check, masked replay and probe; read from the p4 step summaries.
+- **p4** quant review: no blocking finding. Replay ledger completion keys on the trial's status;
+  the confound and masked-replay claims weakened (F35 now mixed, F37). Known limitation: undated
+  events in 10-Q/10-K filings take the period end as their date and can refire each quarter;
+  fix belongs to the v2 thesis (backlog).
 
 ## 20261120T0815_v0.5.0 — p1 systematic credit prototype v0 (milestone M4), findings and site v0
 

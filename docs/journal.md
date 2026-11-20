@@ -747,3 +747,22 @@ Learned: a per-issuer view of the base rate says more than the pass/fail line al
 per-issuer pages are not worth building until the alerts separate issuers.
 Next:     quant review of p4.
 Tags:     site, p4
+
+## 20261120T1050 — p4 quant review: nothing blocking, three claims weakened, one dating bug
+Context:  p4 closes for this milestone (CLAUDE.md: quant review before a module is declared done).
+Tried:    read-only methods review of the whole module, reports and ADR-0015/0016.
+Result:   no point-in-time leak; masked dates unshift correctly; E3 and M4 failures stand. Found:
+(1) an undated event in a 10-Q or 10-K is dated at the period end, passes the 200-day filter and
+can fire again each quarter: 9 of the 30 falsifier alerts from 10-Q/10-K filings; E3 moves from
+22 to 21 of 28 and still fails. (2) The unmasked replay trial stores no hash of facts or rule
+parameters, and its completion would be skipped after a crash. (3) Two claims went too far: the
+20261120T1005 entry called the control's zero a true negative, which a keyword proxy over the
+extracted sections cannot show; the 20261120T1035 entry said memory could not invent an event,
+but event type and date are model labels not checked against the quote.
+Fixed:    completion now keys on the trial's ledger status; design 05 §7.1/§7.2 reworded; F35
+outcome worked → mixed; F37 added. Not fixed (rule changes need a new ADR and trial): the dating
+rule, inputs hash, masked spans, residual year check, tests; all in the backlog.
+Learned: filling a missing date with the filing period is a rule decision, not a parsing detail.
+Next:     p4 closed for M5; v2 thesis and stronger masking only as new trials.
+Tags:     review, p4, failure
+

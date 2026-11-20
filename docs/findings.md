@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 11 · Did not work: 8 · Mixed: 7 · Caught before it mattered: 10
+Worked: 10 · Did not work: 8 · Mixed: 8 · Caught before it mattered: 11
 
 ## Gist: worked
 
@@ -20,7 +20,6 @@ Worked: 11 · Did not work: 8 · Mixed: 7 · Caught before it mattered: 10
 - **F28** The quote failure rate rose off the tuning set, as expected; it is the first honest rate. Precision still needs the labelled sample.
 - **F30** A missing section on the control issuer would bias the false-alarm baseline; coverage of the replay pair matters more than the overall rate.
 - **F32** A merge rule in a view can be wrong and fixed later; a merge written into the store cannot.
-- **F35** Before re-running an expensive step to remove a confound, check whether the confound changes the answer; here the control's silence was real.
 
 ## Gist: did not work
 
@@ -309,7 +308,7 @@ Worked: 11 · Did not work: 8 · Mixed: 7 · Caught before it mattered: 10
 
 ### F35 · 20261120T1005 · p4 — Pilot-issuer confound in the replay: checked, not found
 
-**Outcome: Worked.** Before re-running an expensive step to remove a confound, check whether the confound changes the answer; here the control's silence was real.
+**Outcome: Mixed.** Before re-running an expensive step to remove a confound, check whether the confound changes the answer; here no sign of a miss at the control, but a keyword proxy over the extracted sections cannot prove a true negative (quant review).
 
 - Tried: The event issuer was a pilot issuer the template was tuned on, the control was not. Instead of re-extracting (same template, cached answer) or re-picking the control (a choice made on the outcome), check without an LLM call whether the control's zero alerts is an extraction miss: alerts from tuning documents, yield of pilot vs other issuers, and a keyword recall proxy for covenant amendments.
 - Result: 0 of the event issuer's 4 alerts come from tuning documents; pilot issuers yield 6.1 facts per document against 8.4 for the rest; the control has 6 amendment sentences, none dated early enough to fire in the window (all retell one amendment older than the window). One non-pilot peer has 15 dated in-window sentences and 1 fact, so misses exist and lower peers' counts.
@@ -322,3 +321,11 @@ Worked: 11 · Did not work: 8 · Mixed: 7 · Caught before it mattered: 10
 - Tried: Re-extract the event and control issuers with name words, tickers and subsidiary abbreviations replaced and years shifted +12, replay with peers unchanged, and ask a probe which company and year a masked section is from (ADR-0016, pre-registered).
 - Result: Event issuer 5 relevant alerts (4 unmasked), first 712 days before; control none (M1-M3 yes). The probe named both issuers with high confidence (M4 no), so the pass is not evidence against memory. Dates survived the shift unchanged. 39 calls, $2.90.
 - Evidence: `reports/p4/replay_masked/summary.md`, `docs/decisions/0016-p4-masked-replay.md`
+
+### F37 · 20261120T1050 · p4 — Quant review of p4: nothing blocking, three claims too strong, one dating bug
+
+**Outcome: Caught before it mattered.** A rule that is right on dated events can be wrong on undated ones: a missing date filled with the filing period turns old history into news every quarter.
+
+- Tried: A read-only methods review of the whole p4 module before closing it for the milestone: point-in-time handling, masking and the year shift, ledger records, whether conclusions follow from the evidence, tests.
+- Result: No point-in-time leak; E3 and M4 failures stand. Found: an undated event in a 10-Q or 10-K is dated at the period end, so it passes the 200-day filter and can fire again each quarter (9 of the 30 falsifier alerts from 10-Q/10-K filings; E3 barely moves, 22 to 21 of 28); the unmasked replay trial stores no hash of facts or rule parameters; the confound check and the masked replay claimed more than they show (true negative; memory cannot invent events). Claims reworded, the ledger completion fixed, the rest in the backlog for the v2 thesis.
+- Evidence: `docs/design/05_p4_knowledge_layer.md`, `docs/backlog.md`, `p4_knowledge_layer/run.py`

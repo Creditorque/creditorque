@@ -393,8 +393,8 @@ area = "p4"
 title = "Pilot-issuer confound in the replay: checked, not found"
 tried = "The event issuer was a pilot issuer the template was tuned on, the control was not. Instead of re-extracting (same template, cached answer) or re-picking the control (a choice made on the outcome), check without an LLM call whether the control's zero alerts is an extraction miss: alerts from tuning documents, yield of pilot vs other issuers, and a keyword recall proxy for covenant amendments."
 result = "0 of the event issuer's 4 alerts come from tuning documents; pilot issuers yield 6.1 facts per document against 8.4 for the rest; the control has 6 amendment sentences, none dated early enough to fire in the window (all retell one amendment older than the window). One non-pilot peer has 15 dated in-window sentences and 1 fact, so misses exist and lower peers' counts."
-outcome = "worked"
-gist = "Before re-running an expensive step to remove a confound, check whether the confound changes the answer; here the control's silence was real."
+outcome = "mixed"
+gist = "Before re-running an expensive step to remove a confound, check whether the confound changes the answer; here no sign of a miss at the control, but a keyword proxy over the extracted sections cannot prove a true negative (quant review)."
 evidence = ["reports/p4/confound/summary.md", "p4_knowledge_layer/confound.py"]
 
 [[finding]]
@@ -407,3 +407,15 @@ result = "Event issuer 5 relevant alerts (4 unmasked), first 712 days before; co
 outcome = "failed"
 gist = "Masking is a claim to be tested: names and years were hidden, but people, address and products still told the model whom it was reading."
 evidence = ["reports/p4/replay_masked/summary.md", "docs/decisions/0016-p4-masked-replay.md"]
+
+[[finding]]
+id = "F37"
+date = "20261120T1050"
+area = "p4"
+title = "Quant review of p4: nothing blocking, three claims too strong, one dating bug"
+tried = "A read-only methods review of the whole p4 module before closing it for the milestone: point-in-time handling, masking and the year shift, ledger records, whether conclusions follow from the evidence, tests."
+result = "No point-in-time leak; E3 and M4 failures stand. Found: an undated event in a 10-Q or 10-K is dated at the period end, so it passes the 200-day filter and can fire again each quarter (9 of the 30 falsifier alerts from 10-Q/10-K filings; E3 barely moves, 22 to 21 of 28); the unmasked replay trial stores no hash of facts or rule parameters; the confound check and the masked replay claimed more than they show (true negative; memory cannot invent events). Claims reworded, the ledger completion fixed, the rest in the backlog for the v2 thesis."
+outcome = "caught"
+gist = "A rule that is right on dated events can be wrong on undated ones: a missing date filled with the filing period turns old history into news every quarter."
+evidence = ["docs/design/05_p4_knowledge_layer.md", "docs/backlog.md", "p4_knowledge_layer/run.py"]
+
