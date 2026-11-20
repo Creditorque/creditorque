@@ -1,0 +1,55 @@
+# CLAUDE.md — Credit Research Lab
+
+Point-in-time credit research platform on public data. Read `README.md` for the architecture.
+This file holds the rules that are easy to break and expensive to get wrong.
+
+## Non-negotiable research rules
+
+1. **Point in time.** Every stored record has `available_at` (first moment it could be known:
+   SEC acceptance time, data release time). Decisions at time `t` use only rows with
+   `available_at <= t` — use `common.pit.as_of` / `latest_as_of`, never ad-hoc date filters.
+   Call `common.pit.assert_no_look_ahead` on every feature matrix before training or backtesting.
+2. **One referee.** Every backtest or signal evaluation goes through `p2_research_validation`
+   (use the `validate` skill). Every trial is logged to the experiment ledger, including failed
+   and abandoned ones: DSR and PBO are meaningless if trials are undercounted.
+3. **Splits.** Time-ordered only. Purged k-fold with embargo or walk-forward; no shuffled CV.
+   Label horizon determines the purge window; state it in code, not just prose.
+4. **Report failures.** A signal that fails validation is reported as failed, with the reason.
+   Never tune until something passes without counting those tunings as trials.
+5. **Transaction costs** are on by default in every backtest; zero-cost runs must be labeled.
+
+## LLM usage
+
+- Calls go through `claude -p` with JSON output validated against a schema (`llm-extract` skill).
+- Cache every response on disk keyed by a hash of (prompt template, model input, schema).
+- Every extracted fact carries a source span (document id + character offsets or short quote).
+- LLM look-ahead: when text features feed a backtest, also run the masked-entity/date variant.
+
+## Data
+
+- Public sources only (SEC EDGAR, FRED, public prices). Follow the `fetch-public-data` skill.
+- Raw data, full-text documents and caches stay in `data/` and are never committed.
+- Quotes from source documents in reports or the site: short phrases only.
+- Secrets and the SEC contact User-Agent come from `.env` (untracked); never hardcode them.
+
+## Neutral content
+
+Tracked files describe a generic research platform. Do not name real organizations or people
+other than public data sources. The pre-commit hook scans staged files against `.local/denylist.txt`; if it
+fires, rewrite the text — never bypass the hook.
+
+## Engineering
+
+- Python ≥ 3.11, uv, ruff (line length 100), pytest. `make test`, `make lint`.
+- Each module exposes one reproduce command (`uv run python -m pX_... .run`), documented in its README.
+- Statistical functions get tests against known values *and* a defining property
+  (e.g. PBO on pure noise averages ≈ 0.5 across seeds).
+- Packages: `common` (data layer) ← `p2` (validation) ← `p1`, `p3`, `p4` ← `p5`. Lower layers
+  never import higher ones.
+- Versions: `<YYYYMMDDTHHMM>_v<semver>` (US Eastern) in `CHANGELOG.md`; release via the `release` skill.
+- Do not rewrite pushed history.
+
+## Reviewers
+
+Before declaring a module done, run the `quant-reviewer` agent on it. Before any release, run
+the `release-auditor` agent.

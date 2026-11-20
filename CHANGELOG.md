@@ -2,6 +2,15 @@
 
 Version format: `<compact timestamp>_v<semver>` (US Eastern).
 
+## Unreleased
+
+- `CLAUDE.md`: repository research rules (point in time, one referee, trial accounting, LLM caching).
+- Claude Code skills: `release`, `validate`, `llm-extract`, `fetch-public-data`.
+- Claude Code agents: `quant-reviewer` (methodology review), `release-auditor` (pre-release audit).
+- Hooks: Stop runs tests when Python changed; SessionStart shows the local build schedule;
+  the Bash guard also blocks `+refspec` pushes, branch deletion and history rewrites, with a table test in CI.
+- `.env.example` for the SEC User-Agent and FRED API key.
+
 ## 20261119T2030_v0.1.0
 
 - Repository scaffold: five module packages, shared `common` package, site and report folders.

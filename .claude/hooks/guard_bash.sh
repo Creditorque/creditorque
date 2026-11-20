@@ -6,8 +6,10 @@ deny() {
   jq -n --arg r "$1" '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:"deny",permissionDecisionReason:$r}}'
   exit 0
 }
-echo "$cmd" | grep -qE 'git[^|;&]*push[^|;&]*(--force|-f( |$)|--force-with-lease)' \
-  && deny "Force-push is blocked in this repo: history is shared with reviewers."
+echo "$cmd" | grep -qE 'git[^|;&]*push[^|;&]*(--force|-f( |$)| \+[^ ]|--mirror|--delete|filter-branch)' \
+  && deny "History-rewriting push is blocked in this repo: history is shared with reviewers."
+echo "$cmd" | grep -qE 'git[^|;&]*(filter-branch|filter-repo|rebase)' \
+  && deny "History rewrites are blocked in this repo; ask the user first."
 echo "$cmd" | grep -qE 'git[^|;&]*commit[^|;&]*(--no-verify|-n( |$))' \
   && deny "Skipping the pre-commit hook is blocked: it runs lint and the private-term scan."
 echo "$cmd" | grep -qE 'git[^|;&]*add[^|;&]*(private\.docs|-f( |$)|--force)' \
