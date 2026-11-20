@@ -77,7 +77,7 @@ PASS as a lead to re-test until the first two signal rows below are done.
 | Event dates come from the LLM and are not checked against the quote; 20 of 1,291 are after their own `recorded_at` (month-end dating) | Quant review | Before event dates feed timing measures |
 | Covenant-amendment recall: one non-pilot peer has 15 dated in-window amendment sentences and 1 fact (`reports/p4/confound/`) | Confound check | Before a v2 thesis relies on amendments |
 | Stronger masking (people, address, products, counterparties), probe run first and masking widened until the probe fails; a new trial | Masked replay (M4 failed) | Before claiming alerts are free of model memory |
-| A staleness limit on commitments, and directed falsifiers beyond covenant amendments (delisting notice, missed coupon); covenant-amendment direction is ADR-0018 (v3) | Replay v2 20261120T1135 | Before any claim that p4 alerts carry information |
+| A staleness limit on commitments, and directed falsifiers beyond covenant amendments (delisting notice, missed coupon); covenant-amendment direction is ADR-0018 (v3, conditional pass, §7.4) | Replay v2 20261120T1135 | Before any claim that p4 alerts carry information |
 | The v1 and masked replay trials store no inputs hash (v2 does, ADR-0017); a general inputs check in the p2 ledger would cover every trial | Quant review | When the ledger gets its next change |
 | Masked facts keep masked quotes and offsets into the masked text; flag them `masked` or remap spans | Quant review | Before masked facts are shown as evidence |
 | Masking residual check ignores real years (two-digit, before 1950, spelled out) and CamelCase name words; the probe matches names by substring | Quant review | Before the stronger-masking trial |

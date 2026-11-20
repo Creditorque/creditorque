@@ -429,3 +429,14 @@ result = "As previewed: E1, E2, E4 met, E3 failed with 21 of 28 other issuers al
 outcome = "mixed"
 gist = "The dating bug was real but small; the alerts fail to single out the event issuer because an undirected covenant-amendment event fires at 20 of 28 peers."
 evidence = ["docs/decisions/0017-p4-thesis-v2-falsifier-dating.md", "reports/p4/replay_v2/summary.md", "p4_knowledge_layer/alerts.py"]
+
+[[finding]]
+id = "F39"
+date = "20261120T1148"
+area = "p4"
+title = "Thesis v3: directed amendments pass E1-E4, resting on one amendment"
+tried = "ADR-0018: a covenant amendment is a falsifier only if one LLM call on a masked excerpt labels it distress (98 calls, pilot of 20 from peers only, prompt unchanged after review). E1-E4 pre-registered word for word; a pass counts only after a stronger-masking check."
+result = "Labels routine 81, unclear 12, distress 5. E1-E4 met: event issuer 1 alert, 712 days before; control none; 6 of 28 peers alert (v2: 21); unclear-as-distress sensitivity 9 of 28. The event issuer's pass is one amendment retold in 5 filings, labelled distress 2, unclear 2, routine 1."
+outcome = "mixed"
+gist = "Giving an event a direction removed the false-alarm base rate, but one label decides the event issuer and the model that chose it may know the issuer, so it is a conditional pass."
+evidence = ["docs/decisions/0018-p4-thesis-v3-directed-amendments.md", "reports/p4/replay_v3/summary.md", "p4_knowledge_layer/direction.py"]

@@ -1,0 +1,219 @@
+{
+ "step": "replay",
+ "event": {
+  "cik": 20520,
+  "accn": "0001140361-20-008876",
+  "filed": "2020-04-15",
+  "available_at": "2020-04-16 03:59:59+00:00",
+  "control_cik": 1437107
+ },
+ "thesis": "standard_v3",
+ "premises": {
+  "liquidity_covers_maturities": "cash + revolver_availability >= debt_maturing_next_12m",
+  "leverage_ceiling": "net_leverage <= 6.0"
+ },
+ "falsifiers": [
+  "default_or_bankruptcy",
+  "covenant_amendment"
+ ],
+ "entities": [
+  {
+   "kind": "commitments",
+   "facts": 232,
+   "entities": 126,
+   "merged": 106,
+   "contradictions": 0
+  },
+  {
+   "kind": "debt_instruments",
+   "facts": 1636,
+   "entities": 1095,
+   "merged": 541,
+   "contradictions": 0
+  },
+  {
+   "kind": "events",
+   "facts": 1291,
+   "entities": 842,
+   "merged": 449,
+   "contradictions": 0
+  },
+  {
+   "kind": "metrics",
+   "facts": 984,
+   "entities": 860,
+   "merged": 124,
+   "contradictions": 21
+  }
+ ],
+ "event_issuer": {
+  "cik": 20520,
+  "premise_breach": 0,
+  "falsifier": 1,
+  "commitment_at_risk": 0,
+  "contradiction": 0,
+  "first_relevant_days_before": 712
+ },
+ "control_issuer": {
+  "cik": 1437107,
+  "premise_breach": 0,
+  "falsifier": 0,
+  "commitment_at_risk": 0,
+  "contradiction": 1,
+  "first_relevant_days_before": null
+ },
+ "premise_coverage": [
+  {
+   "premise": "leverage_ceiling",
+   "true": 94,
+   "false": 0,
+   "unknown": 428,
+   "issuers_ever_known": 6
+  },
+  {
+   "premise": "liquidity_covers_maturities",
+   "true": 143,
+   "false": 5,
+   "unknown": 374,
+   "issuers_ever_known": 20
+  }
+ ],
+ "premise_coverage_event": [
+  {
+   "premise": "leverage_ceiling",
+   "true": 0,
+   "false": 0,
+   "unknown": 13,
+   "issuers_ever_known": 0
+  },
+  {
+   "premise": "liquidity_covers_maturities",
+   "true": 1,
+   "false": 0,
+   "unknown": 12,
+   "issuers_ever_known": 1
+  }
+ ],
+ "premise_coverage_control": [
+  {
+   "premise": "leverage_ceiling",
+   "true": 0,
+   "false": 0,
+   "unknown": 12,
+   "issuers_ever_known": 0
+  },
+  {
+   "premise": "liquidity_covers_maturities",
+   "true": 6,
+   "false": 0,
+   "unknown": 6,
+   "issuers_ever_known": 1
+  }
+ ],
+ "issuers_with_contradiction": 10,
+ "others": {
+  "n": 28,
+  "issuers_with_alert": {
+   "premise_breach": 1,
+   "falsifier": 4,
+   "commitment_at_risk": 1,
+   "any_relevant": 6
+  },
+  "alerts": {
+   "premise_breach": 1,
+   "falsifier": 5,
+   "commitment_at_risk": 1,
+   "contradiction": 20
+  }
+ },
+ "timeline": [
+  {
+   "role": "event",
+   "cik": 20520,
+   "fired_at": "2018-05-05",
+   "days_before_event": 712,
+   "rule": "falsifier",
+   "key": "20520|event:covenant_amendment|2018-01-31",
+   "detail": "covenant_amendment dated 2018-01-31"
+  },
+  {
+   "role": "control",
+   "cik": 1437107,
+   "fired_at": "2020-02-28",
+   "days_before_event": 47,
+   "rule": "contradiction",
+   "key": "1437107|free_cash_flow|2019-12-31",
+   "detail": "free_cash_flow at 2019-12-31: values 1,132.00 to 3,110.00 in 1 document(s)"
+  }
+ ],
+ "inputs_sha256": "0fee3cf74df3232540c3284d936a6a1a99a5b8fadc27833f022e15439fd7446a",
+ "falsifier_by_type": [
+  {
+   "role": "event",
+   "type": "covenant_amendment",
+   "alerts": 1,
+   "issuers": 1
+  },
+  {
+   "role": "other",
+   "type": "covenant_amendment",
+   "alerts": 3,
+   "issuers": 3
+  },
+  {
+   "role": "other",
+   "type": "default_or_bankruptcy",
+   "alerts": 2,
+   "issuers": 1
+  }
+ ],
+ "direction_labels": [
+  {
+   "role": "event",
+   "direction": "distress",
+   "items": 2,
+   "issuers": 1
+  },
+  {
+   "role": "event",
+   "direction": "routine",
+   "items": 8,
+   "issuers": 1
+  },
+  {
+   "role": "event",
+   "direction": "unclear",
+   "items": 3,
+   "issuers": 1
+  },
+  {
+   "role": "other",
+   "direction": "distress",
+   "items": 3,
+   "issuers": 3
+  },
+  {
+   "role": "other",
+   "direction": "routine",
+   "items": 73,
+   "issuers": 22
+  },
+  {
+   "role": "other",
+   "direction": "unclear",
+   "items": 9,
+   "issuers": 5
+  }
+ ],
+ "sensitivity_unclear_as_distress": {
+  "others_with_relevant_alert": 9,
+  "of": 28
+ },
+ "expectations": {
+  "E1 event issuer alerted >= 90 days before": true,
+  "E2 control has fewer relevant alerts": true,
+  "E3 at most 13 of 28 others alerted": true,
+  "E4 contradiction at >= 1 in 3 issuers": true
+ },
+ "ledger_trial": "p4-replay-standard-v3-directed"
+}

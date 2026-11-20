@@ -831,3 +831,23 @@ correction: the two entries above stamped 1130 and 1135 were committed at 1111 (
 1114 (84fd1b9); their stamps were ahead of the clock. They stay as written; this note records it.
 Next:     `--step direction_pilot` (20 calls), review, then `--step direction`, `--step replay_v3`.
 Tags:     p4, decision
+
+## 20261120T1148 — p4 thesis v3 replay: E1–E4 met, a conditional pass resting on one amendment
+Context:  ADR-0018 pre-registered in 5ccc960; trial p4-replay-standard-v3-directed.
+Tried:    `--step direction_pilot` (20 calls), review of the 20 labels against the definitions
+(none wrong; 17 routine, 3 unclear; prompt unchanged), `--step direction` (78 more calls, 0
+failed), `--step replay_v3` (no call).
+Result:   labels routine 81, unclear 12, distress 5. E1–E4 met: event issuer 1 relevant alert,
+712 days before the event; control none; 6 of 28 other issuers alert (v2: 21). Sensitivity with
+`unclear` as distress: 9 of 28. Inputs hash 0fee3cf74df3… at registration and completion
+(`reports/p4/replay_v3/`). The ledger says `passed`; ADR-0018 reads it as "separates, pending a
+look-ahead check".
+Learned: the pass rests on one amendment of the event issuer, retold in 5 filings and labelled
+distress 2, unclear 2, routine 1. Against the definitions distress is right, but the same change
+gets 3 labels from 5 excerpts, so a single label decides E1. Of 3 peer distress labels, 1 is a
+test eased to allow an acquisition (the definitions count any eased test). Masked excerpts still
+name lenders, counterparties and subsidiaries. Direction removed the false-alarm base rate; it
+has not yet shown that the event issuer's label does not come from memory.
+Next:     the stronger-masking trial ADR-0018 requires (new ADR, pre-registered, probe first);
+label stability across retellings of one amendment as a check in it.
+Tags:     p4, experiment

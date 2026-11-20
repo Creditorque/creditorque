@@ -1,6 +1,6 @@
 # Design 05 — `p4_knowledge_layer`: bitemporal facts, theses and alerts
 
-Status: v0.7 (20261120T1126): thesis v3 pre-registered, covenant amendments directed by one LLM call per item on a masked excerpt (§6, [ADR-0018](../decisions/0018-p4-thesis-v3-directed-amendments.md)); not run yet. v0.6 (20261120T1135): thesis v2 run, one rule changed (undated events in a 10-Q or 10-K are not falsifiers); E3 still fails, 21 of 28 (§6, §7.3, [ADR-0017](../decisions/0017-p4-thesis-v2-falsifier-dating.md)). v0.5 (20261120T1035): masked replay done, masking did not hide the issuers (§7.2, [ADR-0016](../decisions/0016-p4-masked-replay.md)). v0.4.1 (20261120T1005): pilot-issuer confound checked, not found (§7.1). v0.4 (20261120T1000): entity resolution, standard thesis, alert rules and the unmasked replay done (§7.1, [ADR-0015](../decisions/0015-p4-standard-thesis-and-alert-rules.md)). v0.3 (20261120T0830): D2 and the replay rule decided in [ADR-0013](../decisions/0013-p4-issuers-and-replay-rule.md); extraction pilot done (§5.1). Earlier: draft v0.2 (20261119T2122), self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common`, `p2` (replay evaluation) · Feeds: p3, p5
+Status: v0.8 (20261120T1148): thesis v3 run, E1–E4 met, a conditional pass resting on one amendment of the event issuer; a stronger-masking check is required before it counts (§7.4). v0.7 (20261120T1126): thesis v3 pre-registered, covenant amendments directed by one LLM call per item on a masked excerpt (§6, [ADR-0018](../decisions/0018-p4-thesis-v3-directed-amendments.md)); not run yet. v0.6 (20261120T1135): thesis v2 run, one rule changed (undated events in a 10-Q or 10-K are not falsifiers); E3 still fails, 21 of 28 (§6, §7.3, [ADR-0017](../decisions/0017-p4-thesis-v2-falsifier-dating.md)). v0.5 (20261120T1035): masked replay done, masking did not hide the issuers (§7.2, [ADR-0016](../decisions/0016-p4-masked-replay.md)). v0.4.1 (20261120T1005): pilot-issuer confound checked, not found (§7.1). v0.4 (20261120T1000): entity resolution, standard thesis, alert rules and the unmasked replay done (§7.1, [ADR-0015](../decisions/0015-p4-standard-thesis-and-alert-rules.md)). v0.3 (20261120T0830): D2 and the replay rule decided in [ADR-0013](../decisions/0013-p4-issuers-and-replay-rule.md); extraction pilot done (§5.1). Earlier: draft v0.2 (20261119T2122), self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common`, `p2` (replay evaluation) · Feeds: p3, p5
 
 ## In plain words
 
@@ -380,6 +380,43 @@ the event, and the control stays at zero. 20 of 28 peers still have a falsifier 
 the peers' 55 falsifier alerts are covenant amendments (2 default or bankruptcy, at 1 issuer):
 the failure belongs to the undirected amendment falsifier, not to its dating. Trial
 `p4-replay-standard-v2-unmasked`, inputs hash recorded at registration and completion.
+
+### 7.4 Thesis v3 replay, directed amendments (ADR-0018, 20261120T1148, [report](../../reports/p4/replay_v3/summary.md))
+
+One rule differs from §7.3: a covenant amendment is a falsifier only with the direction label
+`distress`. Labels: 98 items, one call each (20 in the pilot, 78 after it), prompt version 1,
+unchanged after the pilot review (no pilot label was wrong against the definitions; 3 of 20
+were `unclear`). All labels: routine 81, unclear 12, distress 5, no failed call.
+
+| Role, items (issuers) | distress | routine | unclear |
+|---|---|---|---|
+| event issuer, 13 (1) | 2 | 8 | 3 |
+| control issuer, 0 | — | — | — |
+| other issuers, 85 (22 of 28) | 3 (3) | 73 (22) | 9 (5) |
+
+Result: E1–E4 met. The event issuer has 1 relevant alert, 712 days before the event; the control
+has none; 6 of 28 other issuers have a relevant alert (v2: 21): 4 with a falsifier (3 directed
+amendments, 1 default or bankruptcy), 1 premise breach, 1 commitment at risk. Sensitivity
+(pre-registered, not the verdict): with `unclear` counted as distress, 9 of 28. Trial
+`p4-replay-standard-v3-directed`, inputs hash 0fee3cf74df3… at registration and completion; the
+ledger records `passed`, which ADR-0018 reads as "separates, pending a look-ahead check".
+
+What the pass rests on (checked against the labels, counts only in the report):
+- **One amendment.** The event issuer's 2 `distress` items are one amendment (dated about two
+  years before the event) retold in 5 filings. Its 5 labels are distress 2, unclear 2,
+  routine 1: the same change read from 5 excerpts gets 3 different labels. Against the
+  definitions `distress` is right (a leverage test replaced by a test over secured debt only is
+  made easier, and one excerpt also says the maximum ratio was raised earlier); the `routine`
+  label missed the "made easier" clause. E1 holds because the first retelling was labelled
+  `distress`; had it been the other way round, the first alert would come later or not at all.
+- **Lead time.** The alert fires 712 days before the event, from a change made two years
+  earlier. E1 asks only for at least 90 days; an alert that early is weak as a warning.
+- **Peers.** Of the 3 peer `distress` labels, 2 are covenant relief granted in the three
+  months before the event date; 1 eases a leverage ratio to allow an acquisition, which the
+  definitions call distress (any eased test is distress) though the excerpt names the purpose.
+- **Memory.** The model chose the labels; masked excerpts still carry lender, counterparty and
+  subsidiary names (ADR-0016's known limit). Per ADR-0018 the pass counts only after a
+  stronger-masking trial shows the event issuer's labels do not depend on recognising it.
 
 ## 8. Evaluation
 

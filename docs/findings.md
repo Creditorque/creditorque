@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 10 · Did not work: 8 · Mixed: 9 · Caught before it mattered: 11
+Worked: 10 · Did not work: 8 · Mixed: 10 · Caught before it mattered: 11
 
 ## Gist: worked
 
@@ -337,3 +337,11 @@ Worked: 10 · Did not work: 8 · Mixed: 9 · Caught before it mattered: 11
 - Tried: ADR-0017: ADR-0015's thesis with one rule changed, an event from a 10-Q or 10-K is a falsifier only if the text states its date (the fallback was the period end, so a retold old event fired again each quarter). Pre-registered with E1-E4 unchanged; not blind, the quant review had counted the effect. Inputs hash on the trial; tests for the 200-day filter, the fallback and the point-in-time prefix property.
 - Result: As previewed: E1, E2, E4 met, E3 failed with 21 of 28 other issuers alerting (was 22). Falsifier alerts 67 to 59; the event issuer keeps its 4, the first 712 days before the event; the control stays at zero. 20 of 28 peers still have a falsifier alert; 53 of the peers' 55 falsifier alerts are covenant amendments.
 - Evidence: `docs/decisions/0017-p4-thesis-v2-falsifier-dating.md`, `reports/p4/replay_v2/summary.md`, `p4_knowledge_layer/alerts.py`
+
+### F39 · 20261120T1148 · p4 — Thesis v3: directed amendments pass E1-E4, resting on one amendment
+
+**Outcome: Mixed.** Giving an event a direction removed the false-alarm base rate, but one label decides the event issuer and the model that chose it may know the issuer, so it is a conditional pass.
+
+- Tried: ADR-0018: a covenant amendment is a falsifier only if one LLM call on a masked excerpt labels it distress (98 calls, pilot of 20 from peers only, prompt unchanged after review). E1-E4 pre-registered word for word; a pass counts only after a stronger-masking check.
+- Result: Labels routine 81, unclear 12, distress 5. E1-E4 met: event issuer 1 alert, 712 days before; control none; 6 of 28 peers alert (v2: 21); unclear-as-distress sensitivity 9 of 28. The event issuer's pass is one amendment retold in 5 filings, labelled distress 2, unclear 2, routine 1.
+- Evidence: `docs/decisions/0018-p4-thesis-v3-directed-amendments.md`, `reports/p4/replay_v3/summary.md`, `p4_knowledge_layer/direction.py`
