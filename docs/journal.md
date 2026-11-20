@@ -238,3 +238,30 @@ Learned: writing "why" is not documentation overhead; computing the consequence 
 (a standard error, a count, a cost) is where the design errors showed up.
 Next: build p2.
 Tags: design, fix, learning
+
+## 20261119T2322 — p2 built; first demo run: four cases right, one wrong for an instructive reason
+Context: Design 02 implemented: ledger, splits, statistics, bias checks, verdict, reports,
+synthetic panel and demo cases 1–6. Reproduce: `uv run python -m p2_research_validation.run`
+(40 s); results in `reports/p2_demo/summary.md`.
+Result, 5 seeds:
+- Case 1 (look-ahead): REJECT on every seed. A naive report would have claimed annualized Sharpe 8.8–10.0.
+- Case 2 (survivorship): REJECT on every seed. Survivors-only high-yield showed Sharpe 0.64–0.98; the
+  same rule on the point-in-time universe, −0.26 to 0.09.
+- Case 3 (shuffled CV on 12-month labels): REJECT on every seed; the leaky evaluation claimed AUC 1.00.
+- Case 5 (best of 200 noise strategies, 5 years): REJECT on every seed; best Sharpe 1.17–1.64, DSR 0.44–0.71.
+- **Case 4 (clean): PASS on 3 seeds, REJECT on 2** (PBO 0.83 and 0.67). Expected PASS on all 5.
+- Case 6: false positive rate 4.6–6.2 % in five cells, **7.2 % in one** (fat tails, 5 years; bound 7 %);
+  power at true Sharpe 1.0 over 20 years 98.8–100 %.
+Learned (details in L02–L04 section 8):
+- Case 4's rejected seeds had a selected variant that was profitable out of sample in 100 % of splits.
+  PBO measures whether *selection* helps, not whether the *strategy* works; when all variants are
+  good it sits near 0.5 and often above 0.6. The pre-registered rule conflates the two. Proposed fix
+  in ADR-0007, **not applied**: changing a pre-registered rule needs an explicit decision.
+- PBO on one noise family has standard deviation 0.13–0.20, so my "Why these choices" claim that a
+  0.1 margin covers its spread was wrong. Corrected in Design 02 with the measurement.
+- The design's PSR known value was wrong (it dropped the SR²/2 term that exists even for normal returns).
+- The test span of a fold must run to its last label end, not its last decision date.
+- A code review found that an undefined DSR (e.g. heavily smoothed returns, effective T ≤ 1) fell
+  through to PASS. Now REJECT, with a test.
+Next: decision on ADR-0007; then `common` (data layer), pending decision D1.
+Tags: build, experiment, failure, fix

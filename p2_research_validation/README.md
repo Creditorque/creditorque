@@ -1,12 +1,31 @@
 # p2_research_validation — Research validation engine
 
-The statistical referee for every backtest in this repo.
+The statistical referee for every backtest and signal in this repository. Design:
+[`docs/design/02_p2_validation_engine.md`](../docs/design/02_p2_validation_engine.md).
 
-- Experiment ledger (every trial recorded; prerequisite for DSR and PBO)
-- Time splits: walk-forward, purged k-fold with embargo, CPCV
-- Significance: Probabilistic / Deflated Sharpe Ratio, PBO via CSCV, Benjamini–Hochberg
-- Bias checks: look-ahead (feature availability vs decision time), survivorship, label leakage
-- LLM look-ahead test: original text vs entity- and date-masked text
+**Reproduce:** `uv run python -m p2_research_validation.run` (about 40 s). Writes
+`reports/p2_demo/summary.md` and one validation report per demo case.
 
-**Demo:** three deliberately flawed strategies plus one clean strategy, judged one by one; and a
-200-random-strategy simulation whose best in-sample Sharpe is deflated to insignificance.
+| File | Role |
+|---|---|
+| `ledger.py` | Append-only experiment ledger; trials registered before they run |
+| `splits.py` | Walk-forward, purged k-fold with embargo, `check_splits` |
+| `stats.py` | Sharpe, PSR, DSR, PBO (CSCV), Benjamini–Hochberg, Brier skill, AUC |
+| `bias.py` | Look-ahead (features and execution), survivorship, label leakage, implausible IC |
+| `verdict.py` | Pre-registered verdict rules (ADR-0006) |
+| `evaluate.py` | `evaluate_strategy`, `evaluate_signal` |
+| `report.py` | JSON and Markdown reports |
+| `synthetic.py`, `demo.py`, `run.py` | Synthetic credit panel, demo cases 1–6, runner |
+
+Usage from another module:
+
+```python
+from p2_research_validation.ledger import Ledger
+from p2_research_validation.evaluate import evaluate_strategy
+from p2_research_validation.report import write_report
+
+ledger = Ledger()                                   # data/ledger/
+tid = ledger.register("p1_composite", "p1", "Composite quintile spread is positive", params)
+result = ...                                        # build a StrategyResult
+write_report(evaluate_strategy(result, tid, ledger, reference_universe))
+```

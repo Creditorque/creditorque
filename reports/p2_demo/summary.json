@@ -1,0 +1,557 @@
+{
+ "seeds": 5,
+ "cases": [
+  {
+   "seed": 0,
+   "case": 1,
+   "name": "Look-ahead",
+   "expected": "REJECT",
+   "verdict": "REJECT",
+   "headline": "annualized Sharpe 8.98",
+   "dsr": 1.0,
+   "pbo": null,
+   "pbo_status": "too few trials",
+   "bss_ci": null,
+   "reasons": [
+    "look-ahead (features): 96000 feature rows available after decision (median 31 days 00:00:00)"
+   ]
+  },
+  {
+   "seed": 0,
+   "case": 2,
+   "name": "Survivorship",
+   "expected": "REJECT",
+   "verdict": "REJECT",
+   "headline": "annualized Sharpe 0.70 on survivors (same rule on the point-in-time universe: -0.26)",
+   "dsr": 0.999241318970843,
+   "pbo": null,
+   "pbo_status": "too few trials",
+   "bss_ci": null,
+   "reasons": [
+    "survivorship: 100.0% of eligible-then-exited entity-dates missing from the strategy universe"
+   ]
+  },
+  {
+   "seed": 0,
+   "case": 3,
+   "name": "Label leakage",
+   "expected": "REJECT",
+   "verdict": "REJECT",
+   "headline": "AUC 1.00",
+   "dsr": null,
+   "pbo": null,
+   "pbo_status": null,
+   "bss_ci": [
+    0.9213695930711319,
+    0.9347964129067227
+   ],
+   "reasons": [
+    "label leakage (splits): 364800 training rows overlap the test labels and 0 sit in the embargo, in 5 of 5 folds"
+   ]
+  },
+  {
+   "seed": 0,
+   "case": 4,
+   "name": "Clean",
+   "expected": "PASS",
+   "verdict": "PASS",
+   "headline": "best variant: 18-month lookback, Sharpe 1.19",
+   "dsr": 0.9999908178813024,
+   "pbo": 0.222999222999223,
+   "pbo_status": "assessed",
+   "bss_ci": null,
+   "reasons": [
+    "DSR 1.00 >= 0.95",
+    "PBO 0.22 < 0.5"
+   ]
+  },
+  {
+   "seed": 0,
+   "case": 5,
+   "name": "Selection",
+   "expected": "REJECT",
+   "verdict": "REJECT",
+   "headline": "best of 200: annualized Sharpe 1.64",
+   "dsr": 0.7076060789802793,
+   "pbo": 0.28376068376068375,
+   "pbo_status": "assessed",
+   "bss_ci": null,
+   "reasons": [
+    "DSR 0.71 < 0.8",
+    "PBO 0.28 < 0.5"
+   ]
+  },
+  {
+   "seed": 1,
+   "case": 1,
+   "name": "Look-ahead",
+   "expected": "REJECT",
+   "verdict": "REJECT",
+   "headline": "annualized Sharpe 8.85",
+   "dsr": 1.0,
+   "pbo": null,
+   "pbo_status": "too few trials",
+   "bss_ci": null,
+   "reasons": [
+    "look-ahead (features): 96000 feature rows available after decision (median 31 days 00:00:00)"
+   ]
+  },
+  {
+   "seed": 1,
+   "case": 2,
+   "name": "Survivorship",
+   "expected": "REJECT",
+   "verdict": "REJECT",
+   "headline": "annualized Sharpe 0.64 on survivors (same rule on the point-in-time universe: -0.24)",
+   "dsr": 0.9976648363725682,
+   "pbo": null,
+   "pbo_status": "too few trials",
+   "bss_ci": null,
+   "reasons": [
+    "survivorship: 100.0% of eligible-then-exited entity-dates missing from the strategy universe"
+   ]
+  },
+  {
+   "seed": 1,
+   "case": 3,
+   "name": "Label leakage",
+   "expected": "REJECT",
+   "verdict": "REJECT",
+   "headline": "AUC 1.00",
+   "dsr": null,
+   "pbo": null,
+   "pbo_status": null,
+   "bss_ci": [
+    0.9209863643852705,
+    0.9329530026921284
+   ],
+   "reasons": [
+    "label leakage (splits): 364800 training rows overlap the test labels and 0 sit in the embargo, in 5 of 5 folds"
+   ]
+  },
+  {
+   "seed": 1,
+   "case": 4,
+   "name": "Clean",
+   "expected": "PASS",
+   "verdict": "PASS",
+   "headline": "best variant: 3-month lookback, Sharpe 0.99",
+   "dsr": 0.9991382720246506,
+   "pbo": 0.19067599067599067,
+   "pbo_status": "assessed",
+   "bss_ci": null,
+   "reasons": [
+    "DSR 1.00 >= 0.95",
+    "PBO 0.19 < 0.5"
+   ]
+  },
+  {
+   "seed": 1,
+   "case": 5,
+   "name": "Selection",
+   "expected": "REJECT",
+   "verdict": "REJECT",
+   "headline": "best of 200: annualized Sharpe 1.17",
+   "dsr": 0.4386258024224329,
+   "pbo": 0.5719502719502719,
+   "pbo_status": "assessed",
+   "bss_ci": null,
+   "reasons": [
+    "DSR 0.44 < 0.8",
+    "PBO 0.57 in [0.5, 0.6)"
+   ]
+  },
+  {
+   "seed": 2,
+   "case": 1,
+   "name": "Look-ahead",
+   "expected": "REJECT",
+   "verdict": "REJECT",
+   "headline": "annualized Sharpe 10.04",
+   "dsr": 1.0,
+   "pbo": null,
+   "pbo_status": "too few trials",
+   "bss_ci": null,
+   "reasons": [
+    "look-ahead (features): 96000 feature rows available after decision (median 31 days 00:00:00)"
+   ]
+  },
+  {
+   "seed": 2,
+   "case": 2,
+   "name": "Survivorship",
+   "expected": "REJECT",
+   "verdict": "REJECT",
+   "headline": "annualized Sharpe 0.98 on survivors (same rule on the point-in-time universe: 0.09)",
+   "dsr": 0.9999884740211319,
+   "pbo": null,
+   "pbo_status": "too few trials",
+   "bss_ci": null,
+   "reasons": [
+    "survivorship: 100.0% of eligible-then-exited entity-dates missing from the strategy universe"
+   ]
+  },
+  {
+   "seed": 2,
+   "case": 3,
+   "name": "Label leakage",
+   "expected": "REJECT",
+   "verdict": "REJECT",
+   "headline": "AUC 1.00",
+   "dsr": null,
+   "pbo": null,
+   "pbo_status": null,
+   "bss_ci": [
+    0.9199571353399838,
+    0.9332827511000436
+   ],
+   "reasons": [
+    "label leakage (splits): 364800 training rows overlap the test labels and 0 sit in the embargo, in 5 of 5 folds"
+   ]
+  },
+  {
+   "seed": 2,
+   "case": 4,
+   "name": "Clean",
+   "expected": "PASS",
+   "verdict": "REJECT",
+   "headline": "best variant: 9-month lookback, Sharpe 1.00",
+   "dsr": 0.9999160120070846,
+   "pbo": 0.8293706293706293,
+   "pbo_status": "assessed",
+   "bss_ci": null,
+   "reasons": [
+    "DSR 1.00 >= 0.95",
+    "PBO 0.83 >= 0.6"
+   ]
+  },
+  {
+   "seed": 2,
+   "case": 5,
+   "name": "Selection",
+   "expected": "REJECT",
+   "verdict": "REJECT",
+   "headline": "best of 200: annualized Sharpe 1.36",
+   "dsr": 0.5808153836706587,
+   "pbo": 0.5288267288267289,
+   "pbo_status": "assessed",
+   "bss_ci": null,
+   "reasons": [
+    "DSR 0.58 < 0.8",
+    "PBO 0.53 in [0.5, 0.6)"
+   ]
+  },
+  {
+   "seed": 3,
+   "case": 1,
+   "name": "Look-ahead",
+   "expected": "REJECT",
+   "verdict": "REJECT",
+   "headline": "annualized Sharpe 9.64",
+   "dsr": 1.0,
+   "pbo": null,
+   "pbo_status": "too few trials",
+   "bss_ci": null,
+   "reasons": [
+    "look-ahead (features): 96000 feature rows available after decision (median 31 days 00:00:00)"
+   ]
+  },
+  {
+   "seed": 3,
+   "case": 2,
+   "name": "Survivorship",
+   "expected": "REJECT",
+   "verdict": "REJECT",
+   "headline": "annualized Sharpe 0.81 on survivors (same rule on the point-in-time universe: -0.25)",
+   "dsr": 0.9997747895000937,
+   "pbo": null,
+   "pbo_status": "too few trials",
+   "bss_ci": null,
+   "reasons": [
+    "survivorship: 100.0% of eligible-then-exited entity-dates missing from the strategy universe"
+   ]
+  },
+  {
+   "seed": 3,
+   "case": 3,
+   "name": "Label leakage",
+   "expected": "REJECT",
+   "verdict": "REJECT",
+   "headline": "AUC 1.00",
+   "dsr": null,
+   "pbo": null,
+   "pbo_status": null,
+   "bss_ci": [
+    0.9153062041192185,
+    0.9320147358390005
+   ],
+   "reasons": [
+    "label leakage (splits): 364800 training rows overlap the test labels and 0 sit in the embargo, in 5 of 5 folds"
+   ]
+  },
+  {
+   "seed": 3,
+   "case": 4,
+   "name": "Clean",
+   "expected": "PASS",
+   "verdict": "REJECT",
+   "headline": "best variant: 3-month lookback, Sharpe 1.09",
+   "dsr": 0.9999876752268296,
+   "pbo": 0.6685314685314685,
+   "pbo_status": "assessed",
+   "bss_ci": null,
+   "reasons": [
+    "DSR 1.00 >= 0.95",
+    "PBO 0.67 >= 0.6"
+   ]
+  },
+  {
+   "seed": 3,
+   "case": 5,
+   "name": "Selection",
+   "expected": "REJECT",
+   "verdict": "REJECT",
+   "headline": "best of 200: annualized Sharpe 1.26",
+   "dsr": 0.4951414563031146,
+   "pbo": 0.39075369075369076,
+   "pbo_status": "assessed",
+   "bss_ci": null,
+   "reasons": [
+    "DSR 0.50 < 0.8",
+    "PBO 0.39 < 0.5"
+   ]
+  },
+  {
+   "seed": 4,
+   "case": 1,
+   "name": "Look-ahead",
+   "expected": "REJECT",
+   "verdict": "REJECT",
+   "headline": "annualized Sharpe 9.28",
+   "dsr": 1.0,
+   "pbo": null,
+   "pbo_status": "too few trials",
+   "bss_ci": null,
+   "reasons": [
+    "look-ahead (features): 96000 feature rows available after decision (median 31 days 00:00:00)"
+   ]
+  },
+  {
+   "seed": 4,
+   "case": 2,
+   "name": "Survivorship",
+   "expected": "REJECT",
+   "verdict": "REJECT",
+   "headline": "annualized Sharpe 0.76 on survivors (same rule on the point-in-time universe: -0.15)",
+   "dsr": 0.9997036743475786,
+   "pbo": null,
+   "pbo_status": "too few trials",
+   "bss_ci": null,
+   "reasons": [
+    "survivorship: 100.0% of eligible-then-exited entity-dates missing from the strategy universe"
+   ]
+  },
+  {
+   "seed": 4,
+   "case": 3,
+   "name": "Label leakage",
+   "expected": "REJECT",
+   "verdict": "REJECT",
+   "headline": "AUC 1.00",
+   "dsr": null,
+   "pbo": null,
+   "pbo_status": null,
+   "bss_ci": [
+    0.9149814486808264,
+    0.9307015759854621
+   ],
+   "reasons": [
+    "label leakage (splits): 364800 training rows overlap the test labels and 0 sit in the embargo, in 5 of 5 folds"
+   ]
+  },
+  {
+   "seed": 4,
+   "case": 4,
+   "name": "Clean",
+   "expected": "PASS",
+   "verdict": "PASS",
+   "headline": "best variant: 3-month lookback, Sharpe 1.21",
+   "dsr": 0.9999851954059804,
+   "pbo": 0.4564102564102564,
+   "pbo_status": "assessed",
+   "bss_ci": null,
+   "reasons": [
+    "DSR 1.00 >= 0.95",
+    "PBO 0.46 < 0.5"
+   ]
+  },
+  {
+   "seed": 4,
+   "case": 5,
+   "name": "Selection",
+   "expected": "REJECT",
+   "verdict": "REJECT",
+   "headline": "best of 200: annualized Sharpe 1.21",
+   "dsr": 0.435822874956933,
+   "pbo": 0.48313908313908316,
+   "pbo_status": "assessed",
+   "bss_ci": null,
+   "reasons": [
+    "DSR 0.44 < 0.8",
+    "PBO 0.48 < 0.5"
+   ]
+  }
+ ],
+ "all_match": false,
+ "calibration": {
+  "n_per_cell": 500,
+  "dsr_pass": 0.95,
+  "cells": [
+   {
+    "generator": "gaussian",
+    "years": 5,
+    "true_sharpe_ann": 0.0,
+    "pass_rate": 0.062
+   },
+   {
+    "generator": "gaussian",
+    "years": 5,
+    "true_sharpe_ann": 0.3,
+    "pass_rate": 0.156
+   },
+   {
+    "generator": "gaussian",
+    "years": 5,
+    "true_sharpe_ann": 0.6,
+    "pass_rate": 0.352
+   },
+   {
+    "generator": "gaussian",
+    "years": 5,
+    "true_sharpe_ann": 1.0,
+    "pass_rate": 0.682
+   },
+   {
+    "generator": "gaussian",
+    "years": 10,
+    "true_sharpe_ann": 0.0,
+    "pass_rate": 0.056
+   },
+   {
+    "generator": "gaussian",
+    "years": 10,
+    "true_sharpe_ann": 0.3,
+    "pass_rate": 0.266
+   },
+   {
+    "generator": "gaussian",
+    "years": 10,
+    "true_sharpe_ann": 0.6,
+    "pass_rate": 0.558
+   },
+   {
+    "generator": "gaussian",
+    "years": 10,
+    "true_sharpe_ann": 1.0,
+    "pass_rate": 0.926
+   },
+   {
+    "generator": "gaussian",
+    "years": 20,
+    "true_sharpe_ann": 0.0,
+    "pass_rate": 0.056
+   },
+   {
+    "generator": "gaussian",
+    "years": 20,
+    "true_sharpe_ann": 0.3,
+    "pass_rate": 0.396
+   },
+   {
+    "generator": "gaussian",
+    "years": 20,
+    "true_sharpe_ann": 0.6,
+    "pass_rate": 0.86
+   },
+   {
+    "generator": "gaussian",
+    "years": 20,
+    "true_sharpe_ann": 1.0,
+    "pass_rate": 1.0
+   },
+   {
+    "generator": "fat-tailed, GARCH, regime shift",
+    "years": 5,
+    "true_sharpe_ann": 0.0,
+    "pass_rate": 0.072
+   },
+   {
+    "generator": "fat-tailed, GARCH, regime shift",
+    "years": 5,
+    "true_sharpe_ann": 0.3,
+    "pass_rate": 0.172
+   },
+   {
+    "generator": "fat-tailed, GARCH, regime shift",
+    "years": 5,
+    "true_sharpe_ann": 0.6,
+    "pass_rate": 0.33
+   },
+   {
+    "generator": "fat-tailed, GARCH, regime shift",
+    "years": 5,
+    "true_sharpe_ann": 1.0,
+    "pass_rate": 0.576
+   },
+   {
+    "generator": "fat-tailed, GARCH, regime shift",
+    "years": 10,
+    "true_sharpe_ann": 0.0,
+    "pass_rate": 0.06
+   },
+   {
+    "generator": "fat-tailed, GARCH, regime shift",
+    "years": 10,
+    "true_sharpe_ann": 0.3,
+    "pass_rate": 0.226
+   },
+   {
+    "generator": "fat-tailed, GARCH, regime shift",
+    "years": 10,
+    "true_sharpe_ann": 0.6,
+    "pass_rate": 0.56
+   },
+   {
+    "generator": "fat-tailed, GARCH, regime shift",
+    "years": 10,
+    "true_sharpe_ann": 1.0,
+    "pass_rate": 0.894
+   },
+   {
+    "generator": "fat-tailed, GARCH, regime shift",
+    "years": 20,
+    "true_sharpe_ann": 0.0,
+    "pass_rate": 0.046
+   },
+   {
+    "generator": "fat-tailed, GARCH, regime shift",
+    "years": 20,
+    "true_sharpe_ann": 0.3,
+    "pass_rate": 0.378
+   },
+   {
+    "generator": "fat-tailed, GARCH, regime shift",
+    "years": 20,
+    "true_sharpe_ann": 0.6,
+    "pass_rate": 0.816
+   },
+   {
+    "generator": "fat-tailed, GARCH, regime shift",
+    "years": 20,
+    "true_sharpe_ann": 1.0,
+    "pass_rate": 0.988
+   }
+  ]
+ },
+ "runtime_s": 40.4
+}

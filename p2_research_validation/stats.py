@@ -1,0 +1,312 @@
+"""Statistics for judging backtests and signals (Design 02 §5.3).
+
+All Sharpe ratios here are per period (e.g. monthly). Annualize only for display
+(``annualize``); every test uses per-period values, so units never mix.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from itertools import combinations
+from math import comb
+
+import numpy as np
+import pandas as pd
+from scipy import stats as sps
+
+EULER_GAMMA = 0.5772156649015329
+# Autocorrelation above this switches tests to an effective sample size
+# (Design 02, "Why these choices").
+RHO_THRESHOLD = 0.1
+# Fewer completed trials than this: the cross-sectional variance of Sharpe ratios is too noisy.
+MIN_TRIALS_FOR_VARIANCE = 5
+
+
+def _clean(returns) -> np.ndarray:
+    r = np.asarray(returns, dtype=float)
+    return r[~np.isnan(r)]
+
+
+def sharpe(returns) -> float:
+    """Per-period Sharpe ratio: mean / sample standard deviation."""
+    r = _clean(returns)
+    sd = r.std(ddof=1)
+    return float(r.mean() / sd) if sd > 0 else 0.0
+
+
+def autocorr1(returns) -> float:
+    """First-order autocorrelation."""
+    r = _clean(returns)
+    if len(r) < 3 or r.std() == 0:
+        return 0.0
+    return float(np.corrcoef(r[:-1], r[1:])[0, 1])
+
+
+def effective_t(returns) -> tuple[float, float]:
+    """(T used by tests, rho1). T_eff = T(1 - rho)/(1 + rho) when rho1 > RHO_THRESHOLD.
+
+    Smoothed returns hold less independent information than their count suggests; the
+    per-period Sharpe is unchanged, its standard error is not.
+    """
+    r = _clean(returns)
+    rho = autocorr1(r)
+    t = float(len(r))
+    if rho > RHO_THRESHOLD:
+        t = t * (1 - rho) / (1 + rho)
+    return t, rho
+
+
+def annualize(sr: float, periods_per_year: int, returns=None) -> float:
+    """Annualized Sharpe for display. With ``returns``, uses Lo's (2002) eta(q) correction
+    for autocorrelation over all q - 1 lags instead of sqrt(q)."""
+    q = periods_per_year
+    if returns is None:
+        return sr * np.sqrt(q)
+    r = _clean(returns)
+    if len(r) <= q or r.std() == 0:
+        return sr * np.sqrt(q)
+    rhos = [np.corrcoef(r[:-k], r[k:])[0, 1] for k in range(1, q)]
+    denom = q + 2 * sum((q - k) * rho for k, rho in zip(range(1, q), rhos, strict=True))
+    return sr * q / np.sqrt(denom) if denom > 0 else sr * np.sqrt(q)
+
+
+def psr(sr: float, t: float, skew: float = 0.0, kurt: float = 3.0, sr_star: float = 0.0) -> float:
+    """Probabilistic Sharpe Ratio: P(true SR > sr_star). ``kurt`` is raw kurtosis (3 = normal)."""
+    var = 1 - skew * sr + (kurt - 1) / 4 * sr**2
+    if t <= 1 or var <= 0:
+        return float("nan")
+    z = (sr - sr_star) * np.sqrt(t - 1) / np.sqrt(var)
+    return float(sps.norm.cdf(z))
+
+
+def expected_max_sharpe(n_trials: int, var_sr: float) -> float:
+    """Expected maximum per-period Sharpe of ``n_trials`` zero-skill trials whose estimated
+    Sharpe ratios have variance ``var_sr``. Returns 0 for N = 1 (formula undefined there)."""
+    if n_trials <= 1:
+        return 0.0
+    n = float(n_trials)
+    z = (1 - EULER_GAMMA) * sps.norm.ppf(1 - 1 / n) + EULER_GAMMA * sps.norm.ppf(1 - 1 / (n * np.e))
+    return float(np.sqrt(var_sr) * z)
+
+
+@dataclass(frozen=True)
+class SharpeTest:
+    sharpe: float  # per period
+    t: int
+    t_eff: float
+    rho1: float
+    skew: float
+    kurt: float
+    psr0: float
+    sr0: float  # deflation benchmark (expected max Sharpe of N noise trials)
+    dsr: float
+    n_trials: int
+    var_sr: float
+    var_sr_source: str  # "family" or "null"
+
+
+def sharpe_test(returns, n_trials: int = 1, family_sharpes=None) -> SharpeTest:
+    """PSR and DSR for one return series selected from ``n_trials`` tries.
+
+    ``family_sharpes``: per-period Sharpe ratios of the family's completed trials. With fewer
+    than MIN_TRIALS_FOR_VARIANCE of them, the null sampling variance 1/(T_eff - 1) is used.
+    """
+    r = _clean(returns)
+    sr = sharpe(r)
+    t_eff, rho = effective_t(r)
+    skew = float(sps.skew(r, bias=False)) if len(r) > 3 else 0.0
+    kurt = float(sps.kurtosis(r, fisher=False, bias=False)) if len(r) > 4 else 3.0
+    fam = None if family_sharpes is None else _clean(family_sharpes)
+    if fam is not None and len(fam) >= MIN_TRIALS_FOR_VARIANCE:
+        var_sr, source = float(fam.var(ddof=1)), "family"
+    else:
+        var_sr, source = 1.0 / max(t_eff - 1, 1.0), "null"
+    sr0 = expected_max_sharpe(n_trials, var_sr)
+    return SharpeTest(
+        sharpe=sr,
+        t=len(r),
+        t_eff=t_eff,
+        rho1=rho,
+        skew=skew,
+        kurt=kurt,
+        psr0=psr(sr, t_eff, skew, kurt, 0.0),
+        sr0=sr0,
+        dsr=psr(sr, t_eff, skew, kurt, sr0),
+        n_trials=n_trials,
+        var_sr=var_sr,
+        var_sr_source=source,
+    )
+
+
+def dsr(returns, n_trials: int, family_sharpes=None) -> float:
+    """Deflated Sharpe Ratio: PSR against the expected best of ``n_trials`` noise trials."""
+    return sharpe_test(returns, n_trials, family_sharpes).dsr
+
+
+# --- Probability of Backtest Overfitting (CSCV) -------------------------------------------
+
+LOW_VARIETY_CORR = 0.95
+MIN_TRIALS_FOR_PBO = 4
+
+
+@dataclass(frozen=True)
+class PBOResult:
+    pbo: float | None  # None = not assessed
+    status: str  # "assessed", "too few trials", "low variety"
+    S: int
+    n_splits: int
+    dropped_rows: int
+    median_corr: float
+    logits: np.ndarray  # one lambda per split
+    is_sharpe: np.ndarray  # in-sample Sharpe of the IS winner, per split
+    oos_sharpe: np.ndarray  # its out-of-sample Sharpe, per split
+    degradation_slope: float  # OLS slope of OOS on IS Sharpe of the winner
+
+
+def _median_pairwise_corr(m: np.ndarray) -> float:
+    c = np.corrcoef(m, rowvar=False)
+    iu = np.triu_indices_from(c, k=1)
+    return float(np.nanmedian(c[iu]))
+
+
+def pbo_cscv(
+    matrix,
+    S: int = 16,
+    max_splits: int | None = 20_000,
+    seed: int = 0,
+) -> PBOResult:
+    """PBO by combinatorially symmetric cross-validation (Bailey et al., 2017).
+
+    ``matrix``: T periods x N trials of per-period returns (rows in time order).
+    The oldest T mod S rows are dropped so blocks are equal. When C(S, S/2) exceeds
+    ``max_splits``, a seeded random sample of that many splits is used.
+    """
+    m = np.asarray(matrix, dtype=float)
+    t, n = m.shape
+    empty = np.array([])
+    median_corr = _median_pairwise_corr(m) if n >= 2 else float("nan")
+    if n < MIN_TRIALS_FOR_PBO:
+        return PBOResult(None, "too few trials", S, 0, 0, median_corr, empty, empty, empty, np.nan)
+    if median_corr > LOW_VARIETY_CORR:
+        return PBOResult(None, "low variety", S, 0, 0, median_corr, empty, empty, empty, np.nan)
+    if S % 2 or S < 2 or t < 2 * S:
+        raise ValueError(f"need an even S >= 2 and at least 2*S rows (S={S}, T={t})")
+
+    drop = t % S
+    m = m[drop:]
+    blocks = m.reshape(S, -1, n)  # S x rows_per_block x N
+    rows = blocks.shape[1]
+    b_sum = blocks.sum(axis=1)  # S x N
+    b_sq = (blocks**2).sum(axis=1)
+
+    half = S // 2
+    total = comb(S, half)
+    if max_splits is not None and total > max_splits:
+        rng = np.random.default_rng(seed)
+        picks = np.array([np.sort(rng.choice(S, half, replace=False)) for _ in range(max_splits)])
+    else:
+        picks = np.array(list(combinations(range(S), half)))
+    mask = np.zeros((len(picks), S), dtype=bool)
+    np.put_along_axis(mask, picks, True, axis=1)
+
+    def _sr(sel: np.ndarray) -> np.ndarray:
+        k = rows * half
+        s = sel.astype(float) @ b_sum
+        sq = sel.astype(float) @ b_sq
+        var = (sq - s**2 / k) / (k - 1)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            return np.where(var > 0, (s / k) / np.sqrt(var), 0.0)
+
+    is_sr = _sr(mask)
+    oos_sr = _sr(~mask)
+    best = is_sr.argmax(axis=1)
+    idx = np.arange(len(picks))
+    # Rank of the IS winner among OOS Sharpes: 1 = worst, N = best.
+    oos_rank = (oos_sr < oos_sr[idx, best][:, None]).sum(axis=1) + 1
+    omega = oos_rank / (n + 1)
+    logits = np.log(omega / (1 - omega))
+    is_w, oos_w = is_sr[idx, best], oos_sr[idx, best]
+    slope = float(np.polyfit(is_w, oos_w, 1)[0]) if np.ptp(is_w) > 0 else float("nan")
+    return PBOResult(
+        pbo=float((logits <= 0).mean()),
+        status="assessed",
+        S=S,
+        n_splits=len(picks),
+        dropped_rows=drop,
+        median_corr=median_corr,
+        logits=logits,
+        is_sharpe=is_w,
+        oos_sharpe=oos_w,
+        degradation_slope=slope,
+    )
+
+
+# --- Multiple testing ------------------------------------------------------------------
+
+
+def benjamini_hochberg(pvalues, q: float = 0.10) -> tuple[np.ndarray, np.ndarray]:
+    """Benjamini–Hochberg FDR control. Returns (rejected mask, adjusted p-values)."""
+    p = np.asarray(pvalues, dtype=float)
+    m = len(p)
+    order = np.argsort(p)
+    ranked = p[order] * m / np.arange(1, m + 1)
+    adj_sorted = np.minimum(1.0, np.minimum.accumulate(ranked[::-1])[::-1])
+    adjusted = np.empty(m)
+    adjusted[order] = adj_sorted
+    return adjusted <= q, adjusted
+
+
+# --- Binary signals --------------------------------------------------------------------
+
+
+def brier(y, p) -> float:
+    y, p = np.asarray(y, float), np.asarray(p, float)
+    return float(np.mean((p - y) ** 2))
+
+
+def brier_skill(y, p, p_ref) -> float:
+    """BSS = 1 - Brier(model) / Brier(reference). > 0 means better than the reference."""
+    ref = brier(y, p_ref)
+    return 1 - brier(y, p) / ref if ref > 0 else float("nan")
+
+
+def brier_skill_interval(
+    df: pd.DataFrame,
+    block: int,
+    n_boot: int = 1000,
+    level: float = 0.95,
+    seed: int = 0,
+    date_col: str = "decision_at",
+) -> tuple[float, float, float]:
+    """BSS with a moving-block bootstrap interval over decision dates.
+
+    ``df`` has columns ``date_col``, ``label``, ``score``, ``ref``. Blocks are ``block``
+    consecutive decision dates (the label horizon), so overlapping labels stay together.
+    """
+    groups = df.reset_index(drop=True).groupby(date_col).indices  # date -> row positions
+    dates = np.sort(np.array(list(groups)))
+    point = brier_skill(df["label"], df["score"], df["ref"])
+    rng = np.random.default_rng(seed)
+    n_dates = len(dates)
+    block = max(1, min(block, n_dates))
+    n_blocks = int(np.ceil(n_dates / block))
+    y, s, r = (df[c].to_numpy(float) for c in ("label", "score", "ref"))
+    by_date = [groups[d] for d in dates]
+    draws = np.empty(n_boot)
+    for b in range(n_boot):
+        starts = rng.integers(0, n_dates - block + 1, n_blocks)
+        picked = np.concatenate([np.arange(st, st + block) for st in starts])[:n_dates]
+        rows = np.concatenate([by_date[k] for k in picked])
+        draws[b] = brier_skill(y[rows], s[rows], r[rows])
+    lo, hi = np.nanquantile(draws, [(1 - level) / 2, (1 + level) / 2])
+    return point, float(lo), float(hi)
+
+
+def auc(y, score) -> float:
+    """Area under the ROC curve via the rank-sum statistic."""
+    y = np.asarray(y, bool)
+    n1, n0 = y.sum(), (~y).sum()
+    if n1 == 0 or n0 == 0:
+        return float("nan")
+    ranks = sps.rankdata(score)
+    return float((ranks[y].sum() - n1 * (n1 + 1) / 2) / (n1 * n0))

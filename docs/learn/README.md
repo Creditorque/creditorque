@@ -58,9 +58,9 @@ flowchart BT
 | # | Note | Used by | Status |
 |---|---|---|---|
 | L01 | [Point in time and look-ahead bias](L01_point_in_time.md) | common, every module | v0.1, written before building |
-| L02 | [Selection bias and the Deflated Sharpe Ratio](L02_selection_bias_dsr.md) | p2 | v0.1, written before building |
-| L03 | [Time-series cross-validation: purging and embargo](L03_purged_cv.md) | p2, p3 | v0.1, written before building |
-| L04 | [Probability of backtest overfitting](L04_pbo.md) | p2, p1, p5 | v0.1, written before building |
+| L02 | [Selection bias and the Deflated Sharpe Ratio](L02_selection_bias_dsr.md) | p2 | v0.2, updated from the p2 build |
+| L03 | [Time-series cross-validation: purging and embargo](L03_purged_cv.md) | p2, p3 | v0.2, updated from the p2 build |
+| L04 | [Probability of backtest overfitting](L04_pbo.md) | p2, p1, p5 | v0.2, updated from the p2 build |
 | L05 | Credit basics | p1, p3 | planned, before p1 |
 | L06 | Credit factors | p1, p5 | planned, before p1 |
 | L07 | Event prediction and calibration | p3 | planned, before p3 |

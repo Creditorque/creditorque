@@ -1,0 +1,77 @@
+import pandas as pd
+
+from p2_research_validation import synthetic as sy
+from p2_research_validation.bias import (
+    FAIL,
+    PASS,
+    check_execution,
+    check_look_ahead,
+    check_survivorship,
+)
+from p2_research_validation.contracts import StrategyResult
+from p2_research_validation.verdict import decide
+
+
+def _strategy(lag_ok: bool) -> StrategyResult:
+    panel = sy.make_panel(n_issuers=50, n_months=36, seed=1)
+    s = panel.quality.rename(columns={"period_end": "decision_at", "x": "score"})
+    s = s.merge(panel.universe[["decision_at", "entity_id"]])
+    w = sy.quintile_weights(s)
+    net, gross, to = sy.backtest(w, panel.returns, 0.0)
+    if not lag_ok:  # weights earn the period ending at their own decision date
+        m = w.rename(columns={"decision_at": "period_end"}).merge(panel.returns, how="left")
+        gross = (m["weight"] * m["ret"].fillna(0)).groupby(m["period_end"]).sum()
+    feats = s.assign(feature_available_at=s["decision_at"])
+    return StrategyResult(gross, gross, to, w, panel.universe, feats, asset_returns=panel.returns)
+
+
+def test_execution_check_passes_honest_lag_and_fails_same_period():
+    assert check_execution(_strategy(True)).status == PASS
+    assert check_execution(_strategy(False)).status == FAIL
+
+
+def test_look_ahead_fails_when_feature_arrives_after_decision():
+    d = pd.to_datetime(["2020-01-31", "2020-02-29"])
+    f = pd.DataFrame({"decision_at": d, "entity_id": [1, 1], "feature_available_at": d})
+    assert check_look_ahead(f).status == PASS
+    late = f.assign(feature_available_at=d + pd.Timedelta(days=1))
+    assert check_look_ahead(late).status == FAIL
+
+
+def test_survivorship_fails_when_exited_entities_are_missing():
+    ref = pd.DataFrame(
+        {
+            "decision_at": pd.to_datetime(["2020-01-31"] * 3),
+            "entity_id": [1, 2, 3],
+            "exit_at": [pd.NaT, pd.Timestamp("2020-06-30"), pd.NaT],
+        }
+    )
+    assert check_survivorship(ref, ref).status == PASS
+    assert check_survivorship(ref[ref["entity_id"] != 2], ref).status == FAIL
+
+
+def test_verdict_rules():
+    assert decide([], dsr=0.97, pbo=0.3).verdict == "PASS"
+    assert decide([], dsr=0.97, pbo=None).verdict == "PASS"
+    assert decide([], dsr=0.90, pbo=0.3).verdict == "INCONCLUSIVE"
+    assert decide([], dsr=0.97, pbo=0.55).verdict == "INCONCLUSIVE"
+    assert decide([], dsr=0.79, pbo=0.1).verdict == "REJECT"
+    assert decide([], dsr=0.99, pbo=0.6).verdict == "REJECT"
+    assert decide([], bss_low=0.01).verdict == "PASS"
+    assert decide([], bss_low=-0.01).verdict == "REJECT"
+
+
+def test_undefined_statistics_never_pass():
+    assert decide([], dsr=float("nan"), pbo=None).verdict == "REJECT"
+    assert decide([], bss_low=float("nan")).verdict == "REJECT"
+
+
+def test_heavily_smoothed_returns_are_rejected_not_passed():
+    import numpy as np
+
+    from p2_research_validation import stats as st
+
+    r = np.cumsum(np.random.default_rng(0).normal(0.001, 0.001, 60))  # rho1 close to 1
+    t = st.sharpe_test(r)
+    assert t.t_eff <= 1 or not np.isfinite(t.dsr)
+    assert decide([], dsr=t.dsr, pbo=None).verdict == "REJECT"

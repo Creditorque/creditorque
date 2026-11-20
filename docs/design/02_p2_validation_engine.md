@@ -1,6 +1,6 @@
 # Design 02 — `p2_research_validation`: the validation engine
 
-Status: draft v0.2 (20261119T2122), revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common` · Used by: p1, p3, p4 (replay), p5
+Status: draft v0.3 (20261120), first implementation; v0.2 revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common` · Used by: p1, p3, p4 (replay), p5
 
 ## In plain words
 
@@ -86,15 +86,24 @@ class StrategyResult:
     features: pd.DataFrame        # feature panel with decision_at and feature_available_at
     periods_per_year: int         # 12 for monthly
     cost_model: dict              # e.g. {"one_way_bps": {"IG": 20, "HY": 50}}
+    asset_returns: pd.DataFrame | None  # period_end, entity_id, ret; lets p2 re-derive gross
+                                        # returns from the weights and check the execution lag
 
 @dataclass(frozen=True)
 class SignalResult:
-    predictions: pd.DataFrame     # decision_at, entity_id, score (probability for events), fold
+    predictions: pd.DataFrame     # decision_at, entity_id, score, ref (reference model's probability), fold
     labels: pd.DataFrame          # decision_at, entity_id, label, label_start, label_end
     features: pd.DataFrame        # feature panel with feature_available_at
     task: Literal["binary", "continuous"]
     reference_model: str          # what "no skill" means, e.g. "naive history: size decile × past events"
+    splits: list[tuple[ndarray, ndarray]]  # (train, test) row indices actually used
+    label_horizon: pd.DateOffset
+    embargo: pd.DateOffset | None
 ```
+
+*v0.3:* `splits` was added because `fold` alone does not say which rows trained each fold; p2
+re-checks the indices the caller actually used. `asset_returns` was added so the execution check
+re-derives returns instead of trusting them.
 
 `fold` in `SignalResult.predictions` is the out-of-sample fold that produced the prediction; p2
 uses it to re-check the split for leakage (§5.4) rather than trusting the caller.
@@ -128,7 +137,8 @@ All splitters take the label panel (`decision_at`, `label_start`, `label_end`) a
 - **Walk-forward (default for strategies):** expanding training window, test block of `k`
   periods, step `k`. Training rows with `label_end >= test_start` are purged.
 - **Purged k-fold with embargo (default for signals):** contiguous folds in time order.
-  For a test fold spanning `[t_a, t_b]`, remove training rows whose `[label_start, label_end]`
+  For a test fold spanning `[t_a, t_b]` (from its earliest `label_start` to its latest `label_end`,
+  not just its decision dates: the last test rows' labels reach one horizon further), remove training rows whose `[label_start, label_end]`
   intersects `[t_a, t_b]`, then remove training rows with `label_start` in `(t_b, t_b + embargo]`.
   Default embargo = label horizon (e.g. 6 months for a 6-month event label). The horizon is a
   constructor argument, so it is stated in code.
@@ -320,8 +330,18 @@ process: issuers with deteriorating fundamentals exit with a −60 % final retur
 | 2 Survivorship | Universe = issuers still alive at the end of the sample | Survivorship FAIL | REJECT |
 | 3 Leakage | Model trained with shuffled k-fold on 12-month overlapping labels | Label leakage (splits) FAIL | REJECT |
 | 4 Clean | True signal, walk-forward, costs on; 8-variant family whose variants capture the true signal to different degrees (different lookbacks, only some matching its horizon), so selection has something real to find | All checks PASS; PBO well below 0.5 | PASS |
-| 5 Selection | 200 pure-noise strategies, 60 months; best annualized Sharpe ≈ 1.2 | DSR ≈ 0.5; PBO in [0.4, 0.6] | REJECT (on DSR) |
+| 5 Selection | 200 pure-noise strategies, 60 months; best annualized Sharpe ≈ 1.2 | DSR ≈ 0.5; PBO in [0.4, 0.6] (see note) | REJECT (on DSR) |
 | 6 Calibration of the referee | 500 noise strategies and 500 strategies at each of three true Sharpe levels (0.3, 0.6, 1.0), each judged alone; repeated with a second generator (Student-t returns, volatility clustering, one regime shift) so the thresholds are not tuned to the engine's own Gaussian world | Share judged PASS | Noise: ≤ 7 % PASS (nominal 5 %; 7 % is the upper end of the 95 % sampling range for 500 draws); true Sharpe 1.0 over 20 years: ≥ 80 % PASS (power) |
+
+**Measured, first run (20261120).** Cases 1, 2, 3 and 5 match on all 5 seeds. Case 4 is REJECTED on
+2 of 5 seeds by the PBO ≥ 0.6 rule although its selected variant is profitable out of sample in
+every split; the analysis and a proposed rule change are in ADR-0007 (proposed, not applied).
+Case 5's PBO expectation was wrong as written: on a single noise family PBO has mean 0.5 but
+standard deviation 0.13 to 0.20, so "[0.4, 0.6]" holds for the mean over seeds, not for one run.
+Case 6: the false positive rate is 4.6 % to 6.2 % in five of six cells and 7.2 % (36 of 500) in
+the fat-tailed 5-year cell, one strategy over the 7 % bound; power at true Sharpe 1.0 over 20
+years is 98.8 % to 100 %. The expectations above are left as pre-registered; results are in
+`reports/p2_demo/summary.md`.
 
 Cases 1–3 also print the headline Sharpe they would have reported, next to the verdict. The
 acceptance test for p2 is that cases 1–5 match this table across 5 seeds, and case 6 meets its
@@ -335,7 +355,7 @@ the p2 report, so a reader can see how large an effect the engine can detect.
 
 | Function | Known value | Defining property |
 |---|---|---|
-| `psr` | Gaussian returns: equals `Φ(SR·sqrt(T−1))` when skew 0, kurtosis 3 | Increases with T for SR > SR* |
+| `psr` | Skew 0, kurtosis 3: equals `Φ(SR·sqrt(T−1) / sqrt(1 + SR²/2))` (v0.2 wrongly dropped the `SR²/2` term) | Increases with T for SR > SR* |
 | `expected_max_sharpe` | Matches Monte Carlo mean of max of N normal Sharpes within 3 % (N = 10, 100, 1000) | Increases with N |
 | `dsr` | N = 1 equals PSR(0) | Decreases as N grows, all else fixed |
 | `pbo_cscv` | One trial with strong drift among noise → PBO < 0.05 | Pure noise: mean PBO over 20 seeds in [0.4, 0.6] |
@@ -372,7 +392,7 @@ alternatives, a decision record.
 | Register a trial before it runs | The count of tries is the input that turns a Sharpe ratio into evidence. Trials recorded after the fact are biased toward the ones that worked; registering first makes the count complete by construction. | Never. |
 | DSR ≥ 0.95 to PASS | With one trial, DSR is PSR(0), and PSR(0) ≥ 0.95 is a one-sided test at 5 %: the familiar error rate, and the one case 6 measures. A false PASS is costlier than a false REJECT, because a rejected idea can be retested with more data while a passed one gets built on. | Case 6 shows the false positive rate above 7 % or power below 80 %. |
 | DSR < 0.80 to REJECT, INCONCLUSIVE between | Below 0.80 the odds that the result beats luck are under 4 to 1; between 0.80 and 0.95 the evidence is real but not enough. A third verdict avoids forcing a weak result into PASS or REJECT. | Convention; revisit only with case 6 evidence, never after seeing a real result. |
-| PBO < 0.5 to PASS, ≥ 0.6 to REJECT | 0.5 is what pure noise produces: if the in-sample winner is random, it lands below the out-of-sample median half the time. PASS needs better than a coin flip; the 0.1 margin to REJECT covers the spread of PBO on noise across seeds (case 5 expects 0.4 to 0.6). | Case 5 shows the noise spread is wider than 0.4 to 0.6. |
+| PBO < 0.5 to PASS, ≥ 0.6 to REJECT | 0.5 is what pure noise produces: if the in-sample winner is random, it lands below the out-of-sample median half the time. PASS needs better than a coin flip; the 0.1 margin to REJECT was meant to cover the spread of PBO on noise. **Corrected by measurement (v0.3):** that spread is a standard deviation of 0.13 to 0.20 for one family, so 0.1 does not cover it, and a family of equally good variants also sits near 0.5. See ADR-0007. | Triggered: case 5's spread is wider than 0.4 to 0.6, and case 4 is rejected on 2 of 5 seeds. |
 | `S = 16` blocks for PBO | A trade-off: more blocks give more split combinations, fewer give longer blocks that keep serial structure. C(16, 8) = 12,870 combinations is enough for a stable share; with 240 months each block is 15 months. S = 8 (70 combinations) and S = 24 are reported to show whether the answer depends on S. | PBO changes by more than 0.1 between S = 8 and S = 24. |
 | PBO "not assessed" when median correlation > 0.95 | When candidates are near copies, which one wins is arbitrary, so PBO ≈ 0.5 regardless of skill. Reporting 0.5 would look like evidence of overfitting when it is evidence of nothing. | Case 4 shows PBO informative even for highly correlated families. |
 | Two trial counts (family and project-wide) | A family stops one parameter sweep from penalizing an unrelated claim; but a researcher who tries four families and reports the best has made four tries. Showing both makes the second kind of selection visible. | Never; it is disclosure, not a rule change. |

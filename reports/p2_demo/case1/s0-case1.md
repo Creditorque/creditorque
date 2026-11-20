@@ -1,0 +1,50 @@
+# Validation report — s0-case1
+
+**Verdict: REJECT**
+
+- look-ahead (features): 96000 feature rows available after decision (median 31 days 00:00:00)
+
+Hypothesis: Next month's fundamentals rank issuers  
+Module: `p2_demo` · family `case1` · commit `6b603a7` (dirty)
+
+## Bias checks
+
+| Check | Status | Reason |
+|---|---|---|
+| look-ahead (features) | FAIL | 96000 feature rows available after decision (median 31 days 00:00:00) |
+| look-ahead (execution) | PASS | gross returns reproduce with a one-period execution lag |
+| survivorship | PASS | 0.0% of eligible-then-exited entity-dates missing from the strategy universe |
+| implausible skill | PASS | largest mean rank IC 0.16 |
+
+## Metrics
+
+| Metric | Value |
+|---|---|
+| sharpe_per_period | 2.592 |
+| sharpe_ann | 8.327 |
+| sharpe_ann_sqrt_q | 8.979 |
+| gross_sharpe_ann | 9.606 |
+| T | 240 |
+| T_eff | 240.000 |
+| rho1 | 0.049 |
+| skew | 0.216 |
+| kurtosis | 2.409 |
+| psr0 | 1.000 |
+| sr0 | 0.000 |
+| dsr | 1.000 |
+| dsr_project | 1.000 |
+| n_trials | 1 |
+| n_trials_project | 1 |
+| var_sr | 0.004 |
+| var_sr_source | null |
+| pbo | – |
+| pbo_status | too few trials |
+| pbo_S | 16 |
+| pbo_dropped_rows | – |
+| pbo_median_corr | – |
+| degradation_slope | – |
+| turnover_ann | 4.545 |
+
+## Family
+
+1 trials registered, 1 completed. All registered trials count toward N.

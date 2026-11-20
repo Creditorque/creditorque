@@ -1,0 +1,122 @@
+{
+ "schema_version": 1,
+ "trial_id": "s0-case3",
+ "family_id": "case3",
+ "module": "p2_demo",
+ "hypothesis": "Nearest neighbours predict default",
+ "params": {},
+ "registered_at": "2026-11-20T04:22:01.067222+00:00",
+ "reported_at": "2026-11-20T04:22:07.821494+00:00",
+ "git_commit": "6b603a77ebc8754a82f62747f9edba3f2858080c",
+ "git_dirty": true,
+ "verdict": "REJECT",
+ "reasons": [
+  "label leakage (splits): 364800 training rows overlap the test labels and 0 sit in the embargo, in 5 of 5 folds"
+ ],
+ "metrics": {
+  "brier": 0.002510695387694956,
+  "brier_ref": 0.03465233057662552,
+  "bss": 0.9275461319364036,
+  "bss_ci": [
+   0.9213695930711319,
+   0.9347964129067227
+  ],
+  "bootstrap_block_periods": 12,
+  "auc": 0.9997527725744041,
+  "event_rate": 0.03594298245614035,
+  "n": 91200,
+  "reference_model": "overall default frequency in the training fold",
+  "n_trials": 1
+ },
+ "bias_checks": [
+  {
+   "name": "look-ahead (features)",
+   "status": "PASS",
+   "reason": "all 91200 feature rows available at decision time",
+   "n_offending": 0
+  },
+  {
+   "name": "label leakage (timing)",
+   "status": "PASS",
+   "reason": "every label starts at or after its decision",
+   "n_offending": 0
+  },
+  {
+   "name": "label leakage (splits)",
+   "status": "FAIL",
+   "reason": "364800 training rows overlap the test labels and 0 sit in the embargo, in 5 of 5 folds",
+   "n_offending": 364800
+  }
+ ],
+ "family": [
+  {
+   "trial_id": "s0-case3",
+   "status": "complete",
+   "sharpe_ann": null
+  }
+ ],
+ "series": {
+  "calibration": {
+   "bin": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "mean_pred": [
+    0.001,
+    0.1667,
+    0.2228,
+    0.3333,
+    0.4,
+    0.5,
+    0.6255,
+    0.75,
+    0.8105,
+    0.999
+   ],
+   "event_rate": [
+    0.0,
+    0.0,
+    0.0482,
+    0.1273,
+    0.2573,
+    0.5142,
+    0.7674,
+    0.8763,
+    1.0,
+    0.9969
+   ],
+   "n": [
+    87187,
+    68,
+    228,
+    110,
+    171,
+    282,
+    301,
+    97,
+    207,
+    2549
+   ]
+  },
+  "decile_event_rate": [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.3594
+  ]
+ }
+}

@@ -1,0 +1,175 @@
+"""Bias checks (Design 02 §5.4). Each returns a CheckResult: PASS, WARN or FAIL with a reason."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+import pandas as pd
+
+from .contracts import SignalResult, StrategyResult
+from .splits import check_splits
+
+PASS, WARN, FAIL = "PASS", "WARN", "FAIL"
+SURVIVORSHIP_TOLERANCE = 0.01
+IMPLAUSIBLE_IC = 0.3
+
+
+@dataclass(frozen=True)
+class CheckResult:
+    name: str
+    status: str
+    reason: str
+    n_offending: int = 0
+
+
+def check_look_ahead(features: pd.DataFrame) -> CheckResult:
+    """FAIL if any feature row became available after its decision time."""
+    name = "look-ahead (features)"
+    if features is None or features.empty:
+        return CheckResult(name, WARN, "no feature panel supplied; not checked")
+    bad = features["feature_available_at"] > features["decision_at"]
+    n = int(bad.sum())
+    if n:
+        lag = (
+            features.loc[bad, "feature_available_at"] - features.loc[bad, "decision_at"]
+        ).median()
+        return CheckResult(
+            name, FAIL, f"{n} feature rows available after decision (median {lag})", n
+        )
+    return CheckResult(name, PASS, f"all {len(features)} feature rows available at decision time")
+
+
+def _portfolio_returns(weights: pd.DataFrame, asset_returns: pd.DataFrame, lag: int) -> pd.Series:
+    """Gross return per period when weights decided at ``decision_at`` earn:
+    lag 1 -> the first period ending after the decision (honest: fill at the next close);
+    lag 0 -> the period ending at the decision (its return was already known)."""
+    periods = np.sort(asset_returns["period_end"].unique())
+    d = weights["decision_at"].to_numpy()
+    side = "right" if lag else "left"
+    i = np.searchsorted(periods, d, side=side)
+    ok = i < len(periods)
+    if not lag:
+        ok &= periods[np.minimum(i, len(periods) - 1)] == d
+    w = weights[ok].assign(period_end=periods[i[ok]])
+    m = w.merge(asset_returns, on=["period_end", "entity_id"], how="left")
+    m["ret"] = m["ret"].fillna(0.0)
+    return (m["weight"] * m["ret"]).groupby(m["period_end"]).sum()
+
+
+def check_execution(result: StrategyResult, tol: float = 1e-8) -> CheckResult:
+    """Re-derive gross returns from the weights. Weights decided at period end k may only
+    earn period k + 1 (fill at the next close). FAIL if the reported returns match weights
+    earning the period they were decided in."""
+    name = "look-ahead (execution)"
+    if result.asset_returns is None:
+        return CheckResult(name, WARN, "no per-entity returns supplied; execution lag not checked")
+    gross = result.gross_returns.dropna()
+    lagged = _portfolio_returns(result.weights, result.asset_returns, 1).reindex(gross.index)
+    same = _portfolio_returns(result.weights, result.asset_returns, 0).reindex(gross.index)
+    err_lag = float((gross - lagged.fillna(0)).abs().max())
+    err_same = float((gross - same.fillna(0)).abs().max())
+    if err_lag <= tol:
+        return CheckResult(name, PASS, "gross returns reproduce with a one-period execution lag")
+    if err_same <= tol:
+        return CheckResult(
+            name, FAIL, "returns earned in the same period the weights were decided", len(gross)
+        )
+    return CheckResult(
+        name, WARN, f"gross returns not reproducible from weights (max gap {err_lag:.2e})"
+    )
+
+
+def check_survivorship(universe: pd.DataFrame, reference: pd.DataFrame | None) -> CheckResult:
+    """Compare the strategy's universe with the point-in-time reference.
+
+    ``reference``: decision_at, entity_id, exit_at (NaT if never exited). FAIL if more than
+    1 % of reference (decision, entity) pairs that later exited are missing from the strategy.
+    Without a reference: WARN if a sample over 3 years shows no entity ever leaving.
+    """
+    name = "survivorship"
+    if universe is None or universe.empty:
+        return CheckResult(name, WARN, "no universe supplied; not checked")
+    if reference is None:
+        dates = np.sort(universe["decision_at"].unique())
+        span = pd.Timestamp(dates[-1]) - pd.Timestamp(dates[0])
+        last = set(universe.loc[universe["decision_at"] == dates[-1], "entity_id"])
+        ever_left = set(universe["entity_id"]) - last
+        if span > pd.Timedelta(days=3 * 365) and not ever_left:
+            return CheckResult(
+                name, WARN, "no reference universe, and no entity ever leaves the sample"
+            )
+        return CheckResult(name, WARN, "no reference universe supplied; not checked")
+    ref = reference[reference["exit_at"].notna()]
+    if ref.empty:
+        return CheckResult(name, PASS, "no exits in the reference universe")
+    have = set(zip(universe["decision_at"], universe["entity_id"], strict=True))
+    missing = [k for k in zip(ref["decision_at"], ref["entity_id"], strict=True) if k not in have]
+    share = len(missing) / len(ref)
+    msg = f"{share:.1%} of eligible-then-exited entity-dates missing from the strategy universe"
+    if share > SURVIVORSHIP_TOLERANCE:
+        return CheckResult(name, FAIL, msg, len(missing))
+    return CheckResult(name, PASS, msg, len(missing))
+
+
+def check_label_leakage(result: SignalResult) -> list[CheckResult]:
+    """Splits: re-derive overlaps from the indices actually used. Timing: label before decision."""
+    labels = result.labels
+    out = []
+    early = int((labels["label_start"] < labels["decision_at"]).sum())
+    out.append(
+        CheckResult(
+            "label leakage (timing)", FAIL, f"{early} labels start before their decision", early
+        )
+        if early
+        else CheckResult(
+            "label leakage (timing)", PASS, "every label starts at or after its decision"
+        )
+    )
+    if not result.splits:
+        out.append(CheckResult("label leakage (splits)", WARN, "no splits supplied; not checked"))
+        return out
+    rep = check_splits(labels, result.splits, result.embargo)
+    if rep.leaked:
+        out.append(
+            CheckResult(
+                "label leakage (splits)",
+                FAIL,
+                f"{rep.n_overlap} training rows overlap the test labels and {rep.n_embargo} sit in "
+                f"the embargo, in {len(rep.folds_with_leak)} of {rep.n_folds} folds",
+                rep.n_overlap + rep.n_embargo,
+            )
+        )
+    else:
+        out.append(
+            CheckResult("label leakage (splits)", PASS, f"no overlap in {rep.n_folds} folds")
+        )
+    return out
+
+
+def check_ic(features: pd.DataFrame, asset_returns: pd.DataFrame | None) -> CheckResult:
+    """WARN if any single feature's mean cross-sectional rank IC with next-period return
+    exceeds 0.3 in absolute value: far above published single-factor ICs, so more likely a leak."""
+    name = "implausible skill"
+    if asset_returns is None or features is None or features.empty:
+        return CheckResult(name, WARN, "no per-entity returns; not checked")
+    periods = np.sort(asset_returns["period_end"].unique())
+    nxt = dict(zip(periods[:-1], periods[1:], strict=True))
+    f = features.assign(period_end=features["decision_at"].map(nxt)).dropna(subset=["period_end"])
+    m = f.merge(asset_returns, on=["period_end", "entity_id"])
+    cols = [
+        c for c in features.columns if c not in ("decision_at", "entity_id", "feature_available_at")
+    ]
+    worst, worst_col = 0.0, None
+    for c in cols:
+        if not pd.api.types.is_numeric_dtype(m[c]):
+            continue
+        ic = m.groupby("decision_at").apply(
+            lambda g, c=c: g[c].rank().corr(g["ret"].rank()), include_groups=False
+        )
+        v = float(ic.mean())
+        if abs(v) > abs(worst):
+            worst, worst_col = v, c
+    if abs(worst) > IMPLAUSIBLE_IC:
+        return CheckResult(name, WARN, f"feature '{worst_col}' has mean rank IC {worst:.2f}", 1)
+    return CheckResult(name, PASS, f"largest mean rank IC {worst:.2f}")

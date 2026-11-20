@@ -1,6 +1,6 @@
 # L02 — Selection bias and the Deflated Sharpe Ratio
 
-Version 0.1 · Used by: p2 · Design: [02 §5.3](../design/02_p2_validation_engine.md)
+Version 0.2 · Used by: p2 · Design: [02 §5.3](../design/02_p2_validation_engine.md)
 
 ## 1. The question
 
@@ -124,13 +124,35 @@ The formula is undefined there (Φ⁻¹(0) = −∞). By convention SR0 = 0 and 
 
 ## 8. What building it taught me
 
-*To be filled in while building p2.*
+**1. The "normal returns" shortcut was slightly wrong.** I wrote that with normal returns the
+denominator is "close to 1", and the design's test said PSR *equals* `Φ(SR·√(T − 1))`. Writing the
+test showed the denominator is `√(1 + SR²/2)` even for perfectly normal returns: the standard error
+of an estimated Sharpe ratio grows with the Sharpe itself. For a monthly Sharpe of 0.36 that is
+√1.065, so `PSR(0)` in section 4 becomes Φ(2.68) = 0.996 instead of 0.997. Small here, but it is
+the reason high-Sharpe strategies are less certain than they look.
+
+**2. The expected-maximum formula is an approximation, and it errs high for small N.** Against a
+simulation, it overstates the best of 10 noise strategies by about 2 % (1.57 vs 1.54 standard
+errors) and is within 1 % at N = 100 and 1,000. Overstating the bar is the conservative direction.
+
+**3. A real effect survives deflation easily when the sample is long.** In demo case 4, the best of
+8 variants over 20 years has DSR ≈ 1.00. In case 5, the best of 200 noise strategies over 5 years
+showed annualized Sharpe from 1.17 to 1.64 across seeds, with DSR 0.44 to 0.71: always below 0.80.
+
+**4. The referee's false positive rate is close to what it claims, but not everywhere.** Judged
+alone (N = 1), noise passes 4.6 % to 7.2 % of the time across sample lengths and two return
+generators (nominal 5 %). The worst cell, fat tails with volatility clustering over 5 years, is
+36 of 500, one strategy over the pre-registered 7 % bound: short samples of fat-tailed returns are
+where the normal approximation behind PSR is weakest. Power at true
+Sharpe 1.0 is 99–100 % over 20 years but only 58–68 % over 5 years: a 5-year backtest cannot reliably
+confirm even a Sharpe of 1.0.
 
 ## 9. Revision log
 
 | Version | Date | Change |
 |---|---|---|
 | 0.1 | 20261119 | First version, written before building p2; table values computed from the formula |
+| 0.2 | 20261120 | Section 8 written from the first p2 build and demo run |
 
 ## References
 

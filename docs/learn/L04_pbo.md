@@ -1,6 +1,6 @@
 # L04 — Probability of backtest overfitting (PBO)
 
-Version 0.1 · Used by: p2, p1, p5 · Design: [02 §5.3](../design/02_p2_validation_engine.md)
+Version 0.2 · Used by: p2, p1, p5 · Design: [02 §5.3](../design/02_p2_validation_engine.md)
 
 ## 1. The question
 
@@ -94,13 +94,29 @@ and do not trust the selection.
 
 ## 8. What building it taught me
 
-*To be filled in while building p2.*
+**1. PBO is very noisy for a single family.** On pure noise it averages 0.5, as the theory says,
+but its standard deviation across seeds is 0.13 to 0.20 (T = 60 or 240, N = 20 or 200). The
+12,870 splits are not independent samples: they reuse the same 16 blocks. One run's PBO of 0.3 or
+0.7 is not evidence of much.
+
+**2. PBO measures whether selection helps, not whether the strategy works.** Demo case 4 is a
+family of 8 variants that all carry a real signal. On two seeds PBO was 0.83 and 0.67, yet the
+variant chosen in-sample was profitable out of sample in 100 % of splits. When all candidates are
+good, the in-sample winner is just one of several good ones, and it lands below the median of the
+others about half the time. The pre-registered rule "PBO ≥ 0.6 → REJECT" rejected a real effect.
+The fix is proposed in ADR-0007: also require that the chosen strategy fails out of sample.
+
+**3. I had half-known this.** Section 6 of this note already said near-identical candidates give
+PBO ≈ 0.5 regardless of skill, and the design added a "low variety" cut-off at correlation 0.95.
+The case 4 variants have median correlation 0.74 to 0.81, well below the cut-off, and the same
+thing happened. The issue is not similarity; it is that all candidates are good.
 
 ## 9. Revision log
 
 | Version | Date | Change |
 |---|---|---|
 | 0.1 | 20261119 | First version, written before building p2 |
+| 0.2 | 20261120 | Section 8 written from the first p2 build and demo run |
 
 ## References
 

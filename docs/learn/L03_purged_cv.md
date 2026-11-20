@@ -1,6 +1,6 @@
 # L03 — Time-series cross-validation: purging and embargo
 
-Version 0.1 · Used by: p2, p3 · Design: [02 §5.2](../design/02_p2_validation_engine.md)
+Version 0.2 · Used by: p2, p3 · Design: [02 §5.2](../design/02_p2_validation_engine.md)
 
 ## 1. The question
 
@@ -94,13 +94,27 @@ It never trains on data after the test block, so there is nothing after it to em
 
 ## 8. What building it taught me
 
-*To be filled in while building p2.*
+**1. The test block is longer than its decision dates.** I drew the test block from its first to
+its last decision date. But the last test rows' labels run one horizon further, so a training row
+just after the block can share label months with the test answers. The implementation defines the
+test span from the earliest `label_start` to the latest `label_end` of the test rows; purging
+against that span is what makes the check exact.
+
+**2. "Which rows trained this fold?" cannot be recovered from the predictions.** The design passed
+only a fold number per prediction. Checking for leakage needs the training indices that were
+actually used, so the contract now carries them (`SignalResult.splits`).
+
+**3. Shuffled CV on overlapping labels is not a little optimistic; it is absurd.** Demo case 3 asks
+a nearest-neighbour model on (issuer, date) to predict default within 12 months. With shuffled
+5-fold CV its AUC is 1.00: neighbouring months of the same issuer, in training, already contain
+the answer. The split check finds about 365,000 overlapping training rows across the 5 folds.
 
 ## 9. Revision log
 
 | Version | Date | Change |
 |---|---|---|
 | 0.1 | 20261119 | First version, written before building p2 |
+| 0.2 | 20261120 | Section 8 written from the first p2 build and demo run |
 
 ## References
 

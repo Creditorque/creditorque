@@ -4,6 +4,12 @@ Version format: `<compact timestamp>_v<semver>` (US Eastern).
 
 ## Unreleased
 
+- p2 validation engine: experiment ledger, walk-forward and purged k-fold splits with leak
+  re-check, PSR / DSR / PBO (CSCV) / Benjamini–Hochberg / Brier skill, bias checks (look-ahead in
+  features and execution, survivorship, label leakage, implausible IC), verdict rules, JSON and
+  Markdown reports, synthetic credit panel, demo cases 1–6 (`python -m p2_research_validation.run`).
+- First demo results in `reports/p2_demo/`: cases 1, 2, 3, 5 match on 5 seeds; case 4 rejected on
+  2 of 5 seeds by the PBO rule (ADR-0007 proposed, not applied).
 - `CLAUDE.md`: repository research rules (point in time, one referee, trial accounting, LLM caching).
 - Claude Code skills: `release`, `validate`, `llm-extract`, `fetch-public-data`.
 - Claude Code agents: `quant-reviewer` (methodology review), `release-auditor` (pre-release audit).
