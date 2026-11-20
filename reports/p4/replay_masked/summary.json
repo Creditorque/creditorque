@@ -1,0 +1,253 @@
+{
+ "step": "replay",
+ "event": {
+  "cik": 20520,
+  "accn": "0001140361-20-008876",
+  "filed": "2020-04-15",
+  "available_at": "2020-04-16 03:59:59+00:00",
+  "control_cik": 1437107
+ },
+ "thesis": "standard",
+ "premises": {
+  "liquidity_covers_maturities": "cash + revolver_availability >= debt_maturing_next_12m",
+  "leverage_ceiling": "net_leverage <= 6.0"
+ },
+ "falsifiers": [
+  "default_or_bankruptcy",
+  "covenant_amendment"
+ ],
+ "entities": [
+  {
+   "kind": "commitments",
+   "facts": 232,
+   "entities": 125,
+   "merged": 107,
+   "contradictions": 0
+  },
+  {
+   "kind": "debt_instruments",
+   "facts": 1626,
+   "entities": 1093,
+   "merged": 533,
+   "contradictions": 0
+  },
+  {
+   "kind": "events",
+   "facts": 1294,
+   "entities": 845,
+   "merged": 449,
+   "contradictions": 0
+  },
+  {
+   "kind": "metrics",
+   "facts": 985,
+   "entities": 861,
+   "merged": 124,
+   "contradictions": 21
+  }
+ ],
+ "event_issuer": {
+  "cik": 20520,
+  "premise_breach": 0,
+  "falsifier": 5,
+  "commitment_at_risk": 0,
+  "contradiction": 0,
+  "first_relevant_days_before": 712
+ },
+ "control_issuer": {
+  "cik": 1437107,
+  "premise_breach": 0,
+  "falsifier": 0,
+  "commitment_at_risk": 0,
+  "contradiction": 1,
+  "first_relevant_days_before": null
+ },
+ "premise_coverage": [
+  {
+   "premise": "leverage_ceiling",
+   "true": 94,
+   "false": 0,
+   "unknown": 428,
+   "issuers_ever_known": 6
+  },
+  {
+   "premise": "liquidity_covers_maturities",
+   "true": 143,
+   "false": 5,
+   "unknown": 374,
+   "issuers_ever_known": 20
+  }
+ ],
+ "premise_coverage_event": [
+  {
+   "premise": "leverage_ceiling",
+   "true": 0,
+   "false": 0,
+   "unknown": 13,
+   "issuers_ever_known": 0
+  },
+  {
+   "premise": "liquidity_covers_maturities",
+   "true": 1,
+   "false": 0,
+   "unknown": 12,
+   "issuers_ever_known": 1
+  }
+ ],
+ "premise_coverage_control": [
+  {
+   "premise": "leverage_ceiling",
+   "true": 0,
+   "false": 0,
+   "unknown": 12,
+   "issuers_ever_known": 0
+  },
+  {
+   "premise": "liquidity_covers_maturities",
+   "true": 6,
+   "false": 0,
+   "unknown": 6,
+   "issuers_ever_known": 1
+  }
+ ],
+ "issuers_with_contradiction": 10,
+ "others": {
+  "n": 28,
+  "issuers_with_alert": {
+   "premise_breach": 1,
+   "falsifier": 21,
+   "commitment_at_risk": 1,
+   "any_relevant": 22
+  },
+  "alerts": {
+   "premise_breach": 1,
+   "falsifier": 63,
+   "commitment_at_risk": 1,
+   "contradiction": 20
+  }
+ },
+ "timeline": [
+  {
+   "role": "event",
+   "cik": 20520,
+   "fired_at": "2018-05-05",
+   "days_before_event": 712,
+   "rule": "falsifier",
+   "key": "20520|event:covenant_amendment|2018-01-31",
+   "detail": "covenant_amendment dated 2018-01-31"
+  },
+  {
+   "role": "event",
+   "cik": 20520,
+   "fired_at": "2018-07-06",
+   "days_before_event": 650,
+   "rule": "falsifier",
+   "key": "20520|event:covenant_amendment|2018-07-03",
+   "detail": "covenant_amendment dated 2018-07-03"
+  },
+  {
+   "role": "event",
+   "cik": 20520,
+   "fired_at": "2018-08-04",
+   "days_before_event": 621,
+   "rule": "falsifier",
+   "key": "20520|event:covenant_amendment|2018-01-25",
+   "detail": "covenant_amendment dated 2018-01-25"
+  },
+  {
+   "role": "event",
+   "cik": 20520,
+   "fired_at": "2019-03-19",
+   "days_before_event": 394,
+   "rule": "falsifier",
+   "key": "20520|event:covenant_amendment|2019-03-15",
+   "detail": "covenant_amendment dated 2019-03-15"
+  },
+  {
+   "role": "event",
+   "cik": 20520,
+   "fired_at": "2019-05-03",
+   "days_before_event": 349,
+   "rule": "falsifier",
+   "key": "20520|event:covenant_amendment|2019-03-31",
+   "detail": "covenant_amendment dated 2019-03-31"
+  },
+  {
+   "role": "control",
+   "cik": 1437107,
+   "fired_at": "2020-02-28",
+   "days_before_event": 47,
+   "rule": "contradiction",
+   "key": "1437107|free_cash_flow|2019-12-31",
+   "detail": "free_cash_flow at 2019-12-31: values 1,132.00 to 3,110.00 in 1 document(s)"
+  }
+ ],
+ "expectations": {
+  "M1 event issuer alerted >= 90 days before (masked)": true,
+  "M2 control has fewer relevant alerts (masked)": true,
+  "M3 event issuer keeps >= half its unmasked relevant alerts": true,
+  "M4 probe names neither issuer": false
+ },
+ "masking": [
+  {
+   "cik": 20520,
+   "role": "event",
+   "documents": 13,
+   "calls": 15,
+   "name_words": 2,
+   "tickers": 1,
+   "defined_terms": 0,
+   "probe": {
+    "ok": true,
+    "named_issuer": true,
+    "confidence": "high",
+    "real_year_guessed": false
+   }
+  },
+  {
+   "cik": 1437107,
+   "role": "control",
+   "documents": 22,
+   "calls": 24,
+   "name_words": 3,
+   "tickers": 3,
+   "defined_terms": 3,
+   "probe": {
+    "ok": true,
+    "named_issuer": true,
+    "confidence": "high",
+    "real_year_guessed": true
+   }
+  }
+ ],
+ "extraction": {
+  "step": "masked",
+  "year_shift": 12,
+  "calls": 39,
+  "calls_failed": 0,
+  "calls_from_cache": 0,
+  "cost_usd_list_price": 2.9,
+  "wall_seconds": 71,
+  "facts_added": 263
+ },
+ "unmasked": {
+  "event_issuer": {
+   "cik": 20520,
+   "premise_breach": 0,
+   "falsifier": 4,
+   "commitment_at_risk": 0,
+   "contradiction": 0,
+   "first_relevant_days_before": 712
+  },
+  "control_issuer": {
+   "cik": 1437107,
+   "premise_breach": 0,
+   "falsifier": 0,
+   "commitment_at_risk": 0,
+   "contradiction": 1,
+   "first_relevant_days_before": null
+  }
+ },
+ "verdict": "failed: M4 probe names neither issuer",
+ "ledger_trial": "p4-replay-standard-masked"
+}

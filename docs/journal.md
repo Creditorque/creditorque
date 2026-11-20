@@ -712,3 +712,23 @@ not less. Checking whether a confound changes the answer cost nothing; re-runnin
 an extraction and tested nothing.
 Next:     masked-name replay of the event and control documents (approval for the LLM cost).
 Tags:     check, confound, experiment
+
+## 20261120T1035 — p4 masked replay: alerts survive, but the masking did not hide the issuers
+Context:  the LLM may know the event issuer's outcome. ADR-0016 (committed 92e9af8 before any
+masked call) set the masking rule, an identification probe and expectations M1–M4.
+Tried:    `--step masked`: the event and control issuers' 35 window documents re-extracted with
+name words, tickers and subsidiary abbreviations replaced and years shifted +12 (shifted back
+after extraction); replay with the other 28 issuers' facts unchanged. 39 calls, 0 failed, $2.90
+at list price with the probe. The code review before the run caught years followed by a comma
+left unshifted, which would have stored dates 12 years early; fixed and tested first.
+Result:   event issuer 5 relevant alerts (unmasked 4), first 712 days before (M1 yes); control
+none (M2 yes); event keeps at least half (M3 yes); the probe named both issuers with high
+confidence, and the control's real year (M4 no). Ledger trial `p4-replay-standard-masked`:
+failed on M4 ([report](../reports/p4/replay_masked/summary.md)).
+Learned: as registered, M1–M3 passing with M4 failing is not evidence against memory. The
+amendment dates came back identical through the shift, and quotes are verified in the masked
+text, so memory could change which stated events are picked but not invent them. Masking names
+and years is not enough: people, address, products and acquisitions identify an issuer. The
+probe should run before extraction, with masking widened until it fails.
+Next:     stronger masking only as a new trial (probe first); p4 site page; quant review of p4.
+Tags:     experiment, failure, masking (ADR-0016)

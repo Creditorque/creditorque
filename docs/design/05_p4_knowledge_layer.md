@@ -1,6 +1,6 @@
 # Design 05 — `p4_knowledge_layer`: bitemporal facts, theses and alerts
 
-Status: v0.4.1 (20261120T1005): pilot-issuer confound checked, not found (§7.1). v0.4 (20261120T1000): entity resolution, standard thesis, alert rules and the unmasked replay done (§7.1, [ADR-0015](../decisions/0015-p4-standard-thesis-and-alert-rules.md)). v0.3 (20261120T0830): D2 and the replay rule decided in [ADR-0013](../decisions/0013-p4-issuers-and-replay-rule.md); extraction pilot done (§5.1). Earlier: draft v0.2 (20261119T2122), self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common`, `p2` (replay evaluation) · Feeds: p3, p5
+Status: v0.5 (20261120T1035): masked replay done, masking did not hide the issuers (§7.2, [ADR-0016](../decisions/0016-p4-masked-replay.md)). v0.4.1 (20261120T1005): pilot-issuer confound checked, not found (§7.1). v0.4 (20261120T1000): entity resolution, standard thesis, alert rules and the unmasked replay done (§7.1, [ADR-0015](../decisions/0015-p4-standard-thesis-and-alert-rules.md)). v0.3 (20261120T0830): D2 and the replay rule decided in [ADR-0013](../decisions/0013-p4-issuers-and-replay-rule.md); extraction pilot done (§5.1). Earlier: draft v0.2 (20261119T2122), self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common`, `p2` (replay evaluation) · Feeds: p3, p5
 
 ## In plain words
 
@@ -333,6 +333,31 @@ these facts does not separate the event issuer from its peers. Rules stay as reg
 thesis (directed falsifiers, event dates resolved by month, a staleness limit on commitments) is
 a new ADR and a new trial, written before anyone looks at which events would fire.
 
+### 7.2 Masked replay (20261120, [report](../../reports/p4/replay_masked/summary.md))
+
+The event and control issuers' 35 window documents were re-extracted (39 calls, 0 failed,
+$2.90 at list price including the probe) with name words, tickers and subsidiary abbreviations
+replaced and every year shifted +12, then replayed with the other 28 issuers' facts unchanged
+(ADR-0016, pre-registered in 92e9af8; ledger trial `p4-replay-standard-masked`).
+
+| | Relevant alerts | First, days before event |
+|---|---|---|
+| Event, unmasked → masked | 4 → 5 | 712 → 712 |
+| Control, unmasked → masked | 0 → 0 | — |
+
+M1, M2 and M3 pass: the same covenant amendments, on the same dates, fire under masking (a
+fifth alert is the March 2019 amendment dated the 15th by one section and month-end by another,
+the same dating noise as in §7.1). M4 fails: given the longest masked section, the probe named
+both issuers with high confidence, and for the control also the real year. The text still
+carries people's names, the address, products and acquisitions. As registered, a pass of M1–M3
+with M4 failing is not evidence against memory: the model could still tell whom it was reading.
+
+What the run does show: the dates came back identical after the +12 shift and back, so the
+extracted events follow the text's dates, and every fact still has its quote verified in the
+masked text, so memory could at most change which stated events are picked, not invent one. A
+stronger test needs stronger masking (people, address, products, counterparties), with the
+probe run first and masking extended until the probe fails, before any extraction call.
+
 ## 8. Evaluation
 
 - **Extraction accuracy:** 30 extracted items per type from the 25 non-pilot issuers, labelled
@@ -431,6 +456,7 @@ alternatives, a decision record.
 | Contradiction not a credit alert | A contradiction says two extracted values disagree, which is mostly extraction or definition noise; counting it as a warning would reward bad extraction. | Contradictions turn out to track real restatements. |
 | Entity resolution as a view | A merge rule that is wrong must be fixable without losing what was extracted; a view over an append-only store is recomputed, a rewritten store is not. | Never. |
 | Check the pilot confound with a keyword proxy, not by re-extracting or re-picking the control | Re-extracting the control with the same template returns the cached answer; re-picking it after seeing results is a choice made on the outcome. What matters is whether the control's zero is a miss, and that is visible in the text without an LLM call. | The proxy finds dated in-window amendment sentences at the control with no fact. |
+| Masked replay of the event and control only, with an identification probe | Masking all 30 issuers costs about 650 calls and E3 already failed unmasked; the open question is whether the event issuer's alerts depend on identity, which two issuers answer. Masking without measuring whether it worked proves nothing, so a probe asks the model to name the issuer. | The probe still names the issuer (it did): stronger masking, probe first. |
 | Masked-name rerun of the replay | The LLM may know how the story ended. If alerts survive with names and dates masked, they come from the text; if they vanish, they came from the model's memory. | Never. |
 
 ## 13. Glossary
@@ -476,4 +502,5 @@ alternatives, a decision record.
 | Premise coverage | Share of checkpoints at which a premise could be evaluated (all its metrics known for one recent period) | How often the test could be run at all |
 | Base rate (false alarms) | Share of issuers without the event that also get an alert under the same rules | How often it cries wolf |
 | Pre-registration | Writing down rules and expected results, with a timestamp, before running the test | Calling the shot before taking it |
+| Identification probe | One LLM call on a masked text asking which company and year it is; a correct guess means the masking did not hide the issuer | Asking the model "who is this?" to see if the disguise worked |
 | Recall proxy | A cheap, rule-based count of places in the text where an item could be, compared with what was extracted; bounds misses, does not measure recall | Counting where the answer could be, to see if the extractor skipped it |

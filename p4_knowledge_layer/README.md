@@ -18,6 +18,8 @@ Precision on 120 sampled items, labelled by two LLM agents (ADR-0014): [report](
 Replay of the standard thesis and alert rules (ADR-0015): [report](../reports/p4/replay/summary.md);
 `--step replay` recomputes it from the stored facts with no LLM call. `--step confound` checks
 that the control's silence is not an extraction miss ([report](../reports/p4/confound/summary.md)).
+`--step masked` re-extracts the event and control issuers with masked inputs and replays them
+(ADR-0016, [report](../reports/p4/replay_masked/summary.md)); `--dry-run` lists calls only.
 
 Reproduce: `uv run python -m p4_knowledge_layer.run --step full` (`--dry-run` lists documents and
 calls without any LLM call; `--step pilot` reruns the pilot) (needs `SEC_USER_AGENT` in
@@ -35,5 +37,6 @@ calls without any LLM call; `--step pilot` reruns the pilot) (needs `SEC_USER_AG
 | `theses/`, `theses.py` | Thesis files (TOML) and premise evaluation at a checkpoint |
 | `alerts.py` | Alert rules per issuer and checkpoint |
 | `replay.py` | Event, control and base-rate replay (ADR-0015) |
+| `mask.py` | Masked inputs: issuer names, tickers, abbreviations; year shift and shift back |
 | `confound.py` | Pilot-issuer confound check: yield and covenant-amendment recall proxy |
 | `run.py` | Reproduce command |

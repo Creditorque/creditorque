@@ -1,6 +1,6 @@
 # L09 — LLM extraction you can audit
 
-Version 0.4 · Used by: p4, p3 · Design: [05 §5](../design/05_p4_knowledge_layer.md) · Skill: `llm-extract`
+Version 0.5 · Used by: p4, p3 · Design: [05 §5](../design/05_p4_knowledge_layer.md) · Skill: `llm-extract`
 
 ## 1. The question
 
@@ -148,6 +148,13 @@ agreed rows gives 0.939 (Wilson 0.873 to 0.972); counting all 22 unclear rows as
 The errors they agreed on are of the kind no quote check finds: whose debt it is, what a ratio
 is called, a flag set without support.
 
+**7. Masking is a claim; test it before relying on it.** Replacing names, tickers and
+subsidiary abbreviations and shifting every year by 12 left the alerts unchanged, which looked
+like the answer. A one-call probe ("which company is this?") then named both issuers with high
+confidence: executives' names, the address, products and acquisitions were still in the text.
+Without the probe, "alerts survive masking" would have been reported as "alerts are text-borne".
+Run the probe first, and widen the masking until it fails, before paying for extraction.
+
 ## 9. Revision log
 
 | Version | Date | Change |
@@ -156,6 +163,7 @@ is called, a flag set without support.
 | 0.2 | 20261120 | Section 8 from the extraction pilot (templates v1–v3) |
 | 0.3 | 20261120 | Section 8 point 5 from the 30-issuer run |
 | 0.4 | 20261120 | Section 8 point 6 from the agent-labelled precision sample |
+| 0.5 | 20261120 | Section 8 point 7 from the masked replay |
 
 ## References
 

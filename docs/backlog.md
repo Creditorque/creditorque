@@ -76,5 +76,6 @@ PASS as a lead to re-test until the first two signal rows below are done.
 | v2 thesis (new ADR, new trial): directed falsifiers (covenant relief or waiver vs amend-and-extend, delisting notice, missed coupon), events resolved by month, staleness limit on commitments; covenant amendments now fire at 21 of 28 peers | Replay, quant review | Before a v2 thesis |
 | Event dates come from the LLM and are not checked against the quote; 20 of 1,291 are after their own `recorded_at` (month-end dating) | Quant review | Before event dates feed timing measures |
 | Covenant-amendment recall: one non-pilot peer has 15 dated in-window amendment sentences and 1 fact (`reports/p4/confound/`) | Confound check | Before a v2 thesis relies on amendments |
+| Stronger masking (people, address, products, counterparties), probe run first and masking widened until the probe fails; a new trial | Masked replay (M4 failed) | Before claiming alerts are free of model memory |
 | Tracked replay report has no quotes (they can name organisations); evidence quotes stay in `data/p4/replay/` | Replay | When the p4 site page shows evidence |
 

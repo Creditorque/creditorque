@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 11 · Did not work: 7 · Mixed: 7 · Caught before it mattered: 10
+Worked: 11 · Did not work: 8 · Mixed: 7 · Caught before it mattered: 10
 
 ## Gist: worked
 
@@ -31,6 +31,7 @@ Worked: 11 · Did not work: 7 · Mixed: 7 · Caught before it mattered: 10
 - **F20** In credit, trading costs decide the result before the factor does; a monthly quintile sort on noisy scores turns its book over every two months.
 - **F23** For investment-grade issuers the Merton hedge ratio is close to 0, so equity moves cannot rank their bond returns.
 - **F33** Lead time on the one issuer that failed means nothing when most peers get the same alert; the pre-registered base rate caught it, and the cause was an event rule without direction.
+- **F36** Masking is a claim to be tested: names and years were hidden, but people, address and products still told the model whom it was reading.
 
 ## All findings
 
@@ -313,3 +314,11 @@ Worked: 11 · Did not work: 7 · Mixed: 7 · Caught before it mattered: 10
 - Tried: The event issuer was a pilot issuer the template was tuned on, the control was not. Instead of re-extracting (same template, cached answer) or re-picking the control (a choice made on the outcome), check without an LLM call whether the control's zero alerts is an extraction miss: alerts from tuning documents, yield of pilot vs other issuers, and a keyword recall proxy for covenant amendments.
 - Result: 0 of the event issuer's 4 alerts come from tuning documents; pilot issuers yield 6.1 facts per document against 8.4 for the rest; the control has 6 amendment sentences, none dated early enough to fire in the window (all retell one amendment older than the window). One non-pilot peer has 15 dated in-window sentences and 1 fact, so misses exist and lower peers' counts.
 - Evidence: `reports/p4/confound/summary.md`, `p4_knowledge_layer/confound.py`
+
+### F36 · 20261120T1035 · p4 — Masked replay: alerts survived, masking did not hide the issuers
+
+**Outcome: Did not work.** Masking is a claim to be tested: names and years were hidden, but people, address and products still told the model whom it was reading.
+
+- Tried: Re-extract the event and control issuers with name words, tickers and subsidiary abbreviations replaced and years shifted +12, replay with peers unchanged, and ask a probe which company and year a masked section is from (ADR-0016, pre-registered).
+- Result: Event issuer 5 relevant alerts (4 unmasked), first 712 days before; control none (M1-M3 yes). The probe named both issuers with high confidence (M4 no), so the pass is not evidence against memory. Dates survived the shift unchanged. 39 calls, $2.90.
+- Evidence: `reports/p4/replay_masked/summary.md`, `docs/decisions/0016-p4-masked-replay.md`

@@ -19,6 +19,9 @@ Version format: `<compact timestamp>_v<semver>` (US Eastern).
   28 other issuers also alerted (E3 failed): the alerts do not separate the event issuer.
 - **p4** pilot-issuer confound check (`--step confound`, `reports/p4/confound/`, no LLM call):
   the control's zero alerts is a true negative, not an extraction miss; E2 stands as read.
+- **p4** masked replay (ADR-0016, `--step masked`, `reports/p4/replay_masked/`): event and
+  control re-extracted with names, tickers and abbreviations masked and years shifted; alerts
+  unchanged (M1–M3 yes), but an identification probe still named both issuers (M4 failed).
 
 ## 20261120T0815_v0.5.0 — p1 systematic credit prototype v0 (milestone M4), findings and site v0
 
