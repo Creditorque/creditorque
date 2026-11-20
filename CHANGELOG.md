@@ -6,6 +6,27 @@ Version format: `<compact timestamp>_v<semver>` (US Eastern).
 
 - Nothing yet.
 
+## 20261120T0815_v0.5.0 — p1 systematic credit prototype v0 (milestone M4), findings and site v0
+
+- **p1** prototype v0 (`python -m p1_systematic_credit.run`): value, quality, momentum and low-risk
+  scores within sectors (financials excluded), quintile long–short at 30 bps one way, on real
+  bond excess returns (2010-08 to 2025-03) and on plan C modelled returns. 24 trials in four
+  families, registered and closed before any run; expectations pre-registered (Design 03 §12).
+  **Result: all 24 REJECT.** Bond composite gross Sharpe 0.14–0.48 (not significant), net
+  −0.41 to −1.23 after 5–6.6× yearly turnover; plan C fails as a bond-return proxy
+  (ADR-0010's "wrong if"). Simplifications in ADR-0012.
+- **common**: CUSIP → CIK links tightened after a hand audit (former names only if in use from
+  2013; CUSIPs matched to two CIKs dropped; 729 linked issuers, 0 of 50 wrong on a fresh
+  sample); prices gain `close_raw` (as traded) for market values.
+- **Findings**: `docs/findings.toml|md`, every idea tried with outcome (worked / failed / mixed /
+  caught) and a one-line lesson; 24 so far.
+- **Site** v0 (`make site`, `make site-serve`): overview, journey, trials, p1, p2, journal and
+  decisions, built only from committed report files; `reports/index.json`. Not deployed yet.
+- Known limits (`docs/backlog.md`): p2's survivorship rule measures data coverage on the bond
+  plan (ADR due before p3); plan C uses current tickers only; no exit rule, duration terciles
+  or per-rating costs in p1 v0; journal entries 20261120T0930–T1030 are stamped about two hours
+  ahead of the clock (left unedited, noted in the journal).
+
 ## 20261120T0725_v0.4.0 — common data layer (milestone M3)
 
 - `common` prototype v0.3: NYSE calendar, cached rate-limited fetcher with fetch log, FRED

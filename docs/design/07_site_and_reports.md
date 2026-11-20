@@ -95,7 +95,7 @@ Deviations from §3–§5, all simplifications for the prototype:
 
 | Design | v0 | Why |
 |---|---|---|
-| Five sections per module page | Overview, **Journey**, Trials, p1, p2, Journal, Decisions views in one page | The user asked for one central place for all results and for the journey of what was tried; module pages for p3–p5 come with their reports |
+| Five sections per module page | Overview, **Journey**, Trials, p1, p2, Journal, Decisions views in one page | A reader needs one central place for all results and for the journey of what was tried; module pages for p3–p5 come with their reports |
 | Site loads JSON files | Exporter writes one script `data/site.js` | Works when opened from disk (no server needed for `fetch`) and needs no build tool; size 0.3 MB |
 | `p1/<run_id>/summary.json` | p1 summary read from the committed `summary.csv` and `summary.md` | Avoids regenerating the judged p1 reports; a JSON summary comes with the next p1 run |
 | Findings | New: `docs/findings.toml` (worked / failed / mixed / caught + one-line gist) | The journal is a narrative; a reader wanting "what works and what does not" needs one line per idea |
@@ -117,6 +117,7 @@ alternatives, a decision record.
 | Static files, no backend | A reader needs to read, not interact with live data. A static site has no server to secure, maintain or keep running. | Interactive exploration of large data becomes a goal. |
 | `noindex` and link-only access | The site is for readers who were given the link; search indexing adds exposure without serving them. | The platform is meant to be public. |
 | Findings register separate from the journal | A lesson buried in a dated narrative entry is hard to compare across the build; one line per tried idea with a fixed outcome vocabulary makes "what worked, what did not" a list. The journal stays the evidence. | Findings and journal start to disagree; then generate one from the other. |
+| System fonts, no external requests | A link-only site should not send each visitor's address to a third party; system font stacks cost nothing to load. | A typeface is needed that system stacks lack; then host it with the site. |
 | No chart library | The v0 charts are a dot plot, a bar-in-cell table and a line; a library adds a dependency and a version to pin for no gain. | A chart needs zoom, brushing or many series. |
 | Derived statistics only, short quotes | Raw data from some sources cannot be redistributed, and long quotations from filings are not needed to make a point. Publishing derived numbers respects both. | Never. |
 

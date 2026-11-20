@@ -101,7 +101,7 @@ each finished one is a tagged release (see `CHANGELOG.md`) and a closed GitHub m
 | M1 Design | Design documents 00–07, self-critique rounds, learning notes, ADR-0001..0006 | done | `20261119T2301_v0.2.0` |
 | M2 p2 validation engine | Ledger, splits, DSR / PBO, bias checks, verdicts; three quant reviews | done (prototype v1) | `20261120T0619_v0.3.0` |
 | M3 common data layer | Universe of the 500 largest debt issuers per month (2010-08 on), fundamentals, prices, real bond returns | done (prototype v0.3) | `20261120T0725_v0.4.0` |
-| M4 p1 systematic credit | Four factor groups, quintile backtest on modelled and real bond returns, p2 report | v0 done: all 24 trials REJECT (no significant gross edge; costs make it negative) | — |
+| M4 p1 systematic credit | Four factor groups, quintile backtest on modelled and real bond returns, p2 report | done (prototype v0): all 24 trials REJECT (no significant gross edge; costs make it negative) | `20261120T0815_v0.5.0` |
 | M5 p4 knowledge layer | 30 issuers with sourced facts, thesis objects, one replayed alert | planned | — |
 | M6 p3 predictive signals | Event labels, GBM, calibration, decile hit rate | planned | — |
 | M7 p5 autonomous research | One run of 30 hypotheses, funnel, run log | planned | — |
