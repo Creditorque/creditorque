@@ -7,21 +7,21 @@
  "params": {
   "i": 99
  },
- "registered_at": "2026-11-20T10:47:47.146083+00:00",
- "reported_at": "2026-11-20T10:47:50.085772+00:00",
- "git_commit": "cf5928f588bc4b9dc91bf4738b5cc67ca33e0ee6",
+ "registered_at": "2026-11-20T11:03:56.044578+00:00",
+ "reported_at": "2026-11-20T11:03:59.111345+00:00",
+ "git_commit": "b2f3c3419768bcec9cfc3dd575a140cc7fc52e22",
  "git_dirty": false,
  "verdict": "REJECT",
  "reasons": [
   "DSR 0.71 < 0.8",
   "PBO 0.28 < 0.5",
-  "not verified (limits the verdict to INCONCLUSIVE): look-ahead (features): no feature panel supplied; not checked",
-  "not verified (limits the verdict to INCONCLUSIVE): look-ahead (execution): no per-entity returns supplied; execution lag not checked",
-  "not verified (limits the verdict to INCONCLUSIVE): costs: cost model has no 'one_way_bps'; costs not re-derived",
-  "not verified (limits the verdict to INCONCLUSIVE): survivorship: no feature panel: the scored entities are unknown",
-  "not verified (limits the verdict to INCONCLUSIVE): implausible skill: no per-entity returns; not checked",
-  "not verified (limits the verdict to INCONCLUSIVE): delay canary: no weights or per-entity returns; not checked",
-  "not verified (limits the verdict to INCONCLUSIVE): zero-cost backtest (gross equals net)"
+  "capped at INCONCLUSIVE: look-ahead (features): no feature panel supplied; not checked",
+  "capped at INCONCLUSIVE: look-ahead (execution): no per-entity returns supplied; execution lag not checked",
+  "capped at INCONCLUSIVE: costs: cost model has no 'one_way_bps'; costs not re-derived",
+  "capped at INCONCLUSIVE: survivorship: no feature panel: the scored entities are unknown",
+  "capped at INCONCLUSIVE: implausible skill: no per-entity returns; not checked",
+  "capped at INCONCLUSIVE: delay canary: no weights or per-entity returns; not checked",
+  "capped at INCONCLUSIVE: zero-cost backtest (gross equals net)"
  ],
  "metrics": {
   "sharpe_per_period": 0.4726169229372201,

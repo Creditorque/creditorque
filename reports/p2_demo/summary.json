@@ -56,7 +56,7 @@
    "expected": "PASS",
    "verdict": "PASS",
    "headline": "best variant: 18-month lookback, Sharpe 1.19",
-   "dsr": 0.9999908178813024,
+   "dsr": 0.9999696718041098,
    "pbo": 0.222999222999223,
    "pbo_status": "assessed",
    "bss_ci": null,
@@ -79,13 +79,13 @@
    "reasons": [
     "DSR 0.71 < 0.8",
     "PBO 0.28 < 0.5",
-    "not verified (limits the verdict to INCONCLUSIVE): look-ahead (features): no feature panel supplied; not checked",
-    "not verified (limits the verdict to INCONCLUSIVE): look-ahead (execution): no per-entity returns supplied; execution lag not checked",
-    "not verified (limits the verdict to INCONCLUSIVE): costs: cost model has no 'one_way_bps'; costs not re-derived",
-    "not verified (limits the verdict to INCONCLUSIVE): survivorship: no feature panel: the scored entities are unknown",
-    "not verified (limits the verdict to INCONCLUSIVE): implausible skill: no per-entity returns; not checked",
-    "not verified (limits the verdict to INCONCLUSIVE): delay canary: no weights or per-entity returns; not checked",
-    "not verified (limits the verdict to INCONCLUSIVE): zero-cost backtest (gross equals net)"
+    "capped at INCONCLUSIVE: look-ahead (features): no feature panel supplied; not checked",
+    "capped at INCONCLUSIVE: look-ahead (execution): no per-entity returns supplied; execution lag not checked",
+    "capped at INCONCLUSIVE: costs: cost model has no 'one_way_bps'; costs not re-derived",
+    "capped at INCONCLUSIVE: survivorship: no feature panel: the scored entities are unknown",
+    "capped at INCONCLUSIVE: implausible skill: no per-entity returns; not checked",
+    "capped at INCONCLUSIVE: delay canary: no weights or per-entity returns; not checked",
+    "capped at INCONCLUSIVE: zero-cost backtest (gross equals net)"
    ]
   },
   {
@@ -143,12 +143,12 @@
    "expected": "PASS",
    "verdict": "PASS",
    "headline": "best variant: 3-month lookback, Sharpe 0.99",
-   "dsr": 0.9991382720246506,
+   "dsr": 0.9938917198529139,
    "pbo": 0.19067599067599067,
    "pbo_status": "assessed",
    "bss_ci": null,
    "reasons": [
-    "DSR 1.00 >= 0.95",
+    "DSR 0.99 >= 0.95",
     "PBO 0.19 < 0.5"
    ]
   },
@@ -159,20 +159,20 @@
    "expected": "REJECT",
    "verdict": "REJECT",
    "headline": "best of 200: annualized Sharpe 1.17",
-   "dsr": 0.4386258024224329,
+   "dsr": 0.3304254507814024,
    "pbo": 0.5719502719502719,
    "pbo_status": "assessed",
    "bss_ci": null,
    "reasons": [
-    "DSR 0.44 < 0.8",
+    "DSR 0.33 < 0.8",
     "PBO 0.57 in [0.5, 0.6)",
-    "not verified (limits the verdict to INCONCLUSIVE): look-ahead (features): no feature panel supplied; not checked",
-    "not verified (limits the verdict to INCONCLUSIVE): look-ahead (execution): no per-entity returns supplied; execution lag not checked",
-    "not verified (limits the verdict to INCONCLUSIVE): costs: cost model has no 'one_way_bps'; costs not re-derived",
-    "not verified (limits the verdict to INCONCLUSIVE): survivorship: no feature panel: the scored entities are unknown",
-    "not verified (limits the verdict to INCONCLUSIVE): implausible skill: no per-entity returns; not checked",
-    "not verified (limits the verdict to INCONCLUSIVE): delay canary: no weights or per-entity returns; not checked",
-    "not verified (limits the verdict to INCONCLUSIVE): zero-cost backtest (gross equals net)"
+    "capped at INCONCLUSIVE: look-ahead (features): no feature panel supplied; not checked",
+    "capped at INCONCLUSIVE: look-ahead (execution): no per-entity returns supplied; execution lag not checked",
+    "capped at INCONCLUSIVE: costs: cost model has no 'one_way_bps'; costs not re-derived",
+    "capped at INCONCLUSIVE: survivorship: no feature panel: the scored entities are unknown",
+    "capped at INCONCLUSIVE: implausible skill: no per-entity returns; not checked",
+    "capped at INCONCLUSIVE: delay canary: no weights or per-entity returns; not checked",
+    "capped at INCONCLUSIVE: zero-cost backtest (gross equals net)"
    ]
   },
   {
@@ -230,12 +230,12 @@
    "expected": "PASS",
    "verdict": "INCONCLUSIVE",
    "headline": "best variant: 9-month lookback, Sharpe 1.00",
-   "dsr": 0.9997160569902886,
+   "dsr": 0.9945327845803378,
    "pbo": 0.8293706293706293,
    "pbo_status": "assessed",
    "bss_ci": null,
    "reasons": [
-    "DSR 1.00 >= 0.95",
+    "DSR 0.99 >= 0.95",
     "PBO 0.83 >= 0.6 but the in-sample winner is profitable out of sample in 100% of splits: selection added nothing, variants interchangeable (ADR-0007)"
    ]
   },
@@ -253,13 +253,13 @@
    "reasons": [
     "DSR 0.58 < 0.8",
     "PBO 0.53 in [0.5, 0.6)",
-    "not verified (limits the verdict to INCONCLUSIVE): look-ahead (features): no feature panel supplied; not checked",
-    "not verified (limits the verdict to INCONCLUSIVE): look-ahead (execution): no per-entity returns supplied; execution lag not checked",
-    "not verified (limits the verdict to INCONCLUSIVE): costs: cost model has no 'one_way_bps'; costs not re-derived",
-    "not verified (limits the verdict to INCONCLUSIVE): survivorship: no feature panel: the scored entities are unknown",
-    "not verified (limits the verdict to INCONCLUSIVE): implausible skill: no per-entity returns; not checked",
-    "not verified (limits the verdict to INCONCLUSIVE): delay canary: no weights or per-entity returns; not checked",
-    "not verified (limits the verdict to INCONCLUSIVE): zero-cost backtest (gross equals net)"
+    "capped at INCONCLUSIVE: look-ahead (features): no feature panel supplied; not checked",
+    "capped at INCONCLUSIVE: look-ahead (execution): no per-entity returns supplied; execution lag not checked",
+    "capped at INCONCLUSIVE: costs: cost model has no 'one_way_bps'; costs not re-derived",
+    "capped at INCONCLUSIVE: survivorship: no feature panel: the scored entities are unknown",
+    "capped at INCONCLUSIVE: implausible skill: no per-entity returns; not checked",
+    "capped at INCONCLUSIVE: delay canary: no weights or per-entity returns; not checked",
+    "capped at INCONCLUSIVE: zero-cost backtest (gross equals net)"
    ]
   },
   {
@@ -317,7 +317,7 @@
    "expected": "PASS",
    "verdict": "INCONCLUSIVE",
    "headline": "best variant: 3-month lookback, Sharpe 1.09",
-   "dsr": 0.9999876752268296,
+   "dsr": 0.999505569871086,
    "pbo": 0.6685314685314685,
    "pbo_status": "assessed",
    "bss_ci": null,
@@ -340,13 +340,13 @@
    "reasons": [
     "DSR 0.50 < 0.8",
     "PBO 0.39 < 0.5",
-    "not verified (limits the verdict to INCONCLUSIVE): look-ahead (features): no feature panel supplied; not checked",
-    "not verified (limits the verdict to INCONCLUSIVE): look-ahead (execution): no per-entity returns supplied; execution lag not checked",
-    "not verified (limits the verdict to INCONCLUSIVE): costs: cost model has no 'one_way_bps'; costs not re-derived",
-    "not verified (limits the verdict to INCONCLUSIVE): survivorship: no feature panel: the scored entities are unknown",
-    "not verified (limits the verdict to INCONCLUSIVE): implausible skill: no per-entity returns; not checked",
-    "not verified (limits the verdict to INCONCLUSIVE): delay canary: no weights or per-entity returns; not checked",
-    "not verified (limits the verdict to INCONCLUSIVE): zero-cost backtest (gross equals net)"
+    "capped at INCONCLUSIVE: look-ahead (features): no feature panel supplied; not checked",
+    "capped at INCONCLUSIVE: look-ahead (execution): no per-entity returns supplied; execution lag not checked",
+    "capped at INCONCLUSIVE: costs: cost model has no 'one_way_bps'; costs not re-derived",
+    "capped at INCONCLUSIVE: survivorship: no feature panel: the scored entities are unknown",
+    "capped at INCONCLUSIVE: implausible skill: no per-entity returns; not checked",
+    "capped at INCONCLUSIVE: delay canary: no weights or per-entity returns; not checked",
+    "capped at INCONCLUSIVE: zero-cost backtest (gross equals net)"
    ]
   },
   {
@@ -404,7 +404,7 @@
    "expected": "PASS",
    "verdict": "PASS",
    "headline": "best variant: 3-month lookback, Sharpe 1.21",
-   "dsr": 0.9999851954059804,
+   "dsr": 0.9999613980711746,
    "pbo": 0.4564102564102564,
    "pbo_status": "assessed",
    "bss_ci": null,
@@ -427,13 +427,13 @@
    "reasons": [
     "DSR 0.44 < 0.8",
     "PBO 0.48 < 0.5",
-    "not verified (limits the verdict to INCONCLUSIVE): look-ahead (features): no feature panel supplied; not checked",
-    "not verified (limits the verdict to INCONCLUSIVE): look-ahead (execution): no per-entity returns supplied; execution lag not checked",
-    "not verified (limits the verdict to INCONCLUSIVE): costs: cost model has no 'one_way_bps'; costs not re-derived",
-    "not verified (limits the verdict to INCONCLUSIVE): survivorship: no feature panel: the scored entities are unknown",
-    "not verified (limits the verdict to INCONCLUSIVE): implausible skill: no per-entity returns; not checked",
-    "not verified (limits the verdict to INCONCLUSIVE): delay canary: no weights or per-entity returns; not checked",
-    "not verified (limits the verdict to INCONCLUSIVE): zero-cost backtest (gross equals net)"
+    "capped at INCONCLUSIVE: look-ahead (features): no feature panel supplied; not checked",
+    "capped at INCONCLUSIVE: look-ahead (execution): no per-entity returns supplied; execution lag not checked",
+    "capped at INCONCLUSIVE: costs: cost model has no 'one_way_bps'; costs not re-derived",
+    "capped at INCONCLUSIVE: survivorship: no feature panel: the scored entities are unknown",
+    "capped at INCONCLUSIVE: implausible skill: no per-entity returns; not checked",
+    "capped at INCONCLUSIVE: delay canary: no weights or per-entity returns; not checked",
+    "capped at INCONCLUSIVE: zero-cost backtest (gross equals net)"
    ]
   }
  ],
@@ -668,8 +668,8 @@
     "family": "noise",
     "n": 5,
     "pass": 0.0,
-    "inconclusive": 0.075,
-    "reject": 0.925,
+    "inconclusive": 0.04,
+    "reject": 0.96,
     "high_pbo": 0.345,
     "adr7_rescued": 0.035,
     "criterion": "PASS <= 7%",
@@ -679,8 +679,8 @@
     "family": "noise",
     "n": 8,
     "pass": 0.0,
-    "inconclusive": 0.035,
-    "reject": 0.965,
+    "inconclusive": 0.03,
+    "reject": 0.97,
     "high_pbo": 0.335,
     "adr7_rescued": 0.025,
     "criterion": "PASS <= 7%",
@@ -689,9 +689,9 @@
    {
     "family": "all good",
     "n": 5,
-    "pass": 0.4,
-    "inconclusive": 0.6,
-    "reject": 0.0,
+    "pass": 0.38,
+    "inconclusive": 0.615,
+    "reject": 0.005,
     "high_pbo": 0.435,
     "adr7_rescued": 0.435,
     "criterion": "REJECT <= 20%",
@@ -700,9 +700,9 @@
    {
     "family": "all good",
     "n": 8,
-    "pass": 0.5,
-    "inconclusive": 0.495,
-    "reject": 0.005,
+    "pass": 0.45,
+    "inconclusive": 0.525,
+    "reject": 0.025,
     "high_pbo": 0.345,
     "adr7_rescued": 0.345,
     "criterion": "REJECT <= 20%",
@@ -722,8 +722,8 @@
    {
     "family": "one good among noise",
     "n": 8,
-    "pass": 0.63,
-    "inconclusive": 0.31,
+    "pass": 0.625,
+    "inconclusive": 0.315,
     "reject": 0.06,
     "high_pbo": 0.0,
     "adr7_rescued": 0.0,
@@ -733,9 +733,9 @@
    {
     "family": "market-beta noise",
     "n": 5,
-    "pass": 0.13,
-    "inconclusive": 0.555,
-    "reject": 0.315,
+    "pass": 0.09,
+    "inconclusive": 0.39,
+    "reject": 0.52,
     "high_pbo": 0.335,
     "adr7_rescued": 0.265,
     "criterion": "report only",
@@ -744,9 +744,9 @@
    {
     "family": "market-beta noise",
     "n": 8,
-    "pass": 0.15,
-    "inconclusive": 0.56,
-    "reject": 0.29,
+    "pass": 0.095,
+    "inconclusive": 0.335,
+    "reject": 0.57,
     "high_pbo": 0.37,
     "adr7_rescued": 0.32,
     "criterion": "report only",
@@ -754,5 +754,5 @@
    }
   ]
  },
- "runtime_s": 54.2
+ "runtime_s": 56.3
 }

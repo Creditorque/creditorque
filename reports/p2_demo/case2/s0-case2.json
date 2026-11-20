@@ -5,9 +5,9 @@
  "module": "p2_demo",
  "hypothesis": "High-yield quintile earns its carry",
  "params": {},
- "registered_at": "2026-11-20T10:47:42.679612+00:00",
- "reported_at": "2026-11-20T10:47:50.084245+00:00",
- "git_commit": "cf5928f588bc4b9dc91bf4738b5cc67ca33e0ee6",
+ "registered_at": "2026-11-20T11:03:51.462800+00:00",
+ "reported_at": "2026-11-20T11:03:59.109730+00:00",
+ "git_commit": "b2f3c3419768bcec9cfc3dd575a140cc7fc52e22",
  "git_dirty": false,
  "verdict": "REJECT",
  "reasons": [

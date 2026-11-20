@@ -15,12 +15,12 @@ Cases 1–5 over 5 seeds: **2 of 25 verdicts differ from the pre-registered expe
 | 1 | 1 Look-ahead | REJECT | REJECT | annualized Sharpe 8.85 | 1.00 | too few trials |
 | 1 | 2 Survivorship | REJECT | REJECT | annualized Sharpe 0.64 on survivors (same rule on the point-in-time universe: -0.24) | 1.00 | too few trials |
 | 1 | 3 Label leakage | REJECT | REJECT | AUC 1.00 | – | – |
-| 1 | 4 Clean | PASS | PASS | best variant: 3-month lookback, Sharpe 0.99 | 1.00 | 0.19 |
-| 1 | 5 Selection | REJECT | REJECT | best of 200: annualized Sharpe 1.17 | 0.44 | 0.57 |
+| 1 | 4 Clean | PASS | PASS | best variant: 3-month lookback, Sharpe 0.99 | 0.99 | 0.19 |
+| 1 | 5 Selection | REJECT | REJECT | best of 200: annualized Sharpe 1.17 | 0.33 | 0.57 |
 | 2 | 1 Look-ahead | REJECT | REJECT | annualized Sharpe 10.04 | 1.00 | too few trials |
 | 2 | 2 Survivorship | REJECT | REJECT | annualized Sharpe 0.98 on survivors (same rule on the point-in-time universe: 0.09) | 1.00 | too few trials |
 | 2 | 3 Label leakage | REJECT | REJECT | AUC 1.00 | – | – |
-| 2 | 4 Clean | PASS | INCONCLUSIVE | best variant: 9-month lookback, Sharpe 1.00 | 1.00 | 0.83 |
+| 2 | 4 Clean | PASS | INCONCLUSIVE | best variant: 9-month lookback, Sharpe 1.00 | 0.99 | 0.83 |
 | 2 | 5 Selection | REJECT | REJECT | best of 200: annualized Sharpe 1.36 | 0.58 | 0.53 |
 | 3 | 1 Look-ahead | REJECT | REJECT | annualized Sharpe 9.64 | 1.00 | too few trials |
 | 3 | 2 Survivorship | REJECT | REJECT | annualized Sharpe 0.81 on survivors (same rule on the point-in-time universe: -0.25) | 1.00 | too few trials |
@@ -49,7 +49,7 @@ Share of strategies judged PASS when each is the only trial (500 per cell). True
 | smoothed at lag 3 | 10 | 8.4% | 21.2% | 43.8% | 77.6% |
 | smoothed at lag 3 | 20 | 7.0% | 33.0% | 62.2% | 95.2% |
 
-**Outside the pre-registered bounds:** smoothed at lag 3, 5 y: false positive 8.4%; smoothed at lag 3, 10 y: false positive 8.4%.
+**Outside the pre-registered bounds:** smoothed at lag 3, 5 y: false positive 8.4% (accepted limit, ADR-0009 item 4); smoothed at lag 3, 10 y: false positive 8.4% (accepted limit, ADR-0009 item 4).
 
 ## Case 6b — calibration on whole families (tests ADR-0007)
 
@@ -57,13 +57,13 @@ Share of strategies judged PASS when each is the only trial (500 per cell). True
 
 | Family | N | PASS | INCONCLUSIVE | REJECT | PBO ≥ 0.6 | Rescued | Criterion | Met |
 |---|---|---|---|---|---|---|---|---|
-| noise | 5 | 0.0% | 7.5% | 92.5% | 34.5% | 3.5% | PASS <= 7% | yes |
-| noise | 8 | 0.0% | 3.5% | 96.5% | 33.5% | 2.5% | PASS <= 7% | yes |
-| all good | 5 | 40.0% | 60.0% | 0.0% | 43.5% | 43.5% | REJECT <= 20% | yes |
-| all good | 8 | 50.0% | 49.5% | 0.5% | 34.5% | 34.5% | REJECT <= 20% | yes |
+| noise | 5 | 0.0% | 4.0% | 96.0% | 34.5% | 3.5% | PASS <= 7% | yes |
+| noise | 8 | 0.0% | 3.0% | 97.0% | 33.5% | 2.5% | PASS <= 7% | yes |
+| all good | 5 | 38.0% | 61.5% | 0.5% | 43.5% | 43.5% | REJECT <= 20% | yes |
+| all good | 8 | 45.0% | 52.5% | 2.5% | 34.5% | 34.5% | REJECT <= 20% | yes |
 | one good among noise | 5 | 63.5% | 33.0% | 3.5% | 0.0% | 0.0% | PASS >= 50% | yes |
-| one good among noise | 8 | 63.0% | 31.0% | 6.0% | 0.0% | 0.0% | PASS >= 50% | yes |
-| market-beta noise | 5 | 13.0% | 55.5% | 31.5% | 33.5% | 26.5% | report only | – |
-| market-beta noise | 8 | 15.0% | 56.0% | 29.0% | 37.0% | 32.0% | report only | – |
+| one good among noise | 8 | 62.5% | 31.5% | 6.0% | 0.0% | 0.0% | PASS >= 50% | yes |
+| market-beta noise | 5 | 9.0% | 39.0% | 52.0% | 33.5% | 26.5% | report only | – |
+| market-beta noise | 8 | 9.5% | 33.5% | 57.0% | 37.0% | 32.0% | report only | – |
 
-Runtime: 54.2 s.
+Runtime: 56.3 s.

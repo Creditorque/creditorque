@@ -6,7 +6,7 @@
 - PBO 0.22 < 0.5
 
 Hypothesis: Quality, 18-month average  
-Module: `p2_demo` · family `case4` · commit `cf5928f`
+Module: `p2_demo` · family `case4` · commit `b2f3c34`
 
 ## Bias checks
 
@@ -37,7 +37,7 @@ Module: `p2_demo` · family `case4` · commit `cf5928f`
 | skew | 0.382 |
 | kurtosis | 2.786 |
 | psr0 | 1.000 |
-| sr0 | 0.077 |
+| sr0 | 0.094 |
 | dsr | 1.000 |
 | dsr_project | 1.000 |
 | n_trials | 8 |
@@ -45,8 +45,8 @@ Module: `p2_demo` · family `case4` · commit `cf5928f`
 | provisional | False |
 | zero_cost | False |
 | n_trials_project | 8 |
-| var_sr | 0.003 |
-| var_sr_source | family |
+| var_sr | 0.004 |
+| var_sr_source | null floor |
 | pbo | 0.223 |
 | pbo_status | assessed |
 | pbo_S | 16 |
