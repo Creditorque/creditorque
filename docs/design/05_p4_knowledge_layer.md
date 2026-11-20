@@ -262,6 +262,10 @@ between the first relevant alert and the event.
 
 Caveat stated on the page: the LLM may know the outcome. The replay is repeated with issuer
 names, tickers and dates masked in the inputs, and both timelines are shown.
+The masking rule (names, tickers, subsidiary abbreviations; years shifted +12), the
+identification probe and expectations M1–M4 are pre-registered in
+[ADR-0016](../decisions/0016-p4-masked-replay.md); only the event and control issuers are
+re-extracted masked (`--step masked`).
 
 ### 7.1 Replay result, names not masked (20261120, [report](../../reports/p4/replay/summary.md))
 

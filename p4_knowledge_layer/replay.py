@@ -20,8 +20,8 @@ from p4_knowledge_layer import alerts, resolve, store, theses
 FULL = Path(__file__).parents[1] / "reports" / "p4" / "full" / "summary.json"
 
 
-def alerts_path():
-    return data_root() / "p4" / "replay" / "alerts.parquet"
+def alerts_path(name: str = "alerts"):
+    return data_root() / "p4" / "replay" / f"{name}.parquet"
 
 
 def event_and_issuers() -> tuple[dict, list[int]]:
@@ -34,7 +34,9 @@ def role(cik: int, event: dict) -> str:
     return {event["cik"]: "event", event["control_cik"]: "control"}.get(cik, "other")
 
 
-def run(facts_name: str = "facts", thesis_name: str = "standard") -> tuple[pd.DataFrame, dict]:
+def run(
+    facts_name: str = "facts", thesis_name: str = "standard", alerts_name: str = "alerts"
+) -> tuple[pd.DataFrame, dict]:
     event, ciks = event_and_issuers()
     t = pd.Timestamp(event["available_at"])
     facts = resolve.resolve(store.read_facts(facts_name))
@@ -46,7 +48,7 @@ def run(facts_name: str = "facts", thesis_name: str = "standard") -> tuple[pd.Da
     assert (al["fired_at"] < t).all()
     al["role"] = al["cik"].map(lambda c: role(c, event))
     al["days_before_event"] = (t - al["fired_at"]).dt.days
-    p = alerts_path()
+    p = alerts_path(alerts_name)
     p.parent.mkdir(parents=True, exist_ok=True)
     al.to_parquet(p, index=False)
     return al, summarise(al, facts, event, ciks, th, log)

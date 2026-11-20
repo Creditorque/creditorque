@@ -52,6 +52,14 @@ def security_master(f: Fetcher, ciks: list[int]) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def company_names(f: Fetcher, cik: int) -> tuple[list[str], list[str]]:
+    """Current and former registrant names, and current tickers, from the submissions index."""
+    day = f.started.strftime("%Y%m%d")
+    sub = json.loads(f.get(SUBMISSIONS.format(cik), f"submissions/{day}/{cik}.json").read_text())
+    names = [sub.get("name") or ""] + [x["name"] for x in sub.get("formerNames") or []]
+    return [n for n in names if n], list(sub.get("tickers") or [])
+
+
 FILING_COLS = ["accessionNumber", "filingDate", "reportDate", "form", "items", "primaryDocument"]
 ARCHIVE = "https://www.sec.gov/Archives/edgar/data/{cik}/{accn}/{doc}"
 

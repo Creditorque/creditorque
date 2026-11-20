@@ -22,8 +22,15 @@ import time
 
 import pandas as pd
 
+from common import llm
 from common.env import ROOT, load_env
-from common.fetch.edgar import filing_document, filing_exhibits, filing_index, sec_fetcher
+from common.fetch.edgar import (
+    company_names,
+    filing_document,
+    filing_exhibits,
+    filing_index,
+    sec_fetcher,
+)
 from common.store import data_root
 from p2_research_validation.ledger import Ledger
 from p4_knowledge_layer import (
@@ -31,6 +38,7 @@ from p4_knowledge_layer import (
     confound,
     extract,
     issuers,
+    mask,
     precision,
     replay,
     resolve,
@@ -38,6 +46,7 @@ from p4_knowledge_layer import (
     store,
     theses,
 )
+from p4_knowledge_layer.prompts import identify_issuer as ID
 from p4_knowledge_layer.prompts import section_facts as P
 
 PILOT_AS_OF = pd.Timestamp("2019-06-30 23:59:59", tz="America/New_York").tz_convert("UTC")
@@ -349,6 +358,170 @@ def replay_report() -> dict:
     return s
 
 
+MASKED_TRIAL = "p4-replay-standard-masked"  # trial 2 of family p4_replay (ADR-0016)
+
+
+def masked_extract(dry_run: bool = False) -> dict:
+    """Re-extract the event and control issuers' window documents with names, tickers and years
+    masked (ADR-0016); the other 28 issuers keep their unmasked facts."""
+    load_env()
+    f = sec_fetcher()
+    chosen = issuers.load_issuers()
+    event, t, window = replay_setup(f, chosen)
+    ciks = [event["cik"], event["control_cik"]]
+    all_jobs, masking, real, probe_text = [], [], {}, {}
+    for cik in ciks:
+        docs = [load_document(f, r) for _, r in window[window["cik"] == cik].iterrows()]
+        names, ticks = company_names(f, cik)
+        m = mask.build(names, [d["text"] for d in docs])
+        m.symbols |= set(ticks)
+        masked = []
+        for d in docs:
+            real[d["accn"]] = d["report_date"]
+            md = {**d, "text": m(d["text"]),
+                  "report_date": mask.shift_years(str(d["report_date"])),
+                  "filed": mask.shift_years(d["filed"])}  # fmt: skip
+            assert m.residual(md["text"]) == 0, f"{cik} {d['accn']}: identifier left after masking"
+            masked.append(md)
+        jobs, _ = jobs_for(masked)
+        all_jobs += jobs
+        probe_text[cik] = (max((j["section"].text for j in jobs), key=len), m, docs)
+        # Counts only: the masked words themselves would name the issuer in a tracked report.
+        masking.append({"cik": cik, "role": replay.role(cik, event), "documents": len(docs),
+                        "calls": len(jobs), "name_words": len(m.words),
+                        "tickers": len(m.symbols), "defined_terms": len(m.defined)})  # fmt: skip
+    head = {"step": "masked", "year_shift": mask.YEAR_SHIFT, "masking": masking}
+    if dry_run:
+        return {**head, "dry_run": True, "calls_planned": len(all_jobs)}
+    t0 = time.monotonic()
+    items, calls = extract.run_jobs(all_jobs)
+    for it in items:
+        it.update(mask.unshift_item(it))
+        it["report_date"] = real[it["accn"]]
+    added = write_facts(items, "masked", "masked_facts", rebuild=True)
+    for row in masking:
+        row["probe"] = identify(row["cik"], *probe_text[row["cik"]])
+    c = pd.DataFrame(calls)
+    return {**head, "calls": len(c), "calls_failed": int((~c["ok"]).sum()),
+            "calls_from_cache": int(c["cached"].sum()), "cost_usd_list_price":
+            round(float(c["cost_usd"].fillna(0).sum()), 2),
+            "wall_seconds": round(time.monotonic() - t0), "facts_added": added}  # fmt: skip
+
+
+def masked_report(x: dict) -> dict:
+    """Replay with the event and control issuers' facts from the masked extraction and the other
+    28 issuers' facts unchanged; expectations M1-M4 of ADR-0016, logged as a ledger trial."""
+    unmasked = json.loads((ROOT / "reports" / "p4" / "replay" / "summary.json").read_text())
+    ciks = [r["cik"] for r in x["masking"]]
+    f = store.read_facts("facts")
+    keep = f[~f["subject"].str.split(":").str[0].astype(int).isin(ciks)]
+    both = pd.concat([keep, store.read_facts("masked_facts")], ignore_index=True)
+    store.facts_path("masked_replay").unlink(missing_ok=True)
+    store.append_facts(both, "masked_replay")
+    _, s = replay.run("masked_replay", alerts_name="alerts_masked")
+    rel = list(alerts.RELEVANT)
+    n_rel = lambda d: sum(d[r] for r in rel)  # noqa: E731
+    ev, ct = s["event_issuer"], s["control_issuer"]
+    first = ev["first_relevant_days_before"]
+    probes = [r.get("probe", {}) for r in x["masking"]]
+    # Expectations pre-registered in ADR-0016 before this ran; reported as they come out.
+    s["expectations"] = {
+        "M1 event issuer alerted >= 90 days before (masked)": first is not None and first >= 90,
+        "M2 control has fewer relevant alerts (masked)": n_rel(ct) < n_rel(ev),
+        "M3 event issuer keeps >= half its unmasked relevant alerts":
+            2 * n_rel(ev) >= n_rel(unmasked["event_issuer"]),
+        "M4 probe names neither issuer": all(p.get("ok") and not p["named_issuer"]
+                                             for p in probes),
+    }  # fmt: skip
+    s["masking"], s["extraction"] = x["masking"], {k: v for k, v in x.items() if k != "masking"}
+    s["unmasked"] = {"event_issuer": unmasked["event_issuer"],
+                     "control_issuer": unmasked["control_issuer"]}  # fmt: skip
+    failed = [k for k, v in s["expectations"].items() if not v]
+    s["verdict"] = "failed: " + ", ".join(failed) if failed else "passed"
+    ledger = Ledger()
+    if ledger.trial(MASKED_TRIAL)["status"] == "register":  # complete once
+        ledger.complete(MASKED_TRIAL, metrics={"expectations": s["expectations"],
+                                               "verdict": s["verdict"]})  # fmt: skip
+    s["ledger_trial"] = MASKED_TRIAL
+    out = ROOT / "reports" / "p4" / "replay_masked"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "summary.json").write_text(json.dumps(s, indent=1, default=str) + "\n")
+
+    def row(label, d):
+        days = d["first_relevant_days_before"]
+        return (f"| {label} | {n_rel(d)} | {d['falsifier']} | {d['premise_breach']} | "
+                f"{d['commitment_at_risk']} | {d['contradiction']} | "
+                f"{'—' if days is None else days} |")  # fmt: skip
+
+    lines = [
+        "# p4 replay with masked inputs (ADR-0016)",
+        "",
+        f"Event issuer {ev['cik']} and control {ct['cik']} re-extracted from their window "
+        f"documents with names, tickers and subsidiary abbreviations replaced and every year "
+        f"shifted by {x['year_shift']}; extracted dates shifted back. The other 28 issuers keep "
+        "their unmasked facts, so E3 and E4 are not retested. Same thesis, rules and checkpoints "
+        "as the unmasked replay ([report](../replay/summary.md)).",
+        "",
+        "## Masking and extraction",
+        "",
+        "| Issuer | Role | Documents | Calls | Name words | Tickers | Abbreviations | "
+        "Probe named issuer | Probe confidence | Probe guessed real year |",
+        "|---|---|---|---|---|---|---|---|---|---|",
+        *[
+            f"| {r['cik']} | {r['role']} | {r['documents']} | {r['calls']} | {r['name_words']} | "
+            f"{r['tickers']} | {r['defined_terms']} | {r.get('probe', {}).get('named_issuer')} | "
+            f"{r.get('probe', {}).get('confidence')} | "
+            f"{r.get('probe', {}).get('real_year_guessed')} |"
+            for r in x["masking"]
+        ],
+        "",
+        f"Calls {x['calls']}, failed {x['calls_failed']}, list-price cost "
+        f"${x['cost_usd_list_price']}, facts {x['facts_added']}.",
+        "",
+        "## Alerts, unmasked against masked",
+        "",
+        "| Issuer | Relevant | Falsifier | Premise breach | Commitment at risk | "
+        "Contradiction | First relevant, days before event |",
+        "|---|---|---|---|---|---|---|",
+        row("event, unmasked", unmasked["event_issuer"]),
+        row("event, masked", ev),
+        row("control, unmasked", unmasked["control_issuer"]),
+        row("control, masked", ct),
+        "",
+        "## Expectations (ADR-0016, written before the run)",
+        "",
+        *[f"- {k}: **{'yes' if v else 'no'}**" for k, v in s["expectations"].items()],
+        "",
+        f"Ledger trial `{MASKED_TRIAL}`: {s['verdict']}.",
+        "",
+        "## Timeline, event and control (masked)",
+        "",
+        "| Role | CIK | Fired | Days before event | Rule | Detail |",
+        "|---|---|---|---|---|---|",
+        *[
+            f"| {r['role']} | {r['cik']} | {r['fired_at']} | {r['days_before_event']} | "
+            f"{r['rule']} | {r['detail']} |"
+            for r in s["timeline"]
+        ],
+    ]
+    (out / "summary.md").write_text("\n".join(lines) + "\n")
+    return s
+
+
+def identify(cik: int, text: str, m: mask.Masker, docs: list[dict]) -> dict:
+    """Identification probe on the longest masked section (ADR-0016). Only whether the guess
+    names the issuer is reported; the guessed name stays in the LLM cache under ``data/``."""
+    r = llm.call(ID.TASK, ID.VERSION, ID.SYSTEM, ID.TEMPLATE.format(text=text), ID.SCHEMA,
+                 f"{cik}#probe")  # fmt: skip
+    if not r.ok:
+        return {"ok": False}
+    guess = r.output["company"].lower()
+    years = {pd.Timestamp(d["report_date"]).year for d in docs if d["report_date"]}
+    return {"ok": True, "named_issuer": any(w.lower() in guess for w in m.words),
+            "confidence": r.output["confidence"],
+            "real_year_guessed": r.output["fiscal_year"] in years}  # fmt: skip
+
+
 def confound_report() -> dict:
     """Pilot-issuer confound check of the replay (``confound`` module); no LLM call."""
     load_env()
@@ -506,20 +679,35 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument(
         "--step", default="pilot",
-        choices=["pilot", "full", "sample", "precision", "replay", "confound"],
+        choices=["pilot", "full", "sample", "precision", "replay", "confound", "masked"],
         help="sample: labelling sheet; precision: score the two label files; replay: alerts; "
-        "confound: pilot-issuer check of the replay",
+        "confound: pilot-issuer check of the replay; masked: masked re-extraction and replay",
     )  # fmt: skip
     ap.add_argument(
         "--retry-failed", action="store_true",
         help="re-send calls cached as failed (e.g. after a rate limit or timeout)",
     )  # fmt: skip
-    ap.add_argument("--dry-run", action="store_true", help="full: list documents and calls only")
+    ap.add_argument(
+        "--dry-run", action="store_true", help="full, masked: list documents and calls only"
+    )
     args = ap.parse_args()
     if args.step in ("sample", "precision", "replay", "confound"):
         s = {"sample": label_sample, "precision": precision_report, "replay": replay_report,
              "confound": confound_report}[args.step]()  # fmt: skip
         print(json.dumps(s, indent=1, default=str))
+        return
+    if args.step == "masked":
+        if not args.dry_run:
+            ledger = Ledger()
+            if MASKED_TRIAL not in {e["trial_id"] for e in ledger.events()}:
+                ledger.register("p4_replay", "p4", "the replay's event and control alerts survive "
+                                "masked inputs (ADR-0016 M1-M4)",
+                                params={"thesis": "standard", "masked": True,
+                                        "year_shift": mask.YEAR_SHIFT},
+                                trial_id=MASKED_TRIAL)  # fmt: skip
+        x = masked_extract(dry_run=args.dry_run)
+        s = x if args.dry_run else masked_report(x)
+        print(json.dumps({k: v for k, v in s.items() if k != "timeline"}, indent=1, default=str))
         return
     if args.step == "pilot":
         s = pilot(retry_failed=args.retry_failed)

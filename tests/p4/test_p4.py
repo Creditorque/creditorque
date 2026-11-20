@@ -341,3 +341,43 @@ def test_confound_amendment_proxy_counts_dated_sentences_once():
     t = confound.scan({7: [f"{old} {new}", old]}, df, lo, hi).iloc[0]  # old retold: counted once
     assert (t["amend_sentences"], t["amend_sentences_in_window"]) == (2, 1)
     assert t["covenant_amendment_facts"] == 1
+
+
+def test_mask_names_tickers_abbreviations_and_years():
+    from p4_knowledge_layer import mask
+
+    text = (
+        "Common Stock | ACME | The Nasdaq Stock Market LLC\n"
+        'Acme Widgets Holdings, LLC ("AWH"), a subsidiary of ACME WIDGETS, INC., amended its '
+        'Credit Agreement (the "Amendment") on March 15, 2019; notes due 2024 total $2,019 '
+        "million, 1.5 times 2019.5 is not a year."
+    )
+    m = mask.build(["Acme Widgets Holdings Inc", "Acme Widgets Corp"], [text])
+    assert m.words == ["Widgets", "Acme"] and m.symbols == {"ACME"} and m.defined == {"AWH"}
+    out = m(text)
+    assert m.residual(out) == 0
+    assert "Amendment" in out and "Credit Agreement" in out  # generic defined terms stay
+    assert "March 15, 2031" in out and "due 2036" in out and "$2,019" in out and "2019.5" in out
+
+
+def test_mask_unshift_item_restores_real_calendar():
+    from p4_knowledge_layer import mask
+
+    it = {"kind": "events", "date": "2031-03-15", "maturity_year": 2036, "period_end": None}
+    back = mask.unshift_item(it)
+    assert back["date"] == "2019-03-15" and back["maturity_year"] == 2024
+    assert back["period_end"] is None and it["date"] == "2031-03-15"  # input not changed
+    assert mask.unshift_item({"date": "2032-02-29"})["date"] == "2020-02-29"  # shift keeps leap
+
+
+@pytest.mark.parametrize("text, want", [
+    ("On March 15, 2019, the Company", "On March 15, 2031, the Company"),
+    ("in 2018, 2019 and 2020", "in 2030, 2031 and 2032"),
+    ("December 31,2019", "December 31,2031"),
+    ("notes due 2055.", "notes due 2067."),
+    ("$2,019,000 and 2019,000 and 1.2019", "$2,019,000 and 2019,000 and 1.2019"),
+])  # fmt: skip
+def test_mask_year_shift_edges(text, want):
+    from p4_knowledge_layer import mask
+
+    assert mask.shift_years(text) == want
