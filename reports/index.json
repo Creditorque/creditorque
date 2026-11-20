@@ -1,0 +1,65 @@
+{
+ "schema_version": 1,
+ "git_commit": "2740372",
+ "modules": [
+  {
+   "id": "common",
+   "name": "Point-in-time data layer",
+   "milestone": "M3",
+   "status": "prototype v0.3",
+   "verdicts": {},
+   "reproduce": "uv run python -m common.run"
+  },
+  {
+   "id": "p2",
+   "name": "Research validation engine (the referee)",
+   "milestone": "M2",
+   "status": "prototype v1 (strategies validated; signal verdicts uncalibrated)",
+   "verdicts": {},
+   "reproduce": "uv run python -m p2_research_validation.run"
+  },
+  {
+   "id": "p1",
+   "name": "Systematic credit",
+   "milestone": "M4",
+   "status": "prototype v0",
+   "verdicts": {
+    "REJECT": 24
+   },
+   "reproduce": "uv run python -m p1_systematic_credit.run"
+  },
+  {
+   "id": "p4",
+   "name": "Knowledge layer",
+   "milestone": "M5",
+   "status": "planned",
+   "verdicts": {},
+   "reproduce": null
+  },
+  {
+   "id": "p3",
+   "name": "Predictive signals",
+   "milestone": "M6",
+   "status": "planned",
+   "verdicts": {},
+   "reproduce": null
+  },
+  {
+   "id": "p5",
+   "name": "Autonomous research",
+   "milestone": "M7",
+   "status": "planned",
+   "verdicts": {},
+   "reproduce": null
+  }
+ ],
+ "findings": {
+  "worked": 6,
+  "caught": 8,
+  "failed": 6,
+  "mixed": 4
+ },
+ "reports": [
+  "reports/p1"
+ ]
+}

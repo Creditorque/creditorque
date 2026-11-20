@@ -57,7 +57,12 @@ tests new hypotheses on its own; and every conclusion must clear the same valida
 make setup      # create .venv with uv and install the package + dev tools
 make test       # run the unit tests
 make lint       # ruff
+make site-serve # build the results site from committed reports and open it locally
 ```
+
+**Results in one place:** the static site in `site/` shows every module, every judged trial,
+the journey of findings (what worked and what did not), the journal and the decision records.
+It reads only committed report files; `make site` rebuilds its data.
 
 Python ≥ 3.11. Dependencies are managed with [uv](https://docs.astral.sh/uv/).
 
@@ -71,11 +76,12 @@ Python ≥ 3.11. Dependencies are managed with [uv](https://docs.astral.sh/uv/).
 | `p3_predictive_signals/` | Call / refinancing event prediction from structured + text features | planned |
 | `p4_knowledge_layer/` | Bitemporal issuer / theme / event graph, thesis objects, proactive alerts | planned |
 | `p5_autonomous_research/` | Generator–judge separated hypothesis loop on top of p1–p4 | planned |
-| `site/` | Static site (precomputed JSON + client-side charts) | scaffold |
+| `site/`, `site_export/` | Static results site built from committed reports (`make site`, `make site-serve`) | v0 |
 | `reports/` | Per-module analysis reports (`p2_demo/`, `p1/`) | — |
 | `data/` | Raw and processed data — **not committed** (see `data/README.md`) | — |
 | `tests/` | Unit tests | — |
 | `docs/design/` | Design documents: shared contracts (00) and one per module (01–07) | 00–02 match the code; 03–07 draft |
+| `docs/findings.md` | **What worked and what did not**: every idea tried, with outcome and lesson | ongoing |
 | `docs/journal.md`, `docs/decisions/` | Engineering journal (tried, failed, learned) and decision records | ongoing |
 | `docs/design/reviews/` | Self-critique rounds of the design, with findings and changes | ongoing |
 | `docs/learn/` | Learning notes: intuition and worked examples for the methods used | ongoing |
@@ -99,7 +105,7 @@ each finished one is a tagged release (see `CHANGELOG.md`) and a closed GitHub m
 | M5 p4 knowledge layer | 30 issuers with sourced facts, thesis objects, one replayed alert | planned | — |
 | M6 p3 predictive signals | Event labels, GBM, calibration, decile hit rate | planned | — |
 | M7 p5 autonomous research | One run of 30 hypotheses, funnel, run log | planned | — |
-| M8 Site and v1.0.0 | Overview and module pages from report JSON; release audit | planned | — |
+| M8 Site and v1.0.0 | Overview and module pages from report JSON; release audit | site v0 built (overview, journey, trials, p1, p2, journal, decisions); deploy planned | — |
 
 Prototype status and open limits: p2 strategy verdicts are validated, signal verdicts are not yet
 calibrated; real bond returns cover 54 % of universe-months (2010-08 to 2025-03). Details and

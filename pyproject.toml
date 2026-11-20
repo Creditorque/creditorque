@@ -29,6 +29,7 @@ packages = [
     "p3_predictive_signals",
     "p4_knowledge_layer",
     "p5_autonomous_research",
+    "site_export",
 ]
 
 [tool.pytest.ini_options]

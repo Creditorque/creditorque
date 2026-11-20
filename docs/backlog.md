@@ -42,10 +42,19 @@ PASS as a lead to re-test until the first two signal rows below are done.
 
 | Item | Source | Urgent when |
 |---|---|---|
-| p2 survivorship check compares exited-missing share with an absolute 1 %; with survivors also 11.5 % unscored it measures coverage. Compare exited vs survivor coverage, or restrict the reference to entity-dates with data. Needs an ADR | p1 v0 quant review | Before any bond-plan PASS could count |
+| p2 survivorship check compares exited-missing share with an absolute 1 %; with survivors also 11.5 % unscored it measures coverage. Compare exited vs survivor coverage, or restrict the reference to entity-dates with data. Needs an ADR. Decided 20261120: not changed right after the p1 results it judged; write the ADR and its test before p3's first run, then re-judge p1 as a recorded re-run | p1 v0 quant review | Before p3's first run, or before any bond-plan PASS could count |
 | Point-in-time tickers (plan C drops 65 % of exited issuers vs 14 % of survivors) and point-in-time SIC | p1 v0 quant review | Before any plan C rerun |
 | Exit rule (Design 03 §6.6): last price or 40 % recovery for positions with no next return, plus its unit test | ADR-0012 | Before a strategy with Q1 shorts is judged again |
 | Duration terciles and per-rating costs (needs per-name costs in p2's cost check) | ADR-0012 | Next p1 family |
-| Turnover: Q5 churns 25 % a month; a rank buffer or quarterly rebalance as a new pre-registered family. Gross t ≈ 1.8 at best, so "no gross edge" may be the finding | p1 v0 quant review | If the gross edge is worth pursuing |
+| Turnover: Q5 churns 25 % a month; a rank buffer or quarterly rebalance as a new pre-registered family. Gross t ≈ 1.8 at best, so "no gross edge" may be the finding. Decided 20261120: not now; p1 v0's conclusion stands and the build moves to M5 | p1 v0 quant review | If the gross edge is worth pursuing |
 | No borrow cost on the short bond leg | p1 v0 quant review | Any long–short result near PASS |
 | Learning note for factor investing in credit (written before building, per CLAUDE.md; missed) | p1 v0 | Before p1 v1 |
+
+## site (v0, 20261120)
+
+| Item | Source | Urgent when |
+|---|---|---|
+| Hosting and deploy on push (static host, `noindex`, link-only) | Design 07 §5 | M8 |
+| p1 writes `summary.json` (the site parses `summary.md` for quintiles and the proxy check) | Design 07 §7 | Next p1 run |
+| Module pages for p3, p4, p5 from their report JSON | Design 07 §3 | When each module has a report |
+| Report provenance on the site: accept only default-ledger reports, show project N (see p2 rows) | Quant review 3 | Before the site is shared |

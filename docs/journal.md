@@ -564,3 +564,34 @@ of Q5 a month. The review also asked why duration terciles, per-rating costs and
 were dropped without a decision record: they were in Design 03 §12 before the run, and are now
 in ADR-0012. Follow-ups in the backlog (p1 section).
 Tags: review, failure, decision
+
+## 20261120T0807 — Findings register and a results site; three open decisions made
+
+Context: failed and rejected ideas are results too, and the build needs one place that shows
+every result and what was learned, ready to deploy as a website at M8.
+Tried: `docs/findings.toml`, a register of 24 tried ideas from the journal so far, each with
+what was tried, the result, an outcome (worked / failed / mixed / caught) and a one-line gist;
+`docs/findings.md` is generated from it. `site_export` reads only committed files (findings,
+journal, decision records, p2 reports, p1 and p2 summaries) and writes `site/data/site.js`
+and `reports/index.json`; `site/` renders overview, journey, trials, p1, p2, journal and
+decisions with hand-written SVG charts. One number was dropped: the p1 quintile table showed a
+Q5 − Q1 column computed in the browser, which breaks "the site computes nothing".
+Result: 24 findings (6 worked, 6 failed, 4 mixed, 8 caught before they mattered), 24 trials, 33
+journal entries, 12 decision records on the site. 7 smoke tests, including one that fails when
+the site data is stale.
+Decisions (the project owner asked for best judgement on the three open questions):
+1. p2's survivorship rule is **not** changed now. Changing the referee right after seeing the
+   results it judged is the steering pattern ADR-0006 guards against; the ADR and its test come
+   before p3's first run, and p1 is then re-judged as a recorded re-run. All 24 REJECTs stand
+   either way (DSR ≈ 0).
+2. No low-turnover p1 family now; "no significant gross edge" is the p1 v0 conclusion. Next: M5.
+3. Tag v0.5.0 for M4 after the release audit.
+Correction found by the code review of this step: journal timestamps are not monotonic. The
+entries stamped 20261120T0930, T1000 and T1030 were written before this one (08:07 ET); the p1
+reports they cite were written at 07:51 ET (`reported_at` 12:51 UTC), so those three stamps are
+ahead of the clock by about two hours. They are left unedited; file order is the true order, and
+the journal and journey pages list entries in file order.
+Learned: the outcome counts make the build's shape visible: a third of the findings are defects
+caught by a check or review before they reached a result.
+Next: release v0.5.0; M5 (p4 knowledge layer).
+Tags: docs, decision, process

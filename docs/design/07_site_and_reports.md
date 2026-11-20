@@ -1,6 +1,6 @@
 # Design 07 — `site/` and `reports/`: static site and report exports
 
-Status: draft v0.2 (20261119T2122), revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: report JSON from every module
+Status: v0 built (20261120T0830; §7) · draft v0.2 (20261119T2122) revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: report JSON from every module
 
 ## In plain words
 
@@ -73,8 +73,36 @@ every JSON file referenced by a page exists and that every page has the `noindex
 
 ## 6. Open decisions
 
-- Chart library: none (hand-written SVG) vs one small pinned library from a CDN (proposal: one
-  pinned library, chosen when the first chart is built).
+- Chart library: decided in v0 (§7): none; charts are hand-written SVG. Revisit when a chart
+  needs zooming or many series.
+- Hosting: any static host serving `site/`; chosen at M8. The repository is private, so the
+  site must not link to repository files; it shows their paths instead.
+
+## 7. v0 as built (20261120)
+
+```mermaid
+flowchart TD
+    F[("docs/findings.toml<br/>curated findings")] --> X
+    J[("docs/journal.md<br/>docs/decisions/*.md")] --> X
+    R[("reports/*/validation/*.json<br/>reports/p1, reports/p2_demo")] --> X
+    X["site_export.run<br/>(make site)"] --> D["site/data/site.js<br/>window.SITE"]
+    X --> I[("reports/index.json")]
+    X --> M[("docs/findings.md")]
+    D --> P["site/index.html + app.js<br/>hash routes, SVG charts"]
+```
+
+Deviations from §3–§5, all simplifications for the prototype:
+
+| Design | v0 | Why |
+|---|---|---|
+| Five sections per module page | Overview, **Journey**, Trials, p1, p2, Journal, Decisions views in one page | The user asked for one central place for all results and for the journey of what was tried; module pages for p3–p5 come with their reports |
+| Site loads JSON files | Exporter writes one script `data/site.js` | Works when opened from disk (no server needed for `fetch`) and needs no build tool; size 0.3 MB |
+| `p1/<run_id>/summary.json` | p1 summary read from the committed `summary.csv` and `summary.md` | Avoids regenerating the judged p1 reports; a JSON summary comes with the next p1 run |
+| Findings | New: `docs/findings.toml` (worked / failed / mixed / caught + one-line gist) | The journal is a narrative; a reader wanting "what works and what does not" needs one line per idea |
+
+Smoke checks (`tests/site/`): the committed site data equals a fresh export (ignoring build time
+and commit), `docs/findings.md` is current, every evidence path exists, every page has `noindex`,
+`robots.txt` disallows all.
 
 ## Why these choices
 
@@ -88,9 +116,11 @@ alternatives, a decision record.
 | The site computes nothing | A number computed in two places can disagree, and the site's version is the one readers see. One source (committed report JSON) makes every displayed number traceable to a reproduce command. | Never. |
 | Static files, no backend | A reader needs to read, not interact with live data. A static site has no server to secure, maintain or keep running. | Interactive exploration of large data becomes a goal. |
 | `noindex` and link-only access | The site is for readers who were given the link; search indexing adds exposure without serving them. | The platform is meant to be public. |
+| Findings register separate from the journal | A lesson buried in a dated narrative entry is hard to compare across the build; one line per tried idea with a fixed outcome vocabulary makes "what worked, what did not" a list. The journal stays the evidence. | Findings and journal start to disagree; then generate one from the other. |
+| No chart library | The v0 charts are a dot plot, a bar-in-cell table and a line; a library adds a dependency and a version to pin for no gain. | A chart needs zoom, brushing or many series. |
 | Derived statistics only, short quotes | Raw data from some sources cannot be redistributed, and long quotations from filings are not needed to make a point. Publishing derived numbers respects both. | Never. |
 
-## 7. Glossary
+## 8. Glossary
 
 | Term | Definition | Plain language |
 |---|---|---|
@@ -100,4 +130,6 @@ alternatives, a decision record.
 | `noindex` / `robots.txt` | Instructions telling search engines not to index or crawl | "Search engines, please ignore this" |
 | Schema version | Version number of a file's structure | Lets old pages detect new file formats |
 | Smoke check | Quick test that basic things work | Does every page load its data? |
-| CDN | Content delivery network serving shared files | Where the chart library is loaded from |
+| CDN | Content delivery network serving shared files | Where fonts are loaded from |
+| Finding | One tried idea with its outcome (worked, failed, mixed, caught) and a one-line lesson | One line of "we tried X, it did / didn't work, because" |
+| Dumbbell chart | Two dots per row joined by a line (here gross and net Sharpe) | The line's length is what costs took away |

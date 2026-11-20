@@ -28,6 +28,13 @@ Rules:
 - Neutral content rules from `CLAUDE.md` apply: no organizations or people, and no mention of who the work is for.
 - One entry per meaningful step, not per commit. Typical length: 6–10 lines.
 
+## Finding (`docs/findings.toml`)
+
+When the entry records something tried (experiment, method, fix, rule change), also append a
+`[[finding]]` with the next id: `date`, `area`, `title`, `tried`, `result`, `outcome`
+(`worked` | `failed` | `mixed` | `caught`), `gist` (the one-line lesson) and `evidence`
+(repository paths, ADR ids, commits). Failed ideas get a finding too. Then run `make site`.
+
 ## Decision record (`docs/decisions/NNNN-title.md`)
 
 Write one when at least two real options were considered. Use the template in

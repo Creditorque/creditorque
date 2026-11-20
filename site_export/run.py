@@ -1,0 +1,404 @@
+"""Export committed report files into the static site (Design 07). Computes no statistics.
+
+    uv run python -m site_export.run      # or: make site
+
+Reads:  docs/findings.toml, docs/journal.md, docs/decisions/*.md,
+        reports/<module>/validation/*.json, reports/p1/summary.csv|md, reports/p2_demo/summary.json
+Writes: site/data/site.js       window.SITE = {...}; loaded by site/index.html (works from file://)
+        reports/index.json      latest status and verdict counts per module
+        docs/findings.md        the findings register rendered for GitHub
+Every number on the site comes from one of the files read here; nothing is recomputed.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import re
+import subprocess
+import tomllib
+from collections import Counter
+from datetime import UTC, datetime
+from pathlib import Path
+
+SCHEMA_VERSION = 1
+OUTCOMES = {
+    "worked": "Worked",
+    "failed": "Did not work",
+    "mixed": "Mixed",
+    "caught": "Caught before it mattered",
+}
+
+# Module cards. Status text mirrors the README progress table; update both together.
+MODULES = [
+    {
+        "id": "common",
+        "name": "Point-in-time data layer",
+        "milestone": "M3",
+        "status": "prototype v0.3",
+        "summary": "SEC company facts, FRED, public prices and real bond returns; every row "
+        "is stamped with the first moment it could be known.",
+        "design": "docs/design/01_common_data_layer.md",
+        "reproduce": "uv run python -m common.run",
+    },
+    {
+        "id": "p2",
+        "name": "Research validation engine (the referee)",
+        "milestone": "M2",
+        "status": "prototype v1 (strategies validated; signal verdicts uncalibrated)",
+        "summary": "Experiment ledger, bias checks, purged cross-validation, Deflated Sharpe and "
+        "PBO; every trial in the project is judged here.",
+        "design": "docs/design/02_p2_validation_engine.md",
+        "reproduce": "uv run python -m p2_research_validation.run",
+    },
+    {
+        "id": "p1",
+        "name": "Systematic credit",
+        "milestone": "M4",
+        "status": "prototype v0",
+        "summary": "Multi-factor scoring of bond issuers, quintile long-short with costs.",
+        "design": "docs/design/03_p1_systematic_credit.md",
+        "reproduce": "uv run python -m p1_systematic_credit.run",
+    },
+    {
+        "id": "p4",
+        "name": "Knowledge layer",
+        "milestone": "M5",
+        "status": "planned",
+        "summary": "Facts extracted from filings with source spans; issuer pages and alerts.",
+        "design": "docs/design/05_p4_knowledge_layer.md",
+        "reproduce": None,
+    },
+    {
+        "id": "p3",
+        "name": "Predictive signals",
+        "milestone": "M6",
+        "status": "planned",
+        "summary": "Event prediction (refinancing, downgrades) with calibrated probabilities.",
+        "design": "docs/design/04_p3_predictive_signals.md",
+        "reproduce": None,
+    },
+    {
+        "id": "p5",
+        "name": "Autonomous research",
+        "milestone": "M7",
+        "status": "planned",
+        "summary": "An agent that proposes hypotheses; every one is counted and judged by p2.",
+        "design": "docs/design/06_p5_autonomous_research.md",
+        "reproduce": None,
+    },
+]
+MODULE_PREFIX = {
+    "p1_systematic_credit": "p1",
+    "p3_predictive_signals": "p3",
+    "p5_autonomous_research": "p5",
+}
+METRICS = ["sharpe_ann_sqrt_q", "gross_sharpe_ann", "dsr", "dsr_project", "pbo", "pbo_status",
+           "turnover_ann", "T", "n_trials", "n_trials_project"]  # fmt: skip
+
+
+def load_findings(root: Path) -> list[dict]:
+    data = tomllib.loads((root / "docs/findings.toml").read_text())
+    out = data["finding"]
+    for f in out:
+        if f["outcome"] not in OUTCOMES:
+            raise ValueError(f"{f['id']}: unknown outcome {f['outcome']!r}")
+    ids = [f["id"] for f in out]
+    if len(ids) != len(set(ids)):
+        raise ValueError("duplicate finding ids")
+    return out
+
+
+def load_trials(root: Path) -> list[dict]:
+    """Research trials: every p2 report under reports/<module>/validation (demo excluded)."""
+    rows = []
+    for p in sorted(root.glob("reports/*/validation/*.json")):
+        d = json.loads(p.read_text())
+        rows.append(
+            {
+                "trial_id": d["trial_id"],
+                "family_id": d["family_id"],
+                "module": MODULE_PREFIX.get(d["module"], d["module"]),
+                "hypothesis": d["hypothesis"],
+                "params": d["params"],
+                "verdict": d["verdict"],
+                "reasons": d["reasons"],
+                "metrics": {k: d["metrics"].get(k) for k in METRICS},
+                "bias_checks": [
+                    {k: c[k] for k in ("name", "status", "reason")} for c in d["bias_checks"]
+                ],
+                "git_commit": d["git_commit"][:7],
+                "git_dirty": d["git_dirty"],
+                "reported_at": d["reported_at"],
+                "report": str(p.relative_to(root).with_suffix(".md")),
+                "equity_curve": {
+                    "dates": d["series"]["dates"],
+                    "values": d["series"]["equity_curve"],
+                },
+            }
+        )
+    return rows
+
+
+def _num(v: str):
+    try:
+        return float(v)
+    except ValueError:
+        return v
+
+
+def load_p1(root: Path) -> dict | None:
+    d = root / "reports/p1"
+    if not (d / "summary.csv").exists():
+        return None
+    with (d / "summary.csv").open() as fh:
+        table = [{k: _num(v) for k, v in r.items()} for r in csv.DictReader(fh)]
+    quint, proxy, section = [], [], None
+    for line in (d / "summary.md").read_text().splitlines():
+        if line.startswith("## "):
+            section = "quint" if "quintile" in line else "proxy" if "proxy" in line else None
+        elif line.startswith("- ") and section == "quint":
+            name, rest = line[2:].split(": ", 1)
+            plan, trial = name.split(" ", 1)
+            vals = dict(kv.rsplit(" ", 1) for kv in rest.split(", "))
+            quint.append({"plan": plan, "trial": trial, **{k: float(v) for k, v in vals.items()}})
+        elif line.startswith("- ") and section == "proxy":
+            proxy.append(line[2:])
+    return {"table": table, "quintiles": quint, "proxy": proxy, "source": "reports/p1/summary.md"}
+
+
+def load_p2_demo(root: Path) -> dict | None:
+    p = root / "reports/p2_demo/summary.json"
+    if not p.exists():
+        return None
+    d = json.loads(p.read_text())
+    return {k: d[k] for k in ("seeds", "cases", "all_match", "calibration", "family_calibration")}
+
+
+JOURNAL_HEAD = re.compile(r"^## (\d{8}T\d{4}[a-z]?) — (.+)$")
+
+
+def load_journal(root: Path) -> list[dict]:
+    entries, cur = [], None
+    for line in (root / "docs/journal.md").read_text().splitlines():
+        m = JOURNAL_HEAD.match(line)
+        if m:
+            cur = {"date": m[1], "title": m[2], "body": []}
+            entries.append(cur)
+        elif cur is not None:
+            cur["body"].append(line)
+    for e in entries:
+        body = "\n".join(e.pop("body")).strip()
+        tags = re.search(r"^Tags:\s*(.+)$", body, re.M)
+        names = tags[1].split("—")[0].split(",") if tags else []
+        e["tags"] = [t.strip() for t in names if t.strip()]
+        e["html"] = md_to_html(body)
+    return entries
+
+
+def load_decisions(root: Path) -> list[dict]:
+    out = []
+    for p in sorted((root / "docs/decisions").glob("[0-9][0-9][0-9][0-9]-*.md")):
+        text = p.read_text()
+        title = text.splitlines()[0].lstrip("# ").strip()
+        status = re.search(r"^Status:\s*(.+?)(?:\s{2,}|$)", text, re.M)
+        date = re.search(r"Date:\s*(\S+)", text)
+        out.append(
+            {
+                "id": p.name[:4],
+                "title": title.split("—", 1)[-1].strip(),
+                "status": status[1].strip() if status else "",
+                "date": date[1] if date else "",
+                "path": str(p.relative_to(root)),
+                "html": md_to_html(text.split("\n", 1)[1]),
+            }
+        )
+    return out
+
+
+# --- minimal Markdown → HTML (paragraphs, lists, tables, emphasis, code, links) ----------------
+
+
+def _esc(s: str) -> str:
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+
+
+def _inline(s: str) -> str:
+    codes: list[str] = []
+
+    def keep(m):
+        codes.append(f"<code>{_esc(m[1])}</code>")
+        return f"\x00{len(codes) - 1}\x00"
+
+    s = re.sub(r"`([^`]+)`", keep, s)
+    s = _esc(s).replace("\\$", "$")
+    s = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", s)
+    # Repository links do not resolve on the site (the repository is private): keep the text.
+    s = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r'<span class="ref" title="\2">\1</span>', s)
+    return re.sub(r"\x00(\d+)\x00", lambda m: codes[int(m[1])], s)
+
+
+def md_to_html(md: str) -> str:
+    out: list[str] = []
+    lines = md.splitlines()
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        if not line.strip():
+            i += 1
+        elif line.startswith("```"):
+            j = i + 1
+            while j < len(lines) and not lines[j].startswith("```"):
+                j += 1
+            out.append(f"<pre>{_esc(chr(10).join(lines[i + 1 : j]))}</pre>")
+            i = j + 1
+        elif line.startswith("#"):
+            level = min(len(line) - len(line.lstrip("#")) + 2, 6)
+            out.append(f"<h{level}>{_inline(line.lstrip('# '))}</h{level}>")
+            i += 1
+        elif line.startswith("|"):
+            rows = []
+            while i < len(lines) and lines[i].startswith("|"):
+                cells = [c.strip() for c in lines[i].strip().strip("|").split("|")]
+                if not all(set(c) <= set("-: ") for c in cells):
+                    rows.append(cells)
+                i += 1
+            head, *body = rows
+            th = "".join(f"<th>{_inline(c)}</th>" for c in head)
+            trs = "".join(
+                "<tr>" + "".join(f"<td>{_inline(c)}</td>" for c in r) + "</tr>" for r in body
+            )
+            out.append(f'<div class="tw"><table><tr>{th}</tr>{trs}</table></div>')
+        elif re.match(r"^\s*([-*]|\d+\.) ", line):
+            tag = "ol" if re.match(r"^\s*\d+\. ", line) else "ul"
+            items: list[str] = []
+            while i < len(lines) and lines[i].strip():
+                m = re.match(r"^\s*(?:[-*]|\d+\.) (.*)$", lines[i])
+                if m and not lines[i].startswith("   "):
+                    items.append(m[1])
+                elif m:  # nested item: flatten into the list
+                    items.append(m[1])
+                elif items:
+                    items[-1] += " " + lines[i].strip()
+                i += 1
+            out.append(f"<{tag}>" + "".join(f"<li>{_inline(t)}</li>" for t in items) + f"</{tag}>")
+        else:
+            para = []
+            while (
+                i < len(lines)
+                and lines[i].strip()
+                and not re.match(r"^(\||#|```|\s*[-*] |\s*\d+\. )", lines[i])
+            ):
+                para.append(lines[i].strip())
+                i += 1
+            text = " ".join(_inline(p) for p in para)
+            out.append(f"<p>{text}</p>")
+    return "\n".join(out)
+
+
+# --- outputs --------------------------------------------------------------------------------
+
+
+def findings_md(findings: list[dict]) -> str:
+    counts = Counter(f["outcome"] for f in findings)
+    lines = [
+        "# Findings: what we tried, what worked, what did not",
+        "",
+        "<!-- Generated from docs/findings.toml by `make site`. Edit the TOML, not this file. -->",
+        "",
+        "Every idea tried in this project, including the ones that failed. Failures are kept: they",
+        "are as much a result as the successes. Full narrative: [journal](journal.md); decisions:",
+        "[decision records](decisions/README.md).",
+        "",
+        " · ".join(f"{OUTCOMES[k]}: {counts.get(k, 0)}" for k in OUTCOMES),
+        "",
+    ]
+    for key in ("worked", "failed"):
+        lines += [f"## Gist: {OUTCOMES[key].lower()}", ""]
+        lines += [f"- **{f['id']}** {f['gist']}" for f in findings if f["outcome"] == key]
+        lines.append("")
+    lines += ["## All findings", ""]
+    for f in findings:
+        lines += [
+            f"### {f['id']} · {f['date']} · {f['area']} — {f['title']}",
+            "",
+            f"**Outcome: {OUTCOMES[f['outcome']]}.** {f['gist']}",
+            "",
+            f"- Tried: {f['tried']}",
+            f"- Result: {f['result']}",
+            "- Evidence: " + ", ".join(f"`{e}`" for e in f["evidence"]),
+            "",
+        ]
+    return "\n".join(lines)
+
+
+def _git_head(root: Path) -> str:
+    try:
+        r = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=root, capture_output=True,
+                           text=True, check=True)  # fmt: skip
+        return r.stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown"
+
+
+def build(root: Path) -> dict:
+    trials = load_trials(root)
+    findings = load_findings(root)
+    modules = []
+    for m in MODULES:
+        mine = [t for t in trials if t["module"] == m["id"]]
+        modules.append({**m, "verdicts": dict(Counter(t["verdict"] for t in mine))})
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "built_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        "git_commit": _git_head(root),
+        "modules": modules,
+        "outcomes": OUTCOMES,
+        "findings": findings,
+        "finding_counts": dict(Counter(f["outcome"] for f in findings)),
+        "trials": trials,
+        "verdict_counts": dict(Counter(t["verdict"] for t in trials)),
+        "p1": load_p1(root),
+        "p2_demo": load_p2_demo(root),
+        "journal": load_journal(root),
+        "decisions": load_decisions(root),
+    }
+
+
+def index_json(site: dict) -> dict:
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "git_commit": site["git_commit"],
+        "modules": [
+            {k: m[k] for k in ("id", "name", "milestone", "status", "verdicts", "reproduce")}
+            for m in site["modules"]
+        ],
+        "findings": site["finding_counts"],
+        "reports": sorted({t["report"].rsplit("/", 2)[0] for t in site["trials"]}),
+    }
+
+
+def write(root: Path, site: dict) -> None:
+    data = root / "site/data"
+    data.mkdir(parents=True, exist_ok=True)
+    js = "window.SITE = " + json.dumps(site, ensure_ascii=False, separators=(",", ":")) + ";\n"
+    (data / "site.js").write_text(js)
+    (root / "reports/index.json").write_text(json.dumps(index_json(site), indent=1) + "\n")
+    (root / "docs/findings.md").write_text(findings_md(site["findings"]))
+
+
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--root", type=Path, default=Path("."))
+    args = ap.parse_args(argv)
+    site = build(args.root)
+    write(args.root, site)
+    print(
+        f"site/data/site.js: {len(site['trials'])} trials, {len(site['findings'])} findings, "
+        f"{len(site['journal'])} journal entries, {len(site['decisions'])} decisions"
+    )
+
+
+if __name__ == "__main__":
+    main()

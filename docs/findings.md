@@ -1,0 +1,221 @@
+# Findings: what we tried, what worked, what did not
+
+<!-- Generated from docs/findings.toml by `make site`. Edit the TOML, not this file. -->
+
+Every idea tried in this project, including the ones that failed. Failures are kept: they
+are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
+[decision records](decisions/README.md).
+
+Worked: 6 · Did not work: 6 · Mixed: 4 · Caught before it mattered: 8
+
+## Gist: worked
+
+- **F01** Sharing the data layer and the referee is what makes the scope fit the time, and every result faces the same tests.
+- **F02** A check that fails on day one is working: fix the input, never bypass the check. Pattern guards see text, not intent, so test them with a table of should-block and should-allow cases.
+- **F07** Computing what each number implies (a standard error, a count, a cost) is where design errors show up.
+- **F08** Each classic backtest error produces a convincing number; a fixed referee rejects all four.
+- **F11** Corrections for 'less information than it looks' always cost power on honest data; measure the cost.
+- **F22** Pre-registration makes a disappointing result a clean one: what was expected, and by how much it missed, is on record.
+
+## Gist: did not work
+
+- **F06** Check CI after every push; 'docs-only' is not a reason to skip lint.
+- **F09** PBO measures whether selection helps, not whether the strategy works; when every variant is good it sits near 0.5 or above.
+- **F13** Writing the bounds down first turns a failed fix into a clean result instead of a search for a window that passes.
+- **F15** A proxy needs a pre-stated 'wrong if' test; this one had it, and it fired.
+- **F20** In credit, trading costs decide the result before the factor does; a monthly quintile sort on noisy scores turns its book over every two months.
+- **F23** For investment-grade issuers the Merton hedge ratio is close to 0, so equity moves cannot rank their bond returns.
+
+## All findings
+
+### F01 · 20261119T2030 · platform — Five research directions as layers of one platform
+
+**Outcome: Worked.** Sharing the data layer and the referee is what makes the scope fit the time, and every result faces the same tests.
+
+- Tried: One shared point-in-time data layer and one validation engine (the referee) for all modules, instead of five independent demos.
+- Result: Scaffold, point-in-time guard with tests, CI green on the first commit.
+- Evidence: `docs/decisions/0001-one-platform-shared-layers.md`
+
+### F02 · 20261119T2041 · process — Guardrails before code
+
+**Outcome: Worked.** A check that fails on day one is working: fix the input, never bypass the check. Pattern guards see text, not intent, so test them with a table of should-block and should-allow cases.
+
+- Tried: A pre-commit term scan, a tool hook that blocks history rewrites and skipped hooks, and a read-only release auditor.
+- Result: The pre-commit hook blocked its first real commit (an unformatted hook script). A later guard edit was blocked by the guard itself, because the command text contained the pattern it blocks; the cases moved into a table-driven test run in CI.
+- Evidence: `tests/hooks/test_guard_bash.sh`, `docs/journal.md`
+
+### F03 · 20261119T2119 · design — Independent review of the design documents before commit
+
+**Outcome: Caught before it mattered.** A rule stated twice (table and diagram) drifts unless one is derived from the other.
+
+- Tried: Three read-only reviews (technical, clarity, project rules); diagrams rendered and inspected.
+- Result: Five contradictions, e.g. a label-timing check that would have failed every valid row, and a verdict chart that disagreed with the verdict table.
+- Evidence: `docs/design/02_p2_validation_engine.md`
+
+### F04 · 20261119T2122 · p2 — Self-critique: who tests the referee?
+
+**Outcome: Caught before it mattered.** 'It rejects the cheaters' is half a test; a referee also needs its false positive rate and power measured, and its rules fixed before results exist.
+
+- Tried: Three critique rounds with different lenses: statistical validity, feasibility, steering risk.
+- Result: Nothing measured the referee's own error rates; a calibration study was added (false positive rate on noise, power at known Sharpe). Thresholds and expectations are now pre-registered in committed documents.
+- Evidence: `docs/design/reviews/round_1_statistical_validity.md`, `docs/design/reviews/round_3_steering_risk.md`, `docs/decisions/0006-pre-registration.md`
+
+### F05 · 20261119T2131 · design — The self-critique had errors of its own
+
+**Outcome: Caught before it mattered.** A fix written quickly is a new claim and needs the same scrutiny as the original.
+
+- Tried: Recomputed every number and tested every new claim in the critique against the rest of the design.
+- Result: 11 issues, several introduced by the critique itself (e.g. a ≤ 5 % bound that sampling error alone fails half the time; a PBO requirement my own learning note says is impossible for near-identical variants).
+- Evidence: `docs/journal.md`
+
+### F06 · 20261119T2132 · process — Skipped the CI check on a docs-only push
+
+**Outcome: Did not work.** Check CI after every push; 'docs-only' is not a reason to skip lint.
+
+- Tried: Pushed a Markdown-only commit without checking CI.
+- Result: CI failed (the formatter also checks code blocks inside Markdown); found one commit later.
+- Evidence: `docs/journal.md`
+
+### F07 · 20261119T2301 · design — Every parameter argued from first principles
+
+**Outcome: Worked.** Computing what each number implies (a standard error, a count, a cost) is where design errors show up.
+
+- Tried: A 'Why these choices' table per design document, computing the consequence of each number.
+- Result: Three design errors found: isotonic calibration on too few rows, a PBO sensitivity run of 2.7 M splits, and a holdout that could not confirm a modest effect.
+- Evidence: `docs/design/00_overview.md`
+
+### F08 · 20261119T2322 · p2 — Referee demo: four known cheats
+
+**Outcome: Worked.** Each classic backtest error produces a convincing number; a fixed referee rejects all four.
+
+- Tried: Synthetic cases with look-ahead, survivorship, shuffled cross-validation on overlapping labels, and the best of 200 noise strategies; 5 seeds each.
+- Result: All REJECT on every seed. Naive results they would otherwise report: Sharpe 8.8–10.0 (look-ahead), 0.64–0.98 vs −0.26–0.09 on the honest universe (survivorship), AUC 1.00 (leaky CV), best noise Sharpe 1.17–1.64.
+- Evidence: `reports/p2_demo/summary.md`
+
+### F09 · 20261119T2322 · p2 — Pre-registered PBO rule rejected a clean strategy
+
+**Outcome: Did not work.** PBO measures whether selection helps, not whether the strategy works; when every variant is good it sits near 0.5 or above.
+
+- Tried: Case 4: a family of eight good variants, expected PASS.
+- Result: REJECT on 2 of 5 seeds (PBO 0.83 and 0.67) although the selected variant was profitable out of sample in 100 % of splits. Fixed by ADR-0007: high PBO alone now gives INCONCLUSIVE; the pre-registered expectation was left as written.
+- Evidence: `docs/decisions/0007-pbo-reject-needs-oos-failure.md`, `docs/learn`
+
+### F10 · 20261120T0215 · p2 — Quant review 1: the referee trusted its caller
+
+**Outcome: Caught before it mattered.** A referee tested only on honest inputs has shown only that it agrees with honest inputs.
+
+- Tried: A reviewer probed p2 as a careless or adversarial caller would.
+- Result: Four ways to PASS, e.g. a survivors-only strategy declaring the honest universe, look-ahead hidden by stamping features at the decision date, re-evaluating a finished trial on a better series. All fixed with regression tests (ADR-0008).
+- Evidence: `docs/decisions/0008-harden-verdict-against-careless-callers.md`
+
+### F11 · 20261120T0330 · p2 — ADR-0007 tested against its own falsification criteria
+
+**Outcome: Worked.** Corrections for 'less information than it looks' always cost power on honest data; measure the cost.
+
+- Tried: Whole-family simulation (case 6b) with pass criteria committed before the run.
+- Result: Noise families 0 % PASS; all-good families 0–0.5 % REJECT; one good among noise 63 % PASS. All criteria met, so ADR-0007 stands. Cost of the hardening: 5-year fat-tailed power fell from 58 % to 44 %.
+- Evidence: `reports/p2_demo/summary.md`
+
+### F12 · 20261120T0500 · p2 — Quant review 2: seven more paths to PASS
+
+**Outcome: Caught before it mattered.** Each 'trust the caller less' fix creates a new input the caller can omit; the defaults for missing inputs matter as much as the checks.
+
+- Tried: Second adversarial probe of the hardened referee.
+- Result: Fabricated net returns, losing months set to missing, abandoning 195 of 200 noise trials and finishing near-copies of the best, among others. Every probe now gives INCONCLUSIVE, REJECT or a refusal.
+- Evidence: `docs/decisions/0009-statistics-against-selective-completion.md`
+
+### F13 · 20261120T0600 · p2 — Pre-registered fix for smoothed returns
+
+**Outcome: Did not work.** Writing the bounds down first turns a failed fix into a clean result instead of a search for a window that passes.
+
+- Tried: A flat lag window instead of Bartlett weights for the effective sample size, with pass bounds committed first.
+- Result: Failed: 5 of 13 cells above the 7 % false positive bound. Bartlett kept; an 8–9 % false positive rate on smoothed returns is an accepted, documented limit.
+- Evidence: `docs/decisions/0009-statistics-against-selective-completion.md`, `reports/p2_demo/summary.md`
+
+### F14 · 20261120T0630 · p2 — Quant review 3 and a stopping rule
+
+**Outcome: Mixed.** A prototype referee needs a stopping rule too: list and date the remaining gaps instead of chasing them.
+
+- Tried: Third review before declaring p2 done.
+- Result: Understated turnover (×0.05) turned a REJECT into a PASS; fixed (turnover now comes from the weights). Signal verdicts have an overconfident bootstrap; not fixed, labelled uncalibrated and moved to the backlog.
+- Evidence: `docs/backlog.md`
+
+### F15 · 20261120T0640 · common — Plan C: bond returns modelled from equity (Merton)
+
+**Outcome: Did not work.** A proxy needs a pre-stated 'wrong if' test; this one had it, and it fired.
+
+- Tried: Without free bond data in view, model issuer bond returns from stock returns and a Merton hedge ratio (ADR-0010).
+- Result: Later rejected as a proxy (F23). Real bond returns from an open-source TRACE panel replaced it as the main return source (ADR-0011).
+- Evidence: `docs/decisions/0010-d1-issuer-level-credit-panel.md`, `docs/decisions/0011-real-bond-returns-osbap.md`
+
+### F16 · 20261120T0715 · common — Public data sources: what the history really covers
+
+**Outcome: Mixed.** Check how far back each series really goes, and coverage by exit status, before designing on it; equity-based factors are survivorship-exposed.
+
+- Tried: Fetched FRED, SEC company facts and public prices.
+- Result: Rating-bucket credit indices start only in 2023 (fallback: long-history Moody's yields and ETF prices). One price source answered with a bot check (not bypassed). Prices cover 85 % of current issuers but 40 % of exited ones.
+- Evidence: `docs/data_sources.md`, `docs/design/01_common_data_layer.md`
+
+### F17 · 20261120T0745 · common — Linking bond CUSIPs to SEC issuers by name
+
+**Outcome: Mixed.** Audit a fuzzy link by hand, and validate the fix on a fresh sample, not the one the rules were written from.
+
+- Tried: Match issuer CUSIPs to CIKs through 13F filings and SEC company names.
+- Result: 'Drop on any conflict' kept 29 % of universe-months (13F filers mistype names). A weighted vote kept 65 %; a review made the vote stricter (54 %). A hand audit of 50 links found 10 % wrong; two rules fixed it and a fresh sample of 50 had 0 wrong (729 linked issuers).
+- Evidence: `common/cusip_map.py`, `tests/common/test_common.py`
+
+### F18 · 20261120T0720 · common — Universe missed a very large borrower
+
+**Outcome: Caught before it mattered.** Check a universe against names you know should be in it, not only for internal consistency.
+
+- Tried: Checked the issuer universe against names known to belong in it.
+- Result: One of the largest borrowers was absent: it tags debt only under a tag the universe did not read. Ranked fallback lists of debt tags fixed it; the smallest member's debt rose from $435 M to $1.0 B.
+- Evidence: `common/universe.py`
+
+### F19 · 20261120T0930 · p1 — Pre-run code review of the p1 backtest
+
+**Outcome: Caught before it mattered.** A default for missing data is a position: 'missing = worst' quietly builds a short book.
+
+- Tried: Review before any result was computed.
+- Result: Missing EBITDA was scored as the worst leverage, pushing issuers with missing filings into the short leg; momentum was missing for the first year; the last bond month was dropped. All fixed before the run.
+- Evidence: `p1_systematic_credit/factors.py`, `tests/p1/test_p1.py`
+
+### F20 · 20261120T1000 · p1 — Multi-factor credit composite, monthly quintile long-short
+
+**Outcome: Did not work.** In credit, trading costs decide the result before the factor does; a monthly quintile sort on noisy scores turns its book over every two months.
+
+- Tried: Value, quality, momentum and low risk, sector-neutral z-scores, Q5 − Q1, 30 bps one way, 8 pre-registered variants on real bond excess returns (2010-08 to 2025-03).
+- Result: All REJECT. Gross Sharpe 0.14–0.48 (best t ≈ 1.8, not significant); one-way turnover 5–6.6× a year costs about 3.5 % a year against a gross spread of about 0.4 %; net Sharpe −0.41 to −1.23.
+- Evidence: `reports/p1/summary.md`, `reports/p1/validation`
+
+### F21 · 20261120T1000 · p1 — Single factor groups on real bond returns
+
+**Outcome: Mixed.** Spread relative to peers (value) is the only group with a visible gross edge; 'quality' loses because safer issuers pay less spread.
+
+- Tried: Each group alone, Q5 − Q1, same settings (4 pre-registered trials).
+- Result: Gross % a year: value +1.2 (strongest), momentum +1.0 (but 9.7× turnover, worst net), low risk +0.6, quality −1.4. All REJECT after costs.
+- Evidence: `reports/p1/summary.md`
+
+### F22 · 20261120T1000 · p1 — Pre-registered expectations scorecard
+
+**Outcome: Worked.** Pre-registration makes a disappointing result a clean one: what was expected, and by how much it missed, is on record.
+
+- Tried: Four expectations committed (214cc92) before any p1 backtest ran.
+- Result: 3 of 4 right. Wrong: expected a small positive net bond return; costs made it negative.
+- Evidence: `docs/design/03_p1_systematic_credit.md`
+
+### F23 · 20261120T1000 · p1 — Plan C as a stand-in for bond returns
+
+**Outcome: Did not work.** For investment-grade issuers the Merton hedge ratio is close to 0, so equity moves cannot rank their bond returns.
+
+- Tried: Same 12 trials on plan C modelled returns; compared with real bond returns month by month.
+- Result: Cross-sectional dispersion 11× smaller than real bonds (0.0015 vs 0.0169), issuer rank correlation 0.16, long-short correlation 0.00. ADR-0010's 'wrong if' met; plan C also has a real survivorship bias (current tickers only).
+- Evidence: `reports/p1/summary.md`, `docs/decisions/0010-d1-issuer-level-credit-panel.md`
+
+### F24 · 20261120T1030 · p1 — Quant review of p1: verdicts hold, the explanation was wrong
+
+**Outcome: Caught before it mattered.** An absolute threshold cannot tell a coverage gap from selection; compare exited issuers with survivors.
+
+- Tried: Line-by-line review of the p1 run and its write-up.
+- Result: No leakage. The first write-up blamed survivorship; for bonds that FAIL measures data coverage (exited issuers scored 82 % of months vs survivors 88.5 %, flat near exit), because p2's rule compares with an absolute 1 %. Turnover is real (Q5 churns 25 % a month).
+- Evidence: `docs/decisions/0012-p1-v0-simplifications.md`, `docs/backlog.md`

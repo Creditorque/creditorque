@@ -69,6 +69,11 @@ text — never bypass the hook.
 - After each meaningful step, append an entry to `docs/journal.md` using the `journal` skill:
   a decision, an experiment and its numbers, a failure, a fix, a surprising result, a cut.
   Failures and rejected signals are recorded, never deleted or softened.
+- Every idea tried (experiment, method, fix, rule change) also gets a finding in
+  `docs/findings.toml`: what was tried, the result, the outcome (worked / failed / mixed /
+  caught) and a one-line gist. Then `make site` regenerates `docs/findings.md` and the site
+  data; the tests fail while they are stale. The findings are the "what worked, what did not"
+  view of the journey; the journal stays the full narrative.
 - A decision with real alternatives gets a record in `docs/decisions/` (never edited once
   accepted; superseded by a new record).
 - Link entries to evidence: commit hashes, report paths, ledger trial ids.

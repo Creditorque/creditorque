@@ -1,0 +1,68 @@
+"""Site smoke checks (Design 07 §5): exported data is current, pages are not indexable, the
+findings register is well formed and its evidence exists. Run `make site` if these fail."""
+
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+from site_export import run
+
+ROOT = Path(__file__).resolve().parents[2]
+VOLATILE = ("built_at", "git_commit")
+
+
+def _committed_site() -> dict:
+    text = (ROOT / "site/data/site.js").read_text()
+    return json.loads(text.removeprefix("window.SITE = ").rstrip().removesuffix(";"))
+
+
+def test_exported_data_is_current():
+    fresh, old = run.build(ROOT), _committed_site()
+    for k in VOLATILE:
+        fresh.pop(k), old.pop(k)
+    assert json.loads(json.dumps(fresh)) == old, "site/data/site.js is stale: run `make site`"
+
+
+def test_findings_markdown_is_current():
+    expected = run.findings_md(run.load_findings(ROOT))
+    assert (ROOT / "docs/findings.md").read_text() == expected, "run `make site`"
+
+
+def test_findings_evidence_paths_exist():
+    for f in run.load_findings(ROOT):
+        assert f["gist"] and f["tried"] and f["result"], f["id"]
+        for e in f["evidence"]:
+            if "/" in e:
+                assert (ROOT / e).exists(), f"{f['id']}: missing evidence {e}"
+
+
+def test_index_json_is_current():
+    fresh = run.index_json(run.build(ROOT))
+    old = json.loads((ROOT / "reports/index.json").read_text())
+    fresh.pop("git_commit"), old.pop("git_commit")
+    assert fresh == old, "reports/index.json is stale: run `make site`"
+
+
+def test_findings_ids_unique_and_dates_well_formed():
+    # Findings are listed in the order recorded (as is the journal), not sorted by timestamp.
+    found = run.load_findings(ROOT)
+    assert len({f["id"] for f in found}) == len(found)
+    assert all(re.fullmatch(r"\d{8}T\d{4}", f["date"]) for f in found)
+
+
+@pytest.mark.parametrize("page", sorted((ROOT / "site").glob("*.html")))
+def test_pages_are_noindex(page):
+    assert '<meta name="robots" content="noindex, nofollow">' in page.read_text()
+
+
+def test_robots_disallows_all():
+    assert "Disallow: /" in (ROOT / "site/robots.txt").read_text()
+
+
+def test_markdown_subset():
+    html = run.md_to_html("Para `a<b` **bold** [x](y.md)\n\n- one\n- two\n\n| h |\n|---|\n| c |")
+    assert "<code>a&lt;b</code>" in html and "<strong>bold</strong>" in html
+    assert "<ul><li>one</li><li>two</li></ul>" in html and "<td>c</td>" in html
+    assert "href" not in html  # repository links are not live on the site

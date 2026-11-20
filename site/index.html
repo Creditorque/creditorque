@@ -2,21 +2,32 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Credit Research Lab</title>
-<style>
-  :root { --bg:#f6f6f3; --ink:#1b222b; --muted:#5b6672; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#12161b; --ink:#e6e9ec; --muted:#9aa5b0; } }
-  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 system-ui, sans-serif; }
-  main { max-width:720px; margin:0 auto; padding:64px 16px; }
-  p { color:var(--muted); }
-</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main>
-  <h1>Credit Research Lab</h1>
-  <p>A point-in-time credit research platform built on public data. Under construction.</p>
-</main>
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="#overview">Credit Research Lab</a>
+    <nav id="nav">
+      <a href="#overview">Overview</a>
+      <a href="#journey">Journey</a>
+      <a href="#trials">Trials</a>
+      <a href="#p1">p1 Credit factors</a>
+      <a href="#p2">p2 Referee</a>
+      <a href="#journal">Journal</a>
+      <a href="#decisions">Decisions</a>
+    </nav>
+  </div>
+</header>
+<main id="view"><p class="muted">Loading…</p></main>
+<footer id="foot"></footer>
+<noscript><p style="padding:16px">This site needs JavaScript to render its report data.</p></noscript>
+<script src="data/site.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
