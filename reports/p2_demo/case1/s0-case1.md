@@ -5,7 +5,7 @@
 - look-ahead (features): 96000 feature rows available after decision (median 31 days 00:00:00)
 
 Hypothesis: Next month's fundamentals rank issuers  
-Module: `p2_demo` · family `case1` · commit `b2f3c34`
+Module: `p2_demo` · family `case1` · commit `91914b9`
 
 ## Bias checks
 
@@ -52,7 +52,7 @@ Module: `p2_demo` · family `case1` · commit `b2f3c34`
 | pbo_dropped_rows | – |
 | pbo_median_corr | – |
 | degradation_slope | – |
-| turnover_ann | 4.545 |
+| turnover_ann | 4.495 |
 
 ## Family
 

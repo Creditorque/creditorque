@@ -1,0 +1,412 @@
+<title>p2 Referee Demo</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column of figure panels, summary first (verdicts), then evidence per case. */
+:root {
+  --bg: #f6f6f3; --surface: #fcfcfb; --ink: #0b0b0b; --ink-2: #52514e; --muted: #898781;
+  --grid: #e1e0d9; --axis: #c3c2b7; --ring: rgba(11,11,11,0.10);
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a;
+  --good: #0ca30c; --warn: #fab219; --crit: #d03b3b; --on-warn: #0b0b0b; --on-status: #ffffff;
+  --accent: #2a78d6;
+  --f-display: "Space Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
+  --grid: #2c2c2a; --axis: #383835; --ring: rgba(255,255,255,0.10);
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --accent: #3987e5; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
+  --grid: #2c2c2a; --axis: #383835; --ring: rgba(255,255,255,0.10);
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --accent: #3987e5; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.55 var(--f-body); margin: 0; }
+.wrap { max-width: 1040px; margin: 0 auto; padding-block: 32px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 28px; }
+h1, h2, h3 { font-family: var(--f-display); font-weight: 600; text-wrap: balance; margin: 0; }
+h1 { font-size: 30px; letter-spacing: -0.01em; }
+h2 { font-size: 20px; }
+h3 { font-size: 15px; }
+p { margin: 0; max-width: 68ch; color: var(--ink-2); }
+.eyebrow { font: 500 12px var(--f-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+header { display: grid; gap: 10px; }
+.stats { display: flex; flex-wrap: wrap; gap: 12px 32px; margin-top: 8px; }
+.stat { display: grid; gap: 2px; }
+.stat b { font: 600 24px var(--f-display); font-variant-numeric: tabular-nums; }
+.stat span { font-size: 13px; color: var(--ink-2); }
+section.panel { background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; padding: 22px; display: grid; gap: 14px; min-width: 0; }
+.panel-head { display: grid; gap: 6px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
+.fig { display: grid; gap: 8px; min-width: 0; }
+.fig svg { width: 100%; height: auto; display: block; overflow: visible; }
+.pill { display: inline-block; font: 600 11px var(--f-mono); letter-spacing: 0.04em; padding: 2px 7px; border-radius: 4px; color: var(--on-status); }
+.pill.PASS { background: var(--good); } .pill.REJECT { background: var(--crit); }
+.pill.INCONCLUSIVE { background: var(--warn); color: var(--on-warn); }
+.case-card { display: grid; gap: 6px; align-content: start; min-width: 0; }
+.case-card .why { font-size: 13px; color: var(--ink-2); overflow-wrap: anywhere; }
+.claim { font: 500 13px var(--f-mono); color: var(--ink); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--ink-2); }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }
+.legend i.line { height: 2px; border-radius: 1px; vertical-align: 4px; width: 16px; }
+.legend i.dash { height: 0; border-top: 2px dashed var(--ink-2); vertical-align: 4px; width: 16px; background: none; }
+text { font-family: var(--f-body); }
+.tick { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.lbl { fill: var(--ink-2); font-size: 12px; }
+.lbl-strong { fill: var(--ink); font-size: 12px; font-weight: 600; }
+.vgrid td { font: 600 11px var(--f-mono); text-align: center; padding: 0; }
+.scroll { overflow-x: auto; }
+table.vgrid { border-collapse: separate; border-spacing: 3px; font-size: 13px; }
+table.vgrid th { font: 500 12px var(--f-body); color: var(--ink-2); text-align: left; padding: 0 10px 0 0; white-space: nowrap; }
+table.vgrid thead th { text-align: center; font-family: var(--f-mono); padding: 0 0 4px; }
+.cell { display: block; min-width: 104px; padding: 7px 4px; border-radius: 4px; color: var(--on-status); cursor: default; }
+.cell.PASS { background: var(--good); } .cell.REJECT { background: var(--crit); }
+.cell.INCONCLUSIVE { background: var(--warn); color: var(--on-warn); }
+.cell.exp { background: none; color: var(--ink-2); box-shadow: inset 0 0 0 1.5px var(--axis); }
+.cell.miss { outline: 2px solid var(--ink); outline-offset: 1px; }
+.cell:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+ul.limits { margin: 0; padding-left: 18px; display: grid; gap: 6px; color: var(--ink-2); max-width: 75ch; }
+#tip { position: fixed; pointer-events: none; z-index: 20; max-width: 300px; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--ring); border-radius: 6px; padding: 8px 10px; font-size: 12.5px; line-height: 1.45;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.12); }
+footer { font-size: 12.5px; color: var(--muted); }
+code { font-family: var(--f-mono); font-size: 0.92em; }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Credit Research Lab · p2 validation engine · synthetic data</div>
+    <h1>Does the referee catch bad backtests?</h1>
+    <p>Five planted cases, each with a verdict fixed before the first run, repeated over several random seeds. Then a calibration study: how often pure noise passes, and how often a real effect does.</p>
+    <div class="stats" id="stats"></div>
+  </header>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Verdicts by case and seed</h2>
+      <p>Each cell is one full run of the referee. A black outline marks a verdict that differs from the expectation written down before the first run. Hover a cell for the deciding reason.</p>
+    </div>
+    <div class="legend"><span><i style="background:var(--good)"></i>PASS</span><span><i style="background:var(--warn)"></i>INCONCLUSIVE</span><span><i style="background:var(--crit)"></i>REJECT</span></div>
+    <div class="scroll"><table class="vgrid" id="vgrid"></table></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>What a naive report would claim, and what the referee said</h2>
+      <p>Growth of 1 on the seed-0 run of each case. The first three curves are built on a planted mistake; only case 4 is honest.</p>
+    </div>
+    <div class="grid3" id="cases"></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Case 5: the best of 200 noise strategies</h2>
+      <p>Two hundred strategies with zero true skill, five years each. The best one looks good on its own. The Deflated Sharpe Ratio compares it with how good the best of 200 noise trials is expected to look.</p>
+    </div>
+    <div class="legend"><span><i style="background:var(--s1)"></i>Annualized Sharpe of each noise strategy</span><span><i class="dash"></i>Expected best of 200 noise trials</span></div>
+    <div class="fig" id="c5"></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Case 4: an honest family of eight variants</h2>
+      <p>Eight lookbacks of one quality signal, all registered before any ran. Left: each variant's Sharpe. Right: across 12,870 in-sample / out-of-sample splits, where the in-sample winner ranked out of sample. Bars left of zero are splits where it fell below the median, which is what the Probability of Backtest Overfitting (PBO) counts.</p>
+    </div>
+    <div class="grid2">
+      <div class="fig" id="c4a"></div>
+      <div class="fig" id="c4b"></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Calibration: how often each kind of strategy passes</h2>
+      <p id="calib-sub"></p>
+    </div>
+    <div class="legend"><span><i class="line" style="background:var(--s1)"></i>5 years</span><span><i class="line" style="background:var(--s2)"></i>10 years</span><span><i class="line" style="background:var(--s3)"></i>20 years</span><span><i class="dash"></i>Bounds: ≤ 7 % at Sharpe 0, ≥ 80 % at Sharpe 1.0 over 20 years</span></div>
+    <div class="grid3" id="calib"></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Calibration on whole families</h2>
+      <p id="fam-sub"></p>
+    </div>
+    <div class="legend"><span><i style="background:var(--good)"></i>PASS</span><span><i style="background:var(--warn)"></i>INCONCLUSIVE</span><span><i style="background:var(--crit)"></i>REJECT</span></div>
+    <div class="fig" id="fam"></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Known limits of this prototype</h2></div>
+    <ul class="limits">
+      <li>Returns smoothed at lags beyond one month pass about 8 % of the time at zero skill, above the 7 % bound. A pre-registered fix failed, so this is documented, not hidden.</li>
+      <li>A Sharpe ratio tested against zero counts market exposure as skill: zero-alpha strategies with market beta pass about 9 % of the time.</li>
+      <li>Case 4 is INCONCLUSIVE on some seeds: when all variants work, choosing among them adds nothing, and the referee says so.</li>
+      <li>All data here is synthetic. Real credit data arrives with the data layer.</li>
+    </ul>
+  </section>
+
+  <footer id="foot"></footer>
+</div>
+<div id="tip" hidden></div>
+
+<script>
+const D = {"commit":"91914b9","seeds":5,"rows":[{"seed":0,"case":1,"name":"Look-ahead","expected":"REJECT","verdict":"REJECT","dsr":1.0,"pbo":null,"reason":"look-ahead (features): 96000 feature rows available after decision (median 31 days 00:00:00)"},{"seed":0,"case":2,"name":"Survivorship","expected":"REJECT","verdict":"REJECT","dsr":0.999241318970843,"pbo":null,"reason":"survivorship: 100.0% of eligible-then-exited entity-dates missing from the strategy universe"},{"seed":0,"case":3,"name":"Label leakage","expected":"REJECT","verdict":"REJECT","dsr":null,"pbo":null,"reason":"label leakage (splits): 364800 training rows overlap the test labels and 0 sit in the embargo, in 5 of 5 folds"},{"seed":0,"case":4,"name":"Clean","expected":"PASS","verdict":"PASS","dsr":0.9999696718041098,"pbo":0.222999222999223,"reason":"PBO 0.22 < 0.5"},{"seed":0,"case":5,"name":"Selection","expected":"REJECT","verdict":"REJECT","dsr":0.7076060789802793,"pbo":0.28376068376068375,"reason":"capped at INCONCLUSIVE: zero-cost backtest (gross equals net)"},{"seed":1,"case":1,"name":"Look-ahead","expected":"REJECT","verdict":"REJECT","dsr":1.0,"pbo":null,"reason":"look-ahead (features): 96000 feature rows available after decision (median 31 days 00:00:00)"},{"seed":1,"case":2,"name":"Survivorship","expected":"REJECT","verdict":"REJECT","dsr":0.9976648363725682,"pbo":null,"reason":"survivorship: 100.0% of eligible-then-exited entity-dates missing from the strategy universe"},{"seed":1,"case":3,"name":"Label leakage","expected":"REJECT","verdict":"REJECT","dsr":null,"pbo":null,"reason":"label leakage (splits): 364800 training rows overlap the test labels and 0 sit in the embargo, in 5 of 5 folds"},{"seed":1,"case":4,"name":"Clean","expected":"PASS","verdict":"PASS","dsr":0.9938917198529139,"pbo":0.19067599067599067,"reason":"PBO 0.19 < 0.5"},{"seed":1,"case":5,"name":"Selection","expected":"REJECT","verdict":"REJECT","dsr":0.3304254507814024,"pbo":0.5719502719502719,"reason":"capped at INCONCLUSIVE: zero-cost backtest (gross equals net)"},{"seed":2,"case":1,"name":"Look-ahead","expected":"REJECT","verdict":"REJECT","dsr":1.0,"pbo":null,"reason":"look-ahead (features): 96000 feature rows available after decision (median 31 days 00:00:00)"},{"seed":2,"case":2,"name":"Survivorship","expected":"REJECT","verdict":"REJECT","dsr":0.9999884740211319,"pbo":null,"reason":"survivorship: 100.0% of eligible-then-exited entity-dates missing from the strategy universe"},{"seed":2,"case":3,"name":"Label leakage","expected":"REJECT","verdict":"REJECT","dsr":null,"pbo":null,"reason":"label leakage (splits): 364800 training rows overlap the test labels and 0 sit in the embargo, in 5 of 5 folds"},{"seed":2,"case":4,"name":"Clean","expected":"PASS","verdict":"INCONCLUSIVE","dsr":0.9945327845803378,"pbo":0.8293706293706293,"reason":"PBO 0.83 >= 0.6 but the in-sample winner is profitable out of sample in 100% of splits: selection added nothing, variants interchangeable (ADR-0007)"},{"seed":2,"case":5,"name":"Selection","expected":"REJECT","verdict":"REJECT","dsr":0.5808153836706587,"pbo":0.5288267288267289,"reason":"capped at INCONCLUSIVE: zero-cost backtest (gross equals net)"},{"seed":3,"case":1,"name":"Look-ahead","expected":"REJECT","verdict":"REJECT","dsr":1.0,"pbo":null,"reason":"look-ahead (features): 96000 feature rows available after decision (median 31 days 00:00:00)"},{"seed":3,"case":2,"name":"Survivorship","expected":"REJECT","verdict":"REJECT","dsr":0.9997747895000937,"pbo":null,"reason":"survivorship: 100.0% of eligible-then-exited entity-dates missing from the strategy universe"},{"seed":3,"case":3,"name":"Label leakage","expected":"REJECT","verdict":"REJECT","dsr":null,"pbo":null,"reason":"label leakage (splits): 364800 training rows overlap the test labels and 0 sit in the embargo, in 5 of 5 folds"},{"seed":3,"case":4,"name":"Clean","expected":"PASS","verdict":"INCONCLUSIVE","dsr":0.999505569871086,"pbo":0.6685314685314685,"reason":"PBO 0.67 >= 0.6 but the in-sample winner is profitable out of sample in 100% of splits: selection added nothing, variants interchangeable (ADR-0007)"},{"seed":3,"case":5,"name":"Selection","expected":"REJECT","verdict":"REJECT","dsr":0.4951414563031146,"pbo":0.39075369075369076,"reason":"capped at INCONCLUSIVE: zero-cost backtest (gross equals net)"},{"seed":4,"case":1,"name":"Look-ahead","expected":"REJECT","verdict":"REJECT","dsr":1.0,"pbo":null,"reason":"look-ahead (features): 96000 feature rows available after decision (median 31 days 00:00:00)"},{"seed":4,"case":2,"name":"Survivorship","expected":"REJECT","verdict":"REJECT","dsr":0.9993645953500856,"pbo":null,"reason":"survivorship: 100.0% of eligible-then-exited entity-dates missing from the strategy universe"},{"seed":4,"case":3,"name":"Label leakage","expected":"REJECT","verdict":"REJECT","dsr":null,"pbo":null,"reason":"label leakage (splits): 364800 training rows overlap the test labels and 0 sit in the embargo, in 5 of 5 folds"},{"seed":4,"case":4,"name":"Clean","expected":"PASS","verdict":"PASS","dsr":0.9999613980711746,"pbo":0.4564102564102564,"reason":"PBO 0.46 < 0.5"},{"seed":4,"case":5,"name":"Selection","expected":"REJECT","verdict":"REJECT","dsr":0.435822874956933,"pbo":0.48313908313908316,"reason":"capped at INCONCLUSIVE: zero-cost backtest (gross equals net)"}],"cases":{"1":{"name":"Look-ahead","headline":"annualized Sharpe 8.98","verdict":"REJECT","reasons":["look-ahead (features): 96000 feature rows available after decision (median 31 days 00:00:00)"],"dates":["2005-02","2005-03","2005-04","2005-05","2005-06","2005-07","2005-08","2005-09","2005-10","2005-11","2005-12","2006-01","2006-02","2006-03","2006-04","2006-05","2006-06","2006-07","2006-08","2006-09","2006-10","2006-11","2006-12","2007-01","2007-02","2007-03","2007-04","2007-05","2007-06","2007-07","2007-08","2007-09","2007-10","2007-11","2007-12","2008-01","2008-02","2008-03","2008-04","2008-05","2008-06","2008-07","2008-08","2008-09","2008-10","2008-11","2008-12","2009-01","2009-02","2009-03","2009-04","2009-05","2009-06","2009-07","2009-08","2009-09","2009-10","2009-11","2009-12","2010-01","2010-02","2010-03","2010-04","2010-05","2010-06","2010-07","2010-08","2010-09","2010-10","2010-11","2010-12","2011-01","2011-02","2011-03","2011-04","2011-05","2011-06","2011-07","2011-08","2011-09","2011-10","2011-11","2011-12","2012-01","2012-02","2012-03","2012-04","2012-05","2012-06","2012-07","2012-08","2012-09","2012-10","2012-11","2012-12","2013-01","2013-02","2013-03","2013-04","2013-05","2013-06","2013-07","2013-08","2013-09","2013-10","2013-11","2013-12","2014-01","2014-02","2014-03","2014-04","2014-05","2014-06","2014-07","2014-08","2014-09","2014-10","2014-11","2014-12","2015-01","2015-02","2015-03","2015-04","2015-05","2015-06","2015-07","2015-08","2015-09","2015-10","2015-11","2015-12","2016-01","2016-02","2016-03","2016-04","2016-05","2016-06","2016-07","2016-08","2016-09","2016-10","2016-11","2016-12","2017-01","2017-02","2017-03","2017-04","2017-05","2017-06","2017-07","2017-08","2017-09","2017-10","2017-11","2017-12","2018-01","2018-02","2018-03","2018-04","2018-05","2018-06","2018-07","2018-08","2018-09","2018-10","2018-11","2018-12","2019-01","2019-02","2019-03","2019-04","2019-05","2019-06","2019-07","2019-08","2019-09","2019-10","2019-11","2019-12","2020-01","2020-02","2020-03","2020-04","2020-05","2020-06","2020-07","2020-08","2020-09","2020-10","2020-11","2020-12","2021-01","2021-02","2021-03","2021-04","2021-05","2021-06","2021-07","2021-08","2021-09","2021-10","2021-11","2021-12","2022-01","2022-02","2022-03","2022-04","2022-05","2022-06","2022-07","2022-08","2022-09","2022-10","2022-11","2022-12","2023-01","2023-02","2023-03","2023-04","2023-05","2023-06","2023-07","2023-08","2023-09","2023-10","2023-11","2023-12","2024-01","2024-02","2024-03","2024-04","2024-05","2024-06","2024-07","2024-08","2024-09","2024-10","2024-11","2024-12","2025-01"],"equity":[1.018225,1.049007,1.091818,1.113633,1.142118,1.179539,1.216571,1.267893,1.321157,1.380205,1.42228,1.466083,1.502459,1.559445,1.594819,1.6084,1.638716,1.69491,1.763865,1.856084,1.895876,1.968939,2.060579,2.133017,2.185653,2.274603,2.376881,2.512854,2.573628,2.656456,2.714292,2.801913,2.924186,2.984124,3.03974,3.202682,3.282726,3.353377,3.497724,3.52581,3.639313,3.820793,3.955203,4.144465,4.250907,4.45151,4.636096,4.931835,5.004618,5.073994,5.196779,5.366421,5.45101,5.674044,5.880407,5.997428,6.088289,6.237903,6.326517,6.468262,6.657605,6.756754,6.844223,7.022885,7.244366,7.514042,7.81898,8.073279,8.200118,8.391792,8.620742,8.774614,9.06542,9.389722,9.825095,10.039613,10.390892,10.690135,11.204618,11.367965,11.73211,12.27438,13.016721,13.331463,13.434383,13.972982,14.239834,14.848654,15.555283,15.678447,15.981833,16.368516,16.820844,17.699148,18.303998,19.290572,20.13914,20.675152,21.400281,22.025046,23.31397,24.270899,24.763683,25.743495,27.090097,27.462437,28.26651,29.201936,30.403584,31.579815,33.049912,33.782666,34.535529,35.355925,36.282854,37.676019,38.896953,40.01514,40.599564,41.193554,42.096102,43.6507,45.680008,46.826196,47.697523,48.497797,50.097546,52.284821,53.736841,55.82674,57.456996,59.038965,61.598002,63.25751,65.771305,66.968037,70.105137,71.720845,74.386534,77.570274,80.931438,84.376841,87.060114,89.585535,95.40375,98.345328,102.387516,104.555808,108.496664,114.120325,116.83648,121.056468,124.503141,128.854758,132.188251,138.965376,141.506906,144.821785,148.431867,153.262134,156.835924,163.832098,168.823111,173.535482,175.717266,186.909097,193.86706,200.378704,210.338078,217.650933,222.379974,227.306814,231.6449,241.09177,253.486329,262.182328,272.886564,286.515919,294.413734,305.228719,311.069861,321.827289,341.744562,359.344849,373.595832,390.774779,405.563444,415.0725,434.022539,452.236806,463.889603,488.29193,493.041189,501.975487,524.747193,536.772855,546.100468,560.496822,587.851793,603.05796,615.611099,632.535898,648.006931,678.182004,714.129541,738.456259,751.387954,798.175687,821.187752,844.860199,866.242736,901.403675,913.651567,924.075575,964.289939,981.544653,1017.208066,1068.985254,1097.531942,1137.686285,1174.264091,1236.095841,1249.674095,1304.953976,1369.862476,1409.960355,1471.413275,1530.700351,1584.413166,1615.000265,1694.140727,1777.158294,1854.186019,1959.128614,2057.885408,2141.586166,2222.206107,2281.361807,2309.953128,2335.304212]},"2":{"name":"Survivorship","headline":"annualized Sharpe 0.70 on survivors (same rule on the point-in-time universe: -0.26)","verdict":"REJECT","reasons":["survivorship: 100.0% of eligible-then-exited entity-dates missing from the strategy universe"],"dates":["2005-02","2005-03","2005-04","2005-05","2005-06","2005-07","2005-08","2005-09","2005-10","2005-11","2005-12","2006-01","2006-02","2006-03","2006-04","2006-05","2006-06","2006-07","2006-08","2006-09","2006-10","2006-11","2006-12","2007-01","2007-02","2007-03","2007-04","2007-05","2007-06","2007-07","2007-08","2007-09","2007-10","2007-11","2007-12","2008-01","2008-02","2008-03","2008-04","2008-05","2008-06","2008-07","2008-08","2008-09","2008-10","2008-11","2008-12","2009-01","2009-02","2009-03","2009-04","2009-05","2009-06","2009-07","2009-08","2009-09","2009-10","2009-11","2009-12","2010-01","2010-02","2010-03","2010-04","2010-05","2010-06","2010-07","2010-08","2010-09","2010-10","2010-11","2010-12","2011-01","2011-02","2011-03","2011-04","2011-05","2011-06","2011-07","2011-08","2011-09","2011-10","2011-11","2011-12","2012-01","2012-02","2012-03","2012-04","2012-05","2012-06","2012-07","2012-08","2012-09","2012-10","2012-11","2012-12","2013-01","2013-02","2013-03","2013-04","2013-05","2013-06","2013-07","2013-08","2013-09","2013-10","2013-11","2013-12","2014-01","2014-02","2014-03","2014-04","2014-05","2014-06","2014-07","2014-08","2014-09","2014-10","2014-11","2014-12","2015-01","2015-02","2015-03","2015-04","2015-05","2015-06","2015-07","2015-08","2015-09","2015-10","2015-11","2015-12","2016-01","2016-02","2016-03","2016-04","2016-05","2016-06","2016-07","2016-08","2016-09","2016-10","2016-11","2016-12","2017-01","2017-02","2017-03","2017-04","2017-05","2017-06","2017-07","2017-08","2017-09","2017-10","2017-11","2017-12","2018-01","2018-02","2018-03","2018-04","2018-05","2018-06","2018-07","2018-08","2018-09","2018-10","2018-11","2018-12","2019-01","2019-02","2019-03","2019-04","2019-05","2019-06","2019-07","2019-08","2019-09","2019-10","2019-11","2019-12","2020-01","2020-02","2020-03","2020-04","2020-05","2020-06","2020-07","2020-08","2020-09","2020-10","2020-11","2020-12","2021-01","2021-02","2021-03","2021-04","2021-05","2021-06","2021-07","2021-08","2021-09","2021-10","2021-11","2021-12","2022-01","2022-02","2022-03","2022-04","2022-05","2022-06","2022-07","2022-08","2022-09","2022-10","2022-11","2022-12","2023-01","2023-02","2023-03","2023-04","2023-05","2023-06","2023-07","2023-08","2023-09","2023-10","2023-11","2023-12","2024-01","2024-02","2024-03","2024-04","2024-05","2024-06","2024-07","2024-08","2024-09","2024-10","2024-11","2024-12","2025-01"],"equity":[0.980258,0.971595,0.996142,1.027701,1.036669,1.046562,1.053063,1.072518,1.079267,1.058742,1.068518,1.071072,1.094147,1.092015,1.150593,1.160133,1.135452,1.126382,1.139467,1.089608,1.082053,1.076612,1.093932,1.100153,1.065104,1.106279,1.102009,1.103349,1.108629,1.097787,1.126704,1.133784,1.137651,1.131406,1.130538,1.15835,1.149594,1.14556,1.134966,1.125202,1.123057,1.096717,1.058224,1.064165,1.087705,1.066502,1.105125,1.143997,1.169009,1.170392,1.247387,1.22948,1.238943,1.239408,1.222208,1.223305,1.190286,1.17936,1.203638,1.209048,1.22828,1.280287,1.252964,1.200111,1.186108,1.230884,1.212392,1.206563,1.142682,1.127566,1.111454,1.110216,1.115903,1.14258,1.137238,1.151275,1.165635,1.141959,1.121515,1.11136,1.121365,1.139837,1.140995,1.158699,1.121993,1.141244,1.096331,1.066268,1.055866,1.094467,1.094571,1.104165,1.103155,1.127209,1.1247,1.104332,1.135276,1.197447,1.266024,1.24509,1.222085,1.208266,1.213412,1.197556,1.193139,1.199975,1.225331,1.256272,1.239269,1.298212,1.302101,1.306801,1.300478,1.320653,1.307481,1.305749,1.297235,1.361208,1.369286,1.348024,1.357764,1.317418,1.344225,1.321113,1.325682,1.279572,1.274486,1.301828,1.333538,1.321004,1.361328,1.391165,1.347654,1.335357,1.36652,1.344329,1.346625,1.372415,1.404406,1.366083,1.345066,1.343298,1.382848,1.40646,1.37824,1.364814,1.326002,1.369981,1.381863,1.433993,1.431666,1.437372,1.43042,1.382603,1.417478,1.405103,1.395795,1.394678,1.395279,1.384911,1.387337,1.404504,1.399322,1.385527,1.369163,1.448547,1.446388,1.445472,1.470372,1.484731,1.535901,1.5322,1.542452,1.508161,1.502443,1.468091,1.486778,1.446631,1.4482,1.496111,1.487827,1.472205,1.485262,1.517105,1.470822,1.472361,1.513731,1.546459,1.573147,1.591236,1.601493,1.642171,1.644034,1.6985,1.711804,1.731648,1.766846,1.870105,1.896843,1.882005,1.858647,1.925697,1.929947,1.924764,1.906643,1.893176,1.912829,1.919795,1.980464,2.03957,2.014975,2.088522,2.118482,2.164962,2.181839,2.262978,2.347099,2.401655,2.420081,2.464305,2.452447,2.417199,2.406538,2.368299,2.367465,2.353759,2.365313,2.435573,2.446492,2.481879,2.523512,2.576759,2.633611,2.705072,2.693975,2.666598,2.724086,2.624463,2.726187,2.630883]},"3":{"name":"Label leakage","headline":"AUC 1.00","verdict":"REJECT","reasons":["label leakage (splits): 364800 training rows overlap the test labels and 0 sit in the embargo, in 5 of 5 folds"],"dates":[],"equity":[]},"4":{"name":"Clean","headline":"best variant: 18-month lookback, Sharpe 1.19","verdict":"PASS","reasons":["DSR 1.00 >= 0.95","PBO 0.22 < 0.5"],"dates":["2005-02","2005-03","2005-04","2005-05","2005-06","2005-07","2005-08","2005-09","2005-10","2005-11","2005-12","2006-01","2006-02","2006-03","2006-04","2006-05","2006-06","2006-07","2006-08","2006-09","2006-10","2006-11","2006-12","2007-01","2007-02","2007-03","2007-04","2007-05","2007-06","2007-07","2007-08","2007-09","2007-10","2007-11","2007-12","2008-01","2008-02","2008-03","2008-04","2008-05","2008-06","2008-07","2008-08","2008-09","2008-10","2008-11","2008-12","2009-01","2009-02","2009-03","2009-04","2009-05","2009-06","2009-07","2009-08","2009-09","2009-10","2009-11","2009-12","2010-01","2010-02","2010-03","2010-04","2010-05","2010-06","2010-07","2010-08","2010-09","2010-10","2010-11","2010-12","2011-01","2011-02","2011-03","2011-04","2011-05","2011-06","2011-07","2011-08","2011-09","2011-10","2011-11","2011-12","2012-01","2012-02","2012-03","2012-04","2012-05","2012-06","2012-07","2012-08","2012-09","2012-10","2012-11","2012-12","2013-01","2013-02","2013-03","2013-04","2013-05","2013-06","2013-07","2013-08","2013-09","2013-10","2013-11","2013-12","2014-01","2014-02","2014-03","2014-04","2014-05","2014-06","2014-07","2014-08","2014-09","2014-10","2014-11","2014-12","2015-01","2015-02","2015-03","2015-04","2015-05","2015-06","2015-07","2015-08","2015-09","2015-10","2015-11","2015-12","2016-01","2016-02","2016-03","2016-04","2016-05","2016-06","2016-07","2016-08","2016-09","2016-10","2016-11","2016-12","2017-01","2017-02","2017-03","2017-04","2017-05","2017-06","2017-07","2017-08","2017-09","2017-10","2017-11","2017-12","2018-01","2018-02","2018-03","2018-04","2018-05","2018-06","2018-07","2018-08","2018-09","2018-10","2018-11","2018-12","2019-01","2019-02","2019-03","2019-04","2019-05","2019-06","2019-07","2019-08","2019-09","2019-10","2019-11","2019-12","2020-01","2020-02","2020-03","2020-04","2020-05","2020-06","2020-07","2020-08","2020-09","2020-10","2020-11","2020-12","2021-01","2021-02","2021-03","2021-04","2021-05","2021-06","2021-07","2021-08","2021-09","2021-10","2021-11","2021-12","2022-01","2022-02","2022-03","2022-04","2022-05","2022-06","2022-07","2022-08","2022-09","2022-10","2022-11","2022-12","2023-01","2023-02","2023-03","2023-04","2023-05","2023-06","2023-07","2023-08","2023-09","2023-10","2023-11","2023-12","2024-01","2024-02","2024-03","2024-04","2024-05","2024-06","2024-07","2024-08","2024-09","2024-10","2024-11","2024-12","2025-01"],"equity":[0.990219,0.983338,0.98559,0.988893,0.997487,0.986786,0.995248,1.008472,1.00916,1.0167,1.018698,1.019589,1.008488,1.006722,1.010523,1.013856,1.015792,1.023142,1.024123,1.045762,1.045843,1.057267,1.0781,1.085746,1.092621,1.106154,1.125886,1.141881,1.148613,1.147568,1.159144,1.170094,1.169752,1.169987,1.153592,1.150027,1.153142,1.13575,1.142943,1.135389,1.145876,1.1548,1.170569,1.168483,1.175724,1.183108,1.188561,1.207458,1.207194,1.198549,1.202782,1.203636,1.201884,1.23344,1.261007,1.249734,1.240371,1.247469,1.250218,1.258011,1.268578,1.251964,1.241681,1.258644,1.272105,1.278965,1.273495,1.271372,1.264672,1.261022,1.262725,1.250228,1.266675,1.285003,1.290744,1.281063,1.288198,1.283165,1.29466,1.289297,1.288857,1.320143,1.317854,1.307617,1.309486,1.310891,1.304118,1.313401,1.338908,1.330116,1.325637,1.307111,1.297868,1.313645,1.324219,1.351166,1.373462,1.376079,1.381577,1.381014,1.407853,1.438314,1.427921,1.438917,1.461031,1.462243,1.463876,1.441122,1.445978,1.456106,1.461411,1.442705,1.448618,1.449887,1.435397,1.458778,1.48505,1.469756,1.44478,1.431004,1.41458,1.435142,1.469821,1.459636,1.473656,1.476249,1.472719,1.480641,1.459439,1.477225,1.497446,1.486239,1.483386,1.470862,1.465366,1.472162,1.495044,1.484924,1.484902,1.485555,1.495614,1.503312,1.506593,1.508608,1.546687,1.525757,1.534436,1.527056,1.530636,1.544328,1.536917,1.540903,1.554447,1.578238,1.563132,1.619567,1.600065,1.59023,1.585753,1.599824,1.587469,1.593108,1.585107,1.618522,1.619065,1.653212,1.677267,1.683351,1.710554,1.72716,1.730225,1.757786,1.749576,1.763203,1.797298,1.78398,1.814669,1.843956,1.830305,1.844586,1.818987,1.815723,1.875008,1.886967,1.910434,1.947078,1.968655,1.946805,1.95893,1.989436,1.983421,2.039665,2.044641,2.036716,2.024975,2.037413,2.022495,2.014681,2.048921,2.046072,2.049964,2.057397,2.097623,2.064739,2.12423,2.112375,2.114205,2.180261,2.173401,2.190503,2.199932,2.224272,2.197739,2.169197,2.197962,2.192389,2.20893,2.189397,2.214734,2.265228,2.244629,2.278747,2.253141,2.238542,2.27421,2.29072,2.2928,2.285999,2.287964,2.254376,2.264637,2.290501,2.288974,2.342289,2.384033,2.397627,2.403989,2.415293,2.396028,2.36425]},"5":{"name":"Selection","headline":"best of 200: annualized Sharpe 1.64","verdict":"REJECT","reasons":["DSR 0.71 < 0.8","PBO 0.28 < 0.5","capped at INCONCLUSIVE: look-ahead (features): no feature panel supplied; not checked","capped at INCONCLUSIVE: look-ahead (execution): no per-entity returns supplied; execution lag not checked","capped at INCONCLUSIVE: costs: cost model has no 'one_way_bps'; costs not re-derived","capped at INCONCLUSIVE: survivorship: no feature panel: the scored entities are unknown","capped at INCONCLUSIVE: implausible skill: no per-entity returns; not checked","capped at INCONCLUSIVE: delay canary: no weights or per-entity returns; not checked","capped at INCONCLUSIVE: zero-cost backtest (gross equals net)"],"dates":["2019-01","2019-02","2019-03","2019-04","2019-05","2019-06","2019-07","2019-08","2019-09","2019-10","2019-11","2019-12","2020-01","2020-02","2020-03","2020-04","2020-05","2020-06","2020-07","2020-08","2020-09","2020-10","2020-11","2020-12","2021-01","2021-02","2021-03","2021-04","2021-05","2021-06","2021-07","2021-08","2021-09","2021-10","2021-11","2021-12","2022-01","2022-02","2022-03","2022-04","2022-05","2022-06","2022-07","2022-08","2022-09","2022-10","2022-11","2022-12","2023-01","2023-02","2023-03","2023-04","2023-05","2023-06","2023-07","2023-08","2023-09","2023-10","2023-11","2023-12"],"equity":[0.988909,1.041922,1.014919,1.01549,1.047658,1.082361,1.103544,1.102137,1.140822,1.126984,1.196608,1.204167,1.147612,1.232458,1.215505,1.23168,1.265808,1.305141,1.276191,1.255929,1.259171,1.371869,1.391238,1.389529,1.399778,1.439993,1.517177,1.511705,1.483814,1.457397,1.431891,1.470154,1.492107,1.524025,1.604123,1.593381,1.645908,1.668816,1.646196,1.622215,1.606859,1.611499,1.6574,1.708575,1.724919,1.779655,1.793984,1.81285,1.806164,1.91467,2.008523,1.978919,2.030626,2.045262,2.031345,2.076451,2.087698,2.097709,2.083466,2.077618]}},"case5":{"sharpes":[0.29585889794334047,0.2898010079678143,-0.24037786062723315,-0.5666543592241429,-0.29238042517918683,-0.05239135002296728,-0.25431150319399615,0.2281463202638814,0.11968659996403945,-0.2926733802040824,-0.0886914564985784,0.08696612092747218,0.0031053226924648266,-0.7434004970827894,0.10140226875154862,-0.7919695696868637,-0.8210579748531279,-0.5099293543730257,1.420611280404789,-0.056357403065568724,-0.3918490698463362,0.3419025759352732,0.5099849800037262,0.6922272038966696,-0.3179421366166781,0.09929246718241586,0.4513175188491537,-0.390324173376776,-0.7797007359360792,-0.38657144212367117,0.5716725126255449,-1.0221844416848391,-0.511965910417861,0.11934036717149325,0.05579057483276008,-0.31167035858242786,0.23091309714390235,-0.10249903391421629,-0.26031199696747326,0.03445542017036752,-0.11663427351475492,-0.8990602236109124,0.09642585781910887,0.01295277267303016,-0.5053642193488003,-0.4209453318108468,0.1728142955788898,-0.23812204740058648,-1.0327267672968985,0.4423573615705346,0.5194833478296528,-0.5778298137126818,0.6056082558325956,0.4090875843531489,0.3044594657164578,0.09876842563028847,-0.03434875558232702,0.42468631194332657,-0.37562322912595847,-0.16260636933955372,-0.23503636542718365,-0.4051415181455085,0.18454788871134645,0.7363298829395872,1.3490201358802918,-0.5024623263769946,0.22035574983083414,-0.5590516054124021,0.4442963851788494,0.7533464289364665,-0.045324186265490105,-0.08117723910748523,0.14647461003279433,0.4565274642200219,-0.555372851823208,-0.005262356179603182,0.9005391935267798,-0.182893451441218,-0.09931442715860475,0.787707878655867,0.6098259861148847,-1.1200501383567494,0.8286406875550711,0.15325585078698328,-0.023939298272655073,0.11976981214447384,-0.06655319034751397,-0.31270370872534314,-0.7078370757320973,-0.07452117442788742,0.21561426796450683,0.01210671725981081,-0.21777912082299233,0.5244192109215076,-0.3391253477429435,-0.6491533699835589,-0.008518418414861464,0.3392296595668005,0.08564166262229879,1.6371930460882596,-0.22766485424061395,-0.11530958918673669,-0.06701825141459082,0.4035481911902145,0.6526572108434346,-0.43013460295691575,-0.03523221972686101,0.5314003160664794,-0.93541201192029,0.22030533728376456,-0.13400598994648033,0.014901219591328318,-0.6956412842420457,1.2468509888199946,-0.40415657990209086,0.6661943787261017,0.2938273521661408,-0.9198951185555385,-0.2216769597218492,0.6748831448494753,0.7356912960281177,-0.6814503768565947,-0.6599821182923846,-0.2345599023940084,0.07165896864905931,-0.6206644968249063,0.26164700407816655,0.10134736588124946,-0.013436177716965036,-0.4539531574451956,-0.5096760018145251,1.1999313784313352,0.3909616466391127,0.4967719796920513,-0.11821441734843675,0.7364051633437803,0.642530499982254,-0.11450298769279244,-0.615251787028911,-0.3841159322002682,0.3161743587743427,-0.23101112844277866,0.5467659912363627,0.5434168388173181,-0.14969989061843,0.06317300322104133,0.24448583138576252,-0.22945876616366181,1.308592128194284,0.7148559900471474,0.5906761988123608,0.06075238080943104,-0.8877794848835958,0.1731942500515639,-0.09361780077355847,0.5172791345883311,0.5988843258136773,-0.09940987024911525,0.9339612255427261,0.04780753848713594,-1.0159016402116179,-0.08223066118365586,0.53183376643798,-0.036130201481338095,-0.12441226188976015,-0.5151617039653493,-0.15931156663564067,-0.4414288375051698,-0.1852074046572505,0.6077635612367456,0.24596560016964447,-0.3575675157786656,-0.26136855257455593,-0.4198723038517854,0.35727263141956506,-0.07719684458184844,0.8354661929434574,-0.7083834620011727,0.4402003982981352,0.3095220560195859,-0.8604495528058974,-0.9606156940527111,-0.39897253789790676,-0.06724104080169319,0.7192101149836325,0.2848876212176354,0.024639374436316454,-0.2029630845526297,0.14882273835098656,-0.318263577802851,-0.1612891578844281,0.6824042261740558,0.20634171121724212,-0.1602673994092996,0.6290207381519497,-0.049674358109801676,0.1040902688314533,-0.34097395183291335,0.3647445143631842,-0.08434074132609604],"best":1.6371930460882596,"sr0_ann":1.4106762540339823,"dsr":0.7076060789802793},"case4":{"family":[{"label":"1 m","sharpe":0.6120556244840429},{"label":"2 m","sharpe":0.8186467546132619},{"label":"3 m","sharpe":0.9796125101144474},{"label":"6 m","sharpe":1.0371286401117839},{"label":"9 m","sharpe":0.9524972237946747},{"label":"12 m","sharpe":0.9990846510527904},{"label":"18 m","sharpe":1.1895010662312855},{"label":"24 m","sharpe":1.1472204654197358}],"pbo":0.222999222999223,"dsr":0.9999696718041098,"hist":{"counts":[4,0,0,354,0,0,1103,0,1409,0,0,1305,0,1717,0,0,5018,0,0,1960],"edges":[-2.0794,-1.8715,-1.6636,-1.4556,-1.2477,-1.0397,-0.8318,-0.6238,-0.4159,-0.2079,-0.0,0.2079,0.4159,0.6238,0.8318,1.0397,1.2477,1.4556,1.6636,1.8715,2.0794]},"winner_oos_positive":1.0},"calibration":[{"generator":"gaussian","years":5,"true_sharpe_ann":0.0,"pass_rate":0.06},{"generator":"gaussian","years":5,"true_sharpe_ann":0.3,"pass_rate":0.146},{"generator":"gaussian","years":5,"true_sharpe_ann":0.6,"pass_rate":0.342},{"generator":"gaussian","years":5,"true_sharpe_ann":1.0,"pass_rate":0.652},{"generator":"gaussian","years":10,"true_sharpe_ann":0.0,"pass_rate":0.054},{"generator":"gaussian","years":10,"true_sharpe_ann":0.3,"pass_rate":0.242},{"generator":"gaussian","years":10,"true_sharpe_ann":0.6,"pass_rate":0.542},{"generator":"gaussian","years":10,"true_sharpe_ann":1.0,"pass_rate":0.922},{"generator":"gaussian","years":20,"true_sharpe_ann":0.0,"pass_rate":0.046},{"generator":"gaussian","years":20,"true_sharpe_ann":0.3,"pass_rate":0.376},{"generator":"gaussian","years":20,"true_sharpe_ann":0.6,"pass_rate":0.834},{"generator":"gaussian","years":20,"true_sharpe_ann":1.0,"pass_rate":0.998},{"generator":"fat-tailed, GARCH, regime shift","years":5,"true_sharpe_ann":0.0,"pass_rate":0.066},{"generator":"fat-tailed, GARCH, regime shift","years":5,"true_sharpe_ann":0.3,"pass_rate":0.15},{"generator":"fat-tailed, GARCH, regime shift","years":5,"true_sharpe_ann":0.6,"pass_rate":0.29},{"generator":"fat-tailed, GARCH, regime shift","years":5,"true_sharpe_ann":1.0,"pass_rate":0.436},{"generator":"fat-tailed, GARCH, regime shift","years":10,"true_sharpe_ann":0.0,"pass_rate":0.058},{"generator":"fat-tailed, GARCH, regime shift","years":10,"true_sharpe_ann":0.3,"pass_rate":0.21},{"generator":"fat-tailed, GARCH, regime shift","years":10,"true_sharpe_ann":0.6,"pass_rate":0.512},{"generator":"fat-tailed, GARCH, regime shift","years":10,"true_sharpe_ann":1.0,"pass_rate":0.788},{"generator":"fat-tailed, GARCH, regime shift","years":20,"true_sharpe_ann":0.0,"pass_rate":0.034},{"generator":"fat-tailed, GARCH, regime shift","years":20,"true_sharpe_ann":0.3,"pass_rate":0.358},{"generator":"fat-tailed, GARCH, regime shift","years":20,"true_sharpe_ann":0.6,"pass_rate":0.752},{"generator":"fat-tailed, GARCH, regime shift","years":20,"true_sharpe_ann":1.0,"pass_rate":0.954},{"generator":"smoothed at lag 3","years":5,"true_sharpe_ann":0.0,"pass_rate":0.084},{"generator":"smoothed at lag 3","years":5,"true_sharpe_ann":0.3,"pass_rate":0.188},{"generator":"smoothed at lag 3","years":5,"true_sharpe_ann":0.6,"pass_rate":0.298},{"generator":"smoothed at lag 3","years":5,"true_sharpe_ann":1.0,"pass_rate":0.554},{"generator":"smoothed at lag 3","years":10,"true_sharpe_ann":0.0,"pass_rate":0.084},{"generator":"smoothed at lag 3","years":10,"true_sharpe_ann":0.3,"pass_rate":0.212},{"generator":"smoothed at lag 3","years":10,"true_sharpe_ann":0.6,"pass_rate":0.438},{"generator":"smoothed at lag 3","years":10,"true_sharpe_ann":1.0,"pass_rate":0.776},{"generator":"smoothed at lag 3","years":20,"true_sharpe_ann":0.0,"pass_rate":0.07},{"generator":"smoothed at lag 3","years":20,"true_sharpe_ann":0.3,"pass_rate":0.33},{"generator":"smoothed at lag 3","years":20,"true_sharpe_ann":0.6,"pass_rate":0.622},{"generator":"smoothed at lag 3","years":20,"true_sharpe_ann":1.0,"pass_rate":0.952}],"n_per_cell":500,"families":[{"family":"noise","n":5,"pass":0.0,"inconclusive":0.04,"reject":0.96,"high_pbo":0.345,"adr7_rescued":0.035,"criterion":"PASS <= 7%","met":true},{"family":"noise","n":8,"pass":0.0,"inconclusive":0.03,"reject":0.97,"high_pbo":0.335,"adr7_rescued":0.025,"criterion":"PASS <= 7%","met":true},{"family":"all good","n":5,"pass":0.38,"inconclusive":0.615,"reject":0.005,"high_pbo":0.435,"adr7_rescued":0.435,"criterion":"REJECT <= 20%","met":true},{"family":"all good","n":8,"pass":0.45,"inconclusive":0.525,"reject":0.025,"high_pbo":0.345,"adr7_rescued":0.345,"criterion":"REJECT <= 20%","met":true},{"family":"one good among noise","n":5,"pass":0.635,"inconclusive":0.33,"reject":0.035,"high_pbo":0.0,"adr7_rescued":0.0,"criterion":"PASS >= 50%","met":true},{"family":"one good among noise","n":8,"pass":0.625,"inconclusive":0.315,"reject":0.06,"high_pbo":0.0,"adr7_rescued":0.0,"criterion":"PASS >= 50%","met":true},{"family":"market-beta noise","n":5,"pass":0.09,"inconclusive":0.39,"reject":0.52,"high_pbo":0.335,"adr7_rescued":0.265,"criterion":"report only","met":null},{"family":"market-beta noise","n":8,"pass":0.095,"inconclusive":0.335,"reject":0.57,"high_pbo":0.37,"adr7_rescued":0.32,"criterion":"report only","met":null}],"n_families":200};
+const NS = "http://www.w3.org/2000/svg";
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const tip = document.getElementById("tip");
+function showTip(e, html) { tip.innerHTML = html; tip.hidden = false; moveTip(e); }
+function moveTip(e) {
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = e.clientX + 14, y = e.clientY + 14;
+  if (x + w > innerWidth - 8) x = e.clientX - w - 14;
+  if (y + h > innerHeight - 8) y = e.clientY - h - 14;
+  tip.style.left = Math.max(8, x) + "px"; tip.style.top = Math.max(8, y) + "px";
+}
+function hideTip() { tip.hidden = true; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", e => showTip(e, html));
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", hideTip);
+}
+function el(tag, attrs, parent, text) {
+  const n = document.createElementNS(NS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (text != null) n.textContent = text;
+  if (parent) parent.appendChild(n);
+  return n;
+}
+function svg(host, W, H) { return el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" }, host); }
+const scale = (d0, d1, r0, r1) => v => r0 + (v - d0) / (d1 - d0) * (r1 - r0);
+const pct = v => (v * 100).toFixed(1) + " %";
+const esc = s => String(s).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+const NAMES = { 1: "Look-ahead", 2: "Survivorship", 3: "Label leakage", 4: "Clean", 5: "Selection" };
+
+function yAxis(g, y, ticks, x0, x1, fmt) {
+  ticks.forEach(t => {
+    el("line", { x1: x0, x2: x1, y1: y(t), y2: y(t), stroke: "var(--grid)", "stroke-width": 1 }, g);
+    el("text", { x: x0 - 6, y: y(t) + 4, "text-anchor": "end", class: "tick" }, g, fmt(t));
+  });
+}
+
+// --- header stats
+(function () {
+  const rows = D.rows, match = rows.filter(r => r.verdict === r.expected).length;
+  const noise = D.calibration.filter(c => c.true_sharpe_ann === 0 && !c.generator.startsWith("smoothed"));
+  const power = D.calibration.filter(c => c.true_sharpe_ann === 1 && c.years === 20);
+  const s = [
+    [`${match} / ${rows.length}`, "verdicts match the pre-registered expectation"],
+    [`${pct(Math.max(...noise.map(c => c.pass_rate)))}`, "worst false PASS rate on unsmoothed noise (bound 7 %)"],
+    [`${pct(Math.min(...power.map(c => c.pass_rate)))}`, "lowest power at Sharpe 1.0 over 20 years (bound 80 %)"],
+  ];
+  document.getElementById("stats").innerHTML = s.map(([b, t]) => `<div class="stat"><b>${b}</b><span>${t}</span></div>`).join("");
+  document.getElementById("foot").textContent =
+    `Generated by python -m p2_research_validation.run at commit ${D.commit}. ${D.seeds} seeds; calibration ${D.n_per_cell} series per cell.`;
+})();
+
+// --- verdict grid
+(function () {
+  const t = document.getElementById("vgrid");
+  const seeds = [...new Set(D.rows.map(r => r.seed))];
+  let h = "<thead><tr><th></th><th>Expected</th>" + seeds.map(s => `<th>seed ${s}</th>`).join("") + "</tr></thead><tbody>";
+  for (const c of [1, 2, 3, 4, 5]) {
+    const rs = D.rows.filter(r => r.case === c);
+    h += `<tr><th>${c} · ${NAMES[c]}</th><td><span class="cell exp">${rs[0].expected}</span></td>`;
+    h += rs.map((r, i) => `<td><span tabindex="0" class="cell ${r.verdict}${r.verdict !== r.expected ? " miss" : ""}" data-i="${D.rows.indexOf(r)}">${r.verdict}</span></td>`).join("");
+    h += "</tr>";
+  }
+  t.innerHTML = h + "</tbody>";
+  t.querySelectorAll("[data-i]").forEach(n => {
+    const r = D.rows[+n.dataset.i];
+    const stats = [r.dsr != null ? `DSR ${r.dsr.toFixed(2)}` : null, r.pbo != null ? `PBO ${r.pbo.toFixed(2)}` : null].filter(Boolean).join(" · ");
+    hover(n, `<b>Case ${r.case}, seed ${r.seed}: ${r.verdict}</b><br>${stats ? stats + "<br>" : ""}${esc(r.reason)}`);
+  });
+})();
+
+// --- case cards with equity curves
+(function () {
+  const host = document.getElementById("cases");
+  for (const c of [1, 2, 3, 4, 5]) {
+    const k = D.cases[c];
+    const card = document.createElement("div");
+    card.className = "case-card";
+    const why = k.reasons.find(r => !r.startsWith("PBO not")) || "";
+    card.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3>${c} · ${NAMES[c]}</h3><span class="pill ${k.verdict}">${k.verdict}</span></div>
+      <div class="claim">${esc(k.headline)}</div>`;
+    host.appendChild(card);
+    if (k.equity.length) {
+      const W = 300, H = 150, L = 36, R = 8, T = 8, B = 22;
+      const s = svg(card, W, H);
+      const v = k.equity, lo = Math.min(1, ...v), hi = Math.max(...v);
+      const logScale = hi / lo > 20;
+      const tf = logScale ? Math.log10 : (x => x);
+      const x = scale(0, v.length - 1, L, W - R), y = scale(tf(lo), tf(hi), H - B, T);
+      const ticks = logScale
+        ? [1, 10, 100, 1e3, 1e4, 1e5, 1e6].filter(t => t >= lo && t <= hi)
+        : [lo, 1, hi].filter((t, i, a) => a.indexOf(t) === i);
+      const g = el("g", {}, s);
+      ticks.forEach(t => {
+        el("line", { x1: L, x2: W - R, y1: y(tf(t)), y2: y(tf(t)), stroke: "var(--grid)" }, g);
+        el("text", { x: L - 5, y: y(tf(t)) + 4, "text-anchor": "end", class: "tick" }, g, t >= 1000 ? t.toExponential(0) : t.toFixed(t < 10 ? 1 : 0));
+      });
+      el("text", { x: L, y: H - 6, class: "tick" }, g, k.dates[0].slice(0, 4));
+      el("text", { x: W - R, y: H - 6, "text-anchor": "end", class: "tick" }, g, k.dates[k.dates.length - 1].slice(0, 4));
+      el("path", { d: v.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(tf(p)).toFixed(1)}`).join(""), fill: "none", stroke: "var(--s1)", "stroke-width": 2, "stroke-linejoin": "round" }, g);
+      el("circle", { cx: x(v.length - 1), cy: y(tf(v[v.length - 1])), r: 4, fill: "var(--s1)", stroke: "var(--surface)", "stroke-width": 2 }, g);
+      const hit = el("rect", { x: L, y: T, width: W - L - R, height: H - T - B, fill: "transparent" }, s);
+      const cross = el("line", { y1: T, y2: H - B, stroke: "var(--axis)", visibility: "hidden" }, s);
+      hit.addEventListener("mousemove", e => {
+        const b = s.getBoundingClientRect(), px = (e.clientX - b.left) / b.width * W;
+        const i = Math.max(0, Math.min(v.length - 1, Math.round((px - L) / (W - L - R) * (v.length - 1))));
+        cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); cross.setAttribute("visibility", "visible");
+        showTip(e, `${k.dates[i]} · growth of 1: <b>${v[i] >= 1000 ? v[i].toExponential(2) : v[i].toFixed(2)}</b>`);
+      });
+      hit.addEventListener("mouseleave", () => { cross.setAttribute("visibility", "hidden"); hideTip(); });
+      if (logScale) { const n = document.createElement("div"); n.className = "why"; n.textContent = "Log scale."; card.appendChild(n); }
+    } else {
+      const n = document.createElement("div"); n.className = "why";
+      n.textContent = "A signal, not a strategy: it is judged on out-of-fold prediction skill, so there is no equity curve.";
+      card.appendChild(n);
+    }
+    const w = document.createElement("div"); w.className = "why"; w.innerHTML = `<b>Deciding reason:</b> ${esc(why)}`;
+    card.appendChild(w);
+  }
+})();
+
+// --- case 5 histogram
+(function () {
+  const c = D.case5, W = 900, H = 260, L = 44, R = 16, T = 26, B = 34;
+  const lo = Math.floor(Math.min(...c.sharpes) * 4) / 4, hi = Math.ceil(Math.max(c.best, c.sr0_ann) * 4) / 4 + 0.25;
+  const bw = 0.125, nb = Math.round((hi - lo) / bw), counts = new Array(nb).fill(0);
+  c.sharpes.forEach(v => counts[Math.min(nb - 1, Math.floor((v - lo) / bw))]++);
+  const maxC = Math.max(...counts);
+  const s = svg(document.getElementById("c5"), W, H), g = el("g", {}, s);
+  const x = scale(lo, hi, L, W - R), y = scale(0, maxC * 1.15, H - B, T);
+  const yt = []; for (let t = 0; t <= maxC * 1.15; t += 10) yt.push(t);
+  yAxis(g, y, yt, L, W - R, t => t);
+  for (let t = Math.ceil(lo * 2) / 2; t <= hi; t += 0.5) el("text", { x: x(t), y: H - 12, "text-anchor": "middle", class: "tick" }, g, t.toFixed(1));
+  el("line", { x1: L, x2: W - R, y1: H - B, y2: H - B, stroke: "var(--axis)" }, g);
+  counts.forEach((n, i) => {
+    if (!n) return;
+    const x0 = x(lo + i * bw) + 1, x1 = x(lo + (i + 1) * bw) - 1, top = y(n);
+    const isBest = c.best >= lo + i * bw && c.best < lo + (i + 1) * bw;
+    const b = el("path", { d: `M${x0},${H - B}V${top + 4}Q${x0},${top} ${x0 + 4},${top}H${x1 - 4}Q${x1},${top} ${x1},${top + 4}V${H - B}Z`, fill: isBest ? "var(--s2)" : "var(--s1)" }, g);
+    hover(b, `${n} strateg${n === 1 ? "y" : "ies"} with Sharpe ${(lo + i * bw).toFixed(2)} to ${(lo + (i + 1) * bw).toFixed(2)}`);
+  });
+  el("line", { x1: x(c.sr0_ann), x2: x(c.sr0_ann), y1: T - 6, y2: H - B, stroke: "var(--ink-2)", "stroke-width": 2, "stroke-dasharray": "5 4" }, g);
+  el("text", { x: x(c.sr0_ann) - 6, y: T + 4, "text-anchor": "end", class: "lbl" }, g, `expected best of 200: ${c.sr0_ann.toFixed(2)}`);
+  el("text", { x: x(c.best), y: y(1) - 10, "text-anchor": "middle", class: "lbl-strong" }, g, `best: ${c.best.toFixed(2)}`);
+  el("text", { x: (L + W - R) / 2, y: H - 0, "text-anchor": "middle", class: "lbl" }, g, "Annualized Sharpe ratio");
+  const p = document.createElement("p");
+  p.innerHTML = `The best strategy's Sharpe of ${c.best.toFixed(2)} is about what the best of 200 coin flips should show, so DSR is ${c.dsr.toFixed(2)}, below the 0.80 needed to avoid REJECT. A naive report would show it alone.`;
+  document.getElementById("c5").appendChild(p);
+})();
+
+// --- case 4: family bars and PBO logit histogram
+(function () {
+  const c = D.case4;
+  { // family bars
+    const host = document.getElementById("c4a"); host.insertAdjacentHTML("beforeend", "<h3>Sharpe of each variant (annualized)</h3>");
+    const W = 440, H = 240, L = 40, R = 8, T = 18, B = 30, f = c.family;
+    const s = svg(host, W, H), g = el("g", {}, s);
+    const top = Math.ceil(Math.max(...f.map(d => d.sharpe)) * 4) / 4;
+    const y = scale(0, top, H - B, T), bw = (W - L - R) / f.length;
+    const yt = []; for (let t = 0; t <= top + 1e-9; t += 0.25) yt.push(t);
+    yAxis(g, y, yt, L, W - R, t => t.toFixed(2));
+    const best = Math.max(...f.map(d => d.sharpe));
+    f.forEach((d, i) => {
+      const x0 = L + i * bw + 3, x1 = L + (i + 1) * bw - 3, yy = y(d.sharpe);
+      const b = el("path", { d: `M${x0},${H - B}V${yy + 4}Q${x0},${yy} ${x0 + 4},${yy}H${x1 - 4}Q${x1},${yy} ${x1},${yy + 4}V${H - B}Z`, fill: d.sharpe === best ? "var(--s2)" : "var(--s1)" }, g);
+      hover(b, `${d.label} lookback: Sharpe ${d.sharpe.toFixed(2)}${d.sharpe === best ? " (selected)" : ""}`);
+      el("text", { x: (x0 + x1) / 2, y: H - 12, "text-anchor": "middle", class: "tick" }, g, d.label);
+      if (d.sharpe === best) el("text", { x: (x0 + x1) / 2, y: yy - 6, "text-anchor": "middle", class: "lbl-strong" }, g, d.sharpe.toFixed(2));
+    });
+    el("line", { x1: L, x2: W - R, y1: H - B, y2: H - B, stroke: "var(--axis)" }, g);
+    host.insertAdjacentHTML("beforeend", `<p>Orange marks the variant selected. DSR ${c.dsr.toFixed(2)} after counting all eight.</p>`);
+  }
+  { // logit histogram
+    const host = document.getElementById("c4b"); host.insertAdjacentHTML("beforeend", "<h3>Where the in-sample winner ranked out of sample</h3>");
+    const hst = c.hist; if (!hst) return;
+    const W = 440, H = 240, L = 40, R = 8, T = 18, B = 30;
+    const s = svg(host, W, H), g = el("g", {}, s);
+    const e = hst.edges, lo = e[0], hi = e[e.length - 1], maxC = Math.max(...hst.counts);
+    const x = scale(Math.min(lo, -0.5), Math.max(hi, 0.5), L, W - R), y = scale(0, maxC * 1.1, H - B, T);
+    const step = Math.pow(10, Math.floor(Math.log10(maxC))) * (maxC / Math.pow(10, Math.floor(Math.log10(maxC))) > 4 ? 2 : 1);
+    const yt = []; for (let t = 0; t <= maxC * 1.1; t += step) yt.push(t);
+    yAxis(g, y, yt, L, W - R, t => t >= 1000 ? (t / 1000) + "k" : t);
+    hst.counts.forEach((n, i) => {
+      if (!n) return;
+      const x0 = x(e[i]) + 1, x1 = Math.max(x0 + 1, x(e[i + 1]) - 1), yy = y(n), mid = (e[i] + e[i + 1]) / 2;
+      const b = el("rect", { x: x0, y: yy, width: x1 - x0, height: H - B - yy, rx: 2, fill: mid < 0 ? "var(--crit)" : "var(--s1)" }, g);
+      hover(b, `${n.toLocaleString()} splits with logit ${e[i].toFixed(2)} to ${e[i + 1].toFixed(2)}${mid < 0 ? " (winner below the out-of-sample median)" : ""}`);
+    });
+    el("line", { x1: x(0), x2: x(0), y1: T - 4, y2: H - B, stroke: "var(--ink-2)", "stroke-dasharray": "4 4" }, g);
+    el("text", { x: x(0) + 4, y: T + 2, class: "lbl" }, g, "median");
+    [Math.ceil(lo), 0, Math.floor(hi)].filter((t, i, a) => a.indexOf(t) === i).forEach(t => el("text", { x: x(t), y: H - 12, "text-anchor": "middle", class: "tick" }, g, t));
+    el("line", { x1: L, x2: W - R, y1: H - B, y2: H - B, stroke: "var(--axis)" }, g);
+    host.insertAdjacentHTML("beforeend", `<p>PBO ${c.pbo.toFixed(2)}: the share of splits left of the median (red). Below 0.5 is needed to PASS. The winner was profitable out of sample in ${pct(c.winner_oos_positive)} of splits.</p>`);
+  }
+})();
+
+// --- calibration small multiples
+(function () {
+  document.getElementById("calib-sub").textContent =
+    `Each point is the share of ${D.n_per_cell} simulated strategies judged PASS when tested alone. At true Sharpe 0 that share is the false positive rate; at higher Sharpe it is the power.`;
+  const host = document.getElementById("calib");
+  const gens = [...new Set(D.calibration.map(c => c.generator))];
+  const xs = [0, 0.3, 0.6, 1.0], cols = { 5: "var(--s1)", 10: "var(--s2)", 20: "var(--s3)" };
+  gens.forEach(gen => {
+    const fig = document.createElement("div"); fig.className = "fig";
+    fig.innerHTML = `<h3>${esc(gen[0].toUpperCase() + gen.slice(1))}</h3>`; host.appendChild(fig);
+    const W = 300, H = 220, L = 38, R = 10, T = 10, B = 34;
+    const s = svg(fig, W, H), g = el("g", {}, s);
+    const x = scale(0, 1, L + 6, W - R - 6), y = scale(0, 1, H - B, T);
+    yAxis(g, y, [0, 0.25, 0.5, 0.75, 1], L, W - R, t => (t * 100) + "%");
+    xs.forEach(t => el("text", { x: x(t), y: H - 18, "text-anchor": "middle", class: "tick" }, g, t.toFixed(1)));
+    el("text", { x: (L + W - R) / 2, y: H - 2, "text-anchor": "middle", class: "lbl" }, g, "True annualized Sharpe");
+    el("line", { x1: x(0) - 6, x2: x(0.3), y1: y(0.07), y2: y(0.07), stroke: "var(--ink-2)", "stroke-dasharray": "4 3", "stroke-width": 1.5 }, g);
+    el("line", { x1: x(0.6), x2: x(1) + 6, y1: y(0.8), y2: y(0.8), stroke: "var(--ink-2)", "stroke-dasharray": "4 3", "stroke-width": 1.5 }, g);
+    [5, 10, 20].forEach(yr => {
+      const pts = xs.map(t => D.calibration.find(c => c.generator === gen && c.years === yr && c.true_sharpe_ann === t));
+      el("path", { d: pts.map((p, i) => `${i ? "L" : "M"}${x(xs[i])},${y(p.pass_rate)}`).join(""), fill: "none", stroke: cols[yr], "stroke-width": 2 }, g);
+      pts.forEach((p, i) => {
+        const bad = (xs[i] === 0 && p.pass_rate > 0.07) || (xs[i] === 1 && yr === 20 && p.pass_rate < 0.8);
+        const m = el("circle", { cx: x(xs[i]), cy: y(p.pass_rate), r: bad ? 5.5 : 4, fill: cols[yr], stroke: bad ? "var(--ink)" : "var(--surface)", "stroke-width": 2 }, g);
+        hover(m, `${esc(gen)}, ${yr} years, true Sharpe ${xs[i].toFixed(1)}: <b>${pct(p.pass_rate)}</b> PASS${bad ? "<br>Outside the pre-registered bound" : ""}`);
+      });
+    });
+  });
+})();
+
+// --- family calibration stacked bars
+(function () {
+  document.getElementById("fam-sub").textContent =
+    `${D.n_families} simulated families per row. The best variant of each family is judged with the family's trial count, the Deflated Sharpe Ratio and PBO. Noise families should almost never PASS; a family with one real strategy among noise should usually PASS.`;
+  const f = D.families, W = 900, rowH = 30, L = 230, R = 70, T = 6;
+  const H = T + f.length * rowH + 26;
+  const s = svg(document.getElementById("fam"), W, H), g = el("g", {}, s);
+  const x = scale(0, 1, L, W - R);
+  [0, 0.25, 0.5, 0.75, 1].forEach(t => {
+    el("line", { x1: x(t), x2: x(t), y1: T, y2: H - 22, stroke: "var(--grid)" }, g);
+    el("text", { x: x(t), y: H - 6, "text-anchor": "middle", class: "tick" }, g, (t * 100) + "%");
+  });
+  const parts = [["pass", "PASS", "var(--good)"], ["inconclusive", "INCONCLUSIVE", "var(--warn)"], ["reject", "REJECT", "var(--crit)"]];
+  f.forEach((c, i) => {
+    const y0 = T + i * rowH + 4, h = rowH - 10;
+    el("text", { x: L - 10, y: y0 + h / 2 + 4, "text-anchor": "end", class: "lbl" }, g, `${c.family[0].toUpperCase() + c.family.slice(1)}, N = ${c.n}`);
+    let acc = 0;
+    parts.forEach(([k, name, col]) => {
+      const v = c[k]; if (v <= 0) return;
+      const x0 = x(acc), x1 = x(acc + v);
+      const r = el("rect", { x: x0, y: y0, width: Math.max(1, x1 - x0 - 2), height: h, rx: 3, fill: col }, g);
+      hover(r, `${esc(c.family)}, N = ${c.n}: <b>${pct(v)}</b> ${name}<br>Criterion: ${esc(c.criterion)}${c.met == null ? "" : c.met ? " (met)" : " (not met)"}`);
+      acc += v;
+    });
+    el("text", { x: W - R + 8, y: y0 + h / 2 + 4, class: "lbl" }, g, c.met == null ? "report" : c.met ? "met" : "not met");
+  });
+})();
+</script>

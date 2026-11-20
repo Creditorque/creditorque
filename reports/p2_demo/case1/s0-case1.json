@@ -5,9 +5,9 @@
  "module": "p2_demo",
  "hypothesis": "Next month's fundamentals rank issuers",
  "params": {},
- "registered_at": "2026-11-20T11:03:51.159192+00:00",
- "reported_at": "2026-11-20T11:03:59.108940+00:00",
- "git_commit": "b2f3c3419768bcec9cfc3dd575a140cc7fc52e22",
+ "registered_at": "2026-11-20T11:18:46.703493+00:00",
+ "reported_at": "2026-11-20T11:18:55.426295+00:00",
+ "git_commit": "91914b932d580a91b7d9f4b0e3ceb0d44e643032",
  "git_dirty": false,
  "verdict": "REJECT",
  "reasons": [
@@ -45,7 +45,7 @@
   "pbo_dropped_rows": null,
   "pbo_median_corr": null,
   "degradation_slope": null,
-  "turnover_ann": 4.5449999999999955,
+  "turnover_ann": 4.494999999999996,
   "cost_model": {
    "one_way_bps": 30.0
   }

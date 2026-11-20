@@ -6,7 +6,7 @@
 - PBO 0.22 < 0.5
 
 Hypothesis: Quality, 18-month average  
-Module: `p2_demo` · family `case4` · commit `b2f3c34`
+Module: `p2_demo` · family `case4` · commit `91914b9`
 
 ## Bias checks
 
@@ -53,7 +53,7 @@ Module: `p2_demo` · family `case4` · commit `b2f3c34`
 | pbo_dropped_rows | 0 |
 | pbo_median_corr | 0.806 |
 | degradation_slope | -0.941 |
-| turnover_ann | 1.154 |
+| turnover_ann | 1.104 |
 
 ## Family
 

@@ -66,4 +66,4 @@ Share of strategies judged PASS when each is the only trial (500 per cell). True
 | market-beta noise | 5 | 9.0% | 39.0% | 52.0% | 33.5% | 26.5% | report only | – |
 | market-beta noise | 8 | 9.5% | 33.5% | 57.0% | 37.0% | 32.0% | report only | – |
 
-Runtime: 56.3 s.
+Runtime: 59.5 s.

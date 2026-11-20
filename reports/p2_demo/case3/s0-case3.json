@@ -5,9 +5,9 @@
  "module": "p2_demo",
  "hypothesis": "Nearest neighbours predict default",
  "params": {},
- "registered_at": "2026-11-20T11:03:51.634673+00:00",
- "reported_at": "2026-11-20T11:03:59.110379+00:00",
- "git_commit": "b2f3c3419768bcec9cfc3dd575a140cc7fc52e22",
+ "registered_at": "2026-11-20T11:18:47.197938+00:00",
+ "reported_at": "2026-11-20T11:18:55.428207+00:00",
+ "git_commit": "91914b932d580a91b7d9f4b0e3ceb0d44e643032",
  "git_dirty": false,
  "verdict": "REJECT",
  "reasons": [

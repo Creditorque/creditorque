@@ -7,9 +7,9 @@
  "params": {
   "lookback": 18
  },
- "registered_at": "2026-11-20T11:03:52.284953+00:00",
- "reported_at": "2026-11-20T11:03:59.110692+00:00",
- "git_commit": "b2f3c3419768bcec9cfc3dd575a140cc7fc52e22",
+ "registered_at": "2026-11-20T11:18:47.860107+00:00",
+ "reported_at": "2026-11-20T11:18:55.428525+00:00",
+ "git_commit": "91914b932d580a91b7d9f4b0e3ceb0d44e643032",
  "git_dirty": false,
  "verdict": "PASS",
  "reasons": [
@@ -51,7 +51,7 @@
   "pbo_dropped_rows": 0,
   "pbo_median_corr": 0.8061226653240778,
   "degradation_slope": -0.9409546137268086,
-  "turnover_ann": 1.154375,
+  "turnover_ann": 1.1043749999999999,
   "cost_model": {
    "one_way_bps": 30.0
   }
