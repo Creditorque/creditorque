@@ -1,6 +1,6 @@
 # Design 01 — `common`: point-in-time data layer
 
-Status: draft v0.2 (20261119T2122), revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: nothing · Used by: every module
+Status: prototype v0.3 (20261120): FRED, prices, XBRL and universe built; see §13 for what differs from this draft · v0.2 (20261119T2122) revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: nothing · Used by: every module
 
 ## In plain words
 
@@ -241,6 +241,24 @@ alternatives, a decision record.
 | Exits recorded from filing behaviour | Free price sources drop delisted names, so price data cannot tell who left. Filings (Form 15, bankruptcy 8-K, acquisition 8-K, silence) record the exit at the time it was public. | A licensed source with delisting records is available. |
 | Exact quote match for every LLM-extracted item | The main failure of an LLM extractor is a plausible fact that is not in the text. A mechanical string match removes fabricated items at no cost; misreadings that do quote real text are left to the hand audit. | The match rejects many correct items for formatting reasons (then normalize more, never loosen to fuzzy match silently). |
 
+## 13. Prototype v0.3: what was built and what differs
+
+Built: `env.py`, `store.py`, `calendar.py`, `fetch/{http,fred,prices,edgar}.py`, `xbrl.py`,
+`universe.py`, `run.py` (`uv run python -m common.run [--step …]`). Plan C (ADR-0010): no
+`bond_panel`.
+
+| Draft said | Prototype does | Why |
+|---|---|---|
+| FRED via API key, ALFRED vintages | Public CSV endpoint, no key; market series only (Treasury yields, Moody's Aaa/Baa yields), so no vintages are needed | p1 under plan C uses no revised macro series. ICE BofA series on FRED keep only 3 years, so they are not used |
+| `available_at` of an XBRL fact = acceptance time | End of the filing date (23:59:59 ET) | The bulk archive has filing dates only. Acceptance is never later than that, so the stamp is late by at most a day: conservative (ADR-0003) |
+| Universe table with entry/exit intervals and exit reasons | Monthly membership snapshots (`decision_at`, `cik`, `total_debt`, `rank`, `last_filed_at`) | A snapshot per month is point in time by construction. Exit reasons (Form 15, 8-K items) are in the backlog |
+| `security_master` with validity intervals | Current ticker, name and SIC per CIK, as of retrieval | Free sources give current tickers only; exited issuers often have none (coverage is reported) |
+| Bulk submissions archive | Per-company submissions for universe members only | About 1,000 requests instead of a 1.6 GB file |
+| Eligible if a periodic filing in the last 15 months | Also needs a complete debt total (`LongTermDebt`, or noncurrent + current of the same date) from a balance sheet at most 15 months old | An issuer that keeps filing but stopped tagging debt would otherwise be ranked on years-old debt |
+| Candidates: every filer with debt | Issuers whose reported debt reached \$100 M at least once | Smaller table; an issuer below that can't rank in the top 500. The build reports months where the cut could bind |
+| Prices from one public source | Yahoo's public chart endpoint, daily, dated snapshots | A second source showed a bot check; that check is not bypassed |
+| Unadjusted closes plus splits | Split- and dividend-adjusted closes only; `available_at` is valid for return ratios, not price levels | The free endpoint returns adjusted series. Market cap from these levels uses later splits (look-ahead `assert_no_look_ahead` can't see) |
+
 ## 12. Glossary
 
 | Term | Definition | Plain language |
@@ -265,4 +283,5 @@ alternatives, a decision record.
 | Cache key / hash | A fixed-length fingerprint of the inputs, used to look up a stored result | Same question → same stored answer |
 | Data plan A / B / C | The three candidate sources for bond-level history (Design 00 §8, D1) | Which bond data we can actually get |
 | ETF holdings file | A fund's published list of the bonds it holds, with prices and weights, as of a date | A bond fund's shopping list, published daily or monthly |
+| Snapshot membership | The universe stored as one list of members per month end | Each month's list is what we knew that month |
 | tz-aware UTC | Timestamps stored with an explicit time zone, normalized to UTC | Every time carries its time zone, so no mix-ups |

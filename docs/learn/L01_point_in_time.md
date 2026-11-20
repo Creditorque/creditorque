@@ -1,6 +1,6 @@
 # L01 — Point in time and look-ahead bias
 
-Version 0.1 · Used by: `common`, every module · Design: [00 §2](../design/00_overview.md), [01](../design/01_common_data_layer.md)
+Version 0.2 · Used by: `common`, every module · Design: [00 §2](../design/00_overview.md), [01](../design/01_common_data_layer.md)
 
 ## 1. The question
 
@@ -92,10 +92,24 @@ errors are not symmetric.
 
 ## 8. What building it taught me
 
-*To be filled in while building `common` and p2.*
+1. **The free source decides the timestamp precision.** The SEC bulk archive gives each fact's
+   filing *date*, not its acceptance *time*. The safe stamp is the end of that date in New York
+   time: acceptance can't be later, so the stamp can only be late, never early. A monthly strategy
+   loses nothing; a daily one would.
+2. **"Available" has a time zone.** End of 1 May in New York is 03:59:59 UTC on 2 May. Stamping it
+   23:59:59 UTC would make a filing look known four hours before it was.
+3. **A data series can quietly lose its history.** The ICE BofA credit indices on FRED now keep
+   three years, so a backtest that worked last year fails to reproduce. Raw snapshots stored per
+   retrieval day are what make a run repeatable.
+4. **Membership is data too.** The universe is stored as one member list per month end, built only
+   from facts known then. An issuer that stops filing stays in the months when it was a member;
+   deleting it would be survivorship bias inside the universe.
+5. **A data provider's own release lag counts.** A FRED market value for date D is posted the
+   next business morning, so it is usable at that morning's 09:00 ET, not at D's close.
 
 ## 9. Revision log
 
 | Version | Date | Change |
 |---|---|---|
 | 0.1 | 20261119 | First version, written before building `common` |
+| 0.2 | 20261120 | Section 8 filled from building `common` v0.3 |

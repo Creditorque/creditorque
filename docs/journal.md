@@ -428,3 +428,26 @@ exactly. The `validate` skill is updated to the real API. The demo writes a char
 Learned: three reviews each found a new "the caller says so" input. A referee for a prototype
 needs a stopping rule too, so the remaining ones are listed and dated, not chased.
 Tags: review, decision, cut
+
+## 20261120T0640 — D1 decided: plan C (issuer-level panel)
+
+Chose plan C for bond data ([ADR-0010](decisions/0010-d1-issuer-level-credit-panel.md)). Plan A
+(ETF holdings history) needs a multi-year archive that is only partly downloadable; plan B
+(public trade data) is licensed beyond recent trades. Plan C uses only FRED, SEC XBRL and equity
+prices, so `common` can be built now. Cost: p1 returns are a proxy, labelled "pipeline
+demonstration". The spread-based factors are dropped.
+Next: `common` (FRED, XBRL, prices, universe), then the p1 quintile-sort floor.
+Tags: decision
+
+## 20261120T0715 — `common` prototype: FRED and prices fetched; SEC needs a contact
+
+Built `common` v0.3 (Design 01 §13): calendar, cached fetcher, FRED, prices, XBRL normalizer,
+universe, security master; 11 offline tests (77 in total).
+Found while fetching:
+- FRED's ICE BofA rating-bucket indices start 2023-11-20 (3 years). The ADR-0010 fallback applies:
+  Moody's Aaa/Baa yields (from 1983/1986) plus LQD (2005) and HYG (2007) prices as bucket proxies.
+- FRED's CSV endpoint drops connections from unknown client names; the standard client's name works.
+- One price source answered with a bot-check page; not bypassed. Yahoo's chart endpoint works.
+- No `.env` yet, so the SEC steps (bulk company facts, 1.4 GB) wait for a contact User-Agent.
+Tags: build, data
+

@@ -4,6 +4,10 @@ Version format: `<compact timestamp>_v<semver>` (US Eastern).
 
 ## Unreleased
 
+- `common` prototype v0.3: NYSE calendar, cached rate-limited fetcher with fetch log, FRED
+  market series (Treasury, Moody's Aaa/Baa), daily price snapshots, SEC company-facts bulk →
+  `xbrl_facts` (first-reported flag), monthly top-500-by-debt universe, security master
+  (`python -m common.run`). ADR-0010: bond data plan C.
 - p2 validation engine: experiment ledger, walk-forward and purged k-fold splits with leak
   re-check, PSR / DSR / PBO (CSCV) / Benjamini–Hochberg / Brier skill, bias checks (look-ahead in
   features and execution, survivorship, label leakage, implausible IC), verdict rules, JSON and

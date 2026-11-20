@@ -25,6 +25,6 @@ Status: proposed | accepted | superseded by NNNN    Date: YYYYMMDDTHHMM ET
 | [0007](0007-pbo-reject-needs-oos-failure.md) | PBO rejects only when the selected strategy fails out of sample | accepted (supersedes the PBO line of 0006) |
 | [0008](0008-harden-verdict-against-careless-callers.md) | Harden the verdict against careless callers (quant review 1) | accepted |
 | [0009](0009-statistics-against-selective-completion.md) | Statistics that selective completion and family splitting cannot move (quant review 2) | accepted; item 4 failed its test, limit accepted |
-| D1 | Bond-level data source (plan A / B / C) | open, due Thu 23:00 |
+| [0010](0010-d1-issuer-level-credit-panel.md) | Bond data plan C: issuer-level credit panel (D1) | accepted |
 | D2 | p4 sectors | open |
 | D4 | p3 text source | open |

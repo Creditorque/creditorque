@@ -1,9 +1,19 @@
 # common — point-in-time data layer
 
-Fetchers, cleaning and as-of storage shared by every module. Each record carries
-`available_at`, the first moment the information could have been known.
+Fetchers, storage and as-of views shared by every module. Every row carries `available_at`,
+the first moment the information could have been known. Design: `docs/design/01_common_data_layer.md`.
 
-- `pit.py` — `as_of`, `latest_as_of`, `assert_no_look_ahead`
+Reproduce: `uv run python -m common.run` (all steps) or `--step fred|edgar|universe|master|prices`.
+EDGAR steps need `SEC_USER_AGENT` (name and contact) in `.env`.
 
-Planned sources: SEC EDGAR (XBRL company facts, 10-K / 10-Q / 8-K / 424B text), FRED
-(Treasury yields, credit spread indices), public equity prices.
+| Module | What |
+|---|---|
+| `pit.py` | `as_of`, `latest_as_of`, `assert_no_look_ahead` |
+| `calendar.py` | NYSE trading days, month-end `decision_times`, `next_trading_close` |
+| `store.py` | `read_table` / `write_table` for `data/pit/*.parquet` (required columns, no null `available_at`) |
+| `fetch/http.py` | Cached, rate-limited GET with backoff; `data/fetch_log.jsonl` |
+| `fetch/fred.py` | Treasury and Moody's Aaa/Baa yields (`macro_series`) |
+| `fetch/prices.py` | Daily prices as dated snapshots (`prices`) |
+| `fetch/edgar.py` | Company-facts bulk archive; per-company submissions (`security_master`) |
+| `xbrl.py` | Company facts → `xbrl_facts` (first-reported flag, restatements as rows) |
+| `universe.py` | Top 500 issuers by debt at each month end (`universe`) |

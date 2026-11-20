@@ -22,3 +22,16 @@ PASS as a lead to re-test until the first two signal rows below are done.
 | Sharpe is tested against zero, so market beta counts as skill (market-beta noise passes 9–9.5 %) | Case 6b | p1 strategies have material market exposure: test against a benchmark or on alpha |
 | Effective N across correlated families (instead of the raw project-wide count) | Design 02 §10 | Project-wide DSR blocks results that are clearly independent of earlier families |
 | Case 4 INCONCLUSIVE on 2 of 5 seeds via the ADR-0007 branch (variants interchangeable) | Demo | Never on its own; it is the intended reading |
+
+## common data layer (prototype v0.3, 20261120)
+
+| Item | Source | Urgent when |
+|---|---|---|
+| Exit reasons (Form 15, 8-K Item 1.03 / 2.01) not parsed; exits are inferred only from 15 months without a periodic filing | Design 01 §13 | p1 needs the 40 % recovery rule for defaults |
+| XBRL `available_at` is end of filing date, not acceptance time (late by up to a day) | Design 01 §13 | Daily or event-driven signals |
+| Tickers are current, not point in time; exited issuers often have no ticker and no prices | Design 01 §13 | Price coverage of exited issuers is much lower than of listed ones |
+| Price levels are split-adjusted as of retrieval, so market cap (adjusted close × XBRL shares) can mix pre- and post-split units | Code review of `common` | p1 market leverage factor: rebuild unadjusted closes from the split events the endpoint also returns |
+| ALFRED vintages for revised macro series | Design 01 §13 | A module uses revised macro data (GDP, payrolls) |
+| Row-count change above 20 % only warns | Design 01 §9 | Automated runs (p5) |
+| LLM wrapper `common/llm.py` | Design 01 §7 | p3 text features or p4 |
+
