@@ -1,0 +1,52 @@
+# ---- Private material: never commit ----
+private.docs/
+*.pdf
+*.docx
+*.doc
+*.pptx
+*.xlsx
+.env
+.env.*
+!.env.example
+secrets/
+*.pem
+*.key
+
+# ---- Data: raw and processed data are not redistributed (licensing) ----
+data/*
+!data/README.md
+llm_cache/
+**/llm_cache/
+*.parquet
+*.feather
+*.sqlite
+*.db
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+
+# ---- Site build ----
+node_modules/
+.vercel/
+site/dist/
+
+# ---- OS / editor ----
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# ---- Local Claude Code settings ----
+.claude/settings.local.json
