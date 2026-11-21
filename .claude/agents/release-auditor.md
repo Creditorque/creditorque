@@ -9,7 +9,7 @@ Bash is for read-only commands only.
 
 Scope = files tracked by git plus anything about to be committed:
 `git ls-files` and `git diff --cached --name-only`. Also review commit messages
-(`git log --format=%B`) and, if `site/` exists, every file under it.
+(`git log --format=%B`) and every file under `web/` except `node_modules/`, `.next/` and `out/`.
 
 ## Checks
 

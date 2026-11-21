@@ -571,4 +571,15 @@ tried = "Replaced the module-card overview with a capability story. A six-capabi
 result = "Four capabilities: Agent Studio (entry point, autonomous research), Knowledge Engine and Signal Forge (the engines), Systematic Credit (the outlet). Each page has the same sections: problem, what it does, how it works, how we evaluate it, risks and controls, prototype evidence, honest limit. Every number is still read from the committed reports; old capability routes redirect."
 outcome = "mixed"
 gist = "Fewer, clearer capabilities, each paired with an evaluation and a risk table; the evidence is uneven (the Studio's orchestration and the PM-skill half of the Knowledge Engine are not built), and the pages say so."
-evidence = ["site/app.js", "docs/design/07_site_and_reports.md", "docs/journal.md"]
+evidence = ["web/lib/capabilities.ts", "docs/design/07_site_and_reports.md", "docs/journal.md"]
+
+[[finding]]
+id = "F52"
+date = "20261121T1557"
+area = "design"
+title = "Site moved to Next.js with static export; same data, same pages"
+tried = "Ported the hand-written single page (740 lines of HTML string templates, hash routes) to Next.js App Router with TypeScript and static export (ADR-0026). The exporter writes web/data/site.json instead of a script; pages read it at build time."
+result = "14 routes pre-rendered as static HTML, each with its content before any script runs; filters, expandable trial rows and the legacy hash redirect work; no console errors; no horizontal scroll at 390 px; typecheck and build pass. Every number is the same as on the old page; old hash links redirect to the new paths."
+outcome = "worked"
+gist = "Components, default escaping and type checks against the exported data replace string templates, while the site stays plain files that compute nothing."
+evidence = ["docs/decisions/0026-site-nextjs-static-export.md", "web/app/layout.tsx", "docs/design/07_site_and_reports.md"]

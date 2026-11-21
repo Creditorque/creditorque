@@ -1,4 +1,4 @@
-"""Export committed report files into the static site (Design 07). Computes no statistics.
+"""Export committed report files into the site data (Design 07). Computes no statistics.
 
     uv run python -m site_export.run      # or: make site
 
@@ -6,7 +6,7 @@ Reads:  docs/findings.toml, docs/journal.md, docs/decisions/*.md,
         reports/<module>/validation/*.json, reports/p1/summary.csv|md, reports/p2_demo/summary.json,
         reports/p4/{full,precision,replay,confound,replay_masked}/summary.json,
         reports/p3/{labels,audit,model,diagnostics,importance}/summary.json
-Writes: site/data/site.js       window.SITE = {...}; loaded by site/index.html (works from file://)
+Writes: web/data/site.json     read by the Next.js site in web/ at build time
         reports/index.json      latest status and verdict counts per module
         docs/findings.md        the findings register rendered for GitHub
 Every number on the site comes from one of the files read here; nothing is recomputed.
@@ -492,10 +492,11 @@ def index_json(site: dict) -> dict:
 
 
 def write(root: Path, site: dict) -> None:
-    data = root / "site/data"
+    data = root / "web/data"
     data.mkdir(parents=True, exist_ok=True)
-    js = "window.SITE = " + json.dumps(site, ensure_ascii=False, separators=(",", ":")) + ";\n"
-    (data / "site.js").write_text(js)
+    (data / "site.json").write_text(
+        json.dumps(site, ensure_ascii=False, separators=(",", ":")) + "\n"
+    )
     (root / "reports/index.json").write_text(json.dumps(index_json(site), indent=1) + "\n")
     (root / "docs/findings.md").write_text(findings_md(site["findings"]))
 
@@ -507,7 +508,7 @@ def main(argv: list[str] | None = None) -> None:
     site = build(args.root)
     write(args.root, site)
     print(
-        f"site/data/site.js: {len(site['trials'])} trials, {len(site['findings'])} findings, "
+        f"web/data/site.json: {len(site['trials'])} trials, {len(site['findings'])} findings, "
         f"{len(site['journal'])} journal entries, {len(site['decisions'])} decisions"
     )
 

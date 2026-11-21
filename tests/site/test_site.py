@@ -5,8 +5,6 @@ import json
 import re
 from pathlib import Path
 
-import pytest
-
 from site_export import run
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -14,15 +12,14 @@ VOLATILE = ("built_at", "git_commit")
 
 
 def _committed_site() -> dict:
-    text = (ROOT / "site/data/site.js").read_text()
-    return json.loads(text.removeprefix("window.SITE = ").rstrip().removesuffix(";"))
+    return json.loads((ROOT / "web/data/site.json").read_text())
 
 
 def test_exported_data_is_current():
     fresh, old = run.build(ROOT), _committed_site()
     for k in VOLATILE:
         fresh.pop(k), old.pop(k)
-    assert json.loads(json.dumps(fresh)) == old, "site/data/site.js is stale: run `make site`"
+    assert json.loads(json.dumps(fresh)) == old, "web/data/site.json is stale: run `make site`"
 
 
 def test_findings_markdown_is_current():
@@ -52,13 +49,23 @@ def test_findings_ids_unique_and_dates_well_formed():
     assert all(re.fullmatch(r"\d{8}T\d{4}", f["date"]) for f in found)
 
 
-@pytest.mark.parametrize("page", sorted((ROOT / "site").glob("*.html")))
-def test_pages_are_noindex(page):
-    assert '<meta name="robots" content="noindex, nofollow">' in page.read_text()
+def test_pages_are_noindex():
+    # Every page inherits the root layout's metadata, which Next renders as a robots meta tag.
+    layout = (ROOT / "web/app/layout.tsx").read_text()
+    assert "robots: { index: false, follow: false }" in layout
 
 
 def test_robots_disallows_all():
-    assert "Disallow: /" in (ROOT / "site/robots.txt").read_text()
+    assert "Disallow: /" in (ROOT / "web/public/robots.txt").read_text()
+
+
+def test_every_page_route_reads_exported_data_only():
+    # The browser computes nothing: pages read web/data/site.json through lib/data.ts, never a
+    # report file directly, so every number traces to `make site`.
+    for page in (ROOT / "web/app").rglob("*.tsx"):
+        text = page.read_text()
+        assert "reports/" not in text.replace("<code>reports/", ""), page
+        assert "readFileSync" not in text, page
 
 
 def test_markdown_subset():

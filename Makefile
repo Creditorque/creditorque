@@ -1,4 +1,4 @@
-.PHONY: setup test lint fmt site site-serve
+.PHONY: setup test lint fmt site site-build site-dev site-serve
 
 setup:
 	uv sync
@@ -17,6 +17,12 @@ fmt:
 site:
 	uv run python -m site_export.run
 
-site-serve: site
+site-build: site
+	cd web && npm ci --no-audit --no-fund && npm run typecheck && npm run build
+
+site-dev: site
+	cd web && npm ci --no-audit --no-fund && npm run dev
+
+site-serve: site-build
 	@echo "http://localhost:8000"
-	uv run python -m http.server 8000 -d site
+	uv run python -m http.server 8000 -d web/out

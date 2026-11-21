@@ -1166,3 +1166,21 @@ and no PM know-how has been distilled into skills yet.
 Next:     a first research agent under the Evaluator (p5); alert precision floor in p4.
 Evidence: site/app.js, site/style.css, docs/design/07_site_and_reports.md, F51
 Tags:     site, design
+
+## 20261121T1557 — Site rebuilt in Next.js with static export (ADR-0026)
+Context:  the site had grown to four capability pages, nine notebook views, six SVG charts and
+three filters, all in one hand-written `app.js` of HTML string templates and hash routes. A
+renamed report field would fail silently, and escaping was by hand.
+Decision: Next.js (App Router, TypeScript) with `output: "export"` in `web/`, replacing `site/`
+(ADR-0026). `site_export` stays the only reader of report files and now writes
+`web/data/site.json`; pages read it at build time and only format it. Interactive parts are small
+client components. Dependencies pinned to exact versions older than two weeks.
+Result:   14 routes pre-rendered (`/`, four `/capabilities/*`, `/notebook/` and eight technical
+pages). Checked in the browser: every route shows its heading and content, trial rows expand,
+filters work, `/#cap-firewall` redirects to `/capabilities/studio/`, no console errors, no
+horizontal scroll at 390 px. `npm run typecheck` and `npm run build` pass; CI gains a web job.
+Tests now read `web/data/site.json`, check the layout's noindex metadata and that no page reads
+a report file directly.
+Next:     hosting (Design 07 §6) when chosen; the p5 page with its report.
+Evidence: web/, docs/decisions/0026-site-nextjs-static-export.md, docs/design/07_site_and_reports.md §7.2, F52
+Tags:     site, decision

@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 15 · Did not work: 9 · Mixed: 14 · Caught before it mattered: 13
+Worked: 16 · Did not work: 9 · Mixed: 14 · Caught before it mattered: 13
 
 ## Gist: worked
 
@@ -25,6 +25,7 @@ Worked: 15 · Did not work: 9 · Mixed: 14 · Caught before it mattered: 13
 - **F44** Choosing the classifier on a labelled sample first turned a 7-hour subscription job into a few-minute, $0.38 run whose error rate was already measured.
 - **F45** The event is common enough to model and rare enough to be informative, and its rate moves with the rate cycle: high in the 2020-21 refinancing wave, low after rates rose.
 - **F48** Real but modest skill. Which features carry it is measured in F49 (permutation importance), not here; an earlier version of this line named the rate level, which F49 withdrew.
+- **F52** Components, default escaping and type checks against the exported data replace string templates, while the site stays plain files that compute nothing.
 
 ## Gist: did not work
 
@@ -446,4 +447,12 @@ Worked: 15 · Did not work: 9 · Mixed: 14 · Caught before it mattered: 13
 
 - Tried: Replaced the module-card overview with a capability story. A six-capability draft (data, knowledge, events, strategies, referee, autonomous research) was cut by asking of each: if it were removed, would the others cover its value? Data became an input (bought, not built), the referee became the Evaluator step inside autonomous research, and the rest were named after the research areas they serve.
 - Result: Four capabilities: Agent Studio (entry point, autonomous research), Knowledge Engine and Signal Forge (the engines), Systematic Credit (the outlet). Each page has the same sections: problem, what it does, how it works, how we evaluate it, risks and controls, prototype evidence, honest limit. Every number is still read from the committed reports; old capability routes redirect.
-- Evidence: `site/app.js`, `docs/design/07_site_and_reports.md`, `docs/journal.md`
+- Evidence: `web/lib/capabilities.ts`, `docs/design/07_site_and_reports.md`, `docs/journal.md`
+
+### F52 · 20261121T1557 · design — Site moved to Next.js with static export; same data, same pages
+
+**Outcome: Worked.** Components, default escaping and type checks against the exported data replace string templates, while the site stays plain files that compute nothing.
+
+- Tried: Ported the hand-written single page (740 lines of HTML string templates, hash routes) to Next.js App Router with TypeScript and static export (ADR-0026). The exporter writes web/data/site.json instead of a script; pages read it at build time.
+- Result: 14 routes pre-rendered as static HTML, each with its content before any script runs; filters, expandable trial rows and the legacy hash redirect work; no console errors; no horizontal scroll at 390 px; typecheck and build pass. Every number is the same as on the old page; old hash links redirect to the new paths.
+- Evidence: `docs/decisions/0026-site-nextjs-static-export.md`, `web/app/layout.tsx`, `docs/design/07_site_and_reports.md`

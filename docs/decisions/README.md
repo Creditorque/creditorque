@@ -41,3 +41,4 @@ Status: proposed | accepted | superseded by NNNN    Date: YYYYMMDDTHHMM ET
 | [0023](0023-p3-reference-labels-and-classifier-choice.md) | p3: an agent-labelled reference set picks the classifier for the 7,100 filings (pre-registered) | accepted |
 | [0024](0024-p3-features-models-and-expectations.md) | p3: structured features, two models and the walk-forward, fixed before any fit (pre-registered) | accepted |
 | [0025](0025-p3-drop-equity-return-before-fit.md) | p3: drop the equity return (ticker look-ahead) and fix four details before the first fit (pre-registered) | accepted |
+| [0026](0026-site-nextjs-static-export.md) | Site: Next.js with static export replaces the hand-written single page | accepted |

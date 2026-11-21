@@ -57,11 +57,12 @@ tests new hypotheses on its own; and every conclusion must clear the same valida
 make setup      # create .venv with uv and install the package + dev tools
 make test       # run the unit tests
 make lint       # ruff
-make site-serve # build the results site from committed reports and open it locally
+make site-dev   # build the site data from committed reports and run the site locally
 ```
 
-**Results in one place:** the static site in `site/` shows every module, every judged trial,
-the journey of findings (what worked and what did not), the journal and the decision records.
+**Results in one place:** the site in `web/` (Next.js, static export) shows the four capabilities,
+every module, every judged trial, the journey of findings (what worked and what did not), the
+journal and the decision records.
 It reads only committed report files; `make site` rebuilds its data.
 
 Python ≥ 3.11. Dependencies are managed with [uv](https://docs.astral.sh/uv/).
@@ -76,7 +77,7 @@ Python ≥ 3.11. Dependencies are managed with [uv](https://docs.astral.sh/uv/).
 | `p3_predictive_signals/` | Call / refinancing event prediction from structured + text features | prototype v0 (structured features; text features not built) |
 | `p4_knowledge_layer/` | Bitemporal issuer / theme / event graph, thesis objects, proactive alerts | prototype v0 |
 | `p5_autonomous_research/` | Generator–judge separated hypothesis loop on top of p1–p4 | planned |
-| `site/`, `site_export/` | Static results site built from committed reports (`make site`, `make site-serve`) | v0 |
+| `web/`, `site_export/` | Results site (Next.js, static export) built from committed reports (`make site`, `make site-dev`) | v1 |
 | `reports/` | Per-module analysis reports (`p2_demo/`, `p1/`, `p4/pilot/`, `p4/full/`, `p4/precision/`, `p4/replay/`, `p4/confound/`, `p4/replay_masked/`, `p3/`) | — |
 | `data/` | Raw and processed data — **not committed** (see `data/README.md`) | — |
 | `tests/` | Unit tests | — |
