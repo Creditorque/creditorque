@@ -35,6 +35,7 @@ from p2_research_validation.ledger import Ledger
 from p2_research_validation.report import write_report as write_validation
 from p3_predictive_signals import evaluate as E
 from p3_predictive_signals import features as F
+from p3_predictive_signals import figures as G
 from p3_predictive_signals import importance as I
 from p3_predictive_signals import labels as L
 from p3_predictive_signals import models as M
@@ -575,6 +576,16 @@ def importance_step() -> dict:
     return {k: v for k, v in out.items() if k != "logit_coefficients"}
 
 
+def figures_step() -> dict:
+    """Charts of the registered results from stored outputs only (no fit): skill with intervals,
+    skill per test block, calibration, event rate by decile, permutation importance."""
+    rep = ROOT / "reports" / "p3"
+    model = json.loads((rep / "model" / "summary.json").read_text())
+    imp = json.loads((rep / "importance" / "summary.json").read_text())
+    pred = pd.read_parquet(p3_dir() / "predictions.parquet")
+    return {"step": "figures", "files": G.render(pred, model, imp, rep / "figures")}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument(
@@ -591,6 +602,7 @@ def main() -> None:
             "features",
             "model",
             "importance",
+            "figures",
         ],
     )
     args = ap.parse_args()
@@ -605,6 +617,7 @@ def main() -> None:
         "features": features_step,
         "model": model_step,
         "importance": importance_step,
+        "figures": figures_step,
     }[args.step]()
     print(json.dumps(out, indent=1, default=str))
 

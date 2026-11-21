@@ -1063,3 +1063,23 @@ worse than the naive history (the reference uses history too), so permutation ca
 much skill is history beyond the reference; a retrain without it would be a new trial.
 Evidence: reports/p3/importance/report.md, reports/p3/importance/summary.json
 Tags:     p3, experiment, fix
+
+## 20261120T2238 — p3 charts; the skill is concentrated in the 2022–2023 test blocks
+Context:  charts of the registered p3 results, drawn from the stored predictions and summaries
+(`--step figures`, `p3_predictive_signals/figures.py`). Nothing is fit, so no trial is added.
+The SVGs are byte-identical on a rerun.
+Result:   the per-block chart shows something the pooled numbers hid:
+- Skill against the naive history is above 0 in 9 of 11 blocks for the GBM and 8 of 11 for the
+  logit.
+- The 2022 and 2023 blocks give about 0.075 each (GBM 0.075, 0.074; logit 0.081, 0.058). The
+  2016–2021 blocks range from −0.016 to 0.049.
+- The last block (one decision, 500 rows) is below 0 for both models (GBM −0.020, logit −0.039).
+Calibration: the GBM's largest gap between mean prediction and observed rate in a decile is
+0.019, with 1 of 10 deciles outside its 95 % binomial interval. The logit's is 0.033, with
+5 of 10 outside: it underpredicts the 7th decile and overpredicts the top one.
+Reading:  the pooled skill leans on two years. Nothing here says why; that those years follow
+the start of the 2022 rate rises is a hypothesis, not a result. The rate features' importance
+is understated by construction (importance entry above). Testing it needs a pre-registered
+trial.
+Evidence: reports/p3/figures/README.md, reports/p3/figures/*.svg
+Tags:     p3, result

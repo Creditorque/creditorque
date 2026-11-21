@@ -25,7 +25,8 @@ filings in five strata (about 240 `claude -p` calls) and reports the gate, L1, L
 `--step model` runs the registered walk-forward and p2 (`reports/p3/model/summary.json`,
 `reports/p3/validation/`; it refuses to rerun a trial left incomplete). `--step importance` refits each fold's models
 (checked against the registered predictions) and reports out-of-fold permutation importance
-(`reports/p3/importance/report.md`). `--step docstats` reports the size of the downloaded documents (cache only); the counts and
+(`reports/p3/importance/report.md`). `--step figures` draws the charts of these results from the stored outputs
+(`reports/p3/figures/`, no fit). `--step docstats` reports the size of the downloaded documents (cache only); the counts and
 sizes are in design 04 §3. Needs `SEC_USER_AGENT` in `.env`; downloads are cached under `data/raw/edgar/`.
 
 | Module | What |
@@ -37,4 +38,5 @@ sizes are in design 04 §3. Needs `SEC_USER_AGENT` in `.env`; downloads are cach
 | `models.py` | Naive history reference, logit, GBM, inner block, Platt |
 | `evaluate.py` | Walk-forward loop and the p2 `SignalResult` |
 | `importance.py` | Out-of-fold permutation importance, logit coefficient stability |
+| `figures.py` | Charts of the registered results (skill, per-block skill, calibration, deciles, importance) |
 | `run.py` | Reproduce command |
