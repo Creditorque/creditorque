@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "git_commit": "e9c359b",
+ "git_commit": "156e4e0",
  "modules": [
   {
    "id": "common",
@@ -40,11 +40,11 @@
    "id": "p3",
    "name": "Predictive signals",
    "milestone": "M6",
-   "status": "planned",
+   "status": "done (prototype v0): GBM Brier skill 0.028 over the naive history, AUC 0.737, mostly from ranking issuers; logit 0.014, PASS by a hair; text features not built",
    "verdicts": {
     "PASS": 2
    },
-   "reproduce": null
+   "reproduce": "uv run python -m p3_predictive_signals.run --step model"
   },
   {
    "id": "p5",

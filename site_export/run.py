@@ -77,10 +77,12 @@ MODULES = [
         "id": "p3",
         "name": "Predictive signals",
         "milestone": "M6",
-        "status": "planned",
-        "summary": "Event prediction (refinancing, downgrades) with calibrated probabilities.",
+        "status": "done (prototype v0): GBM Brier skill 0.028 over the naive history, AUC 0.737, "
+        "mostly from ranking issuers; logit 0.014, PASS by a hair; text features not built",
+        "summary": "Will an issuer announce a redemption, call or tender within 182 days? "
+        "Calibrated probabilities from structured features.",
         "design": "docs/design/04_p3_predictive_signals.md",
-        "reproduce": None,
+        "reproduce": "uv run python -m p3_predictive_signals.run --step model",
     },
     {
         "id": "p5",

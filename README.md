@@ -73,11 +73,11 @@ Python ≥ 3.11. Dependencies are managed with [uv](https://docs.astral.sh/uv/).
 | `common/` | Shared point-in-time data layer: fetchers, universe, bond returns, as-of storage | prototype v0.3 |
 | `p1_systematic_credit/` | Multi-factor scoring, portfolio construction, backtest, attribution | prototype v0 |
 | `p2_research_validation/` | Experiment ledger, time-series CV, DSR / PBO, bias checks | prototype v1 |
-| `p3_predictive_signals/` | Call / refinancing event prediction from structured + text features | planned |
+| `p3_predictive_signals/` | Call / refinancing event prediction from structured + text features | prototype v0 (structured features; text features not built) |
 | `p4_knowledge_layer/` | Bitemporal issuer / theme / event graph, thesis objects, proactive alerts | prototype v0 |
 | `p5_autonomous_research/` | Generator–judge separated hypothesis loop on top of p1–p4 | planned |
 | `site/`, `site_export/` | Static results site built from committed reports (`make site`, `make site-serve`) | v0 |
-| `reports/` | Per-module analysis reports (`p2_demo/`, `p1/`, `p4/pilot/`, `p4/full/`, `p4/precision/`, `p4/replay/`, `p4/confound/`, `p4/replay_masked/`) | — |
+| `reports/` | Per-module analysis reports (`p2_demo/`, `p1/`, `p4/pilot/`, `p4/full/`, `p4/precision/`, `p4/replay/`, `p4/confound/`, `p4/replay_masked/`, `p3/`) | — |
 | `data/` | Raw and processed data — **not committed** (see `data/README.md`) | — |
 | `tests/` | Unit tests | — |
 | `docs/design/` | Design documents: shared contracts (00) and one per module (01–07) | 00–02 match the code; 03–07 draft |
@@ -103,14 +103,15 @@ each finished one is a tagged release (see `CHANGELOG.md`) and a closed GitHub m
 | M3 common data layer | Universe of the 500 largest debt issuers per month (2010-08 on), fundamentals, prices, real bond returns | done (prototype v0.3) | `20261120T0725_v0.4.0` |
 | M4 p1 systematic credit | Four factor groups, quintile backtest on modelled and real bond returns, p2 report | done (prototype v0): all 24 trials REJECT (no significant gross edge; costs make it negative) | `20261120T0815_v0.5.0` |
 | M5 p4 knowledge layer | 30 issuers with sourced facts, thesis objects, one replayed alert | done (prototype v0, quant-reviewed; v2 thesis and stronger masking in the backlog): issuer and replay rule fixed (ADR-0013), extraction done for 30 issuers (4,143 facts, agent-labelled precision 0.94); unmasked replay done, alerts do not separate the event issuer from its peers (ADR-0015 E3 failed); masked replay: alerts survive but the issuers were still recognised (ADR-0016 M4 failed) | `20261120T1057_v0.6.0` |
-| M6 p3 predictive signals | Event labels, GBM, calibration, decile hit rate | planned | — |
+| M6 p3 predictive signals | Event labels, GBM, calibration, decile hit rate | done (prototype v0, quant-reviewed; text features in the backlog): labels audited (event rate 12.9 %, gate 0.933); GBM Brier skill 0.028 [0.016, 0.042] over the naive history, AUC 0.737, PASS, mostly from ranking issuers; logit 0.014, PASS by a hair, mostly the per-block event rate and 2022–23 | — |
 | M7 p5 autonomous research | One run of 30 hypotheses, funnel, run log | planned | — |
 | M8 Site and v1.0.0 | Overview and module pages from report JSON; release audit | site v0 built (overview, journey, trials, p1, p2, p4, journal, decisions); deploy planned | — |
 
 Prototype status and open limits: p2 strategy verdicts are validated, signal verdicts are not yet
 calibrated; real bond returns cover 54 % of universe-months (2010-08 to 2025-03); p4 alerts do
 not separate the event issuer from its peers, masking did not hide the issuers, and undated
-events in 10-Q/10-K filings can fire again each quarter. Details and
+events in 10-Q/10-K filings can fire again each quarter; the p3 logit's PASS does not hold across
+bootstrap seeds, and p3 has no text features yet. Details and
 what makes each gap urgent: [`docs/backlog.md`](docs/backlog.md).
 
 ## Principles

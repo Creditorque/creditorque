@@ -59,6 +59,17 @@ PASS as a lead to re-test until the first two signal rows below are done.
 | Module pages for p3 and p5 from their report JSON (p4 done 20261120T1045) | Design 07 §3 | When each module has a report |
 | Report provenance on the site: accept only default-ledger reports, show project N (see p2 rows) | Quant review 3 | Before the site is shared |
 
+## p3 predictive signals (prototype v0, 20261120)
+
+| Item | Source | Urgent when |
+|---|---|---|
+| Text features (MD&A refinancing language) with the masked-entity variant; over 200 LLM calls, needs approval | Design 04 §4 | p3 v1, or if structured skill is judged too small to use |
+| Reference that tracks the recent event rate (the logit's skill is mostly the per-block rate): a new pre-registered family | p3 quant review (F50) | Before reading the logit's PASS as a signal |
+| Labels counted per transaction, not per filing (several notices per deal) | p3 quant review | Before any per-deal hit rate is reported |
+| `feature_available_at` does not cover the count features; balance sheets can be stale or mixed across filings | p3 quant review | Daily or event-driven decisions |
+| p2's date bootstrap does not wrap around the ends (changing it re-judges every verdict; a p2 decision) | p3 quant review | Next p2 revision |
+| Site module page for p3 from `reports/p3/` | Design 07 §3 | M8 |
+
 ## p4 knowledge layer (pilot, 20261120)
 
 | Item | Source | Urgent when |
