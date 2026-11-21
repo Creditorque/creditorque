@@ -1,6 +1,8 @@
 # Design 04 — `p3_predictive_signals`: call and refinancing event prediction
 
-Status: v0.6 (20261120T1630): event table and issuer-quarter labels built (event rate 12.9 %,
+Status: v0.7 (20261120T2157): features, models and splits fixed before any fit
+([ADR-0024](../decisions/0024-p3-features-models-and-expectations.md), §4–§6; the equity return
+dropped before the first fit, [ADR-0025](../decisions/0025-p3-drop-equity-return-before-fit.md)). v0.6 (20261120T1630): event table and issuer-quarter labels built (event rate 12.9 %,
 L3 holds) and the label audit run: the gate holds (28 of 30 positives, 0.933), L1 does not
 (rule 13 of 15), L4 holds; labels may feed a model (§3). v0.5 (20261120T1440): the classifier for the 7,100 LLM-route filings is chosen on a
 two-agent reference set of 150 ([ADR-0023](../decisions/0023-p3-reference-labels-and-classifier-choice.md)).
@@ -155,14 +157,19 @@ pass over all the text takes under a minute.
 
 All computed as of `decision_at` through `common.pit`; each row carries `feature_available_at`.
 
+Fixed by [ADR-0024](../decisions/0024-p3-features-models-and-expectations.md) before any fit
+(`features.py`, `--step features`, coverage in `reports/p3/features/summary.json`).
+
 | Group | Feature | Definition |
 |---|---|---|
-| Refinancing incentive | Coupon gap | Implied average cost of debt (TTM interest expense / average total debt) minus current rate for the issuer's rating bucket (Treasury yield at matching tenor + bucket spread) |
-| Maturity wall | Near maturities | Debt maturing in the next 12 and 24 months / total debt (XBRL maturity schedule) |
-| Balance sheet | Leverage, cash / debt, interest coverage | As in Design 03 §5 |
-| Rate environment | 10-year yield level and 3-month change; bucket spread level and 3-month change | FRED |
-| Market access | Equity 3-month return; any debt issuance in the last 12 months | prices, filings |
-| History | Count of events in the past 24 months | labels, lagged |
+| Size | `log_debt` | log of total debt, the universe's definition |
+| Refinancing incentive | `implied_cost`, `coupon_gap` | TTM interest expense / total debt (clipped to [0, 0.25]); minus Moody's Baa yield. One bucket for every issuer: no point-in-time ratings are stored |
+| Maturity wall | `mat_12m`, `mat_24m` | principal due in the next 12 and 24 months / total debt, from the latest 10-K or 10-Q maturity-schedule tags (capped at 1); missing stays missing (about 30 % of rows) |
+| Balance sheet | `leverage`, `coverage`, `cash_debt` | as in design 03 §5 (`common.fundamentals`); cash and equivalents / total debt (capped at 10) |
+| Rate environment | `ust10`, `ust10_chg3m`, `baa_spread`, `baa_spread_chg3m` | 10-year Treasury and Baa − 10-year, levels and 91-day changes (FRED) |
+| Market access | `issued_12m` | any 424B2 / 424B5 in the past 365 days (for banks mostly structured notes). `eq_ret_3m` (3-month equity return) is stored but not a model input: tickers are as of retrieval, so its missingness marks issuers that later stopped trading ([ADR-0025](../decisions/0025-p3-drop-equity-return-before-fit.md)) |
+| History | `events_24m` | events in the label's event table with `available_at` in the past 730 days |
+| Sector | `financial` | SIC 6000–6799; financials stay in the sample |
 | Text (stretch) | Stated intent to refinance, liquidity confidence, explicit maturity plans | LLM extraction from the latest 10-Q / 10-K MD&A liquidity section (or p4 facts), each with a quote |
 
 ```mermaid
@@ -182,16 +189,21 @@ flowchart TD
 
 ## 5. Models
 
-- **Baseline:** logistic regression on standardized structured features (L2, C chosen inside
-  each training fold by inner time-ordered split).
-- **Main:** `sklearn.ensemble.HistGradientBoostingClassifier`, shallow trees (max depth 3),
-  early stopping on an inner validation block at the end of the training window.
+- **Inner validation block:** the last 4 decisions of each training fold; inner training rows
+  are those whose label ends before the block starts. Settings are chosen there by log loss and
+  the model fit on the inner training rows predicts the test block (ADR-0024).
+- **Baseline:** logistic regression on standardized structured features (winsorized at the 1st
+  and 99th percentiles, median-imputed, a missing flag per feature; L2, C in {0.01, 0.1, 1, 10}).
+- **Main:** `sklearn.ensemble.HistGradientBoostingClassifier`, shallow trees (max depth 3,
+  learning rate 0.05, at least 100 rows per leaf), number of trees (1–400) chosen on the inner
+  block; missing values handled natively.
 - **Calibration:** Platt scaling (a fitted sigmoid) on the inner validation block, applied to the test
   block; isotonic regression only when that block holds at least 1,000 rows (it needs that many
   points to beat a two-parameter fit; see "Why these choices").
 - **Reference models.** Two "no skill" references, both fit on the training fold:
   (1) the overall event frequency, and (2) a **naive history model**: event frequency by debt-size
-  decile and by "had an event in the past 24 months". Large issuers refinance often, so beating the
+  decile and by "had an event in the past 24 months" (a cell with fewer than 30 training rows takes
+  the overall frequency). Large issuers refinance often, so beating the
   overall frequency is easy and uninformative; skill is claimed only against the naive history
   model. BSS in the verdict uses reference (2).
 
@@ -200,11 +212,14 @@ configuration actually run is a trial.
 
 ## 6. Validation (through p2 `evaluate_signal`)
 
-- Splits: purged walk-forward, expanding window, 4-quarter test blocks, 6-month purge (walk-forward trains only on the past, so no embargo applies).
+- Splits: purged walk-forward, expanding window, the first 20 decisions (2011-05 to 2016-02)
+  train only, 4-quarter test blocks (41 test decisions, 2016-05 to 2026-05, 11 folds), 6-month
+  purge (walk-forward trains only on the past, so no embargo applies). Family `p3_events_v1`,
+  two trials (logit, GBM), registered and closed before the first fit.
 - Metrics: Brier score and Brier skill vs the naive history model (95 % moving-block bootstrap), log loss, AUC,
   calibration curve (10 bins), event rate by predicted-probability decile.
-- Regime split: report the same metrics for test blocks in 2012–2021 (low rates) and 2022 onward
-  (high rates).
+- Regime split: report the same metrics for test blocks in 2016–2021 (low rates) and 2022 onward
+  (high rates), a test block assigned by its first decision; the first five years only train.
 - Incremental value of text (stretch): structured-only vs structured + text, same folds;
   difference in Brier with paired block bootstrap; reported whatever the sign.
 - LLM look-ahead control (stretch): rerun text extraction with issuer names, tickers and dates
@@ -269,9 +284,13 @@ alternatives, a decision record.
 | Audit 30 positives (15 rule, 15 LLM), 30 negatives, 30 recall-stratum 8-Ks; gate precision ≥ 0.9 with disagreements as errors | 30 rows is what two agents can label carefully; at 0.9 they allow 3 errors, and the Wilson interval (about 0.74 to 0.97 at 27 of 30) is reported, so the gate screens out gross label noise rather than certifying 0.9. Splitting rule and LLM positives gives each path its own count; recall needs the stratum because missed events never become candidates. | The interval is too wide to decide (grow the sample to 60). |
 | Reference model = naive history, not overall frequency | Large issuers refinance often. A model that only learns "large issuers refinance" beats the overall frequency easily; skill means beating what size and past behaviour already say. | Never; it is the definition of skill here. |
 | Logistic baseline plus shallow trees (depth 3) | A few thousand issuer-quarters with a few hundred events: enough for two-way interactions (falling rates × high coupon) but not for deep trees, which would memorize issuers. The linear baseline shows whether interactions add anything at all. | The trees beat the baseline by nothing (keep the baseline). |
-| Platt (sigmoid) calibration by default; isotonic with ≥ 1,000 validation rows | Isotonic regression fits a free-form step function and needs about a thousand points to beat a two-parameter sigmoid; the inner validation block holds a few hundred rows. Changed in this pass (§5): the first version used isotonic everywhere. | The validation block grows past 1,000 rows. |
+| Platt (sigmoid) calibration for both models (ADR-0024) | Isotonic regression fits a free-form step function and needs many points to beat a two-parameter sigmoid. The inner block holds about 2,000 rows, past the 1,000-row line this row first set, but what limits a step function is the event count: about 250 events in the block, a few per step. Platt keeps the ranking unchanged, so AUC is unaffected by calibration. Changed twice: the first version used isotonic everywhere; v0.6 set the 1,000-row line. | The block holds more than 1,000 events, or the calibration curve shows a shape a sigmoid cannot follow. |
 | Bootstrap blocks = label horizon | Overlapping 6-month labels make neighbouring rows dependent over about one horizon; resampling single rows would understate the interval. | Never; it follows from the label definition. |
 | Regime split at 2022 | Policy rates rose from near zero in 2022, which changes the incentive to refinance at its root (new debt became more expensive than old). A model that works only in one regime should be reported as such. | Never; it is a fixed historical break, set before results. |
+| One Baa bucket for the coupon gap (ADR-0024) | The gap is meant to compare an issuer's cost of debt with what new debt would cost it, which depends on its rating. No point-in-time ratings are stored, so every issuer is compared with Baa; the gap then mixes credit quality with the refinancing incentive, and leverage and coverage carry part of the quality. | Point-in-time ratings or bond-level yields become available. |
+| Settings chosen on the last 4 training decisions, no refit (ADR-0024) | The block must come after its fit rows in time, as the test block does, and must be purged like it. Refitting on the block too would leave no unseen data for calibration. Four decisions match the test block length. Costs about 6 quarters of training data per fold. | Training windows become long enough that 6 quarters do not matter, or a refit is shown not to change calibration. |
+| First 20 decisions train only | Five years of quarters (about 10,000 rows, 1,300 events) before the first test, so the first fold's trees see enough events; it costs 2011–2015 as test data. A convention, chosen before any fit. | Never for this family; a later family can start earlier. |
+| Reference cells with fewer than 30 rows fall back to the overall rate | A frequency from fewer than 30 rows has a standard error above 0.05 at a 13 % rate, larger than the skill being measured. A convention. | Never for this family. |
 
 ## 11. Glossary
 

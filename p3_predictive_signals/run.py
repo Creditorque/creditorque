@@ -28,8 +28,15 @@ import pandas as pd
 from common.env import ROOT, load_env
 from common.fetch.edgar import filing_document, filing_exhibits, sec_fetcher
 from common.fetch.http import FetchError
+from common.pit import assert_no_look_ahead
 from common.store import data_root, read_table
+from p2_research_validation.evaluate import evaluate_signal
+from p2_research_validation.ledger import Ledger
+from p2_research_validation.report import write_report as write_validation
+from p3_predictive_signals import evaluate as E
+from p3_predictive_signals import features as F
 from p3_predictive_signals import labels as L
+from p3_predictive_signals import models as M
 from p3_predictive_signals import reference as R
 from p3_predictive_signals.prompts import redemption_event as P
 
@@ -420,12 +427,127 @@ def labels_step() -> dict:
     return out
 
 
+def features_step() -> dict:
+    """Structured feature panel on the label rows (ADR-0024); coverage per feature."""
+    lab = pd.read_parquet(p3_dir() / "labels.parquet")
+    index = pd.read_parquet(data_root() / "p3_candidate_index.parquet")
+    tables = [read_table(t) for t in ("xbrl_facts", "macro_series", "prices", "security_master")]
+    ev = pd.read_parquet(p3_dir() / "events.parquet")
+    p = F.panel(lab, *tables, index, ev)
+    p.to_parquet(p3_dir() / "features.parquet")
+    out = {
+        "step": "features", "rows": len(p), "decisions": int(p["decision_at"].nunique()),
+        "coverage": p[F.STORED].notna().mean().round(3).to_dict(),
+        "median": p[F.STORED].median().round(4).to_dict(),
+        "latest_feature_lag_days": round(float(
+            (p["decision_at"] - p["feature_available_at"]).dt.total_seconds().median() / 86400), 1),
+    }  # fmt: skip
+    write_report("features", out)
+    return out
+
+
+FAMILY = "p3_events_v1"
+HYPOTHESIS = ("{model} on structured features predicts a redemption, call or tender announced by "
+              "8-K within 182 days better than the naive history reference (ADR-0024)")  # fmt: skip
+
+
+def _register(ledger: Ledger, d: pd.DataFrame) -> dict[str, str]:
+    """Register both trials and close the family. A trial that is registered but not complete
+    means an earlier run stopped partway: a rerun would be a quiet retry, so it is refused and
+    the trial must be abandoned and a new family registered (ADR-0024, ADR-0025)."""
+    known = {e["trial_id"] for e in ledger.events()}
+    for kind in M.MODELS:
+        tid = f"{FAMILY}.{kind}"
+        if tid in known and ledger.trial(tid)["status"] != "complete":
+            raise RuntimeError(f"{tid} is {ledger.trial(tid)['status']!r}: abandon it, new family")
+    span = (str(d["decision_at"].min().date()), str(d["decision_at"].max().date()))
+    ids = {}
+    for kind in M.MODELS:
+        tid = ids[kind] = f"{FAMILY}.{kind}"
+        if tid not in known:
+            params = {
+                "model": kind, "features": F.FEATURES, "min_train": E.MIN_TRAIN,
+                "test_block": E.TEST_BLOCK, "horizon_days": 182, "inner_decisions":
+                M.INNER_DECISIONS, "calibration": "platt",
+                **({"C_grid": list(M.C_GRID), "winsor": list(M.WINSOR)} if kind == "logit"
+                   else {"max_trees": M.MAX_TREES, **M.GBM}),
+            }  # fmt: skip
+            ledger.register(FAMILY, "p3_predictive_signals", HYPOTHESIS.format(model=kind),
+                            params=params, data_range=span, seed=M.SEED, trial_id=tid)  # fmt: skip
+    if not ledger.family_closed(FAMILY):
+        ledger.close_family(FAMILY)
+    return ids
+
+
+def model_step() -> dict:
+    """Walk-forward logit and GBM, judged by p2 against the naive history (ADR-0024, M1–M5)."""
+    lab = pd.read_parquet(p3_dir() / "labels.parquet")
+    feats = pd.read_parquet(p3_dir() / "features.parquet")
+    d = E.frame(lab, feats)
+    assert_no_look_ahead(d, col="feature_available_at")
+    # The run shape ADR-0024 fixed, checked before anything is registered.
+    tests = d["decision_at"].drop_duplicates().sort_values().iloc[E.MIN_TRAIN :]
+    if len(d) != len(feats) or d["feature_available_at"].isna().any():
+        raise ValueError("labels and features.parquet do not match: rerun --step features")
+    if len(tests) != 41 or str(tests.iloc[0].date()) != "2016-05-15":
+        raise ValueError(f"unexpected test span: {len(tests)} decisions from {tests.iloc[0]}")
+    ledger = Ledger()
+    ids = _register(ledger, d)
+    pred, splits, info = E.walk_forward(d)
+    pred.to_parquet(p3_dir() / "predictions.parquet")
+    evs = {}
+    for _pass in (1, 2):  # pass 1 completes both trials; pass 2 judges with the full family
+        for kind in M.MODELS:
+            evs[kind] = evaluate_signal(E.signal_result(d, pred, splits, kind), ids[kind], ledger)
+    for ev in evs.values():
+        write_validation(ev, ROOT / "reports" / "p3" / "validation")
+    sk = {k: E.skill(pred, k) for k in M.MODELS}
+    m1 = E.skill(pred, "ref", "overall")
+    out = {
+        "step": "model", "family": FAMILY, "test_rows": len(pred),
+        "test_decisions": int(pred["decision_at"].nunique()), "folds": len(splits),
+        "event_rate_test": round(float(pred["label"].mean()), 4),
+        "brier": {c: E.mean_brier(pred, c) for c in ("overall", "ref", *M.MODELS)},
+        "reference_vs_overall": m1,
+        "skill_vs_reference": sk,
+        "decile_event_rate": {k: E.decile_rates(pred, k) for k in ("ref", *M.MODELS)},
+        "p2": {k: {"verdict": ev.verdict.verdict, "reasons": ev.verdict.reasons,
+                   **{x: ev.metrics[x] for x in ("bss", "bss_ci", "bss_vs_past_base_rate",
+                                                  "bss_vs_past_base_rate_ci", "p_value_bh", "auc")}}
+               for k, ev in evs.items()},
+        "folds_info": info,
+    }  # fmt: skip
+    g, lg = out["p2"]["gbm"], sk["gbm"]
+    lows = (g["bss_ci"][0], g["bss_vs_past_base_rate_ci"][0])
+    passed = g["verdict"] == "PASS" and all(x > 0 for x in lows)
+    out["expectations"] = {
+        "M1_reference_beats_overall": m1["bss"] > 0,
+        "M2_gbm_passes_p2": passed, "M2_point_in_0.02_0.10":
+        0.02 <= lg["bss"] <= 0.10,
+        "M3_gbm_auc_0.70_0.85": 0.70 <= lg["auc"] <= 0.85, "M3_leak_suspect": lg["auc"] > 0.90,
+        "M4_gbm_at_least_logit": lg["bss"] >= sk["logit"]["bss"],
+        "M5_same_sign_by_regime": (lg["bss_2016-2021"] > 0) == (lg["bss_2022-2026"] > 0),
+    }  # fmt: skip
+    write_report("model", out)
+    return out
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument(
         "--step",
         default="candidates",
-        choices=["candidates", "docstats", "reference", "compare", "classify", "audit", "labels"],
+        choices=[
+            "candidates",
+            "docstats",
+            "reference",
+            "compare",
+            "classify",
+            "audit",
+            "labels",
+            "features",
+            "model",
+        ],
     )
     args = ap.parse_args()
     out = {
@@ -436,6 +558,8 @@ def main() -> None:
         "classify": classify_step,
         "audit": audit_step,
         "labels": labels_step,
+        "features": features_step,
+        "model": model_step,
     }[args.step]()
     print(json.dumps(out, indent=1, default=str))
 

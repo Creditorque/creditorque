@@ -10,10 +10,17 @@ import numpy as np
 import pandas as pd
 
 from common import store
+from common.fundamentals import (  # noqa: F401  (moved to common, ADR-0024)
+    FLOWS,
+    STALE,
+    fundamentals,
+    latest_by_field,
+    shares_facts,
+    ttm_facts,
+)
 from common.pit import AVAILABLE_AT
 
 START = "2010-08-01"  # first month with 500 members (Design 01 §13)
-STALE = pd.DateOffset(months=15)  # same freshness rule as the universe
 MIN_SECTOR = 10  # sectors with fewer names at a date are pooled into "Other" for z-scores
 
 
@@ -70,96 +77,3 @@ def reference_universe(members: pd.DataFrame, grid: pd.DatetimeIndex) -> pd.Data
     nxt = pd.Series(grid[1:].append(pd.DatetimeIndex([pd.NaT])), index=grid)
     exit_at = final.map(nxt).where(final < last)
     return m.assign(exit_at=m["cik"].map(exit_at)).rename(columns={"cik": "entity_id"})
-
-
-# ---- fundamentals: trailing twelve months, first-reported values ----
-
-FLOWS = {
-    "ebit": ["OperatingIncomeLoss"],
-    "da": ["DepreciationDepletionAndAmortization", "DepreciationAndAmortization"],
-    "interest": ["InterestExpense", "InterestExpenseNonoperating"],
-    "ocf": ["NetCashProvidedByUsedInOperatingActivities"],
-    "capex": ["PaymentsToAcquirePropertyPlantAndEquipment"],
-}
-
-
-def ttm_facts(facts: pd.DataFrame) -> pd.DataFrame:
-    """(cik, field, period_end, value, available_at) trailing-twelve-month values.
-
-    A 12-month fact is used as is. A year-to-date fact of 3, 6 or 9 months is turned into TTM as
-    YTD + last fiscal year − same YTD a year earlier, available when all three were. Only
-    first-reported values are used (what the market saw first; Design 01 §4).
-    """
-    concept_field = {c: f for f, cs in FLOWS.items() for c in cs}
-    rank = {c: i for cs in FLOWS.values() for i, c in enumerate(cs)}
-    f = facts[
-        facts["concept"].isin(list(concept_field))
-        & facts["first_reported"]
-        & facts["period_start"].notna()
-        & (facts["unit"] == "USD")
-    ].copy()
-    f["concept"] = f["concept"].astype(str)
-    days = (f["period_end"] - f["period_start"]).dt.days
-    f["n"] = (days / 30.44).round().astype(int)
-    f = f[f["n"].isin([3, 6, 9, 12])]
-    f["em"] = f["period_end"].dt.to_period("M")
-    f["field"] = f["concept"].map(concept_field)
-    f["rank"] = f["concept"].map(rank)
-    # One value per (cik, field, period end, length): the highest-priority tag.
-    f = f.sort_values("rank").drop_duplicates(["cik", "field", "em", "n"])
-    keep = ["cik", "field", "em", "n", "value", AVAILABLE_AT, "period_start"]
-    f = f[keep]
-    annual = f[f["n"] == 12]
-    ytd = f[f["n"] < 12].sort_values("n").drop_duplicates(["cik", "field", "em"], keep="last")
-    ytd = ytd.assign(
-        fy_em=(ytd["period_start"] - pd.Timedelta(days=1)).dt.to_period("M"),
-        prev_em=ytd["em"] - 12,
-    )
-    a = annual[["cik", "field", "em", "value", AVAILABLE_AT]]
-    m = ytd.merge(
-        a.rename(columns={"em": "fy_em", "value": "fy", AVAILABLE_AT: "fy_at"}),
-        on=["cik", "field", "fy_em"],
-    ).merge(
-        f[["cik", "field", "em", "n", "value", AVAILABLE_AT]].rename(
-            columns={"em": "prev_em", "value": "prev", AVAILABLE_AT: "prev_at"}
-        ),
-        on=["cik", "field", "prev_em", "n"],
-    )
-    m["value"] = m["value"] + m["fy"] - m["prev"]
-    m[AVAILABLE_AT] = m[[AVAILABLE_AT, "fy_at", "prev_at"]].max(axis=1)
-    out = pd.concat([a, m[a.columns]], ignore_index=True)
-    out["period_end"] = out.pop("em").dt.to_timestamp(how="end").dt.normalize()
-    return out.sort_values(AVAILABLE_AT).drop_duplicates(["cik", "field", "period_end"])
-
-
-def shares_facts(facts: pd.DataFrame) -> pd.DataFrame:
-    """(cik, period_end, value, available_at) cover-page shares outstanding."""
-    s = facts[
-        (facts["concept"] == "EntityCommonStockSharesOutstanding") & (facts["unit"] == "shares")
-    ]
-    s = s[["cik", "period_end", "value", AVAILABLE_AT]]
-    # Several share classes are reported per date: sum them.
-    return s.groupby(["cik", "period_end"], as_index=False).agg(
-        value=("value", "sum"), **{AVAILABLE_AT: (AVAILABLE_AT, "max")}
-    )
-
-
-def latest_by_field(long: pd.DataFrame, t: pd.Timestamp) -> pd.DataFrame:
-    """Latest period per (cik, field) known at ``t`` and no older than 15 months."""
-    k = long[long[AVAILABLE_AT] <= t]
-    k = k[k["period_end"] > (t - STALE).tz_localize(None)]
-    return k.sort_values("period_end").groupby(["cik", "field"]).tail(1)
-
-
-def fundamentals(ttm: pd.DataFrame, shares: pd.DataFrame, grid: pd.DatetimeIndex) -> pd.DataFrame:
-    """Wide fundamentals per (decision_at, cik): ebit, da, interest, ocf, capex, shares and the
-    latest availability among them."""
-    sh = shares.assign(field="shares")
-    long = pd.concat([ttm, sh], ignore_index=True)
-    out = []
-    for t in grid:
-        k = latest_by_field(long, t)
-        w = k.pivot_table(index="cik", columns="field", values="value", aggfunc="last")
-        w["fund_available_at"] = k.groupby("cik")[AVAILABLE_AT].max()
-        out.append(w.reset_index().assign(decision_at=t))
-    return pd.concat(out, ignore_index=True)

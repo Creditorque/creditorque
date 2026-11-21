@@ -15,22 +15,12 @@ from scipy.stats import norm
 
 from common import store
 from common.calendar import closes_at
+from common.fundamentals import quality  # noqa: F401  (moved to common, ADR-0024)
 from common.pit import AVAILABLE_AT
 
 WINDOW = 252  # trading days for volatility and beta
 MIN_OBS = 200
 MARKET, IG_CREDIT, TREASURY = "SPY", "LQD", "IEF"
-
-
-def quality(fund: pd.DataFrame, debt: pd.Series) -> pd.DataFrame:
-    """Leverage (debt / EBITDA), interest coverage (EBIT / interest, capped at 20) and free cash
-    flow to debt. Negative EBITDA gets the worst leverage (50x) instead of a negative ratio,
-    which would otherwise rank as the best; missing EBITDA stays missing."""
-    ebitda = fund["ebit"] + fund["da"].fillna(0.0)
-    lev = (debt / ebitda).where(ebitda > 0, 50.0).where(ebitda.notna()).clip(upper=50.0)
-    cov = (fund["ebit"] / fund["interest"]).where(fund["interest"] > 0).clip(upper=20.0)
-    fcf = (fund["ocf"] - fund["capex"].fillna(0.0)) / debt
-    return pd.DataFrame({"leverage": lev, "coverage": cov, "fcf_debt": fcf})
 
 
 # ---- equity ----

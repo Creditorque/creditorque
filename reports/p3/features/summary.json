@@ -1,0 +1,42 @@
+{
+ "step": "features",
+ "rows": 30500,
+ "decisions": 61,
+ "coverage": {
+  "log_debt": 0.999,
+  "implied_cost": 0.734,
+  "coupon_gap": 0.734,
+  "mat_12m": 0.699,
+  "mat_24m": 0.685,
+  "leverage": 0.701,
+  "coverage": 0.52,
+  "cash_debt": 0.966,
+  "ust10": 1.0,
+  "ust10_chg3m": 1.0,
+  "baa_spread": 1.0,
+  "baa_spread_chg3m": 1.0,
+  "issued_12m": 1.0,
+  "events_24m": 1.0,
+  "financial": 1.0,
+  "eq_ret_3m": 0.689
+ },
+ "median": {
+  "log_debt": 22.8318,
+  "implied_cost": 0.0448,
+  "coupon_gap": -0.0032,
+  "mat_12m": 0.049,
+  "mat_24m": 0.1269,
+  "leverage": 4.1589,
+  "coverage": 3.4755,
+  "cash_debt": 0.0933,
+  "ust10": 2.4,
+  "ust10_chg3m": -0.04,
+  "baa_spread": 2.23,
+  "baa_spread_chg3m": -0.03,
+  "issued_12m": 0.0,
+  "events_24m": 0.0,
+  "financial": 0.0,
+  "eq_ret_3m": 0.0305
+ },
+ "latest_feature_lag_days": 0.0
+}

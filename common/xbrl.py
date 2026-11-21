@@ -55,6 +55,10 @@ CONCEPTS = {
         "PaymentsToAcquirePropertyPlantAndEquipment",
         "Assets",
         "StockholdersEquity",
+        "CashAndCashEquivalentsAtCarryingValue",
+        "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
+        "LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths",
+        "LongTermDebtMaturitiesRepaymentsOfPrincipalInYearTwo",
     ],
     "dei": ["EntityCommonStockSharesOutstanding"],
 }

@@ -39,3 +39,5 @@ Status: proposed | accepted | superseded by NNNN    Date: YYYYMMDDTHHMM ET
 | [0021](0021-p3-event-labels-and-text-source.md) | p3 event labels from full-text search, 6-month horizon, text source D4 (pre-registered) | accepted |
 | [0022](0022-p3-one-notice-document-and-llm-prefilter.md) | p3 candidates: one notice document per filing, keyword pre-filter before the LLM (pre-registered) | accepted |
 | [0023](0023-p3-reference-labels-and-classifier-choice.md) | p3: an agent-labelled reference set picks the classifier for the 7,100 filings (pre-registered) | accepted |
+| [0024](0024-p3-features-models-and-expectations.md) | p3: structured features, two models and the walk-forward, fixed before any fit (pre-registered) | accepted |
+| [0025](0025-p3-drop-equity-return-before-fit.md) | p3: drop the equity return (ticker look-ahead) and fix four details before the first fit (pre-registered) | accepted |
