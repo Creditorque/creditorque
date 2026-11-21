@@ -51,7 +51,7 @@
 
   function moduleCard(m) {
     const v = Object.entries(m.verdicts || {});
-    const page = { p1: "#p1", p2: "#p2", p4: "#p4" }[m.id];
+    const page = { p1: "#p1", p2: "#p2", p3: "#p3", p4: "#p4" }[m.id];
     return `<div class="card">
       <div class="label">${esc(m.id)} · ${esc(m.milestone)}</div>
       <h3>${page ? `<a href="${page}">${esc(m.name)}</a>` : esc(m.name)}</h3>
@@ -316,6 +316,109 @@
       <p class="small muted" style="margin:0">Falsifier alerts per issuer (covenant amendment or default dated within the staleness limit), unmasked replay. Hover a row for the extraction counts behind it.</p>`;
   }
 
+  function p3() {
+    const p = S.p3;
+    if (!p) return "<p>No p3 report yet.</p>";
+    const mod = S.modules.find((m) => m.id === "p3");
+    const fs = S.findings.filter((f) => f.area === "p3");
+    const L = p.labels, A = p.audit, M = p.model, D = p.diagnostics;
+    const n = (v) => (typeof v === "number" ? v.toLocaleString("en-US") : fmt(v));
+    const pct = (v, d = 1) => (typeof v === "number" ? `${(100 * v).toFixed(d)} %` : "—");
+    const ci = (c, d = 3) => `[${c[0].toFixed(d)}, ${c[1].toFixed(d)}]`;
+    const names = { ref: "Naive history (reference)", logit: "Logistic regression", gbm: "Gradient boosting" };
+    const g = M.skill.gbm, lg = M.skill.logit;
+    const regimes = Object.keys(D.regimes);
+    const lows = D.seed_lower.logit;
+    return `
+    <section>
+      <span class="label">p3 · Predictive signals · ${esc(mod.status)}</span>
+      <h1>A structured model ranks issuers a little better than their own call history does</h1>
+      <p class="lede">The question: will an issuer announce a redemption, call or tender of its debt
+      within ${L.horizon_days} days? Labels come from 8-K notices; features are balance-sheet
+      ratios, maturities, rates and past events, each as known on the decision date. Two models are
+      tested walk-forward on ${M.folds} later blocks (${n(M.test_rows)} issuer-dates,
+      ${M.test_decisions} quarterly decisions) against a reference that knows only each issuer's size
+      and whether it had an event in the past two years. The models, the p2 verdicts and the label and
+      model expectations were pre-registered; the ranking-only, calibration, regime and importance
+      checks are descriptive and were added after the first results.</p>
+    </section>
+    <section>
+      <div class="tiles">
+        <div class="tile"><div class="n">${pct(L.rate)}</div><span class="small muted">event rate, ${n(L.rows)} issuer-dates</span></div>
+        <div class="tile"><div class="n">${g.bss.toFixed(3)}</div><span class="small muted">gradient boosting Brier skill, 95 % ${ci(g.bss_ci)}</span></div>
+        <div class="tile"><div class="n">${g.auc.toFixed(3)}</div><span class="small muted">gradient boosting AUC</span></div>
+        <div class="tile"><div class="n">${A.gate.share.toFixed(3)}</div><span class="small muted">label precision at the LLM gate, ${A.gate.k} of ${A.gate.n} audited</span></div>
+      </div>
+    </section>
+    <section>
+      <h2>Skill over the naive history</h2>
+      <p class="small muted" style="margin:0">Brier skill = 1 − Brier(model) / Brier(reference); above 0 means better probabilities. The interval resamples whole decision dates. "Ranking only" shifts the reference so its mean matches the model's in every block, which removes any gain from guessing a block's overall event rate.</p>
+      <div class="tw"><table><tr><th>Score</th><th class="num">Brier</th><th class="num">Brier skill</th><th class="num">95 % interval</th><th class="num">AUC</th><th class="num">Ranking only</th><th class="num">Blocks with higher AUC</th><th>p2 verdict</th></tr>
+      <tr><td>${names.ref}</td><td class="num">${M.brier.ref.toFixed(4)}</td><td class="num">—</td><td class="num">—</td><td class="num">${M.reference_vs_overall.auc.toFixed(3)}</td><td class="num">—</td><td class="num">—</td><td class="small muted">reference</td></tr>
+      ${["logit", "gbm"].map((m) => { const s = M.skill[m]; return `<tr><td>${names[m]}</td><td class="num">${M.brier[m].toFixed(4)}</td><td class="num">${s.bss.toFixed(4)}</td><td class="num">${ci(s.bss_ci, 4)}</td><td class="num">${s.auc.toFixed(3)}</td><td class="num">${D.matched[m].toFixed(4)}</td><td class="num">${D.folds_auc_above_reference[m]} of ${D.folds}</td><td>${chip(s.verdict, s.verdict)}</td></tr>`; }).join("")}
+      </table></div>
+      <p class="prose" style="margin:0">Gradient boosting keeps ${D.matched.gbm.toFixed(4)} of its ${g.bss.toFixed(4)} when only ranking counts, so its gain is ranking issuers. The logistic regression keeps ${D.matched.logit.toFixed(4)} of ${lg.bss.toFixed(4)}: most of its gain is the per-block event rate. Its PASS is fragile: the interval's lower end is ${lows[0].toFixed(4)} with p2's bootstrap seed and ${Math.min(...lows.slice(1)).toFixed(4)} to ${Math.max(...lows.slice(1)).toFixed(4)} with ${lows.length - 1} others. The reference's own estimation noise is worth about ${D.reference_noise.toFixed(4)} of free skill to any model.</p>
+    </section>
+    <section>
+      <h2>Event rate by score decile</h2>
+      <div class="legend"><span><i style="background:var(--muted)"></i>${names.ref}</span><span><i style="background:var(--s-gross)"></i>${names.logit}</span><span><i style="background:var(--s-net)"></i>${names.gbm}</span></div>
+      ${decileChart(M.decile_event_rate)}
+      <p class="small muted" style="margin:0">Observed event rate in each tenth of the test rows, sorted by score (1 = lowest). The reference has few distinct values, so its deciles are flat until the issuers with past events. At half the events caught, precision is ${pct(D.precision_at_50pct_recall.gbm)} for gradient boosting and ${pct(D.precision_at_50pct_recall.ref)} for the reference.</p>
+    </section>
+    <section>
+      <h2>Calibration and regimes</h2>
+      <div class="tw"><table><tr><th>Score</th><th class="num">Deciles off (of 10)</th><th class="num">Largest gap</th>${regimes.map((r) => `<th class="num">Brier skill ${esc(r)}</th>`).join("")}</tr>
+      ${["ref", "logit", "gbm"].map((m) => { const c = D.calibration[m]; return `<tr><td>${names[m]}</td><td class="num">${c.deciles_outside}</td><td class="num">${c.largest_gap.toFixed(3)}</td>${regimes.map((r) => (m === "ref" ? '<td class="num">—</td>' : `<td class="num">${D.regimes[r][m][0].toFixed(3)} ${ci(D.regimes[r][m].slice(1))}</td>`)).join("")}</tr>`; }).join("")}
+      </table></div>
+      <p class="small muted" style="margin:0">Deciles off: deciles whose mean prediction lies outside the 95 % interval of the observed rate (date-block bootstrap). Regimes: ${regimes.map((r) => `${esc(r)} (${D.regimes[r].decisions} decisions)`).join(", ")}. Gradient boosting's interval excludes zero in both; the logistic regression's only in the second.</p>
+    </section>
+    <section>
+      <h2>What the models rely on</h2>
+      ${importanceBars(p.importance.gbm.groups)}
+      <p class="small muted" style="margin:0">Rise in Brier score when one feature group is shuffled across a test block's rows, gradient boosting, pooled over blocks (hover for the blocks where it rose). Past events dominate; they also drive the reference, so shuffling them costs more than the model's whole gain over it (${p.importance.gbm.gain.toFixed(4)}).</p>
+    </section>
+    <section>
+      <h2>Labels</h2>
+      <p class="prose" style="margin:0">${n(L.events)} events among ${n(L.rows)} issuer-dates (${L.issuers} issuers, ${L.decisions} quarterly decisions). A rule finds the clear notices and one LLM call per filing decides the rest. ${A.sample} filings were then labelled by two agents (agreement ${pct(A.agreement)}): the LLM gate held (${A.gate.k} of ${A.gate.n}, 95 % ${ci(A.gate.ci)}); the rule alone did not reach its pre-registered precision (${A.rule.k} of ${A.rule.n}).</p>
+      <ul class="prose" style="list-style:none;padding:0;display:grid;gap:6px;margin:0">${Object.entries(M.expectations).map(([k, v]) => { const good = k.endsWith("_suspect") ? !v : v; return `<li>${chip(good ? "PASS" : "FAIL", String(v))} <code>${esc(k)}</code></li>`; }).join("")}</ul>
+      <p class="small muted" style="margin:0">Pre-registered model expectations as recorded; green marks the good outcome (for M3_leak_suspect, a warning flag, that is false).</p>
+    </section>
+    <section>
+      <h2>What p3 taught</h2>
+      <div class="timeline">${fs.map(findingCard).join("")}</div>
+      <p class="small muted">Sources: ${p.sources.map((s) => `<code>${esc(s)}</code>`).join(" ")} · reproduce: <code>${esc(mod.reproduce)}</code></p>
+    </section>`;
+  }
+
+  function decileChart(rates) {
+    const W = 760, H = 280, L = 48, R = 20, T = 16, B = 36;
+    const keys = ["ref", "logit", "gbm"], color = { ref: "var(--muted)", logit: "var(--s-gross)", gbm: "var(--s-net)" };
+    const max = Math.ceil(Math.max(...keys.flatMap((k) => rates[k])) * 10) / 10;
+    const x = (i) => L + (i + 0.5) * ((W - L - R) / 10), y = (v) => T + (1 - v / max) * (H - T - B);
+    const yt = [...Array(Math.round(max * 20) + 1).keys()].map((i) => i * 0.05);
+    const grid = yt.map((t) => `<line class="grid-line" x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}"/><text class="axis-text" x="${L - 6}" y="${y(t) + 4}" text-anchor="end">${Math.round(t * 100)} %</text>`).join("");
+    const xt = [...Array(10).keys()].map((i) => `<text class="axis-text" x="${x(i)}" y="${H - B + 18}" text-anchor="middle">${i + 1}</text>`).join("");
+    const lines = keys.map((k) => `<polyline fill="none" stroke="${color[k]}" stroke-width="2" points="${rates[k].map((v, i) => `${x(i)},${y(v)}`).join(" ")}"/>`).join("");
+    const dots = keys.map((k) => rates[k].map((v, i) => `<g><title>${esc(k)} · decile ${i + 1}: ${(100 * v).toFixed(1)} % events</title><circle cx="${x(i)}" cy="${y(v)}" r="10" fill="transparent"/><circle cx="${x(i)}" cy="${y(v)}" r="4" fill="${color[k]}" stroke="var(--surface)" stroke-width="2"/></g>`).join("")).join("");
+    return `<div class="tw chart"><svg viewBox="0 0 ${W} ${H}" style="min-width:520px" role="img" aria-label="Observed event rate by score decile for the reference and both models">
+      ${grid}${xt}<text class="axis-text" x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">score decile (1 = lowest predicted)</text>${lines}${dots}</svg></div>`;
+  }
+
+  function importanceBars(groups) {
+    const W = 760, rowH = 22, L = 130, R = 70, T = 8;
+    const max = Math.max(...groups.map((d) => d.d_brier));
+    const x = (v) => L + (Math.max(0, v) / max) * (W - L - R);
+    const H = T + groups.length * rowH + 4;
+    const body = groups.map((d, i) => {
+      const yy = T + i * rowH, w = x(d.d_brier) - L;
+      return `<g><title>${esc(d.unit)}: Brier rises ${d.d_brier.toFixed(6)}; rose in ${d.folds_positive} of ${d.folds} blocks</title><rect x="0" y="${yy}" width="${W}" height="${rowH}" fill="transparent"/>
+        <text class="row-text" x="${L - 8}" y="${yy + rowH / 2 + 4}" text-anchor="end">${esc(d.unit.replace("_", " "))}</text>
+        ${w > 4 ? `<path d="M${L} ${yy + 4} h${w - 4} a4 4 0 0 1 4 4 v${rowH - 16} a4 4 0 0 1 -4 4 h${-(w - 4)} z" fill="var(--s-net)"/>` : ""}
+        <text class="axis-text" x="${x(d.d_brier) + 6}" y="${yy + rowH / 2 + 4}">${d.d_brier.toFixed(4)}</text></g>`;
+    }).join("");
+    return `<div class="tw chart"><svg viewBox="0 0 ${W} ${H}" style="min-width:520px" role="img" aria-label="Permutation importance by feature group">${body}</svg></div>`;
+  }
+
   function p2() {
     const d = S.p2_demo;
     if (!d) return "<p>No p2 demo report yet.</p>";
@@ -391,7 +494,7 @@
   }
 
   /* ---------- router ---------- */
-  const VIEWS = { overview, journey, trials, p1, p2, p4, journal, decisions };
+  const VIEWS = { overview, journey, trials, p1, p2, p3, p4, journal, decisions };
   function render() {
     const name = (location.hash || "#overview").slice(1);
     const known = Object.hasOwn(VIEWS, name);

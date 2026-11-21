@@ -56,7 +56,7 @@ PASS as a lead to re-test until the first two signal rows below are done.
 |---|---|---|
 | Hosting and deploy on push (static host, `noindex`, link-only) | Design 07 §5 | M8 |
 | p1 writes `summary.json` (the site parses `summary.md` for quintiles and the proxy check) | Design 07 §7 | Next p1 run |
-| Module pages for p3 and p5 from their report JSON (p4 done 20261120T1045) | Design 07 §3 | When each module has a report |
+| Module page for p5 from its report JSON (p4 done 20261120T1045, p3 20261120T2340) | Design 07 §3 | When each module has a report |
 | Report provenance on the site: accept only default-ledger reports, show project N (see p2 rows) | Quant review 3 | Before the site is shared |
 
 ## p3 predictive signals (prototype v0, 20261120)
@@ -68,7 +68,6 @@ PASS as a lead to re-test until the first two signal rows below are done.
 | Labels counted per transaction, not per filing (several notices per deal) | p3 quant review | Before any per-deal hit rate is reported |
 | `feature_available_at` does not cover the count features; balance sheets can be stale or mixed across filings | p3 quant review | Daily or event-driven decisions |
 | p2's date bootstrap does not wrap around the ends (changing it re-judges every verdict; a p2 decision) | p3 quant review | Next p2 revision |
-| Site module page for p3 from `reports/p3/` | Design 07 §3 | M8 |
 
 ## p4 knowledge layer (pilot, 20261120)
 

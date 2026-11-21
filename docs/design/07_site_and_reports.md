@@ -84,7 +84,7 @@ every JSON file referenced by a page exists and that every page has the `noindex
 flowchart TD
     F[("docs/findings.toml<br/>curated findings")] --> X
     J[("docs/journal.md<br/>docs/decisions/*.md")] --> X
-    R[("reports/*/validation/*.json<br/>reports/p1, reports/p2_demo")] --> X
+    R[("reports/*/validation/*.json<br/>reports/p1, p2_demo, p3, p4")] --> X
     X["site_export.run<br/>(make site)"] --> D["site/data/site.js<br/>window.SITE"]
     X --> I[("reports/index.json")]
     X --> M[("docs/findings.md")]
@@ -95,9 +95,10 @@ Deviations from §3–§5, all simplifications for the prototype:
 
 | Design | v0 | Why |
 |---|---|---|
-| Five sections per module page | Overview, **Journey**, Trials, p1, p2, p4, Journal, Decisions views in one page | A reader needs one central place for all results and for the journey of what was tried; module pages for p3 and p5 come with their reports |
+| Five sections per module page | Overview, **Journey**, Trials, p1, p2, p3, p4, Journal, Decisions views in one page | A reader needs one central place for all results and for the journey of what was tried; the p5 page comes with its report |
 | Site loads JSON files | Exporter writes one script `data/site.js` | Works when opened from disk (no server needed for `fetch`) and needs no build tool; size 0.3 MB |
 | `p4/issuers.json, alerts.json, replay.json, accuracy.json` | p4 page read from the committed step summaries `reports/p4/{full,precision,replay,confound,replay_masked}/summary.json`: counts, CIKs, expectations and alert dates, no quotes | The step summaries already hold every number the page shows; per-issuer pages wait until the knowledge layer is worth browsing issuer by issuer, which the failed E3 says it is not yet |
+| `p3/<run_id>/summary.json` | p3 page read from the committed step summaries `reports/p3/{labels,audit,model,diagnostics,importance}/summary.json`: rates, skill with intervals, deciles, calibration counts, feature-group importance | Same reason as p4: the step summaries hold every number; the chart SVGs in `reports/p3/figures/` stay with the report, the page redraws the two it needs from the numbers |
 | `p1/<run_id>/summary.json` | p1 summary read from the committed `summary.csv` and `summary.md` | Avoids regenerating the judged p1 reports; a JSON summary comes with the next p1 run |
 | Findings | New: `docs/findings.toml` (worked / failed / mixed / caught + one-line gist) | The journal is a narrative; a reader wanting "what works and what does not" needs one line per idea |
 

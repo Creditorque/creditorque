@@ -1127,3 +1127,20 @@ reference that tracks the recent event rate; labels merged into transactions; te
 Evidence: reports/p3/diagnostics/summary.json, reports/p3/figures/README.md,
 docs/design/04_p3_predictive_signals.md, tests/p3/test_diagnostics.py, tests/p3/test_models.py
 Tags:     p3, review, fix
+
+## 20261120T2340 — M6 marked done; p3 page on the site; hosting deferred
+Context:  closing M6 after the quant review (F50). README, backlog and the site's module list
+now show p3 as prototype v0 (commit `d0fa42d`). The schedule's next slot was putting the site
+online with deploy on push.
+Decision: hosting deferred; the site stays local (`make site-serve`) for now. Every free option
+for a private repository needs an account-side step (a paid plan for Pages on a private repo, or
+connecting a third-party host), and the page would be public to anyone with the link. Built the
+p3 page instead, so the site covers every module with a report.
+Result:   `#p3` view, read from `reports/p3/{labels,audit,model,diagnostics,importance}/summary.json`
+through `site_export.load_p3`: skill table with intervals, ranking-only skill and verdicts; event
+rate by score decile; calibration and regime table; feature-group importance; label audit and the
+pre-registered expectations. Nothing is recomputed in the browser. Checked at 1280 and 400 px:
+no console errors, no horizontal scroll.
+Next:     hosting when chosen (backlog, site row 1); p5 page with its report.
+Evidence: site/app.js, site_export/run.py, docs/design/07_site_and_reports.md §7
+Tags:     site, p3, milestone

@@ -4,7 +4,8 @@
 
 Reads:  docs/findings.toml, docs/journal.md, docs/decisions/*.md,
         reports/<module>/validation/*.json, reports/p1/summary.csv|md, reports/p2_demo/summary.json,
-        reports/p4/{full,precision,replay,confound,replay_masked}/summary.json
+        reports/p4/{full,precision,replay,confound,replay_masked}/summary.json,
+        reports/p3/{labels,audit,model,diagnostics,importance}/summary.json
 Writes: site/data/site.js       window.SITE = {...}; loaded by site/index.html (works from file://)
         reports/index.json      latest status and verdict counts per module
         docs/findings.md        the findings register rendered for GitHub
@@ -235,6 +236,48 @@ def load_p4(root: Path) -> dict | None:
     }
 
 
+P3_REPORTS = ("labels", "audit", "model", "diagnostics", "importance")
+
+
+def load_p3(root: Path) -> dict | None:
+    """The p3 page's numbers, copied from the p3 step summaries (counts and rates only)."""
+    d = root / "reports/p3"
+    if not all((d / n / "summary.json").exists() for n in P3_REPORTS):
+        return None
+    lab, aud, mod, dia, imp = (json.loads((d / n / "summary.json").read_text())
+                               for n in P3_REPORTS)  # fmt: skip
+    models = ("logit", "gbm")
+    cal = dia["calibration"]
+    return {
+        "labels": _pick(lab, ("horizon_days", "rows", "events", "rate", "issuers", "decisions",
+                              "first_decision", "last_decision", "by_year")),
+        "audit": {"sample": aud["sample"], "agreement": aud["agreement"],
+                  "gate": aud["L2_gate_precision"], "rule": aud["L1_rule_precision"]},
+        "model": {**_pick(mod, ("family", "test_rows", "test_decisions", "folds",
+                                "event_rate_test", "brier", "decile_event_rate", "expectations")),
+                  "skill": {m: {**mod["skill_vs_reference"][m],
+                                **_pick(mod["p2"][m], ("verdict", "bss_ci"))} for m in models},
+                  "reference_vs_overall": mod["reference_vs_overall"]},
+        "diagnostics": {
+            "matched": dia["pooled_skill_vs_mean_matched_reference"],
+            "folds_auc_above_reference": dia["folds_auc_above_reference"],
+            "folds": len(dia["level_vs_ranking"]),
+            "calibration": {k: _pick(v, ("largest_gap", "deciles_outside", "deciles"))
+                            for k, v in cal.items()},
+            "regimes": dia["bss_by_regime"],
+            "seed_lower": dia["bss_lower_by_seed_block2"],
+            "precision_at_50pct_recall": dia["precision_at_50pct_recall"],
+            "reference_noise": dia["reference_noise_free_skill"],
+        },
+        "importance": {m: {"gain": imp["models"][m]["brier_gain_over_reference"],
+                           "groups": [_pick(u, ("unit", "d_brier", "folds_positive", "folds"))
+                                      for u in imp["models"][m]["units"]
+                                      if u["kind"] == "group"]} for m in models},
+        "sources": [f"reports/p3/{n}/summary.json" for n in P3_REPORTS]
+        + ["reports/p3/figures/README.md"],
+    }  # fmt: skip
+
+
 def load_p2_demo(root: Path) -> dict | None:
     p = root / "reports/p2_demo/summary.json"
     if not p.exists():
@@ -428,6 +471,7 @@ def build(root: Path) -> dict:
         "verdict_counts": dict(Counter(t["verdict"] for t in trials)),
         "p1": load_p1(root),
         "p2_demo": load_p2_demo(root),
+        "p3": load_p3(root),
         "p4": load_p4(root),
         "journal": load_journal(root),
         "decisions": load_decisions(root),
