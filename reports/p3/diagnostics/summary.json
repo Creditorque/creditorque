@@ -1,0 +1,490 @@
+{
+ "step": "diagnostics",
+ "n_boot": 1000,
+ "seed": 20261121,
+ "calibration_block_decisions": 2,
+ "level_vs_ranking": [
+  {
+   "fold": 0,
+   "start": "2016-05-15",
+   "rows": 2000,
+   "rate": 0.131,
+   "mean_ref": 0.1156,
+   "auc_ref": 0.6439,
+   "mean_logit": 0.1233,
+   "auc_logit": 0.6539,
+   "bss_logit": 0.0023,
+   "bss_logit_matched": 0.0026,
+   "mean_gbm": 0.1098,
+   "auc_gbm": 0.6546,
+   "bss_gbm": -0.0006,
+   "bss_gbm_matched": 0.0002
+  },
+  {
+   "fold": 1,
+   "start": "2017-05-15",
+   "rows": 2000,
+   "rate": 0.1445,
+   "mean_ref": 0.1226,
+   "auc_ref": 0.6844,
+   "mean_logit": 0.1007,
+   "auc_logit": 0.7269,
+   "bss_logit": 0.0032,
+   "bss_logit_matched": 0.0183,
+   "mean_gbm": 0.1179,
+   "auc_gbm": 0.7393,
+   "bss_gbm": 0.0282,
+   "bss_gbm_matched": 0.0305
+  },
+  {
+   "fold": 2,
+   "start": "2018-05-15",
+   "rows": 2000,
+   "rate": 0.098,
+   "mean_ref": 0.1285,
+   "auc_ref": 0.6734,
+   "mean_logit": 0.1137,
+   "auc_logit": 0.7139,
+   "bss_logit": 0.0152,
+   "bss_logit_matched": 0.0035,
+   "mean_gbm": 0.1413,
+   "auc_gbm": 0.7229,
+   "bss_gbm": 0.0124,
+   "bss_gbm_matched": 0.0273
+  },
+  {
+   "fold": 3,
+   "start": "2019-05-15",
+   "rows": 2000,
+   "rate": 0.1635,
+   "mean_ref": 0.1227,
+   "auc_ref": 0.6833,
+   "mean_logit": 0.1379,
+   "auc_logit": 0.7075,
+   "bss_logit": 0.0036,
+   "bss_logit_matched": -0.0071,
+   "mean_gbm": 0.1281,
+   "auc_gbm": 0.7358,
+   "bss_gbm": 0.0251,
+   "bss_gbm_matched": 0.0208
+  },
+  {
+   "fold": 4,
+   "start": "2020-05-15",
+   "rows": 2000,
+   "rate": 0.2175,
+   "mean_ref": 0.1338,
+   "auc_ref": 0.7234,
+   "mean_logit": 0.2009,
+   "auc_logit": 0.6709,
+   "bss_logit": 0.0253,
+   "bss_logit_matched": -0.0343,
+   "mean_gbm": 0.1734,
+   "auc_gbm": 0.7117,
+   "bss_gbm": 0.0493,
+   "bss_gbm_matched": 0.0068
+  },
+  {
+   "fold": 5,
+   "start": "2021-05-15",
+   "rows": 2000,
+   "rate": 0.1735,
+   "mean_ref": 0.1555,
+   "auc_ref": 0.6773,
+   "mean_logit": 0.2263,
+   "auc_logit": 0.7174,
+   "bss_logit": -0.0164,
+   "bss_logit_matched": 0.0081,
+   "mean_gbm": 0.2254,
+   "auc_gbm": 0.7189,
+   "bss_gbm": 0.002,
+   "bss_gbm_matched": 0.0252
+  },
+  {
+   "fold": 6,
+   "start": "2022-05-15",
+   "rows": 2000,
+   "rate": 0.0915,
+   "mean_ref": 0.1587,
+   "auc_ref": 0.7075,
+   "mean_logit": 0.1009,
+   "auc_logit": 0.744,
+   "bss_logit": 0.0811,
+   "bss_logit_matched": 0.0186,
+   "mean_gbm": 0.1321,
+   "auc_gbm": 0.7554,
+   "bss_gbm": 0.0752,
+   "bss_gbm_matched": 0.0348
+  },
+  {
+   "fold": 7,
+   "start": "2023-05-15",
+   "rows": 2000,
+   "rate": 0.091,
+   "mean_ref": 0.1306,
+   "auc_ref": 0.6926,
+   "mean_logit": 0.0796,
+   "auc_logit": 0.7681,
+   "bss_logit": 0.0584,
+   "bss_logit_matched": 0.0384,
+   "mean_gbm": 0.0999,
+   "auc_gbm": 0.7736,
+   "bss_gbm": 0.0736,
+   "bss_gbm_matched": 0.0516
+  },
+  {
+   "fold": 8,
+   "start": "2024-05-15",
+   "rows": 2000,
+   "rate": 0.095,
+   "mean_ref": 0.1122,
+   "auc_ref": 0.7631,
+   "mean_logit": 0.0825,
+   "auc_logit": 0.7796,
+   "bss_logit": 0.0032,
+   "bss_logit_matched": 0.0142,
+   "mean_gbm": 0.068,
+   "auc_gbm": 0.8052,
+   "bss_gbm": 0.016,
+   "bss_gbm_matched": 0.0435
+  },
+  {
+   "fold": 9,
+   "start": "2025-05-15",
+   "rows": 2000,
+   "rate": 0.1215,
+   "mean_ref": 0.1131,
+   "auc_ref": 0.7438,
+   "mean_logit": 0.0978,
+   "auc_logit": 0.7588,
+   "bss_logit": -0.0041,
+   "bss_logit_matched": 0.0091,
+   "mean_gbm": 0.0981,
+   "auc_gbm": 0.7724,
+   "bss_gbm": 0.0235,
+   "bss_gbm_matched": 0.036
+  },
+  {
+   "fold": 10,
+   "start": "2026-05-15",
+   "rows": 500,
+   "rate": 0.094,
+   "mean_ref": 0.1152,
+   "auc_ref": 0.7077,
+   "mean_logit": 0.1153,
+   "auc_logit": 0.7565,
+   "bss_logit": -0.0385,
+   "bss_logit_matched": -0.0385,
+   "mean_gbm": 0.1285,
+   "auc_gbm": 0.752,
+   "bss_gbm": -0.0204,
+   "bss_gbm_matched": -0.0107
+  }
+ ],
+ "pooled_skill_vs_mean_matched_reference": {
+  "logit": 0.0032,
+  "gbm": 0.0245
+ },
+ "folds_auc_above_reference": {
+  "logit": 10,
+  "gbm": 10
+ },
+ "calibration": {
+  "ref": {
+   "largest_gap": 0.0402,
+   "deciles_outside": 3,
+   "deciles": [
+    {
+     "pred_mean": 0.0517,
+     "rate": 0.0678,
+     "lo": 0.054,
+     "hi": 0.0871
+    },
+    {
+     "pred_mean": 0.0594,
+     "rate": 0.0585,
+     "lo": 0.0376,
+     "hi": 0.0734
+    },
+    {
+     "pred_mean": 0.0667,
+     "rate": 0.0776,
+     "lo": 0.0587,
+     "hi": 0.0973
+    },
+    {
+     "pred_mean": 0.071,
+     "rate": 0.0688,
+     "lo": 0.0538,
+     "hi": 0.0854
+    },
+    {
+     "pred_mean": 0.0749,
+     "rate": 0.0551,
+     "lo": 0.0433,
+     "hi": 0.0685
+    },
+    {
+     "pred_mean": 0.0811,
+     "rate": 0.078,
+     "lo": 0.0587,
+     "hi": 0.1031
+    },
+    {
+     "pred_mean": 0.1204,
+     "rate": 0.119,
+     "lo": 0.089,
+     "hi": 0.1532
+    },
+    {
+     "pred_mean": 0.2261,
+     "rate": 0.2663,
+     "lo": 0.2298,
+     "hi": 0.3007
+    },
+    {
+     "pred_mean": 0.2462,
+     "rate": 0.258,
+     "lo": 0.2121,
+     "hi": 0.3042
+    },
+    {
+     "pred_mean": 0.2924,
+     "rate": 0.2683,
+     "lo": 0.2352,
+     "hi": 0.306
+    }
+   ]
+  },
+  "logit": {
+   "largest_gap": 0.0333,
+   "deciles_outside": 1,
+   "deciles": [
+    {
+     "pred_mean": 0.0325,
+     "rate": 0.0293,
+     "lo": 0.0191,
+     "hi": 0.0386
+    },
+    {
+     "pred_mean": 0.0504,
+     "rate": 0.0434,
+     "lo": 0.0313,
+     "hi": 0.0594
+    },
+    {
+     "pred_mean": 0.0613,
+     "rate": 0.0556,
+     "lo": 0.0471,
+     "hi": 0.0636
+    },
+    {
+     "pred_mean": 0.0713,
+     "rate": 0.0771,
+     "lo": 0.0659,
+     "hi": 0.0895
+    },
+    {
+     "pred_mean": 0.0827,
+     "rate": 0.0898,
+     "lo": 0.0713,
+     "hi": 0.1083
+    },
+    {
+     "pred_mean": 0.0971,
+     "rate": 0.1122,
+     "lo": 0.0954,
+     "hi": 0.1358
+    },
+    {
+     "pred_mean": 0.1179,
+     "rate": 0.1512,
+     "lo": 0.129,
+     "hi": 0.1756
+    },
+    {
+     "pred_mean": 0.1476,
+     "rate": 0.1673,
+     "lo": 0.1461,
+     "hi": 0.1966
+    },
+    {
+     "pred_mean": 0.1976,
+     "rate": 0.219,
+     "lo": 0.1925,
+     "hi": 0.2622
+    },
+    {
+     "pred_mean": 0.4026,
+     "rate": 0.3727,
+     "lo": 0.3396,
+     "hi": 0.4114
+    }
+   ]
+  },
+  "gbm": {
+   "largest_gap": 0.0191,
+   "deciles_outside": 1,
+   "deciles": [
+    {
+     "pred_mean": 0.021,
+     "rate": 0.0322,
+     "lo": 0.0224,
+     "hi": 0.0457
+    },
+    {
+     "pred_mean": 0.0404,
+     "rate": 0.0424,
+     "lo": 0.0313,
+     "hi": 0.0533
+    },
+    {
+     "pred_mean": 0.0544,
+     "rate": 0.059,
+     "lo": 0.0447,
+     "hi": 0.0727
+    },
+    {
+     "pred_mean": 0.0661,
+     "rate": 0.0693,
+     "lo": 0.0521,
+     "hi": 0.0844
+    },
+    {
+     "pred_mean": 0.0787,
+     "rate": 0.0849,
+     "lo": 0.0673,
+     "hi": 0.1009
+    },
+    {
+     "pred_mean": 0.0949,
+     "rate": 0.0985,
+     "lo": 0.0784,
+     "hi": 0.1227
+    },
+    {
+     "pred_mean": 0.1272,
+     "rate": 0.122,
+     "lo": 0.1008,
+     "hi": 0.1514
+    },
+    {
+     "pred_mean": 0.1764,
+     "rate": 0.1785,
+     "lo": 0.1526,
+     "hi": 0.21
+    },
+    {
+     "pred_mean": 0.2416,
+     "rate": 0.2566,
+     "lo": 0.2274,
+     "hi": 0.2892
+    },
+    {
+     "pred_mean": 0.3933,
+     "rate": 0.3741,
+     "lo": 0.3384,
+     "hi": 0.4221
+    }
+   ]
+  }
+ },
+ "bss_by_bootstrap_block": {
+  "logit": {
+   "1": [
+    0.0136,
+    0.0009,
+    0.0268
+   ],
+   "2": [
+    0.0136,
+    -0.0007,
+    0.0298
+   ],
+   "4": [
+    0.0136,
+    0.0009,
+    0.0334
+   ],
+   "8": [
+    0.0136,
+    0.0067,
+    0.0336
+   ]
+  },
+  "gbm": {
+   "1": [
+    0.0284,
+    0.0174,
+    0.0403
+   ],
+   "2": [
+    0.0284,
+    0.0163,
+    0.043
+   ],
+   "4": [
+    0.0284,
+    0.0187,
+    0.0453
+   ],
+   "8": [
+    0.0284,
+    0.0225,
+    0.0455
+   ]
+  }
+ },
+ "bss_by_regime": {
+  "2016-2021": {
+   "rows": 12000,
+   "decisions": 24,
+   "logit": [
+    0.0058,
+    -0.0093,
+    0.0228
+   ],
+   "gbm": [
+    0.0213,
+    0.0061,
+    0.0384
+   ]
+  },
+  "2022-2026": {
+   "rows": 8500,
+   "decisions": 17,
+   "logit": [
+    0.0298,
+    0.002,
+    0.0639
+   ],
+   "gbm": [
+    0.043,
+    0.0214,
+    0.0695
+   ]
+  }
+ },
+ "precision_at_50pct_recall": {
+  "ref": 0.2595,
+  "logit": 0.2753,
+  "gbm": 0.3079
+ },
+ "bss_lower_by_seed_block2": {
+  "logit": [
+   0.0002,
+   -0.001,
+   -0.0009,
+   -0.001,
+   -0.0006
+  ],
+  "gbm": [
+   0.0164,
+   0.0168,
+   0.0157,
+   0.0157,
+   0.016
+  ]
+ },
+ "reference_noise_free_skill": 0.0014
+}

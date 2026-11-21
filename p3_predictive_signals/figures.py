@@ -17,6 +17,8 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 from sklearn.metrics import average_precision_score, precision_recall_curve  # noqa: E402
 
+from p3_predictive_signals import diagnostics as D  # noqa: E402
+
 SURFACE, INK, INK_2, GRID = "#fcfcfb", "#0b0b0b", "#52514e", "#e4e3df"
 # The reference is the yardstick, not a competitor: it gets a neutral grey; the two models take
 # the first two categorical slots in fixed order.
@@ -49,16 +51,6 @@ def fold_skill(pred: pd.DataFrame) -> pd.DataFrame:
         rows.append({"fold": k, "start": g["decision_at"].min(), "rows": len(g),
                      **{m: 1 - _brier(g["label"], g[m]) / ref for m in MODELS}})  # fmt: skip
     return pd.DataFrame(rows)
-
-
-def reliability(pred: pd.DataFrame, score: str, bins: int = 10) -> pd.DataFrame:
-    """Mean prediction, observed rate and a 95 % binomial half-width per decile of ``score``."""
-    dec = pd.qcut(pred[score].rank(method="first"), bins, labels=False)
-    g = pred.groupby(dec).agg(
-        pred_mean=(score, "mean"), rate=("label", "mean"), n=("label", "size")
-    )
-    g["half"] = 1.96 * np.sqrt(g["rate"] * (1 - g["rate"]) / g["n"])
-    return g
 
 
 def precision_at(pred: pd.DataFrame, score: str, share: float) -> float:
@@ -163,15 +155,16 @@ def calibration_chart(pred: pd.DataFrame):
     hi = 0.45
     ax.plot([0, hi], [0, hi], color=INK_2, lw=1, ls="--", label="perfect calibration")
     for m in ("ref", *MODELS):
-        r = reliability(pred, m)
-        ax.errorbar(r["pred_mean"], r["rate"], yerr=r["half"], fmt="-o", lw=2, ms=5,
+        r = D.reliability_bootstrap(pred, m)
+        yerr = np.vstack([r["rate"] - r["lo"], r["hi"] - r["rate"]])
+        ax.errorbar(r["pred_mean"], r["rate"], yerr=yerr, fmt="-o", lw=2, ms=5,
                     color=COLOR[m], mec=SURFACE, mew=1, elinewidth=1, capsize=0,
                     label=NAME[m])  # fmt: skip
     ax.set_xlim(0, hi)
     ax.set_ylim(0, hi)
     ax.set_aspect("equal")
     ax.set_xlabel("mean predicted probability (decile of the score)")
-    ax.set_ylabel("observed event rate (95 % interval)")
+    ax.set_ylabel("observed event rate (95 % date-block bootstrap)")
     ax.legend(loc="upper left")
     ax.set_title("Calibration on the test rows", loc="left", color=INK)
     fig.tight_layout()

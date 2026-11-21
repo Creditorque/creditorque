@@ -1083,3 +1083,47 @@ is understated by construction (importance entry above). Testing it needs a pre-
 trial.
 Evidence: reports/p3/figures/README.md, reports/p3/figures/*.svg
 Tags:     p3, result
+
+## 20261120T2302 — p3 quant review: level vs ranking, calibration intervals corrected, logit PASS fragile
+Context:  the quant-reviewer read the whole p3 module before it is declared done. Nothing was
+blocking: pre-registration (ledger, commit `20f5a5f`, ADRs unchanged since), purging (outer and
+inner), point-in-time handling and every reported number checked out. The findings were about
+reading the results. The checks below are descriptive (`--step diagnostics`,
+`p3_predictive_signals/diagnostics.py`): stored predictions only, no fit, no new trial.
+Result:
+- **Level vs ranking.** The reference is shifted in log-odds to the model's mean in each test
+  block (no labels), so the remaining skill is ranking. GBM keeps 0.0245 of 0.0284; logit keeps
+  0.0032 of 0.0136. Both have AUC above the reference in 10 of 11 blocks. So the GBM's gain is
+  mostly ranking; the logit's is mostly getting the block's event rate right, which rests on 11
+  blocks.
+- **The reference's own noise.** A new null test (labels independent of features) showed the
+  models beat the naive history by about 0.005 even then: its 20 cell rates are estimates. On
+  the real panel's larger cells the expected free skill is about 0.0014.
+- **Calibration intervals were too narrow.** The binomial interval treated correlated rows as
+  independent; the bootstrap (41 dates, 2-date blocks) is itself approximate but wider. With a bootstrap over 2-decision blocks, deciles outside the interval: GBM 1,
+  logit 1 (was 5), reference 3 (was 4). The 20261120T2238 entry's "5 of 10" is superseded.
+- **The logit's PASS is fragile.** Its lower bound is 0.0002 with p2's seed and about −0.001
+  with seeds 1 to 4; block lengths 1 to 8 give −0.0007 to 0.0067. The registered verdict stands
+  and is not rerun; read it as borderline. GBM's lower bound is 0.016 to 0.023 across blocks.
+- **Per regime** (date-block intervals): logit 0.006 [−0.009, 0.023] and 0.030 [0.002, 0.064];
+  GBM 0.021 [0.006, 0.038] and 0.043 [0.021, 0.070].
+- **"Leans on two years" was overstated for the GBM.** Without the 2022 and 2023 blocks the
+  logit's skill is 0.004 and the GBM's 0.020.
+- **Documentation.** Design 04 said isotonic calibration above 1,000 rows and listed log loss as
+  a metric; the code always uses Platt and reports no test log loss. §5–§9 now match the code.
+  ADR-0025's header date (2245) is later than its commit (22:09:49, `20f5a5f`) and the ledger
+  registration (22:09:57): the content was committed before the run and the header time is a
+  typo. Accepted ADRs are not edited, so this entry is the correction.
+- **Tests added:** the null property (two seeds), rates use only values known at the decision,
+  the naive history reads no test labels, and the diagnostics functions.
+Not changed, now stated as limitations in design 04 §9: labels count filings, not transactions
+(the GBM keeps skill 0.022 on rows with no event in the prior 91 days); balance-sheet inputs can
+be up to 15 months old and come from different periods; `feature_available_at` does not cover
+the event and issue counts (their windows are tested in `counts_before`). p2's moving-block
+bootstrap does not wrap around, so the first and last dates are drawn less often; changing it
+would change every earlier verdict, so it is left for a p2 decision.
+Next:     p3 structured model done. Open, each a new pre-registered family if pursued: a
+reference that tracks the recent event rate; labels merged into transactions; text features.
+Evidence: reports/p3/diagnostics/summary.json, reports/p3/figures/README.md,
+docs/design/04_p3_predictive_signals.md, tests/p3/test_diagnostics.py, tests/p3/test_models.py
+Tags:     p3, review, fix

@@ -12,8 +12,12 @@ The reference ("naive history") is grey. The logit is blue and the GBM orange.
 ![Brier skill with bootstrap 95 % intervals](skill.svg)
 
 Both trials beat the naive history. The logit only just does: the lower bound of its interval is
-0.000. The skill against the past base rate is larger mainly because the reference already
-beats the base rate (reference vs overall rate: 0.072).
+0.000 with p2's bootstrap seed, and slightly below 0 (−0.001) with seeds 1 to 4
+(`bss_lower_by_seed_block2`). Its PASS stands
+as registered but is fragile. The GBM's lower bound stays between 0.016 and 0.023 across
+bootstrap blocks of 1 to 8 decisions (`../diagnostics/summary.json`). The skill against the past
+base rate is larger mainly because the reference already beats the base rate (reference vs
+overall rate: 0.072).
 
 ## Skill by test block
 
@@ -21,11 +25,40 @@ beats the base rate (reference vs overall rate: 0.072).
 
 The skill is not steady over time:
 - **Blocks above 0:** 9 of 11 for the GBM, 8 of 11 for the logit.
-- **2022 and 2023 blocks:** about 0.075 each, much of the total.
+- **2022 and 2023 blocks:** GBM 0.075 and 0.074, logit 0.081 and 0.058. Without them the logit's skill is 0.004 and the
+  GBM's 0.020, so the logit leans on these two years and the GBM does not.
 - **Last block:** one decision, 500 rows. It is below 0 for both models.
 
 This chart describes when the skill appeared. It does not explain why. It is read together
-with the regime split pre-registered as M5.
+with the regime split pre-registered as M5. Per-regime intervals (date-block bootstrap):
+
+| Regime | Logit | GBM |
+|---|---|---|
+| 2016–2021 (24 decisions) | 0.006 [−0.009, 0.023] | 0.021 [0.006, 0.038] |
+| 2022–2026 (17 decisions) | 0.030 [0.002, 0.064] | 0.043 [0.021, 0.070] |
+
+## Level or ranking
+
+A Brier gain can come from predicting a test block's overall event rate better, or from ordering
+issuers better. To separate them, the reference is shifted by one constant in log-odds so its
+mean in each block equals the model's (no labels used). What skill survives is ranking.
+
+| | Logit | GBM |
+|---|---|---|
+| Skill against the reference | 0.0136 | 0.0284 |
+| Skill against the mean-matched reference | 0.0032 | 0.0245 |
+| Test blocks with AUC above the reference's | 10 of 11 | 10 of 11 |
+
+- **GBM:** most of its gain is ranking. Its rate part is large in 2020 (0.049 falls to 0.007)
+  and 2022 (0.075 to 0.035).
+- **Logit:** most of its gain is the event rate, which rests on 11 test blocks, so it is weak
+  evidence.
+- **The reference's own noise:** its 20 cell rates are estimates, which hands any model about
+  0.0014 of skill for free (`reference_noise_free_skill`; the null test in
+  `tests/p3/test_models.py` shows the effect on synthetic data). The logit's ranking part
+  (0.003) is about twice that.
+
+Per-block numbers are in `../diagnostics/summary.json`.
 
 ## Calibration
 
@@ -33,14 +66,19 @@ with the regime split pre-registered as M5.
 
 The largest gap between the mean prediction and the observed rate in a decile:
 
-| Score | Largest gap | Deciles outside the 95 % binomial interval |
+| Score | Largest gap | Deciles whose mean prediction is outside the 95 % interval |
 |---|---|---|
 | GBM | 0.019 | 1 of 10 |
-| logit | 0.033 | 5 of 10 |
-| reference | 0.040 | 4 of 10 |
+| logit | 0.033 | 1 of 10 |
+| reference | 0.040 | 3 of 10 |
 
-The reference has about 20 distinct values, so tied rows are split into deciles by row order
-(time order); its count partly reflects that split.
+The intervals come from resampling blocks of 2 decision dates (1,000 draws), because rows at one
+decision share a rate environment. An earlier version used a binomial interval, which treats
+every row as independent; it was narrower and counted 5 and 4 deciles outside for the logit
+and the reference.
+
+The reference has about 20 distinct values per fold (226 pooled over the 11 folds), so tied rows
+are split into deciles by row order (time order); its count partly reflects that split.
 
 The logit underpredicts the 7th decile (0.118 predicted, 0.151 observed) and overpredicts the
 top decile (0.403 predicted, 0.373 observed).
@@ -57,7 +95,8 @@ The reference has about 20 cells, so its deciles are coarse: its top three decil
 ![Precision–recall curves](precision_recall.svg)
 
 The target is binary, but the trials are judged on probabilities, so no cutoff is part of the
-design. This chart shows the trade-off a cutoff would give. The dashed line is a random
+design. This chart shows the trade-off a cutoff would give. Precision at 50 % recall comes from
+`--step diagnostics`. The dashed line is a random
 ranking: precision equals the event rate, 13.2 %.
 
 | Score | Average precision | Precision, top 5 % | Precision, top 10 % | Precision at 50 % recall |

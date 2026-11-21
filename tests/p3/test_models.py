@@ -132,3 +132,42 @@ def test_permutation_importance_finds_planted_feature_and_reproduces_predictions
     assert s["coupon_gap"]["d_brier"] > 0.005
     assert s["coupon_gap"]["folds_positive"] == s["coupon_gap"]["folds"]
     assert abs(s["financial"]["d_brier"]) < 0.002  # noise feature
+
+
+def test_naive_history_reads_no_test_labels():
+    train = pd.DataFrame({"size_decile": [0] * 40, "events_24m": [0] * 40,
+                          "label": [1] * 10 + [0] * 30})  # fmt: skip
+    test = pd.DataFrame({"size_decile": [0, 0], "events_24m": [0, 0], "label": [0, 0]})
+    a = M.naive_history(train, test)
+    b = M.naive_history(train, test.assign(label=[1, 1]))
+    assert a.tolist() == b.tolist() == pytest.approx([0.25, 0.25])
+
+
+def test_rates_use_only_values_known_at_the_decision():
+    t = pd.Timestamp("2020-05-15 21:00", tz=UTC)
+
+    def obs(sid, value, at):
+        return {"series_id": sid, "value": value, "available_at": pd.Timestamp(at, tz=UTC)}
+
+    macro = pd.DataFrame([
+        obs("DGS10", 1.0, "2020-02-10"), obs("DBAA", 4.0, "2020-02-10"),
+        obs("DGS10", 0.7, "2020-05-14"), obs("DBAA", 3.5, "2020-05-14"),
+        obs("DGS10", 9.9, "2020-05-15 21:00:01"), obs("DBAA", 9.9, "2020-05-16"),  # after t
+    ])  # fmt: skip
+    r = F.rates(macro, pd.DatetimeIndex([t])).iloc[0]
+    assert r["ust10"] == 0.7 and r["baa_spread"] == pytest.approx(2.8)
+    assert r["ust10_chg3m"] == pytest.approx(-0.3)
+    assert r["rates_at"] <= t
+
+
+@pytest.mark.parametrize("seed", [1, 2])
+def test_walk_forward_finds_no_skill_in_noise(seed):
+    """Defining property: labels independent of every feature give no skill over the training
+    event rate. (Against the naive history they gain a little, about 0.005 here: its 20 cell
+    rates carry estimation noise. On the real panel's larger cells that is about 0.0014.)"""
+    d = _synthetic(seed=seed)
+    d["label"] = (np.random.default_rng(100 + seed).random(len(d)) < 0.13).astype(int)
+    pred, _, _ = E.walk_forward(d)
+    for kind in M.MODELS:
+        assert E.skill(pred, kind, ref="overall")["bss"] < 0.002
+        assert E.skill(pred, kind)["bss"] < 0.015

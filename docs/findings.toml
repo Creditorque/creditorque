@@ -550,3 +550,14 @@ result = "Past events: Brier rise 0.016 (GBM) and 0.014 (logit), 11/11 folds. Ba
 outcome = "caught"
 gist = "Coefficients had suggested the rate level mattered; permutation could not confirm it (and can barely test a feature equal across issuers), so the claim is withdrawn as unsupported, not refuted. Past events carry most of what the models use."
 evidence = ["reports/p3/importance/report.md", "docs/journal.md"]
+
+[[finding]]
+id = "F50"
+date = "20261120T2302"
+area = "p3"
+title = "Quant review: GBM skill is mostly ranking; the logit's is mostly the event rate"
+tried = "Descriptive checks on the stored p3 predictions after the quant review: skill against a reference shifted to the model's mean in each test block (no labels), calibration intervals from a date-block bootstrap, the skill interval across bootstrap seeds and block lengths, and a null test with labels independent of features."
+result = "GBM keeps 0.0245 of its 0.0284 skill against the mean-matched reference, the logit 0.0032 of 0.0136. The logit's PASS lower bound is 0.0002 with p2's seed and about -0.001 with other seeds. Wider date-block intervals leave 1 logit decile outside, not 5. The reference's own estimation noise is worth about 0.0014 of free skill."
+outcome = "mixed"
+gist = "The GBM result holds up; the logit's PASS is borderline and mostly rate-tracking. Binomial calibration intervals had overstated the logit's miscalibration."
+evidence = ["reports/p3/diagnostics/summary.json", "reports/p3/figures/README.md", "docs/journal.md"]

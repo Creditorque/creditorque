@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 15 · Did not work: 9 · Mixed: 12 · Caught before it mattered: 13
+Worked: 15 · Did not work: 9 · Mixed: 13 · Caught before it mattered: 13
 
 ## Gist: worked
 
@@ -431,3 +431,11 @@ Worked: 15 · Did not work: 9 · Mixed: 12 · Caught before it mattered: 13
 - Tried: Out-of-fold permutation importance for the registered logit and GBM: each fold's model refit exactly (gap 0.0), one feature or group shuffled 20 times on each test block, rise in Brier; logit coefficient sign stability across folds.
 - Result: Past events: Brier rise 0.016 (GBM) and 0.014 (logit), 11/11 folds. Balance-sheet group about 0.001, 11/11 in both; size next. Rates: no measurable reliance (shuffles within a 4-decision block mix only 4 values, so understated by construction), despite a logit coefficient with the same sign in 11/11 folds. Coupon gap: nothing alone.
 - Evidence: `reports/p3/importance/report.md`, `docs/journal.md`
+
+### F50 · 20261120T2302 · p3 — Quant review: GBM skill is mostly ranking; the logit's is mostly the event rate
+
+**Outcome: Mixed.** The GBM result holds up; the logit's PASS is borderline and mostly rate-tracking. Binomial calibration intervals had overstated the logit's miscalibration.
+
+- Tried: Descriptive checks on the stored p3 predictions after the quant review: skill against a reference shifted to the model's mean in each test block (no labels), calibration intervals from a date-block bootstrap, the skill interval across bootstrap seeds and block lengths, and a null test with labels independent of features.
+- Result: GBM keeps 0.0245 of its 0.0284 skill against the mean-matched reference, the logit 0.0032 of 0.0136. The logit's PASS lower bound is 0.0002 with p2's seed and about -0.001 with other seeds. Wider date-block intervals leave 1 logit decile outside, not 5. The reference's own estimation noise is worth about 0.0014 of free skill.
+- Evidence: `reports/p3/diagnostics/summary.json`, `reports/p3/figures/README.md`, `docs/journal.md`

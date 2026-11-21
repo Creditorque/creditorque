@@ -1,4 +1,4 @@
-"""p3 charts: per-block skill by hand, reliability bins, and byte-identical SVGs on a rerun."""
+"""p3 charts: per-block skill by hand, and byte-identical SVGs on a rerun."""
 
 import numpy as np
 import pandas as pd
@@ -26,12 +26,6 @@ def test_fold_skill_matches_definition():
     want = 1 - np.mean((g["gbm"] - g["label"]) ** 2) / np.mean((g["ref"] - g["label"]) ** 2)
     assert np.isclose(f.loc[f["fold"] == 1, "gbm"].item(), want)
     assert (f["logit"] > 0).all()  # the true probability beats a constant
-
-
-def test_reliability_bins_cover_every_row():
-    r = G.reliability(_pred(), "logit")
-    assert len(r) == 10 and r["n"].sum() == 600
-    assert r["pred_mean"].is_monotonic_increasing
 
 
 def test_render_is_reproducible(tmp_path):

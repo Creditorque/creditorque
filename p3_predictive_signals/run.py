@@ -33,6 +33,7 @@ from common.store import data_root, read_table
 from p2_research_validation.evaluate import evaluate_signal
 from p2_research_validation.ledger import Ledger
 from p2_research_validation.report import write_report as write_validation
+from p3_predictive_signals import diagnostics as D
 from p3_predictive_signals import evaluate as E
 from p3_predictive_signals import features as F
 from p3_predictive_signals import figures as G
@@ -576,6 +577,47 @@ def importance_step() -> dict:
     return {k: v for k, v in out.items() if k != "logit_coefficients"}
 
 
+def diagnostics_step() -> dict:
+    """Level vs ranking per test block, calibration with date-block bootstrap intervals,
+    bootstrap block-length sensitivity and per-regime intervals (stored predictions only)."""
+    pred = pd.read_parquet(p3_dir() / "predictions.parquet")
+    d = E.frame(pd.read_parquet(p3_dir() / "labels.parquet"),
+                pd.read_parquet(p3_dir() / "features.parquet"))  # fmt: skip
+    lvr = D.level_vs_ranking(pred)
+    cal = {s: D.reliability_bootstrap(pred, s) for s in ("ref", *D.MODELS)}
+
+    def r4(x):
+        return round(float(x), 4)
+
+    out = {
+        "step": "diagnostics", "n_boot": D.N_BOOT, "seed": D.SEED,
+        "calibration_block_decisions": D.CAL_BLOCK,
+        "level_vs_ranking": [{k: (r4(v) if isinstance(v, float) else v) for k, v in r.items()}
+                             for r in lvr.to_dict("records")],
+        "pooled_skill_vs_mean_matched_reference": {m: r4(v)
+                                                   for m, v in D.pooled_matched(pred).items()},
+        "folds_auc_above_reference": {m: int((lvr[f"auc_{m}"] > lvr["auc_ref"]).sum())
+                                      for m in D.MODELS},
+        "calibration": {s: {"largest_gap": r4((c["rate"] - c["pred_mean"]).abs().max()),
+                            "deciles_outside": int(c["outside"].sum()),
+                            "deciles": [{k: r4(v) for k, v in row.items() if k != "outside"}
+                                        for row in c.drop(columns="n").to_dict("records")]}
+                        for s, c in cal.items()},
+        "bss_by_bootstrap_block": {m: {str(b): [r4(x) for x in v] for b, v in d.items()}
+                                   for m, d in D.block_sensitivity(pred).items()},
+        "bss_by_regime": {n: {k: ([r4(x) for x in v] if isinstance(v, tuple) else v)
+                              for k, v in r.items()}
+                          for n, r in D.regime_intervals(pred).items()},
+        "precision_at_50pct_recall": {s: r4(D.precision_at_recall(pred, s))
+                                      for s in ("ref", *D.MODELS)},
+        "bss_lower_by_seed_block2": {m: [r4(x) for x in v]
+                                     for m, v in D.seed_sensitivity(pred).items()},
+        "reference_noise_free_skill": r4(D.reference_noise(d)),
+    }  # fmt: skip
+    write_report("diagnostics", out)
+    return out
+
+
 def figures_step() -> dict:
     """Charts of the registered results from stored outputs only (no fit): skill with intervals,
     skill per test block, calibration, event rate by decile, permutation importance."""
@@ -603,6 +645,7 @@ def main() -> None:
             "model",
             "importance",
             "figures",
+            "diagnostics",
         ],
     )
     args = ap.parse_args()
@@ -618,6 +661,7 @@ def main() -> None:
         "model": model_step,
         "importance": importance_step,
         "figures": figures_step,
+        "diagnostics": diagnostics_step,
     }[args.step]()
     print(json.dumps(out, indent=1, default=str))
 

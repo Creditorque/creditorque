@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "git_commit": "5bea946",
+ "git_commit": "e9c359b",
  "modules": [
   {
    "id": "common",
@@ -59,7 +59,7 @@
   "worked": 15,
   "caught": 13,
   "failed": 9,
-  "mixed": 12
+  "mixed": 13
  },
  "reports": [
   "reports/p1",

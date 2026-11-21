@@ -11,8 +11,10 @@ amended by [ADR-0022](../docs/decisions/0022-p3-one-notice-document-and-llm-pref
 8-K redemption, call and tender notices found by EDGAR full-text search, rules first, one LLM
 call for the rest, an agent audit before any model. Labels built (event rate 12.9 %) and audited
 (gate 0.933, holds). Structured model (ADR-0024, amended by ADR-0025): GBM Brier skill 0.028
-[0.016, 0.042] over the naive history, AUC 0.737, p2 PASS; logit 0.014, PASS. Text features
-are next.
+[0.016, 0.042] over the naive history, AUC 0.737, p2 PASS; logit 0.014, PASS by a hair (lower
+bound below 0 with other bootstrap seeds). Most of the GBM's gain is ranking issuers (0.025 of
+0.028 survives a reference matched to its mean); most of the logit's is the event rate per block.
+The logit's skill sits mostly in 2022–2023. Quant review done (F50). Text features: not built.
 
 Reproduce: `uv run python -m p3_predictive_signals.run --step candidates` (search, download the
 matched documents, apply the rule; reports the LLM calls the next step needs, makes none).
@@ -26,7 +28,9 @@ filings in five strata (about 240 `claude -p` calls) and reports the gate, L1, L
 `reports/p3/validation/`; it refuses to rerun a trial left incomplete). `--step importance` refits each fold's models
 (checked against the registered predictions) and reports out-of-fold permutation importance
 (`reports/p3/importance/report.md`). `--step figures` draws the charts of these results from the stored outputs
-(`reports/p3/figures/`, no fit). `--step docstats` reports the size of the downloaded documents (cache only); the counts and
+(`reports/p3/figures/`, no fit). `--step diagnostics` splits the skill into level and ranking,
+gives date-block bootstrap calibration intervals and the skill interval across bootstrap block
+lengths and regimes (`reports/p3/diagnostics/summary.json`, no fit). `--step docstats` reports the size of the downloaded documents (cache only); the counts and
 sizes are in design 04 §3. Needs `SEC_USER_AGENT` in `.env`; downloads are cached under `data/raw/edgar/`.
 
 | Module | What |
@@ -38,5 +42,6 @@ sizes are in design 04 §3. Needs `SEC_USER_AGENT` in `.env`; downloads are cach
 | `models.py` | Naive history reference, logit, GBM, inner block, Platt |
 | `evaluate.py` | Walk-forward loop and the p2 `SignalResult` |
 | `importance.py` | Out-of-fold permutation importance, logit coefficient stability |
+| `diagnostics.py` | Level vs ranking, bootstrap calibration, block-length and regime intervals |
 | `figures.py` | Charts of the registered results (skill, per-block skill, calibration, deciles, importance) |
 | `run.py` | Reproduce command |

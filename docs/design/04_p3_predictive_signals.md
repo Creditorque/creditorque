@@ -165,7 +165,7 @@ Fixed by [ADR-0024](../decisions/0024-p3-features-models-and-expectations.md) be
 | Group | Feature | Definition |
 |---|---|---|
 | Size | `log_debt` | log of total debt, the universe's definition |
-| Refinancing incentive | `implied_cost`, `coupon_gap` | TTM interest expense / total debt (clipped to [0, 0.25]); minus Moody's Baa yield. One bucket for every issuer: no point-in-time ratings are stored |
+| Refinancing incentive | `implied_cost`, `coupon_gap` | TTM interest expense / total debt (clipped to [0, 0.25]); minus the Baa corporate yield (FRED `DBAA`). One bucket for every issuer: no point-in-time ratings are stored |
 | Maturity wall | `mat_12m`, `mat_24m` | principal due in the next 12 and 24 months / total debt, from the latest 10-K or 10-Q maturity-schedule tags (capped at 1); missing stays missing (about 30 % of rows) |
 | Balance sheet | `leverage`, `coverage`, `cash_debt` | as in design 03 §5 (`common.fundamentals`); cash and equivalents / total debt (capped at 10) |
 | Rate environment | `ust10`, `ust10_chg3m`, `baa_spread`, `baa_spread_chg3m` | 10-year Treasury and Baa − 10-year, levels and 91-day changes (FRED) |
@@ -199,9 +199,10 @@ flowchart TD
 - **Main:** `sklearn.ensemble.HistGradientBoostingClassifier`, shallow trees (max depth 3,
   learning rate 0.05, at least 100 rows per leaf), number of trees (1–400) chosen on the inner
   block; missing values handled natively.
-- **Calibration:** Platt scaling (a fitted sigmoid) on the inner validation block, applied to the test
-  block; isotonic regression only when that block holds at least 1,000 rows (it needs that many
-  points to beat a two-parameter fit; see "Why these choices").
+- **Calibration:** Platt scaling (a fitted sigmoid) on the inner validation block, applied to the
+  test block, for both models (ADR-0024; see "Why these choices"). The same block also chooses
+  the setting, so the inner log loss in the fold info is optimistic; the test block is touched by
+  neither, so the reported test metrics are not.
 - **Reference models.** Two "no skill" references, both fit on the training fold:
   (1) the overall event frequency, and (2) a **naive history model**: event frequency by debt-size
   decile and by "had an event in the past 24 months" (a cell with fewer than 30 training rows takes
@@ -218,8 +219,15 @@ configuration actually run is a trial.
   train only, 4-quarter test blocks (41 test decisions, 2016-05 to 2026-05, 11 folds), 6-month
   purge (walk-forward trains only on the past, so no embargo applies). Family `p3_events_v1`,
   two trials (logit, GBM), registered and closed before the first fit.
-- Metrics: Brier score and Brier skill vs the naive history model (95 % moving-block bootstrap), log loss, AUC,
-  calibration curve (10 bins), event rate by predicted-probability decile.
+- Metrics: Brier score and Brier skill vs the naive history model (95 % moving-block bootstrap
+  over decision dates, blocks of 2 decisions = the label horizon), AUC, calibration curve
+  (10 bins), event rate by predicted-probability decile. Log loss is used only inside the
+  training fold, to choose settings.
+- Diagnostics (descriptive, not trials; `--step diagnostics`): per test block, skill against the
+  reference shifted in log-odds to the model's mean (no labels used), which separates getting the
+  block's event rate right from ranking issuers; calibration intervals from a date-block
+  bootstrap (rows at one decision are not independent); the skill interval for bootstrap blocks
+  of 1, 2, 4 and 8 decisions; per-regime intervals.
 - Feature importance (descriptive, not a trial): out-of-fold permutation importance per fold's
   test block, single features and the §4 groups shuffled jointly, 20 repeats, rise in Brier;
   coefficients are not used as importance (F49).
@@ -237,9 +245,12 @@ configuration actually run is a trial.
 p3_predictive_signals/
   labels.py      candidate_filings, classify_candidates, build_labels, audit_sample
   features.py    one function per feature group -> panel with feature_available_at
-  text.py        MD&A section extraction and LLM text features (stretch)
-  models.py      fit_predict(train, test, config) for baseline and GBM, with calibration
-  evaluate.py    walk-forward loop -> p2 SignalResult
+  reference.py   two-agent reference labels and the classifier score (ADR-0023)
+  models.py      naive_history; fit(kind, train) -> Fitted (prep, model, Platt); fit_predict
+  evaluate.py    walk-forward loop -> p2 SignalResult; skill per regime
+  importance.py  out-of-fold permutation importance (descriptive)
+  diagnostics.py level vs ranking, bootstrap calibration and block-length sensitivity
+  figures.py     charts from stored outputs
   run.py         `uv run python -m p3_predictive_signals.run`
 ```
 
@@ -251,6 +262,12 @@ p3_predictive_signals/
 - `evaluate`: predictions exist only for test rows; every test row's training data respects purge
   (re-checked by p2's split check).
 - Calibration: calibrated output is monotone in the raw score.
+- Defining property: labels independent of every feature give no skill over the training event
+  rate (two seeds). Against the naive history the models gain a little even then, because the
+  reference's 20 cell rates carry estimation noise: about 0.005 on the test fixture, about
+  0.0014 on the real panel's larger cells.
+- Point in time: rates use only observations known at the decision; the naive history reads no
+  test labels; event and issue counts use the window (t − days, t].
 
 ## 9. Limitations
 
@@ -260,6 +277,20 @@ p3_predictive_signals/
 - The coupon gap uses an implied average cost of debt, not bond-level coupons and call prices.
 - Text features from LLMs can reflect the model's memory of later events; the masked control
   measures this but cannot remove it entirely.
+- The label counts filings, not transactions: an issuer's consecutive event filings have a
+  median gap of 43 days, and 15 % of positive test rows had an event in the 30 days before the
+  decision. `events_24m` is a count in the models but yes/no in the reference, so part of the
+  gain can be "a transaction already under way". The GBM keeps skill 0.022 on rows with no event
+  in the prior 91 days.
+- Balance-sheet inputs can be stale or mixed: `mat_12m` may come from a balance sheet up to 15
+  months old (principal "due in 12 months" may already be repaid), and cash, scheduled
+  principal and total debt each take their own latest period. This dilutes, it does not look
+  ahead.
+- `feature_available_at` covers the debt, fundamentals, balance-sheet, rate and price inputs but
+  not the event and issue counts or the sector flag; their windows are enforced in
+  `counts_before` (tested), not by `assert_no_look_ahead`.
+- The reference itself is estimated: its estimation noise is worth about 0.0014 of free Brier
+  skill to any model that predicts near the training rate (see §8).
 
 ## 10. Open decisions
 
@@ -290,6 +321,8 @@ alternatives, a decision record.
 | Reference model = naive history, not overall frequency | Large issuers refinance often. A model that only learns "large issuers refinance" beats the overall frequency easily; skill means beating what size and past behaviour already say. | Never; it is the definition of skill here. |
 | Logistic baseline plus shallow trees (depth 3) | A few thousand issuer-quarters with a few hundred events: enough for two-way interactions (falling rates × high coupon) but not for deep trees, which would memorize issuers. The linear baseline shows whether interactions add anything at all. | The trees beat the baseline by nothing (keep the baseline). |
 | Platt (sigmoid) calibration for both models (ADR-0024) | Isotonic regression fits a free-form step function and needs many points to beat a two-parameter sigmoid. The inner block holds about 2,000 rows, past the 1,000-row line this row first set, but what limits a step function is the event count: about 250 events in the block, a few per step. Platt keeps the ranking unchanged, so AUC is unaffected by calibration. Changed twice: the first version used isotonic everywhere; v0.6 set the 1,000-row line. | The block holds more than 1,000 events, or the calibration curve shows a shape a sigmoid cannot follow. |
+| Level vs ranking split by a mean-matched reference (diagnostic) | A Brier gain can come from predicting a test block's overall event rate better or from ordering issuers better. Shifting the reference to the model's block mean (no labels) removes the first, so what remains is the second. The rate part rests on 11 test blocks, the ranking part on thousands of issuer comparisons, so they deserve different weight. | A reference that already tracks the recent event rate (a new trial family) would make the split unnecessary. |
+| Date-block bootstrap for calibration intervals (diagnostic) | Rows at one decision share a rate environment, and each decile pools 11 fold models, so a binomial interval treats correlated rows as independent and is too narrow. Resampling 2-decision blocks (the label horizon) keeps that dependence. | Decile intervals that barely change between 1- and 4-decision blocks would show the dependence is weak. |
 | Bootstrap blocks = label horizon | Overlapping 6-month labels make neighbouring rows dependent over about one horizon; resampling single rows would understate the interval. | Never; it follows from the label definition. |
 | Regime split at 2022 | Policy rates rose from near zero in 2022, which changes the incentive to refinance at its root (new debt became more expensive than old). A model that works only in one regime should be reported as such. | Never; it is a fixed historical break, set before results. |
 | One Baa bucket for the coupon gap (ADR-0024) | The gap is meant to compare an issuer's cost of debt with what new debt would cost it, which depends on its rating. No point-in-time ratings are stored, so every issuer is compared with Baa; the gap then mixes credit quality with the refinancing incentive, and leverage and coverage carry part of the quality. | Point-in-time ratings or bond-level yields become available. |
@@ -314,6 +347,8 @@ alternatives, a decision record.
 | Gradient-boosted trees (GBM) | Ensemble of shallow decision trees fit sequentially to residual errors | Many small if-then rules added together |
 | Early stopping | Stop adding trees when validation error stops improving | Stop training before it memorizes |
 | Platt scaling | Calibration by fitting a sigmoid (two parameters) from raw scores to probabilities | Bends scores into honest probabilities with little data |
+| Mean-matched reference | The reference shifted by one constant in log-odds so that its mean in a test block equals the model's mean there; uses no labels | The yardstick given the model's guess of how many events there will be, so only ranking is compared |
+| Date-block bootstrap | Resampling whole runs of consecutive decision dates (with every row at those dates) to get an interval | Redraws whole quarters, because issuers in the same quarter move together |
 | Isotonic regression | Monotone, non-parametric mapping from scores to probabilities | Reshapes scores into honest probabilities |
 | Calibration curve | Predicted probability vs observed frequency by bin | Do our 30 % predictions happen 30 % of the time? |
 | Event rate by decile | Observed event rate in each tenth of predicted probability | Top 10 % most likely: how many actually did it? |
