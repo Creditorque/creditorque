@@ -17,6 +17,6 @@ and `public/robots.txt`).
 | `/notebook/p4/` | `reports/p4/{full,precision,replay,confound,replay_masked}/summary.json` |
 | `/notebook/journal/`, `/notebook/decisions/` | `docs/journal.md`, `docs/decisions/*.md` |
 
-Local: `make site-dev` (live reload, http://localhost:8765) or `make site-serve` (builds the
+Local: `make site-dev` (live reload, http://localhost:3100) or `make site-serve` (builds the
 static export and serves `out/` on http://localhost:8000). Hash links from the earlier
 single-page site (`/#p3`, `/#cap-firewall`, ...) redirect to their new paths.
