@@ -15,6 +15,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
+from sklearn.metrics import average_precision_score, precision_recall_curve  # noqa: E402
 
 SURFACE, INK, INK_2, GRID = "#fcfcfb", "#0b0b0b", "#52514e", "#e4e3df"
 # The reference is the yardstick, not a competitor: it gets a neutral grey; the two models take
@@ -58,6 +59,44 @@ def reliability(pred: pd.DataFrame, score: str, bins: int = 10) -> pd.DataFrame:
     )
     g["half"] = 1.96 * np.sqrt(g["rate"] * (1 - g["rate"]) / g["n"])
     return g
+
+
+def precision_at(pred: pd.DataFrame, score: str, share: float) -> float:
+    """Event rate among the ``share`` of rows with the highest score (ties broken by row order)."""
+    k = int(round(share * len(pred)))
+    top = pred[score].rank(method="first", ascending=False) <= k
+    return float(pred.loc[top, "label"].mean())
+
+
+def pr_summary(pred: pd.DataFrame) -> dict:
+    """Average precision and precision in the top 5 % and 10 % of scores, per score."""
+    y = pred["label"].to_numpy()
+    return {m: {"average_precision": float(average_precision_score(y, pred[m])),
+                "precision_top5": precision_at(pred, m, 0.05),
+                "precision_top10": precision_at(pred, m, 0.10)}
+            for m in ("ref", *MODELS)}  # fmt: skip
+
+
+def pr_chart(pred: pd.DataFrame):
+    """Precision–recall curves; the horizontal line is the event rate (a random ranking)."""
+    y = pred["label"].to_numpy()
+    summ = pr_summary(pred)
+    fig, ax = plt.subplots(figsize=(5.2, 4.2))
+    for m in ("ref", *MODELS):
+        p, r, _ = precision_recall_curve(y, pred[m])
+        ax.plot(r, p, lw=2, color=COLOR[m], drawstyle="steps-post",
+                label=f"{NAME[m]}  (AP {summ[m]['average_precision']:.3f})")  # fmt: skip
+    base = float(y.mean())
+    ax.axhline(base, color=INK_2, lw=1, ls="--")
+    ax.text(0.01, base, f"event rate {base:.1%}", ha="left", va="top", color=INK_2)
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 0.8)
+    ax.set_xlabel("recall (share of events flagged)")
+    ax.set_ylabel("precision (share of flags that are events)")
+    ax.legend(loc="upper right")
+    ax.set_title("Precision–recall on the test rows", loc="left", color=INK)
+    fig.tight_layout()
+    return fig
 
 
 def skill_chart(model: dict, pred: pd.DataFrame):
@@ -202,6 +241,7 @@ def render(pred: pd.DataFrame, model: dict, imp: dict, out: Path) -> list[str]:
         "skill_by_fold.svg": fold_chart(pred),
         "calibration.svg": calibration_chart(pred),
         "deciles.svg": decile_chart(model),
+        "precision_recall.svg": pr_chart(pred),
         "importance.svg": importance_chart(imp),
     }
     for name, fig in charts.items():

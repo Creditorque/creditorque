@@ -47,6 +47,13 @@ def test_render_is_reproducible(tmp_path):
     imp = {"models": {m: {"units": units} for m in G.MODELS}}
     a = G.render(pred, model, imp, tmp_path / "a")
     G.render(pred, model, imp, tmp_path / "b")
-    assert len(a) == 5
+    assert len(a) == 6
     for name in a:
         assert (tmp_path / "a" / name).read_bytes() == (tmp_path / "b" / name).read_bytes()
+
+
+def test_precision_at_top_share():
+    pred = pd.DataFrame({"label": [1, 1, 0, 0, 1, 0, 0, 0, 0, 0],
+                         "logit": np.arange(10, 0, -1) / 10})  # fmt: skip
+    assert G.precision_at(pred, "logit", 0.2) == 1.0
+    assert G.precision_at(pred, "logit", 0.5) == 0.6

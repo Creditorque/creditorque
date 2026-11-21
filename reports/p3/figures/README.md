@@ -52,6 +52,28 @@ top decile (0.403 predicted, 0.373 observed).
 The reference has about 20 cells, so its deciles are coarse: its top three deciles all sit near
 26 %. Both models spread the rate from 3 % in the bottom decile to 37 % in the top.
 
+## Precision and recall
+
+![Precision–recall curves](precision_recall.svg)
+
+The target is binary, but the trials are judged on probabilities, so no cutoff is part of the
+design. This chart shows the trade-off a cutoff would give. The dashed line is a random
+ranking: precision equals the event rate, 13.2 %.
+
+| Score | Average precision | Precision, top 5 % | Precision, top 10 % | Precision at 50 % recall |
+|---|---|---|---|---|
+| reference | 0.236 | 0.269 | 0.269 | 0.26 |
+| logit | 0.307 | 0.433 | 0.373 | 0.28 |
+| GBM | 0.310 | 0.414 | 0.374 | 0.31 |
+
+Reading the table:
+- **The models against the reference:** both rank the top of the list better. In the top 10 %,
+  37 % of the flags are events, against 27 % for the reference and 13 % at random.
+- **Tied reference scores:** the reference's top 5 % and top 10 % sit inside one tied cell, so
+  both show that cell's rate, with ties split by row order.
+- **Label noise:** the audit found 13 of 15 rule-labelled events correct (a small sample), so a
+  few labels are likely wrong. This chart does not measure how much that lowers precision.
+
 ## Permutation importance
 
 ![Rise in Brier score when a feature group is shuffled](importance.svg)
