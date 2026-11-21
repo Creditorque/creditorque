@@ -10,7 +10,9 @@ Event labels pre-registered ([ADR-0021](../docs/decisions/0021-p3-event-labels-a
 amended by [ADR-0022](../docs/decisions/0022-p3-one-notice-document-and-llm-prefilter.md)):
 8-K redemption, call and tender notices found by EDGAR full-text search, rules first, one LLM
 call for the rest, an agent audit before any model. Labels built (event rate 12.9 %) and audited
-(gate 0.933, holds). Features, models and the p2 report are next.
+(gate 0.933, holds). Structured model (ADR-0024, amended by ADR-0025): GBM Brier skill 0.028
+[0.016, 0.042] over the naive history, AUC 0.737, p2 PASS; logit 0.014, PASS. Text features
+are next.
 
 Reproduce: `uv run python -m p3_predictive_signals.run --step candidates` (search, download the
 matched documents, apply the rule; reports the LLM calls the next step needs, makes none).
@@ -19,7 +21,9 @@ calls). `--step compare` scores Jev, Haiku and Sonnet on that set and picks the 
 (`reports/p3/compare/report.md`, with the quote-check analysis); `--step classify` runs Jev on
 all LLM-route filings (`reports/p3/classify/summary.json`). `--step labels` merges rule and Jev
 events and builds the issuer-quarter labels (L3); `--step audit` has two agents label 120
-filings in five strata (about 240 `claude -p` calls) and reports the gate, L1, L4 and recall. `--step docstats` reports the size of the downloaded documents (cache only); the counts and
+filings in five strata (about 240 `claude -p` calls) and reports the gate, L1, L4 and recall. `--step features` builds the point-in-time feature panel (`reports/p3/features/summary.json`);
+`--step model` runs the registered walk-forward and p2 (`reports/p3/model/summary.json`,
+`reports/p3/validation/`; it refuses to rerun a trial left incomplete). `--step docstats` reports the size of the downloaded documents (cache only); the counts and
 sizes are in design 04 §3. Needs `SEC_USER_AGENT` in `.env`; downloads are cached under `data/raw/edgar/`.
 
 | Module | What |
@@ -27,4 +31,7 @@ sizes are in design 04 §3. Needs `SEC_USER_AGENT` in `.env`; downloads are cach
 | `labels.py` | Full-text search, candidates, rule, LLM classification, issuer-quarter labels |
 | `reference.py` | Two-agent reference labels and the classifier score (ADR-0023) |
 | `prompts/redemption_event.py` | Versioned prompt and JSON Schema for one candidate 8-K |
+| `features.py` | Point-in-time feature panel, one function per group |
+| `models.py` | Naive history reference, logit, GBM, inner block, Platt |
+| `evaluate.py` | Walk-forward loop and the p2 `SignalResult` |
 | `run.py` | Reproduce command |

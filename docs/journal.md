@@ -1015,3 +1015,27 @@ With 30 rows the recall stratum cannot tell 1.0 from 0.31; only a larger draw wo
 Next:     features from point-in-time fundamentals, then the logistic baseline and shallow trees
 through p2; the rule's precision is a known label-noise source stated in the report.
 Tags:     p3, experiment, failure
+
+## 20261120T2210 — p3 structured model passes p2: GBM Brier skill 0.028 over the naive history
+Context:  ADR-0024 fixed 16 features, a logit and a depth-3 GBM, the purged walk-forward and
+expectations M1–M5 before any fit. A pre-run methodology review then found a look-ahead path:
+tickers are as of retrieval, so a missing equity return marked issuers that later stopped
+trading, often after a change of control that triggers a tender. ADR-0025 dropped `eq_ret_3m`
+(15 features remain) and fixed four smaller mismatches, still before any fit; both were committed
+(20f5a5f) before the run. `xbrl_facts` was rebuilt from the stored archive with cash and the
+maturity-schedule tags; earlier rows are identical.
+Result:   one run, family `p3_events_v1` (two trials, closed before the fit); 20,500 test rows,
+41 decisions 2016-05 to 2026-05, 11 folds, event rate 13.2 %. Brier: overall rate 0.1146, naive
+history 0.1064, logit 0.1049, GBM 0.1033. M1 holds (naive history vs overall rate, skill 0.072).
+GBM skill vs the naive history 0.028 [0.016, 0.042], vs p2's past base rate 0.098, AUC 0.737:
+p2 PASS, M2 holds (point inside 0.02–0.10), M3 holds (no leak flag). Logit 0.014 [0.000, 0.029],
+PASS by a hair; M4 holds. M5 holds: GBM 0.021 in 2016–2021 blocks, 0.043 in 2022–2026. Top-decile
+event rate 37 % against 3 % in the bottom decile. The logit's largest mean coefficients are past
+events (count), interest coverage (negative) and the 10-year yield level (negative).
+Why it matters: the skill is real but modest, and most of it is history the reference only
+sees as yes/no: the event count, plus coverage and the rate level. The coupon gap has one Baa
+bucket and carries little. Label noise (rule precision 13/15) caps every score alike.
+Next:     ADR-0021's text features (MD&A liquidity sections) are judged against this same
+reference; quant-reviewer on the module before it is declared done.
+Evidence: reports/p3/model/summary.json, reports/p3/validation/, docs/decisions/0024-*, 0025-*
+Tags:     p3, experiment, decision

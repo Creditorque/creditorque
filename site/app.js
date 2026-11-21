@@ -120,10 +120,10 @@
         ${list.map((t, i) => `<tr class="click" data-i="${S.trials.indexOf(t)}">
           <td class="mono small">${esc(t.trial_id)}</td><td>${chip(t.verdict, t.verdict)}</td>
           <td class="num">${signed(t.metrics.sharpe_ann_sqrt_q)}</td><td class="num">${signed(t.metrics.gross_sharpe_ann)}</td>
-          <td class="num">${fmt(t.metrics.dsr)}</td><td class="num">${t.metrics.pbo === null ? esc(t.metrics.pbo_status) : fmt(t.metrics.pbo)}</td>
+          <td class="num">${fmt(t.metrics.dsr)}</td><td class="num">${t.metrics.pbo === null && t.metrics.pbo_status ? esc(t.metrics.pbo_status) : fmt(t.metrics.pbo)}</td>
           <td class="num">${fmt(t.metrics.turnover_ann, 1)}</td><td class="num">${fmt(t.metrics.T, 0)}</td></tr>`).join("")}
       </table></div>
-      <p class="small muted">Net SR: annualized Sharpe after costs (√12). DSR: Deflated Sharpe ratio within the trial's family. PBO: probability of backtest overfitting across the family.</p>
+      <p class="small muted">Signal trials (p3) forecast probabilities and have no returns: their skill is in the row's detail. Net SR: annualized Sharpe after costs (√12). DSR: Deflated Sharpe ratio within the trial's family. PBO: probability of backtest overfitting across the family.</p>
     </section>`;
   }
 
@@ -132,8 +132,10 @@
       <div><span class="label">Hypothesis</span><div>${esc(t.hypothesis)}</div></div>
       <div><span class="label">Verdict reasons</span><ul style="margin:4px 0">${t.reasons.map((r) => `<li>${esc(r)}</li>`).join("")}</ul></div>
       <div><span class="label">Bias checks</span><div class="tw"><table>${t.bias_checks.map((c) => `<tr><td>${esc(c.name)}</td><td>${chip(c.status === "PASS" ? "PASS" : c.status, c.status)}</td><td class="small">${esc(c.reason)}</td></tr>`).join("")}</table></div></div>
-      <div><span class="label">Net equity curve (growth of 1)</span>${sparkline(t.equity_curve)}</div>
-      <div class="small muted">Commit <span class="mono">${esc(t.git_commit)}</span>${t.git_dirty ? " (dirty tree)" : ""} · reported ${esc(t.reported_at.slice(0, 16))} UTC · report <code>${esc(t.report)}</code> · DSR across the project ${fmt(t.metrics.dsr_project)} (${esc(t.metrics.n_trials_project)} trials)</div>
+      ${t.equity_curve
+        ? `<div><span class="label">Net equity curve (growth of 1)</span>${sparkline(t.equity_curve)}</div>`
+        : `<div><span class="label">Signal skill (probability forecast, no returns)</span><div>Brier skill vs reference ${signed(t.metrics.bss, 3)} [${fmt(t.metrics.bss_ci?.[0], 3)}, ${fmt(t.metrics.bss_ci?.[1], 3)}] · AUC ${fmt(t.metrics.auc, 3)} · ${fmt(t.metrics.n, 0)} predictions</div></div>`}
+      <div class="small muted">Commit <span class="mono">${esc(t.git_commit)}</span>${t.git_dirty ? " (dirty tree)" : ""} · reported ${esc(t.reported_at.slice(0, 16))} UTC · report <code>${esc(t.report)}</code> · ${t.metrics.n_trials_project != null ? `DSR across the project ${fmt(t.metrics.dsr_project)} (${esc(t.metrics.n_trials_project)} trials)` : `${fmt(t.metrics.n_trials, 0)} trials in the family`}</div>
     </div></td></tr>`;
   }
 

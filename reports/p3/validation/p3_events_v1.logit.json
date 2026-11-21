@@ -1,0 +1,182 @@
+{
+ "schema_version": 1,
+ "trial_id": "p3_events_v1.logit",
+ "family_id": "p3_events_v1",
+ "module": "p3_predictive_signals",
+ "hypothesis": "logit on structured features predicts a redemption, call or tender announced by 8-K within 182 days better than the naive history reference (ADR-0024)",
+ "params": {
+  "C_grid": [
+   0.01,
+   0.1,
+   1.0,
+   10.0
+  ],
+  "calibration": "platt",
+  "features": [
+   "log_debt",
+   "implied_cost",
+   "coupon_gap",
+   "mat_12m",
+   "mat_24m",
+   "leverage",
+   "coverage",
+   "cash_debt",
+   "ust10",
+   "ust10_chg3m",
+   "baa_spread",
+   "baa_spread_chg3m",
+   "issued_12m",
+   "events_24m",
+   "financial"
+  ],
+  "horizon_days": 182,
+  "inner_decisions": 4,
+  "min_train": 20,
+  "model": "logit",
+  "test_block": 4,
+  "winsor": [
+   0.01,
+   0.99
+  ]
+ },
+ "registered_at": "2026-11-21T03:09:57.755385+00:00",
+ "reported_at": "2026-11-21T03:10:11.015342+00:00",
+ "git_commit": "20f5a5ff799f8afedc7573e8efe593f40dd6da50",
+ "git_dirty": false,
+ "verdict": "PASS",
+ "reasons": [
+  "Brier skill interval excludes zero (lower end 0.000)",
+  "PBO not assessed"
+ ],
+ "metrics": {
+  "brier": 0.10490737325850202,
+  "brier_ref": 0.10635682020648994,
+  "bss": 0.013628152338268862,
+  "bss_ci": [
+   0.00018949862300968474,
+   0.029460707935884855
+  ],
+  "bss_vs_past_base_rate": 0.0843111688372229,
+  "bss_vs_past_base_rate_ci": [
+   0.06866320729110816,
+   0.10242142851481016
+  ],
+  "p_value": 0.024975024975024976,
+  "bootstrap_block_periods": 2,
+  "auc": 0.7285081409816754,
+  "event_rate": 0.13175609756097562,
+  "n": 20500,
+  "reference_model": "naive history: training-fold event rate by debt-size decile x event in the past 24 months",
+  "n_trials": 2,
+  "p_value_bh": 0.024975024975024976,
+  "waivers": {},
+  "family_closed": true,
+  "provisional": false
+ },
+ "bias_checks": [
+  {
+   "name": "look-ahead (features)",
+   "status": "PASS",
+   "reason": "all 30500 feature rows available at decision time",
+   "n_offending": 0,
+   "missing_input": false
+  },
+  {
+   "name": "label leakage (timing)",
+   "status": "PASS",
+   "reason": "every label starts at or after its decision",
+   "n_offending": 0,
+   "missing_input": false
+  },
+  {
+   "name": "label leakage (splits)",
+   "status": "PASS",
+   "reason": "no overlap in 11 folds",
+   "n_offending": 0,
+   "missing_input": false
+  },
+  {
+   "name": "out-of-fold predictions",
+   "status": "PASS",
+   "reason": "all 20500 predictions come from their fold's test set",
+   "n_offending": 0,
+   "missing_input": false
+  }
+ ],
+ "family": [
+  {
+   "trial_id": "p3_events_v1.logit",
+   "status": "complete",
+   "sharpe_ann": null
+  },
+  {
+   "trial_id": "p3_events_v1.gbm",
+   "status": "complete",
+   "sharpe_ann": null
+  }
+ ],
+ "series": {
+  "calibration": {
+   "bin": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "mean_pred": [
+    0.0637,
+    0.1392,
+    0.2409,
+    0.3422,
+    0.4435,
+    0.5503,
+    0.6504,
+    0.7466,
+    0.8232,
+    0.905
+   ],
+   "event_rate": [
+    0.0658,
+    0.1616,
+    0.2667,
+    0.34,
+    0.4358,
+    0.4348,
+    0.4768,
+    0.5278,
+    0.6154,
+    1.0
+   ],
+   "n": [
+    11623,
+    5964,
+    1571,
+    553,
+    296,
+    207,
+    151,
+    108,
+    26,
+    1
+   ]
+  },
+  "decile_event_rate": [
+   0.0293,
+   0.0434,
+   0.0556,
+   0.0771,
+   0.0898,
+   0.1122,
+   0.1512,
+   0.1673,
+   0.219,
+   0.3727
+  ]
+ }
+}

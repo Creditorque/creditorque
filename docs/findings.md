@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 14 · Did not work: 9 · Mixed: 12 · Caught before it mattered: 11
+Worked: 15 · Did not work: 9 · Mixed: 12 · Caught before it mattered: 12
 
 ## Gist: worked
 
@@ -24,6 +24,7 @@ Worked: 14 · Did not work: 9 · Mixed: 12 · Caught before it mattered: 11
 - **F43** The cheapest classifier was also the most accurate here, and a strict quote check, not model judgment, caused the Claude candidates' lower recall.
 - **F44** Choosing the classifier on a labelled sample first turned a 7-hour subscription job into a few-minute, $0.38 run whose error rate was already measured.
 - **F45** The event is common enough to model and rare enough to be informative, and its rate moves with the rate cycle: high in the 2020-21 refinancing wave, low after rates rose.
+- **F48** Real but modest skill, mostly from the count of past events, coverage and the rate level; the single-bucket coupon gap adds little.
 
 ## Gist: did not work
 
@@ -406,3 +407,19 @@ Worked: 14 · Did not work: 9 · Mixed: 12 · Caught before it mattered: 11
 - Tried: ADR-0021/0022 audit: Opus 5.5 and Fable 5.2 label 120 filings in five strata (15 rule events, 15 Jev events, 30 Jev non-events, 30 filtered out, 30 non-candidate 8-Ks before a debt prospectus).
 - Result: Agreement 117 of 120. Gate 28 of 30 = 0.933 (holds); rule 13 of 15 (L1 wrong); Jev 15 of 15; Jev non-events 1 miss of 30; filtered 0 of 30 (L4 holds); recall stratum 0 of 30, recall interval 0.31-1.0.
 - Evidence: `reports/p3/audit/summary.json`, `docs/journal.md`
+
+### F47 · 20261120T2210 · p3 — Pre-run review catches a ticker look-ahead in the equity return
+
+**Outcome: Caught before it mattered.** A missing value carries no timestamp, so the look-ahead check could not see this leak; only a review of where the missingness comes from could.
+
+- Tried: Independent methodology review of the pre-registered p3 feature and model code before any fit.
+- Result: Tickers are as of retrieval, so a missing 3-month equity return marked issuers that later stopped trading, often after a change of control that triggers a tender. Dropped from the model inputs by ADR-0025 before the first fit; four smaller code-vs-ADR mismatches fixed.
+- Evidence: `docs/decisions/0025-p3-drop-equity-return-before-fit.md`
+
+### F48 · 20261120T2210 · p3 — Structured event model beats the naive history (p2 PASS)
+
+**Outcome: Worked.** Real but modest skill, mostly from the count of past events, coverage and the rate level; the single-bucket coupon gap adds little.
+
+- Tried: ADR-0024 family p3_events_v1: logit and depth-3 GBM on 15 point-in-time features, purged walk-forward, 41 test decisions 2016-2026, scored against size decile x past-event frequency.
+- Result: GBM Brier skill 0.028 [0.016, 0.042], AUC 0.737, PASS; logit 0.014 [0.000, 0.029], PASS. Naive history beats the overall rate by 0.072. Skill holds in both regimes (0.021 before 2022, 0.043 after). All five expectations held.
+- Evidence: `reports/p3/model/summary.json`, `reports/p3/validation/p3_events_v1.gbm.md`

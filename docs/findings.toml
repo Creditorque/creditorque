@@ -517,3 +517,25 @@ result = "Agreement 117 of 120. Gate 28 of 30 = 0.933 (holds); rule 13 of 15 (L1
 outcome = "mixed"
 gist = "The labels may feed a model, but the rule is the noisier labeller: an item test cannot see a new issue filed under Item 8.01 or an earnings release recounting past redemptions."
 evidence = ["reports/p3/audit/summary.json", "docs/journal.md"]
+
+[[finding]]
+id = "F47"
+date = "20261120T2210"
+area = "p3"
+title = "Pre-run review catches a ticker look-ahead in the equity return"
+tried = "Independent methodology review of the pre-registered p3 feature and model code before any fit."
+result = "Tickers are as of retrieval, so a missing 3-month equity return marked issuers that later stopped trading, often after a change of control that triggers a tender. Dropped from the model inputs by ADR-0025 before the first fit; four smaller code-vs-ADR mismatches fixed."
+outcome = "caught"
+gist = "A missing value carries no timestamp, so the look-ahead check could not see this leak; only a review of where the missingness comes from could."
+evidence = ["docs/decisions/0025-p3-drop-equity-return-before-fit.md"]
+
+[[finding]]
+id = "F48"
+date = "20261120T2210"
+area = "p3"
+title = "Structured event model beats the naive history (p2 PASS)"
+tried = "ADR-0024 family p3_events_v1: logit and depth-3 GBM on 15 point-in-time features, purged walk-forward, 41 test decisions 2016-2026, scored against size decile x past-event frequency."
+result = "GBM Brier skill 0.028 [0.016, 0.042], AUC 0.737, PASS; logit 0.014 [0.000, 0.029], PASS. Naive history beats the overall rate by 0.072. Skill holds in both regimes (0.021 before 2022, 0.043 after). All five expectations held."
+outcome = "worked"
+gist = "Real but modest skill, mostly from the count of past events, coverage and the rate level; the single-bucket coupon gap adds little."
+evidence = ["reports/p3/model/summary.json", "reports/p3/validation/p3_events_v1.gbm.md"]

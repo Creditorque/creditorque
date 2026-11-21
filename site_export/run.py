@@ -97,8 +97,22 @@ MODULE_PREFIX = {
     "p3_predictive_signals": "p3",
     "p5_autonomous_research": "p5",
 }
-METRICS = ["sharpe_ann_sqrt_q", "gross_sharpe_ann", "dsr", "dsr_project", "pbo", "pbo_status",
-           "turnover_ann", "T", "n_trials", "n_trials_project"]  # fmt: skip
+METRICS = [
+    "sharpe_ann_sqrt_q",
+    "gross_sharpe_ann",
+    "dsr",
+    "dsr_project",
+    "pbo",
+    "pbo_status",
+    "turnover_ann",
+    "T",
+    "n_trials",
+    "n_trials_project",
+    "bss",
+    "bss_ci",
+    "auc",
+    "n",
+]  # fmt: skip  (the last four: signal trials)
 
 
 def load_findings(root: Path) -> list[dict]:
@@ -135,10 +149,13 @@ def load_trials(root: Path) -> list[dict]:
                 "git_dirty": d["git_dirty"],
                 "reported_at": d["reported_at"],
                 "report": str(p.relative_to(root).with_suffix(".md")),
+                # A signal trial (p3) has no return series, only calibration and skill.
                 "equity_curve": {
                     "dates": d["series"]["dates"],
                     "values": d["series"]["equity_curve"],
-                },
+                }
+                if "dates" in d["series"]
+                else None,
             }
         )
     return rows

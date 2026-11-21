@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "git_commit": "a6751f3",
+ "git_commit": "20f5a5f",
  "modules": [
   {
    "id": "common",
@@ -41,7 +41,9 @@
    "name": "Predictive signals",
    "milestone": "M6",
    "status": "planned",
-   "verdicts": {},
+   "verdicts": {
+    "PASS": 2
+   },
    "reproduce": null
   },
   {
@@ -54,12 +56,13 @@
   }
  ],
  "findings": {
-  "worked": 14,
-  "caught": 11,
+  "worked": 15,
+  "caught": 12,
   "failed": 9,
   "mixed": 12
  },
  "reports": [
-  "reports/p1"
+  "reports/p1",
+  "reports/p3"
  ]
 }

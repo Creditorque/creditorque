@@ -145,11 +145,21 @@ example shows the arithmetic, not evidence.
 
 ## 8. What building it taught me
 
-Nothing yet; this section grows as p3 is built.
+- **A missing value can leak.** The look-ahead check compares timestamps, and a missing feature
+  has none. Equity returns were missing exactly for issuers whose ticker no longer exists, and
+  these are often issuers that were acquired, an event that triggers a tender. The question to
+  ask of every feature is "why is this missing?", not only "when was it known?" (ADR-0025).
+- **The reference does most of the work.** Size and "had an event in the past 24 months" already
+  improve the Brier score by 7 % over the overall rate. The model adds 2.8 % on top, mostly from
+  the same history as a count rather than yes/no. Skill against the overall rate (9.8 %) would
+  have looked three times larger and meant much less.
+- **Ranking and calibration are separate.** Platt scaling cannot change AUC (0.737); it only
+  moves the probabilities so the top decile's predicted rate matches its 37 % observed rate.
 
 ## 9. Revision log
 
 - 0.1 (20261120): first version, written before p3 is built.
+- 0.2 (20261120): section 8 from the structured model run (ADR-0024, ADR-0025).
 
 ## References
 

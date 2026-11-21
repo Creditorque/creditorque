@@ -66,3 +66,16 @@ def test_markdown_subset():
     assert "<code>a&lt;b</code>" in html and "<strong>bold</strong>" in html
     assert "<ul><li>one</li><li>two</li></ul>" in html and "<td>c</td>" in html
     assert "href" not in html  # repository links are not live on the site
+
+
+def test_signal_trials_export_skill_not_returns():
+    """p3 signal reports have no return series: no equity curve, Brier skill and AUC instead."""
+    from site_export import run
+
+    sig = [t for t in run.load_trials(ROOT) if t["module"] == "p3"]
+    for t in sig:
+        assert t["equity_curve"] is None
+        assert all(t["metrics"][k] is not None for k in ("bss", "bss_ci", "auc", "n"))
+    for t in run.load_trials(ROOT):
+        if t["module"] == "p1":
+            assert t["equity_curve"]["dates"]

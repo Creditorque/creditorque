@@ -1,6 +1,8 @@
 # Design 04 — `p3_predictive_signals`: call and refinancing event prediction
 
-Status: v0.7 (20261120T2157): features, models and splits fixed before any fit
+Status: v0.8: structured model run once: GBM Brier skill 0.028 [0.016, 0.042] over the naive
+history, AUC 0.737, p2 PASS; logit 0.014, PASS; M1–M5 hold (`reports/p3/model/summary.json`).
+v0.7 (20261120T2157): features, models and splits fixed before any fit
 ([ADR-0024](../decisions/0024-p3-features-models-and-expectations.md), §4–§6; the equity return
 dropped before the first fit, [ADR-0025](../decisions/0025-p3-drop-equity-return-before-fit.md)). v0.6 (20261120T1630): event table and issuer-quarter labels built (event rate 12.9 %,
 L3 holds) and the label audit run: the gate holds (28 of 30 positives, 0.933), L1 does not
