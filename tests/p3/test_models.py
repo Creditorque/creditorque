@@ -118,3 +118,17 @@ def test_walk_forward_out_of_fold_purged_and_finds_planted_signal():
         assert all(c.status == bias.PASS for c in bias.check_label_leakage(res))
         assert pred[kind].between(0, 1).all()
         assert E.skill(pred, kind)["bss"] > 0  # coupon_gap carries the planted signal
+
+
+def test_permutation_importance_finds_planted_feature_and_reproduces_predictions(monkeypatch):
+    from p3_predictive_signals import importance as I
+
+    monkeypatch.setattr(I, "REPEATS", 3)
+    d = _synthetic()
+    pred, _, _ = E.walk_forward(d)
+    perm, gap = I.permutation(d, pred)
+    assert gap <= I.TOL  # refit models are the registered ones
+    s = {r["unit"]: r for r in I.summarize(perm, pred)["gbm"]["units"]}
+    assert s["coupon_gap"]["d_brier"] > 0.005
+    assert s["coupon_gap"]["folds_positive"] == s["coupon_gap"]["folds"]
+    assert abs(s["financial"]["d_brier"]) < 0.002  # noise feature

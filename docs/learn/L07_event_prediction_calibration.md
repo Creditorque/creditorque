@@ -153,6 +153,11 @@ example shows the arithmetic, not evidence.
   improve the Brier score by 7 % over the overall rate. The model adds 2.8 % on top, mostly from
   the same history as a count rather than yes/no. Skill against the overall rate (9.8 %) would
   have looked three times larger and meant much less.
+- **A coefficient is not an importance.** The logit's 10-year yield coefficient kept its sign in
+  all 11 folds, yet shuffling the rate features changed nothing measurable. Permutation
+  importance asks what the fitted model loses on unseen rows when a feature's link to the label
+  is broken; shuffle correlated features together, and remember that a feature constant across
+  issuers at each date can only be shuffled across dates.
 - **Ranking and calibration are separate.** Platt scaling cannot change AUC (0.737); it only
   moves the probabilities so the top decile's predicted rate matches its 37 % observed rate.
 
@@ -160,6 +165,7 @@ example shows the arithmetic, not evidence.
 
 - 0.1 (20261120): first version, written before p3 is built.
 - 0.2 (20261120): section 8 from the structured model run (ADR-0024, ADR-0025).
+- 0.3 (20261121): coefficient vs permutation importance (F49).
 
 ## References
 

@@ -537,5 +537,16 @@ title = "Structured event model beats the naive history (p2 PASS)"
 tried = "ADR-0024 family p3_events_v1: logit and depth-3 GBM on 15 point-in-time features, purged walk-forward, 41 test decisions 2016-2026, scored against size decile x past-event frequency."
 result = "GBM Brier skill 0.028 [0.016, 0.042], AUC 0.737, PASS; logit 0.014 [0.000, 0.029], PASS. Naive history beats the overall rate by 0.072. Skill holds in both regimes (0.021 before 2022, 0.043 after). All five expectations held."
 outcome = "worked"
-gist = "Real but modest skill, mostly from the count of past events, coverage and the rate level; the single-bucket coupon gap adds little."
+gist = "Real but modest skill. Which features carry it is measured in F49 (permutation importance), not here; an earlier version of this line named the rate level, which F49 withdrew."
 evidence = ["reports/p3/model/summary.json", "reports/p3/validation/p3_events_v1.gbm.md"]
+
+[[finding]]
+id = "F49"
+date = "20261120T2227"
+area = "p3"
+title = "Permutation importance: past events dominate; a claim from coefficients withdrawn"
+tried = "Out-of-fold permutation importance for the registered logit and GBM: each fold's model refit exactly (gap 0.0), one feature or group shuffled 20 times on each test block, rise in Brier; logit coefficient sign stability across folds."
+result = "Past events: Brier rise 0.016 (GBM) and 0.014 (logit), 11/11 folds. Balance-sheet group about 0.001, 11/11 in both; size next. Rates: no measurable reliance (shuffles within a 4-decision block mix only 4 values, so understated by construction), despite a logit coefficient with the same sign in 11/11 folds. Coupon gap: nothing alone."
+outcome = "caught"
+gist = "Coefficients had suggested the rate level mattered; permutation could not confirm it (and can barely test a feature equal across issuers), so the claim is withdrawn as unsupported, not refuted. Past events carry most of what the models use."
+evidence = ["reports/p3/importance/report.md", "docs/journal.md"]

@@ -1,0 +1,813 @@
+{
+ "step": "importance",
+ "method": "permutation on each fold's test block, Brier rise",
+ "repeats": 20,
+ "seed": 20261121,
+ "groups": {
+  "size": [
+   "log_debt"
+  ],
+  "refinancing": [
+   "implied_cost",
+   "coupon_gap"
+  ],
+  "maturity": [
+   "mat_12m",
+   "mat_24m"
+  ],
+  "balance_sheet": [
+   "leverage",
+   "coverage",
+   "cash_debt"
+  ],
+  "rates": [
+   "ust10",
+   "ust10_chg3m",
+   "baa_spread",
+   "baa_spread_chg3m"
+  ],
+  "market_access": [
+   "issued_12m"
+  ],
+  "history": [
+   "events_24m"
+  ],
+  "sector": [
+   "financial"
+  ]
+ },
+ "refit_max_abs_gap": 0.0,
+ "models": {
+  "gbm": {
+   "brier_gain_over_reference": 0.00302,
+   "units": [
+    {
+     "unit": "events_24m",
+     "kind": "feature",
+     "d_brier": 0.016364,
+     "d_brier_range": [
+      0.015701,
+      0.016979
+     ],
+     "share_of_gain": 5.418,
+     "d_auc": -0.1713,
+     "folds_positive": 11,
+     "folds": 11
+    },
+    {
+     "unit": "history",
+     "kind": "group",
+     "d_brier": 0.016296,
+     "d_brier_range": [
+      0.015545,
+      0.017003
+     ],
+     "share_of_gain": 5.396,
+     "d_auc": -0.1707,
+     "folds_positive": 11,
+     "folds": 11
+    },
+    {
+     "unit": "balance_sheet",
+     "kind": "group",
+     "d_brier": 0.00108,
+     "d_brier_range": [
+      0.00082,
+      0.001329
+     ],
+     "share_of_gain": 0.358,
+     "d_auc": -0.0183,
+     "folds_positive": 11,
+     "folds": 11
+    },
+    {
+     "unit": "size",
+     "kind": "group",
+     "d_brier": 0.000761,
+     "d_brier_range": [
+      0.000506,
+      0.000933
+     ],
+     "share_of_gain": 0.252,
+     "d_auc": -0.0029,
+     "folds_positive": 10,
+     "folds": 11
+    },
+    {
+     "unit": "log_debt",
+     "kind": "feature",
+     "d_brier": 0.000738,
+     "d_brier_range": [
+      0.000559,
+      0.001013
+     ],
+     "share_of_gain": 0.244,
+     "d_auc": -0.0029,
+     "folds_positive": 10,
+     "folds": 11
+    },
+    {
+     "unit": "maturity",
+     "kind": "group",
+     "d_brier": 0.000367,
+     "d_brier_range": [
+      0.000227,
+      0.000535
+     ],
+     "share_of_gain": 0.122,
+     "d_auc": -0.0018,
+     "folds_positive": 9,
+     "folds": 11
+    },
+    {
+     "unit": "refinancing",
+     "kind": "group",
+     "d_brier": 0.000346,
+     "d_brier_range": [
+      0.000182,
+      0.000523
+     ],
+     "share_of_gain": 0.115,
+     "d_auc": -0.0122,
+     "folds_positive": 8,
+     "folds": 11
+    },
+    {
+     "unit": "coverage",
+     "kind": "feature",
+     "d_brier": 0.000224,
+     "d_brier_range": [
+      6.4e-05,
+      0.00038
+     ],
+     "share_of_gain": 0.074,
+     "d_auc": -0.0048,
+     "folds_positive": 9,
+     "folds": 11
+    },
+    {
+     "unit": "leverage",
+     "kind": "feature",
+     "d_brier": 0.000209,
+     "d_brier_range": [
+      7.7e-05,
+      0.000335
+     ],
+     "share_of_gain": 0.069,
+     "d_auc": -0.0049,
+     "folds_positive": 6,
+     "folds": 11
+    },
+    {
+     "unit": "mat_24m",
+     "kind": "feature",
+     "d_brier": 0.000182,
+     "d_brier_range": [
+      5.5e-05,
+      0.000352
+     ],
+     "share_of_gain": 0.06,
+     "d_auc": -0.0006,
+     "folds_positive": 7,
+     "folds": 11
+    },
+    {
+     "unit": "issued_12m",
+     "kind": "feature",
+     "d_brier": 0.00015,
+     "d_brier_range": [
+      8.5e-05,
+      0.000212
+     ],
+     "share_of_gain": 0.05,
+     "d_auc": -0.0027,
+     "folds_positive": 10,
+     "folds": 11
+    },
+    {
+     "unit": "market_access",
+     "kind": "group",
+     "d_brier": 0.000135,
+     "d_brier_range": [
+      5.8e-05,
+      0.000217
+     ],
+     "share_of_gain": 0.045,
+     "d_auc": -0.0026,
+     "folds_positive": 9,
+     "folds": 11
+    },
+    {
+     "unit": "mat_12m",
+     "kind": "feature",
+     "d_brier": 0.000107,
+     "d_brier_range": [
+      3.3e-05,
+      0.000177
+     ],
+     "share_of_gain": 0.036,
+     "d_auc": -0.0009,
+     "folds_positive": 7,
+     "folds": 11
+    },
+    {
+     "unit": "cash_debt",
+     "kind": "feature",
+     "d_brier": 9.6e-05,
+     "d_brier_range": [
+      -3.5e-05,
+      0.000237
+     ],
+     "share_of_gain": 0.032,
+     "d_auc": -0.0008,
+     "folds_positive": 7,
+     "folds": 11
+    },
+    {
+     "unit": "implied_cost",
+     "kind": "feature",
+     "d_brier": 4.3e-05,
+     "d_brier_range": [
+      -0.000167,
+      0.000189
+     ],
+     "share_of_gain": 0.014,
+     "d_auc": -0.004,
+     "folds_positive": 5,
+     "folds": 11
+    },
+    {
+     "unit": "baa_spread_chg3m",
+     "kind": "feature",
+     "d_brier": 3e-05,
+     "d_brier_range": [
+      -9.6e-05,
+      0.00016
+     ],
+     "share_of_gain": 0.01,
+     "d_auc": -0.0008,
+     "folds_positive": 5,
+     "folds": 11
+    },
+    {
+     "unit": "rates",
+     "kind": "group",
+     "d_brier": 2.8e-05,
+     "d_brier_range": [
+      -0.000148,
+      0.000182
+     ],
+     "share_of_gain": 0.009,
+     "d_auc": -0.0003,
+     "folds_positive": 3,
+     "folds": 11
+    },
+    {
+     "unit": "financial",
+     "kind": "feature",
+     "d_brier": -2e-06,
+     "d_brier_range": [
+      -9e-06,
+      6e-06
+     ],
+     "share_of_gain": -0.001,
+     "d_auc": -0.0003,
+     "folds_positive": 4,
+     "folds": 11
+    },
+    {
+     "unit": "sector",
+     "kind": "group",
+     "d_brier": -2e-06,
+     "d_brier_range": [
+      -1.1e-05,
+      5e-06
+     ],
+     "share_of_gain": -0.001,
+     "d_auc": -0.0002,
+     "folds_positive": 4,
+     "folds": 11
+    },
+    {
+     "unit": "ust10_chg3m",
+     "kind": "feature",
+     "d_brier": -3e-06,
+     "d_brier_range": [
+      -7e-06,
+      -0.0
+     ],
+     "share_of_gain": -0.001,
+     "d_auc": 0.0,
+     "folds_positive": 1,
+     "folds": 11
+    },
+    {
+     "unit": "baa_spread",
+     "kind": "feature",
+     "d_brier": -5e-06,
+     "d_brier_range": [
+      -1.9e-05,
+      1.5e-05
+     ],
+     "share_of_gain": -0.002,
+     "d_auc": -0.0,
+     "folds_positive": 1,
+     "folds": 11
+    },
+    {
+     "unit": "coupon_gap",
+     "kind": "feature",
+     "d_brier": -1.2e-05,
+     "d_brier_range": [
+      -0.000118,
+      0.0001
+     ],
+     "share_of_gain": -0.004,
+     "d_auc": -0.004,
+     "folds_positive": 6,
+     "folds": 11
+    },
+    {
+     "unit": "ust10",
+     "kind": "feature",
+     "d_brier": -1.2e-05,
+     "d_brier_range": [
+      -5e-05,
+      2e-05
+     ],
+     "share_of_gain": -0.004,
+     "d_auc": -0.0001,
+     "folds_positive": 0,
+     "folds": 11
+    }
+   ]
+  },
+  "logit": {
+   "brier_gain_over_reference": 0.00145,
+   "units": [
+    {
+     "unit": "events_24m",
+     "kind": "feature",
+     "d_brier": 0.01428,
+     "d_brier_range": [
+      0.013703,
+      0.014939
+     ],
+     "share_of_gain": 9.848,
+     "d_auc": -0.1401,
+     "folds_positive": 11,
+     "folds": 11
+    },
+    {
+     "unit": "history",
+     "kind": "group",
+     "d_brier": 0.014074,
+     "d_brier_range": [
+      0.013361,
+      0.014842
+     ],
+     "share_of_gain": 9.706,
+     "d_auc": -0.1402,
+     "folds_positive": 11,
+     "folds": 11
+    },
+    {
+     "unit": "balance_sheet",
+     "kind": "group",
+     "d_brier": 0.000944,
+     "d_brier_range": [
+      0.000694,
+      0.001188
+     ],
+     "share_of_gain": 0.651,
+     "d_auc": -0.0281,
+     "folds_positive": 11,
+     "folds": 11
+    },
+    {
+     "unit": "coverage",
+     "kind": "feature",
+     "d_brier": 0.000605,
+     "d_brier_range": [
+      0.000411,
+      0.00083
+     ],
+     "share_of_gain": 0.417,
+     "d_auc": -0.0225,
+     "folds_positive": 11,
+     "folds": 11
+    },
+    {
+     "unit": "mat_12m",
+     "kind": "feature",
+     "d_brier": 0.000312,
+     "d_brier_range": [
+      0.000169,
+      0.00048
+     ],
+     "share_of_gain": 0.215,
+     "d_auc": -0.0046,
+     "folds_positive": 7,
+     "folds": 11
+    },
+    {
+     "unit": "log_debt",
+     "kind": "feature",
+     "d_brier": 0.000306,
+     "d_brier_range": [
+      0.000236,
+      0.000373
+     ],
+     "share_of_gain": 0.211,
+     "d_auc": -0.002,
+     "folds_positive": 11,
+     "folds": 11
+    },
+    {
+     "unit": "size",
+     "kind": "group",
+     "d_brier": 0.000293,
+     "d_brier_range": [
+      0.000187,
+      0.000393
+     ],
+     "share_of_gain": 0.202,
+     "d_auc": -0.0019,
+     "folds_positive": 11,
+     "folds": 11
+    },
+    {
+     "unit": "cash_debt",
+     "kind": "feature",
+     "d_brier": 0.00014,
+     "d_brier_range": [
+      9.3e-05,
+      0.000224
+     ],
+     "share_of_gain": 0.096,
+     "d_auc": -0.0038,
+     "folds_positive": 8,
+     "folds": 11
+    },
+    {
+     "unit": "issued_12m",
+     "kind": "feature",
+     "d_brier": 0.000114,
+     "d_brier_range": [
+      1.5e-05,
+      0.00021
+     ],
+     "share_of_gain": 0.079,
+     "d_auc": -0.0048,
+     "folds_positive": 8,
+     "folds": 11
+    },
+    {
+     "unit": "market_access",
+     "kind": "group",
+     "d_brier": 0.000105,
+     "d_brier_range": [
+      3.7e-05,
+      0.000197
+     ],
+     "share_of_gain": 0.073,
+     "d_auc": -0.0047,
+     "folds_positive": 8,
+     "folds": 11
+    },
+    {
+     "unit": "refinancing",
+     "kind": "group",
+     "d_brier": 4.3e-05,
+     "d_brier_range": [
+      -0.000201,
+      0.000261
+     ],
+     "share_of_gain": 0.03,
+     "d_auc": -0.0063,
+     "folds_positive": 5,
+     "folds": 11
+    },
+    {
+     "unit": "ust10",
+     "kind": "feature",
+     "d_brier": 3.1e-05,
+     "d_brier_range": [
+      -2.1e-05,
+      7.2e-05
+     ],
+     "share_of_gain": 0.021,
+     "d_auc": -0.0008,
+     "folds_positive": 4,
+     "folds": 11
+    },
+    {
+     "unit": "mat_24m",
+     "kind": "feature",
+     "d_brier": 1.8e-05,
+     "d_brier_range": [
+      -0.000128,
+      0.000149
+     ],
+     "share_of_gain": 0.012,
+     "d_auc": -0.0012,
+     "folds_positive": 6,
+     "folds": 11
+    },
+    {
+     "unit": "leverage",
+     "kind": "feature",
+     "d_brier": 3e-06,
+     "d_brier_range": [
+      -4.5e-05,
+      5e-05
+     ],
+     "share_of_gain": 0.002,
+     "d_auc": 0.0006,
+     "folds_positive": 6,
+     "folds": 11
+    },
+    {
+     "unit": "sector",
+     "kind": "group",
+     "d_brier": -2.5e-05,
+     "d_brier_range": [
+      -0.000116,
+      6.9e-05
+     ],
+     "share_of_gain": -0.017,
+     "d_auc": -0.002,
+     "folds_positive": 7,
+     "folds": 11
+    },
+    {
+     "unit": "financial",
+     "kind": "feature",
+     "d_brier": -2.8e-05,
+     "d_brier_range": [
+      -6.8e-05,
+      2.2e-05
+     ],
+     "share_of_gain": -0.019,
+     "d_auc": -0.0018,
+     "folds_positive": 8,
+     "folds": 11
+    },
+    {
+     "unit": "rates",
+     "kind": "group",
+     "d_brier": -4.9e-05,
+     "d_brier_range": [
+      -0.000169,
+      0.000107
+     ],
+     "share_of_gain": -0.034,
+     "d_auc": 0.0005,
+     "folds_positive": 5,
+     "folds": 11
+    },
+    {
+     "unit": "ust10_chg3m",
+     "kind": "feature",
+     "d_brier": -5.8e-05,
+     "d_brier_range": [
+      -0.000104,
+      -1e-05
+     ],
+     "share_of_gain": -0.04,
+     "d_auc": 0.0006,
+     "folds_positive": 4,
+     "folds": 11
+    },
+    {
+     "unit": "baa_spread",
+     "kind": "feature",
+     "d_brier": -6.3e-05,
+     "d_brier_range": [
+      -9.2e-05,
+      -3.4e-05
+     ],
+     "share_of_gain": -0.043,
+     "d_auc": 0.0005,
+     "folds_positive": 5,
+     "folds": 11
+    },
+    {
+     "unit": "baa_spread_chg3m",
+     "kind": "feature",
+     "d_brier": -6.5e-05,
+     "d_brier_range": [
+      -0.000168,
+      3.5e-05
+     ],
+     "share_of_gain": -0.045,
+     "d_auc": 0.0009,
+     "folds_positive": 3,
+     "folds": 11
+    },
+    {
+     "unit": "maturity",
+     "kind": "group",
+     "d_brier": -6.8e-05,
+     "d_brier_range": [
+      -0.00016,
+      1.2e-05
+     ],
+     "share_of_gain": -0.047,
+     "d_auc": -0.0021,
+     "folds_positive": 6,
+     "folds": 11
+    },
+    {
+     "unit": "implied_cost",
+     "kind": "feature",
+     "d_brier": -8e-05,
+     "d_brier_range": [
+      -0.000228,
+      4e-05
+     ],
+     "share_of_gain": -0.056,
+     "d_auc": 0.0007,
+     "folds_positive": 2,
+     "folds": 11
+    },
+    {
+     "unit": "coupon_gap",
+     "kind": "feature",
+     "d_brier": -9.2e-05,
+     "d_brier_range": [
+      -0.000194,
+      3.7e-05
+     ],
+     "share_of_gain": -0.063,
+     "d_auc": -0.0015,
+     "folds_positive": 3,
+     "folds": 11
+    }
+   ]
+  }
+ },
+ "logit_coefficients": [
+  {
+   "term": "events_24m",
+   "mean": 0.5247,
+   "sd": 0.014,
+   "same_sign_folds": 11,
+   "folds": 11
+  },
+  {
+   "term": "coverage",
+   "mean": -0.216,
+   "sd": 0.0242,
+   "same_sign_folds": 11,
+   "folds": 11
+  },
+  {
+   "term": "ust10",
+   "mean": -0.188,
+   "sd": 0.0877,
+   "same_sign_folds": 11,
+   "folds": 11
+  },
+  {
+   "term": "implied_cost",
+   "mean": 0.0989,
+   "sd": 0.046,
+   "same_sign_folds": 11,
+   "folds": 11
+  },
+  {
+   "term": "issued_12m",
+   "mean": -0.0873,
+   "sd": 0.0181,
+   "same_sign_folds": 11,
+   "folds": 11
+  },
+  {
+   "term": "mat_12m",
+   "mean": -0.0841,
+   "sd": 0.0134,
+   "same_sign_folds": 11,
+   "folds": 11
+  },
+  {
+   "term": "log_debt",
+   "mean": 0.0744,
+   "sd": 0.0139,
+   "same_sign_folds": 11,
+   "folds": 11
+  },
+  {
+   "term": "coupon_gap",
+   "mean": 0.0742,
+   "sd": 0.0597,
+   "same_sign_folds": 10,
+   "folds": 11
+  },
+  {
+   "term": "baa_spread_chg3m",
+   "mean": -0.0714,
+   "sd": 0.0444,
+   "same_sign_folds": 11,
+   "folds": 11
+  },
+  {
+   "term": "cash_debt",
+   "mean": -0.0578,
+   "sd": 0.0207,
+   "same_sign_folds": 11,
+   "folds": 11
+  },
+  {
+   "term": "mat_24m_missing",
+   "mean": 0.0566,
+   "sd": 0.0913,
+   "same_sign_folds": 8,
+   "folds": 11
+  },
+  {
+   "term": "financial",
+   "mean": -0.0507,
+   "sd": 0.015,
+   "same_sign_folds": 11,
+   "folds": 11
+  },
+  {
+   "term": "baa_spread",
+   "mean": -0.0312,
+   "sd": 0.0645,
+   "same_sign_folds": 8,
+   "folds": 11
+  },
+  {
+   "term": "leverage_missing",
+   "mean": -0.0298,
+   "sd": 0.0471,
+   "same_sign_folds": 8,
+   "folds": 11
+  },
+  {
+   "term": "mat_12m_missing",
+   "mean": -0.0283,
+   "sd": 0.0811,
+   "same_sign_folds": 6,
+   "folds": 11
+  },
+  {
+   "term": "log_debt_missing",
+   "mean": 0.0258,
+   "sd": 0.0072,
+   "same_sign_folds": 11,
+   "folds": 11
+  },
+  {
+   "term": "implied_cost_missing",
+   "mean": 0.0207,
+   "sd": 0.012,
+   "same_sign_folds": 10,
+   "folds": 11
+  },
+  {
+   "term": "coupon_gap_missing",
+   "mean": 0.0207,
+   "sd": 0.012,
+   "same_sign_folds": 10,
+   "folds": 11
+  },
+  {
+   "term": "mat_24m",
+   "mean": -0.0205,
+   "sd": 0.0254,
+   "same_sign_folds": 8,
+   "folds": 11
+  },
+  {
+   "term": "ust10_chg3m",
+   "mean": 0.0184,
+   "sd": 0.0322,
+   "same_sign_folds": 7,
+   "folds": 11
+  },
+  {
+   "term": "coverage_missing",
+   "mean": -0.0174,
+   "sd": 0.0298,
+   "same_sign_folds": 10,
+   "folds": 11
+  },
+  {
+   "term": "leverage",
+   "mean": -0.0042,
+   "sd": 0.0115,
+   "same_sign_folds": 6,
+   "folds": 11
+  },
+  {
+   "term": "cash_debt_missing",
+   "mean": -0.0035,
+   "sd": 0.0147,
+   "same_sign_folds": 6,
+   "folds": 11
+  }
+ ]
+}

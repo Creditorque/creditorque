@@ -220,6 +220,9 @@ configuration actually run is a trial.
   two trials (logit, GBM), registered and closed before the first fit.
 - Metrics: Brier score and Brier skill vs the naive history model (95 % moving-block bootstrap), log loss, AUC,
   calibration curve (10 bins), event rate by predicted-probability decile.
+- Feature importance (descriptive, not a trial): out-of-fold permutation importance per fold's
+  test block, single features and the §4 groups shuffled jointly, 20 repeats, rise in Brier;
+  coefficients are not used as importance (F49).
 - Regime split: report the same metrics for test blocks in 2016–2021 (low rates) and 2022 onward
   (high rates), a test block assigned by its first decision; the first five years only train.
 - Incremental value of text (stretch): structured-only vs structured + text, same folds;

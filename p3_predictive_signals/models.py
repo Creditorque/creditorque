@@ -106,24 +106,47 @@ def _fit_gbm(xf, yf, xv, yv) -> tuple[object, dict]:
     return m, {"trees": n, "inner_log_loss": round(float(losses[n - 1]), 5)}
 
 
-def fit_predict(kind: str, train: pd.DataFrame, test: pd.DataFrame) -> tuple[np.ndarray, dict]:
-    """Calibrated test probabilities and what was chosen, for ``kind`` in ``MODELS``."""
-    fit, val = inner_split(train)
-    f, v = train.iloc[fit], train.iloc[val]
+class Fitted:
+    """One fold's model with its input preparation and Platt calibration; ``predict`` maps a
+    frame of raw features to calibrated probabilities, so a permuted copy goes through the
+    same pipeline (winsorizing, imputation and missing flags included)."""
+
+    def __init__(self, kind: str, model, prep: Prep | None, cal: LogisticRegression):
+        self.kind, self.model, self.prep, self.cal = kind, model, prep, cal
+
+    def _x(self, d: pd.DataFrame) -> np.ndarray:
+        return self.prep.transform(d[FEATURES]) if self.prep else d[FEATURES].to_numpy(float)
+
+    def raw(self, d: pd.DataFrame) -> np.ndarray:
+        return self.model.predict_proba(self._x(d))[:, 1]
+
+    def predict(self, d: pd.DataFrame) -> np.ndarray:
+        return self.cal.predict_proba(_logit(self.raw(d)))[:, 1]
+
+
+def fit(kind: str, train: pd.DataFrame) -> tuple[Fitted, dict]:
+    """Fit ``kind`` in ``MODELS`` on one fold's training rows (inner block, setting, Platt)."""
+    fit_idx, val = inner_split(train)
+    f, v = train.iloc[fit_idx], train.iloc[val]
     yf, yv = f["label"].to_numpy(), v["label"].to_numpy()
     if kind == "logit":
         prep = Prep().fit(f[FEATURES])
-        xf, xv, xt = (prep.transform(d[FEATURES]) for d in (f, v, test))
-        model, info = _fit_logit(xf, yf, xv, yv)
+        model, info = _fit_logit(prep.transform(f[FEATURES]), yf, prep.transform(v[FEATURES]), yv)
     elif kind == "gbm":
-        xf, xv, xt = (d[FEATURES].to_numpy(float) for d in (f, v, test))
-        model, info = _fit_gbm(xf, yf, xv, yv)
+        prep = None
+        model, info = _fit_gbm(f[FEATURES].to_numpy(float), yf, v[FEATURES].to_numpy(float), yv)
     else:
         raise ValueError(f"unknown model {kind!r}")
-    cal = platt(model.predict_proba(xv)[:, 1], yv)
-    p = cal.predict_proba(_logit(model.predict_proba(xt)[:, 1]))[:, 1]
+    out = Fitted(kind, model, prep, LogisticRegression())
+    out.cal = platt(out.raw(v), yv)
     info |= {"inner_fit_rows": len(f), "inner_val_rows": len(v)}
     if kind == "logit":
         names = [*FEATURES, *(f"{c}_missing" for c in prep.flags)]
         info["coef"] = dict(zip(names, np.round(model.coef_[0], 4).tolist(), strict=True))
-    return p, info
+    return out, info
+
+
+def fit_predict(kind: str, train: pd.DataFrame, test: pd.DataFrame) -> tuple[np.ndarray, dict]:
+    """Calibrated test probabilities and what was chosen, for ``kind`` in ``MODELS``."""
+    m, info = fit(kind, train)
+    return m.predict(test), info

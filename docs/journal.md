@@ -1039,3 +1039,27 @@ Next:     ADR-0021's text features (MD&A liquidity sections) are judged against 
 reference; quant-reviewer on the module before it is declared done.
 Evidence: reports/p3/model/summary.json, reports/p3/validation/, docs/decisions/0024-*, 0025-*
 Tags:     p3, experiment, decision
+
+## 20261120T2227 — p3 permutation importance corrects the earlier feature claim
+Context:  the model entry above said the skill came "mostly from" past events, coverage and the
+10-year yield. That rested only on the logit's mean standardized coefficients, which are not an
+importance measure: correlated features split a coefficient, and a coefficient's size is not its
+contribution to the Brier score. Measured properly here: out-of-fold permutation importance for
+both models. Each fold's model is refit as in the registered run (largest gap to the stored
+predictions 0.0); on its test block one feature, or a feature group jointly, is shuffled 20
+times and the rise in Brier is recorded. Descriptive, not a trial: nothing is refit on the
+results.
+Result:   past events dominate both models (Brier rise 0.0164 GBM, 0.0143 logit; 11 of 11 folds;
+AUC drops by 0.17 and 0.14). Next, both models: the balance-sheet group (0.0011 and 0.0009,
+11 of 11), then size; for the logit, coverage alone (0.0006, 11 of 11); for the GBM, maturity
+(9 of 11) and refinancing (8 of 11) as groups. The rate group shows no reliance in either model
+(range crosses 0), although the logit's 10-year coefficient has the same sign in all 11 folds.
+That is a limit of the method: rates are equal for every issuer at a decision, and a shuffle
+inside a 4-decision block mixes only 4 values. The single-bucket coupon gap shows nothing alone.
+Correction: the earlier "rate level" claim is withdrawn as unsupported (not refuted: the method
+cannot test it well); "coverage" holds for the logit, and
+the balance-sheet group as a whole holds for both. Shuffling past events leaves both models
+worse than the naive history (the reference uses history too), so permutation cannot say how
+much skill is history beyond the reference; a retrain without it would be a new trial.
+Evidence: reports/p3/importance/report.md, reports/p3/importance/summary.json
+Tags:     p3, experiment, fix

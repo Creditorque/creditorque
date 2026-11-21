@@ -35,6 +35,7 @@ from p2_research_validation.ledger import Ledger
 from p2_research_validation.report import write_report as write_validation
 from p3_predictive_signals import evaluate as E
 from p3_predictive_signals import features as F
+from p3_predictive_signals import importance as I
 from p3_predictive_signals import labels as L
 from p3_predictive_signals import models as M
 from p3_predictive_signals import reference as R
@@ -532,6 +533,48 @@ def model_step() -> dict:
     return out
 
 
+def importance_step() -> dict:
+    """Out-of-fold permutation importance of both registered models, and logit coefficient
+    stability (descriptive, not a trial; refit models checked against the stored predictions)."""
+    lab = pd.read_parquet(p3_dir() / "labels.parquet")
+    d = E.frame(lab, pd.read_parquet(p3_dir() / "features.parquet"))
+    pred = pd.read_parquet(p3_dir() / "predictions.parquet")
+    perm, gap = I.permutation(d, pred)
+    if gap > I.TOL:
+        raise RuntimeError(f"refit predictions differ from the registered run by {gap:.2e}")
+    perm.to_parquet(p3_dir() / "importance.parquet")
+    model = json.loads((ROOT / "reports" / "p3" / "model" / "summary.json").read_text())
+    out = {
+        "step": "importance", "method": "permutation on each fold's test block, Brier rise",
+        "repeats": I.REPEATS, "seed": I.SEED, "groups": I.GROUPS,
+        "refit_max_abs_gap": gap, "models": I.summarize(perm, pred),
+        "logit_coefficients": I.coefficient_stability(model["folds_info"]),
+    }  # fmt: skip
+    write_report("importance", out)
+    lines = ["# p3 permutation importance (out of fold)", "",
+             f"{I.REPEATS} permutations per fold and unit, 11 folds; rise in Brier when the unit "
+             "is shuffled within a test block. Share = the share of the model's Brier gain over "
+             "the naive history that the shuffle erases.", "",
+             "Reading it: (1) a share above 1 means the shuffle leaves the model worse than the "
+             "naive history; the reference uses past events too, so this cannot say how much of "
+             "the gain is history beyond the reference (that needs a retrain without it, a new "
+             "trial). (2) Rate features are equal for every issuer at a decision, so a shuffle "
+             "within a 4-decision block mixes only 4 values: their importance is understated by "
+             "construction. (3) A range crossing 0, or fewer than about 8 of 11 folds above 0, "
+             "is not distinguishable from no reliance.", ""]  # fmt: skip
+    for kind, m in out["models"].items():
+        lines += [f"## {kind}", "", "| Unit | Kind | Brier rise | Range (repeats) | Share of gain "
+                  "| AUC change | Folds > 0 |", "|---|---|---|---|---|---|---|"]  # fmt: skip
+        for r in m["units"]:
+            lo, hi = r["d_brier_range"]
+            lines.append(f"| {r['unit']} | {r['kind']} | {r['d_brier']:.5f} | {lo:.5f} to "
+                         f"{hi:.5f} | {r['share_of_gain']} | {r['d_auc']:+.4f} | "
+                         f"{r['folds_positive']}/{r['folds']} |")  # fmt: skip
+        lines.append("")
+    (ROOT / "reports" / "p3" / "importance" / "report.md").write_text("\n".join(lines))
+    return {k: v for k, v in out.items() if k != "logit_coefficients"}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument(
@@ -547,6 +590,7 @@ def main() -> None:
             "labels",
             "features",
             "model",
+            "importance",
         ],
     )
     args = ap.parse_args()
@@ -560,6 +604,7 @@ def main() -> None:
         "labels": labels_step,
         "features": features_step,
         "model": model_step,
+        "importance": importance_step,
     }[args.step]()
     print(json.dumps(out, indent=1, default=str))
 

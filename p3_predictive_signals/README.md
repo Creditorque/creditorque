@@ -23,7 +23,9 @@ all LLM-route filings (`reports/p3/classify/summary.json`). `--step labels` merg
 events and builds the issuer-quarter labels (L3); `--step audit` has two agents label 120
 filings in five strata (about 240 `claude -p` calls) and reports the gate, L1, L4 and recall. `--step features` builds the point-in-time feature panel (`reports/p3/features/summary.json`);
 `--step model` runs the registered walk-forward and p2 (`reports/p3/model/summary.json`,
-`reports/p3/validation/`; it refuses to rerun a trial left incomplete). `--step docstats` reports the size of the downloaded documents (cache only); the counts and
+`reports/p3/validation/`; it refuses to rerun a trial left incomplete). `--step importance` refits each fold's models
+(checked against the registered predictions) and reports out-of-fold permutation importance
+(`reports/p3/importance/report.md`). `--step docstats` reports the size of the downloaded documents (cache only); the counts and
 sizes are in design 04 §3. Needs `SEC_USER_AGENT` in `.env`; downloads are cached under `data/raw/edgar/`.
 
 | Module | What |
@@ -34,4 +36,5 @@ sizes are in design 04 §3. Needs `SEC_USER_AGENT` in `.env`; downloads are cach
 | `features.py` | Point-in-time feature panel, one function per group |
 | `models.py` | Naive history reference, logit, GBM, inner block, Platt |
 | `evaluate.py` | Walk-forward loop and the p2 `SignalResult` |
+| `importance.py` | Out-of-fold permutation importance, logit coefficient stability |
 | `run.py` | Reproduce command |

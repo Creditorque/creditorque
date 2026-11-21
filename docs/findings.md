@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 15 · Did not work: 9 · Mixed: 12 · Caught before it mattered: 12
+Worked: 15 · Did not work: 9 · Mixed: 12 · Caught before it mattered: 13
 
 ## Gist: worked
 
@@ -24,7 +24,7 @@ Worked: 15 · Did not work: 9 · Mixed: 12 · Caught before it mattered: 12
 - **F43** The cheapest classifier was also the most accurate here, and a strict quote check, not model judgment, caused the Claude candidates' lower recall.
 - **F44** Choosing the classifier on a labelled sample first turned a 7-hour subscription job into a few-minute, $0.38 run whose error rate was already measured.
 - **F45** The event is common enough to model and rare enough to be informative, and its rate moves with the rate cycle: high in the 2020-21 refinancing wave, low after rates rose.
-- **F48** Real but modest skill, mostly from the count of past events, coverage and the rate level; the single-bucket coupon gap adds little.
+- **F48** Real but modest skill. Which features carry it is measured in F49 (permutation importance), not here; an earlier version of this line named the rate level, which F49 withdrew.
 
 ## Gist: did not work
 
@@ -418,8 +418,16 @@ Worked: 15 · Did not work: 9 · Mixed: 12 · Caught before it mattered: 12
 
 ### F48 · 20261120T2210 · p3 — Structured event model beats the naive history (p2 PASS)
 
-**Outcome: Worked.** Real but modest skill, mostly from the count of past events, coverage and the rate level; the single-bucket coupon gap adds little.
+**Outcome: Worked.** Real but modest skill. Which features carry it is measured in F49 (permutation importance), not here; an earlier version of this line named the rate level, which F49 withdrew.
 
 - Tried: ADR-0024 family p3_events_v1: logit and depth-3 GBM on 15 point-in-time features, purged walk-forward, 41 test decisions 2016-2026, scored against size decile x past-event frequency.
 - Result: GBM Brier skill 0.028 [0.016, 0.042], AUC 0.737, PASS; logit 0.014 [0.000, 0.029], PASS. Naive history beats the overall rate by 0.072. Skill holds in both regimes (0.021 before 2022, 0.043 after). All five expectations held.
 - Evidence: `reports/p3/model/summary.json`, `reports/p3/validation/p3_events_v1.gbm.md`
+
+### F49 · 20261120T2227 · p3 — Permutation importance: past events dominate; a claim from coefficients withdrawn
+
+**Outcome: Caught before it mattered.** Coefficients had suggested the rate level mattered; permutation could not confirm it (and can barely test a feature equal across issuers), so the claim is withdrawn as unsupported, not refuted. Past events carry most of what the models use.
+
+- Tried: Out-of-fold permutation importance for the registered logit and GBM: each fold's model refit exactly (gap 0.0), one feature or group shuffled 20 times on each test block, rise in Brier; logit coefficient sign stability across folds.
+- Result: Past events: Brier rise 0.016 (GBM) and 0.014 (logit), 11/11 folds. Balance-sheet group about 0.001, 11/11 in both; size next. Rates: no measurable reliance (shuffles within a 4-decision block mix only 4 values, so understated by construction), despite a logit coefficient with the same sign in 11/11 folds. Coupon gap: nothing alone.
+- Evidence: `reports/p3/importance/report.md`, `docs/journal.md`
