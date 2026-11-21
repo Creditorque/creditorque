@@ -20,33 +20,259 @@
     "Every number on this site is read from a committed report file; the site computes nothing.";
 
   /* ---------- views ---------- */
+  /* ---------- capability story: numbers read from the exported reports ---------- */
+  const pct = (v) => (typeof v === "number" ? `${Math.round(100 * v)} %` : "—");
+  const num = (v) => (typeof v === "number" ? v.toLocaleString("en-US") : fmt(v));
+  function evidence() {
+    // p3: event rate in the highest and lowest score tenth of the gradient-boosting model
+    const M3 = S.p3?.model, dec = M3?.decile_event_rate?.gbm || [];
+    // p4: extraction size, checked precision over all fact kinds, peers that also alerted
+    const X4 = S.p4?.extraction, P4 = S.p4?.precision?.table?.find((r) => r.kind === "all"), O4 = S.p4?.replay?.others;
+    // p2: planted-flaw cases caught and clean cases passed, over all demo seeds
+    const cases = S.p2_demo?.cases || [];
+    const cheats = cases.filter((c) => c.expected === "REJECT"), clean = cases.filter((c) => c.expected === "PASS");
+    // p1: every factor trial, its best gross and best net Sharpe ratio
+    const T1 = S.p1?.table || [];
+    const best = (k) => (T1.length ? Math.max(...T1.map((r) => r[k])) : null);
+    return {
+      top: pct(dec[9]), avg: pct(M3?.event_rate_test), bottom: pct(dec[0]),
+      facts: num(X4?.items_kept), docs: num(X4?.documents), issuers: num(X4?.issuers), prec: pct(P4?.precision),
+      peersAlert: num(O4?.issuers_with_alert?.any_relevant), peers: num(O4?.n),
+      caught: cheats.filter((c) => c.verdict === "REJECT").length, cheats: cheats.length,
+      passed: clean.filter((c) => c.verdict === "PASS").length, clean: clean.length,
+      cleanInc: clean.filter((c) => c.verdict === "INCONCLUSIVE").length, cleanRej: clean.filter((c) => c.verdict === "REJECT").length,
+      returned: num(X4?.items_returned), dropped: num(X4?.items_dropped_quote_not_found), flagged: num(X4?.items_value_not_in_quote),
+      p3verdict: fmt(M3?.skill?.gbm?.verdict),
+      trials: num(S.trials.length), rejected: num(S.verdict_counts.REJECT || 0),
+      p1n: T1.length, p1rej: T1.filter((r) => r.verdict === "REJECT").length,
+      gross: fmt(best("gross SR")), net: fmt(best("net SR")),
+    };
+  }
+
+  // The four capabilities: one entry point, two engines, one outlet. Each carries its own
+  // evaluation and risk assessment; every number is read from the exported reports.
+  function capabilities() {
+    const e = evidence();
+    return [
+      { id: "studio", n: 1, role: "Entry point", name: "Agent Studio", sub: "Autonomous research",
+        tagline: "Summon a team of agents. Get back only what survives testing.",
+        gets: "Ask a research question; agents plan, build, test and report, and a person approves.",
+        evalTag: "planted flaws caught", riskTag: "false discoveries → every trial counted",
+        proof: `${e.caught} of ${e.cheats} planted flaws caught`, status: ["mixed", "Evaluator built, orchestration planned"],
+        problem: "Research output is capped by analyst hours, and simply generating more ideas only generates more false positives. Agents are useful only if every result they bring back has been tested and can be audited.",
+        delivers: ["One place to summon agents for a task: test an idea, explain a spread move, brief an issuer.",
+          "A roster of agents with fixed roles: Idea proposes, Builder writes the code, Evaluator judges, Reporter writes up with sources.",
+          "Two modes: on request, or scheduled overnight with a morning list of what was tried and what passed.",
+          "Agents call the Knowledge Engine and the Signal Forge as their tools."],
+        how: ["State the task", "Agents propose and build", "Evaluator judges every result", "A person approves"],
+        evals: [["Evaluator catches planted flaws (hindsight, missing companies, leaked answers, best-of-many picks)", `${e.caught} / ${e.cheats} caught`],
+          ["Evaluator passes a clean strategy", `${e.passed} / ${e.clean} passed, ${e.cleanInc} inconclusive, ${e.cleanRej} rejected`],
+          ["Agent success rate on a fixed set of benchmark research tasks", "next"],
+          ["Cost and time per agent run", "next"]],
+        risks: [["False discoveries: agents try many ideas and one looks good by luck", "Every trial is logged before testing, failures included, and the Evaluator discounts for the number of tries (Deflated Sharpe, PBO)", "built"],
+          ["The proposer grades its own work", "The Evaluator is a separate module with fixed rules; the code that proposes cannot change its verdict", "built"],
+          ["An agent acts beyond its remit", "Tiered permissions; nothing delivered or deployed without a person's approval", "planned"],
+          ["Runaway cost", "A budget cap on every run", "planned"]],
+        evidence: [[`${e.caught} / ${e.cheats}`, "planted flaws caught by the Evaluator"], [`${e.rejected} / ${e.trials}`, "real ideas rejected so far, each with its reason on record"],
+          ["agent-built", "this lab was itself built by coding agents with shared skills (fetch, extract, validate, journal) and reviewer agents, under the same rules"]],
+        limit: "The Evaluator runs; the orchestration that lets a person summon a team of agents is not built yet.",
+        next: ["A first research agent with a fixed budget of hypotheses, all judged by the Evaluator.", "A benchmark of research tasks to score agents before they are trusted."],
+        links: [["#p2", "Technical page: the Evaluator demonstration"], ["#trials", "Every trial and its verdict"]] },
+      { id: "knowledge", n: 2, role: "Engine", name: "Knowledge Engine", sub: "Knowledge layer",
+        tagline: "Everything the market published and everything the PM knows, cited and put to work.",
+        gets: "Issuer facts with their sources, the team's judgement as reusable skills, and alerts and briefs that act on both.",
+        evalTag: "fact precision", riskTag: "invented facts → no source, no fact",
+        proof: `${e.facts} facts, ${e.prec} correct`, status: ["mixed", "prototype, alerts too noisy"],
+        problem: "No analyst can read every filing across a universe, and the team's best judgement lives in a few people's heads. Neither scales, and an AI answer that cannot be traced to its source is not usable in a credit committee.",
+        delivers: ["Build: debt, maturities, covenants and management commitments as facts, each with the quote it came from, linked by issuer.",
+          "Build: the PM's way of reading a filing, written down as a skill an agent can run, plus a memory of past decisions and why they were made.",
+          "Act: when a filing lands, run the matching skill, compare with what was known, alert the holders and attach a sourced brief.",
+          "Act: answer questions and draft committee briefs, every sentence with its source."],
+        how: ["Read each filing", "Extract facts with a quote", "Drop any fact whose quote is not in the filing", "Run skills on new facts: alert, brief, answer"],
+        evals: [["Fact precision against a hand-checked sample", `${e.prec}`],
+          ["Facts dropped because their quote is not in the filing", `${e.dropped} of ${e.returned} returned`],
+          ["Facts flagged because the number is not in the quote", `${e.flagged} flagged`],
+          ["Alert precision: alerts that single out the issuer at risk", `weak: ${e.peersAlert} of ${e.peers} comparison issuers also alerted`],
+          ["Skills agree with the PM's past decisions on historical cases", "next"]],
+        risks: [["Invented facts", "A fact whose quote is not found in its filing is dropped", "built"],
+          ["Misread numbers", "A number not found in its quote is flagged; a hand-checked sample measures precision", "built"],
+          ["Alert fatigue: too many alerts, so real ones are ignored", "A minimum alert precision before alerts reach an analyst", "planned"],
+          ["A skill drifts from how the PM actually judges", "Replay skills on past cases and have the PM correct them", "planned"],
+          ["The team's know-how leaks", "Access control on skills and decision memory", "planned"]],
+        evidence: [[e.facts, `facts from ${e.docs} filings of ${e.issuers} issuers`], [e.prec, "of facts correct in a hand-checked sample"],
+          [num(S.decisions.length), "decision records kept with their reasons: a first form of decision memory"]],
+        limit: `The alerts fire too often (${e.peersAlert} of ${e.peers} comparison issuers also alerted), so the engine is not yet ready to act on its own. PM know-how has not been distilled into skills yet.`,
+        next: ["Rank alerts by severity and set a precision floor.", "Distil one PM workflow into a skill and replay it on past cases.", "Link issuer facts to macro themes such as rates and refinancing walls."],
+        links: [["#p4", "Technical page: extraction, precision, replay"]] },
+      { id: "signals", n: 3, role: "Engine", name: "Signal Forge", sub: "Predictive signals",
+        tagline: "See credit moves before the market prices them.",
+        gets: "Signals forged from bond data, filings and the Knowledge Engine, each tested forward in time.",
+        evalTag: "out-of-sample lift", riskTag: "overfitting → trials counted, look-ahead blocked",
+        proof: `top tenth: ${e.top} vs ${e.avg} average`, status: ["worked", "prototype passed evaluation"],
+        problem: "Calls, tenders, downgrades and spread moves reprice bonds, and most portfolios learn about them from the announcement. Signals that look predictive in a backtest often only used information that was not yet public.",
+        delivers: ["A probability per issuer for the next six months, recalculated each quarter.", "Probabilities that mean what they say (calibrated), checked against a simple history-based baseline.",
+          "Only data public at the time, checked automatically before any model trains.", "First signal family: issuer actions (calls, redemptions, tenders). Next: downgrades and spread moves."],
+        how: ["Label past events", "Build features from data known at the time", "Train and test forward in time only", "Score against the baseline, then the Evaluator"],
+        evals: [["Event rate in the top tenth of scores, out of sample", `${e.top} vs ${e.avg} average, ${e.bottom} bottom tenth`],
+          ["Evaluator verdict (purged walk-forward test, skill interval)", e.p3verdict],
+          ["Look-ahead check on the feature matrix", "enforced: the run stops if any feature was not yet public"],
+          ["Text signals tested with names and dates masked", "next"]],
+        risks: [["Overfitting: a signal found by trying many variants", "Every variant counts as a trial, registered with its expectations before testing", "built"],
+          ["Look-ahead: data not yet public at the time", "Point-in-time joins and an automatic look-ahead check", "built"],
+          ["An AI model that already knows the outcome from its training", "A masked variant with names and dates hidden must also work", "planned for text signals"],
+          ["The signal fades after launch", "Live monitoring against its test-period skill", "planned"]],
+        evidence: [[e.top, `of the issuers ranked in the top tenth had an event, against ${e.avg} on average and ${e.bottom} in the bottom tenth`], [e.p3verdict, "verdict from the Evaluator"]],
+        limit: "One signal family so far. The edge is modest and comes mostly from an issuer's own event history; balance-sheet data adds a little. Text signals are not in yet.",
+        next: ["Add filing-text signals from the Knowledge Engine.", "Extend the same machinery to downgrades and spread moves."],
+        links: [["#p3", "Technical page: skill, calibration, diagnostics"]] },
+      { id: "credit", n: 4, role: "Outlet", name: "Systematic Credit", sub: "Portfolios and trading costs",
+        tagline: "Turn signals that passed into portfolios, and pay for every trade.",
+        gets: "Strategies tested the way they would really trade, costs included.",
+        evalTag: "Sharpe after costs", riskTag: "trading costs → costs on by default",
+        proof: `${e.p1rej} of ${e.p1n} strategies rejected`, status: ["mixed", "prototype, no edge after costs"],
+        problem: "A factor that shines on paper often vanishes once trading costs and turnover are counted. Finding that out with real money is expensive.",
+        delivers: ["Factor portfolios (value, quality, momentum, low risk) built from any signal that passed.", "Trading costs on by default; walk-forward tests only.", "Gross and net results side by side."],
+        how: ["Score issuers each month", "Form portfolios", "Charge trading costs", "Evaluator verdict, then a person approves"],
+        evals: [["Best Sharpe ratio before costs", e.gross], ["Best Sharpe ratio after costs", e.net],
+          ["Strategies rejected by the Evaluator", `${e.p1rej} / ${e.p1n}`], ["Turnover, capacity and drawdown", "next"]],
+        risks: [["Trading costs and illiquid bonds erase the edge", "Costs on by default; zero-cost runs must be labelled", "built"],
+          ["Concentration in a few issuers", "Position and issuer limits", "planned"],
+          ["A model drifts in live trading", "Pre-trade risk checks and a switch to turn a strategy off", "planned"]],
+        evidence: [[e.gross, "best Sharpe ratio before costs"], [e.net, "best Sharpe ratio after costs: the small edge does not survive trading"]],
+        limit: "The machinery works; the classic factors on public data did not beat their costs, so nothing ships. That honest no is the cost discipline working.",
+        next: ["Feed Signal Forge and Knowledge Engine signals into the same portfolios.", "Better cost models from dealer quotes."],
+        links: [["#p1", "Technical page: factor results and costs"]] },
+    ];
+  }
+
+  function capLink(c, cls = "node") {
+    return `<a class="${cls}" href="#cap-${c.id}"><span class="no">${c.n}</span><b>${esc(c.name)}</b><span>${esc(c.sub)} · ${esc(c.gets)}</span></a>`;
+  }
+
+  const RULES = `<div class="rules"><span class="label">Design rules</span><b>Every output sourced.</b><b>Every capability evaluated.</b><b>Every risk named with its control.</b><b>Every action approved by a person.</b></div>`;
+
   function overview() {
-    const oc = S.finding_counts, vc = S.verdict_counts;
-    const latest = S.findings.slice(-3).reverse();
+    const C = capabilities(), by = Object.fromEntries(C.map((c) => [c.id, c]));
     return `
-    <section>
-      <span class="label">Point-in-time credit research on public data</span>
-      <h1>Every idea is judged by one referee, and the failures are kept.</h1>
-      <p class="lede">The research modules share one data layer and one validation engine. Each
-      result, good or bad, is logged, judged and published here with the reason. The
-      <a href="#journey">journey</a> lists everything tried and what it taught.</p>
+    <section class="hero">
+      <span class="label">Credit Research Lab</span>
+      <h1>Agents do the reading and the testing. People make the calls.</h1>
+      <p class="lede">Four capabilities for credit research. Agents read filings, forge signals and test
+      ideas; by design, nothing reaches a portfolio until it passes evaluation and a person approves.
+      What runs today are prototypes on public data that prove each piece; each page says what is
+      built and what is planned.</p>
+      ${RULES}
     </section>
+
     <section>
-      <div class="tiles">
-        ${Object.entries(S.outcomes).map(([k, v]) => `<div class="tile"><div class="n">${oc[k] || 0}</div>${chip(k, v)}</div>`).join("")}
-        <div class="tile"><div class="n">${S.trials.length}</div><span class="chip c-plain">Trials judged</span></div>
-        ${Object.entries(vc).map(([k, v]) => `<div class="tile"><div class="n">${v}</div>${chip(k, k)}</div>`).join("")}
+      <span class="label">How the capabilities fit</span>
+      <h2>One entry point, two engines, one outlet</h2>
+      <div class="map">
+        <div class="pm"><b>Portfolio manager</b><span>asks questions, approves what ships</span></div>
+        <div class="arrow">▼ tasks &nbsp;·&nbsp; ▲ results that passed, with sources</div>
+        <div class="row2">
+          ${capLink(by.studio, "wall")}
+          <div class="arrow side">passed<br>signals →</div>
+          ${capLink(by.credit)}
+        </div>
+        <div class="arrow">▲ agents call the engines as tools</div>
+        <div class="row3">${capLink(by.knowledge)}${capLink(by.signals)}</div>
+        <div class="arrow">▲</div>
+        <div class="base"><b>Inputs, not capabilities</b><span>Vendor data (bought; public data stands in here) · filings and news · the PM's know-how</span></div>
       </div>
     </section>
+
     <section>
-      <h2>Modules</h2>
-      <div class="grid">${S.modules.map(moduleCard).join("")}</div>
+      <span class="label">Capabilities</span>
+      <h2>What each one delivers, how we check it, what could go wrong</h2>
+      <div class="caps">${C.map((c) => `
+        <a class="caprow" href="#cap-${c.id}">
+          <span class="no">${c.n}</span>
+          <div class="cn"><b>${esc(c.name)}</b><span>${esc(c.role)} · ${esc(c.sub)}</span></div>
+          <div class="cv"><span class="tag">${esc(c.tagline)}</span>
+            <span class="er"><i>Evaluated by</i> ${esc(c.evalTag)} <i>Key risk</i> ${esc(c.riskTag)}</span></div>
+          <div class="cp"><span class="proof">${esc(c.proof)}</span>${chip(c.status[0], c.status[1])}</div>
+        </a>`).join("")}
+      </div>
+    </section>
+
+    <section>
+      <span class="label">Roadmap</span>
+      <h2>From prototype to the PM's desk</h2>
+      <div class="road">
+        <div class="stage on"><span class="label">Stage 1 · now</span><b>Prototype</b><span>Both engines, the Evaluator and the portfolio machinery run end to end on public data. ${evidence().trials} ideas judged, failures published.</span></div>
+        <div class="stage"><span class="label">Stage 2</span><b>Pilot</b><span>Vendor data and the team's coverage list. Holdings monitoring and issuer briefs from the Knowledge Engine; one PM workflow distilled into a skill; first agents in the Studio. Measure review time and alert precision.</span></div>
+        <div class="stage"><span class="label">Stage 3</span><b>Production</b><span>The Studio as the team's daily entry point: agents on request and overnight, every result evaluated, every deployment approved.</span></div>
+      </div>
+      <p class="small muted">Want the details? The <a href="#notebook">Lab Notebook</a> holds every trial, result, decision and lesson.</p>
+    </section>`;
+  }
+
+  function capPage(id) {
+    const C = capabilities(), i = C.findIndex((c) => c.id === id), c = C[i];
+    const prev = C[(i + C.length - 1) % C.length], next = C[(i + 1) % C.length];
+    const rows = (r) => r.map(([a, b]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join("");
+    const riskRows = c.risks.map(([r, ctl, st]) => `<tr><td>${esc(r)}</td><td>${esc(ctl)}</td><td>${chip(st === "built" ? "worked" : "plain", st)}</td></tr>`).join("");
+    return `
+    <section class="hero">
+      <a class="small" href="#overview">← All capabilities</a>
+      <span class="label">${esc(c.role)} · ${esc(c.sub)}</span>
+      <h1>${esc(c.name)}</h1>
+      <p class="lede tagline">${esc(c.tagline)}</p>
+      <div>${chip(c.status[0], c.status[1])}</div>
+    </section>
+    <section class="two">
+      <div class="card"><span class="label">The problem</span><p>${esc(c.problem)}</p></div>
+      <div class="card"><span class="label">What it does</span><ul>${c.delivers.map((d) => `<li>${esc(d)}</li>`).join("")}</ul></div>
     </section>
     <section>
-      <h2>Latest findings</h2>
-      <div class="timeline">${latest.map(findingCard).join("")}</div>
-      <p><a href="#journey">All ${S.findings.length} findings →</a></p>
-    </section>`;
+      <span class="label">How it works</span>
+      <ol class="flow">${c.how.map((h) => `<li>${esc(h)}</li>`).join("")}</ol>
+    </section>
+    <section class="two">
+      <div class="card"><span class="label">How we evaluate it</span>
+        <div class="tw"><table><thead><tr><th>Measure</th><th>Prototype</th></tr></thead><tbody>${rows(c.evals)}</tbody></table></div></div>
+      <div class="card"><span class="label">Risks and controls</span>
+        <div class="tw"><table><thead><tr><th>Risk</th><th>Control</th><th>Status</th></tr></thead><tbody>${riskRows}</tbody></table></div></div>
+    </section>
+    <section>
+      <span class="label">Prototype evidence</span>
+      <div class="ev">${c.evidence.map(([big, note]) => `<div class="card"><div class="big">${esc(big)}</div><p>${esc(note)}</p></div>`).join("")}</div>
+      <p class="limit"><b>Honest limit.</b> ${esc(c.limit)}</p>
+    </section>
+    <section>
+      <span class="label">Next</span>
+      <ul class="nextl">${c.next.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+      ${c.links.length ? `<p class="small">${c.links.map(([h, t]) => `<a href="${h}">${esc(t)} →</a>`).join(" · ")}</p>` : ""}
+    </section>
+    <nav class="pager"><a href="#cap-${prev.id}">← ${prev.n} ${esc(prev.name)}</a><a href="#cap-${next.id}">${next.n} ${esc(next.name)} →</a></nav>`;
+  }
+
+  function notebook() {
+    const oc = S.finding_counts, vc = S.verdict_counts;
+    const pages = [["#journey", "Journey", "What worked and what did not, idea by idea."],
+      ["#trials", "Trials", "Every idea judged by the Evaluator, with its verdict."],
+      ["#p1", "Systematic Credit", "Factor strategies, gross and net of trading costs."],
+      ["#p2", "Evaluator", "The Agent Studio's Evaluator catching planted flaws."],
+      ["#p3", "Signal Forge", "Skill, calibration and diagnostics of the first signal family."],
+      ["#p4", "Knowledge Engine", "Extraction counts, precision and a replay of the alerts."],
+      ["#journal", "Journal", "How the build evolved, step by step."],
+      ["#decisions", "Decisions", "Choices with real alternatives, and why."]];
+    return `
+    <section>
+      <span class="label">Lab Notebook</span>
+      <h1>The evidence behind the capabilities</h1>
+      <p class="lede">Technical pages for readers who want the statistics, every trial and the full record of the build.</p>
+      <div class="tiles">
+        <div class="tile"><div class="n">${num(S.trials.length)}</div><div class="small muted">ideas judged (${num(vc.REJECT || 0)} rejected, ${num(vc.PASS || 0)} passed)</div></div>
+        <div class="tile"><div class="n">${num(S.findings.length)}</div><div class="small muted">lessons recorded</div></div>
+        <div class="tile"><div class="n">${num((oc.failed || 0) + (oc.mixed || 0))}</div><div class="small muted">failed or mixed, kept on record</div></div>
+        <div class="tile"><div class="n">${num(oc.caught || 0)}</div><div class="small muted">mistakes caught by checks</div></div>
+      </div>
+    </section>
+    <section><div class="grid">${pages.map(([h, t, d]) => `<a class="card nb" href="${h}"><b>${esc(t)} →</b><span class="small muted">${esc(d)}</span></a>`).join("")}</div></section>
+    <section><h3>Modules and reproduce commands</h3><div class="grid">${S.modules.map(moduleCard).join("")}</div></section>
+    <section><h3>Latest lessons</h3><div class="timeline">${S.findings.slice(-3).reverse().map(findingCard).join("")}</div></section>`;
   }
 
   function moduleCard(m) {
@@ -342,6 +568,17 @@
       model expectations were pre-registered; the ranking-only, calibration, regime and importance
       checks are descriptive and were added after the first results.</p>
     </section>
+    <section class="card plain">
+      <span class="label">In plain words</span>
+      <p style="margin:0">Companies often pay off bonds early (a call, redemption or tender), which changes what a
+      bondholder earns. This model looks at each issuer every quarter and estimates the chance it
+      announces one in the next six months. Among the tenth of issuers it ranks highest,
+      ${pct(M.decile_event_rate.gbm[9], 0)} did so, against ${pct(M.event_rate_test, 0)} on average and
+      ${pct(M.decile_event_rate.gbm[0], 0)} in the lowest tenth. That is better than a simple guess from each
+      issuer's own past, and the gain passed the project's referee. The edge is real but modest, and it
+      comes mostly from past events; balance-sheet data adds a little. The details below are for
+      readers who want the statistics.</p>
+    </section>
     <section>
       <div class="tiles">
         <div class="tile"><div class="n">${pct(L.rate)}</div><span class="small muted">event rate, ${n(L.rows)} issuer-dates</span></div>
@@ -430,8 +667,8 @@
     return `
     <section>
       <span class="label">p2 · Research validation engine · ${esc(mod.status)}</span>
-      <h1>The referee, tested on known answers</h1>
-      <p class="lede">Before judging real research, the referee was run on synthetic strategies
+      <h1>The Evaluator, tested on known answers</h1>
+      <p class="lede">Before judging real research, the Evaluator was run on synthetic strategies
       whose truth is known: classic backtest cheats, a clean strategy, and pure noise to measure how
       often it is fooled. ${d.seeds} seeds per case.</p>
     </section>
@@ -494,15 +731,27 @@
   }
 
   /* ---------- router ---------- */
-  const VIEWS = { overview, journey, trials, p1, p2, p3, p4, journal, decisions };
+  const CAPS = ["studio", "knowledge", "signals", "credit"];
+  // Earlier capability routes keep working.
+  const ALIAS = { "cap-data": "overview", "cap-radar": "cap-signals", "cap-forge": "cap-credit", "cap-firewall": "cap-studio", "cap-autopilot": "cap-studio" };
+  const VIEWS = { overview, notebook, journey, trials, p1, p2, p3, p4, journal, decisions };
+  CAPS.forEach((id) => { VIEWS["cap-" + id] = () => capPage(id); });
+  const NOTEBOOK = new Set(["notebook", "journey", "trials", "p1", "p2", "p3", "p4", "journal", "decisions"]);
   function render() {
-    const name = (location.hash || "#overview").slice(1);
-    const known = Object.hasOwn(VIEWS, name);
-    const view = known ? VIEWS[name] : overview;
-    $view.innerHTML = view();
-    document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("on", a.getAttribute("href") === "#" + (known ? name : "overview")));
+    const raw = (location.hash || "#overview").slice(1), name = ALIAS[raw] || raw;
+    const key = Object.hasOwn(VIEWS, name) ? name : "overview";
+    const back = key !== "notebook" && NOTEBOOK.has(key) ? '<a class="small" href="#notebook">← Lab Notebook</a>' : "";
+    $view.innerHTML = back + VIEWS[key]();
+    const tab = NOTEBOOK.has(key) ? "#notebook" : "#overview";
+    document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("on", a.getAttribute("href") === tab));
   }
   $view.addEventListener("click", (ev) => {
+    const j = ev.target.closest("[data-jump]");
+    if (j) {
+      ev.preventDefault();
+      document.getElementById(j.dataset.jump)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
     const b = ev.target.closest(".filters button");
     if (b) {
       state[b.parentElement.dataset.key] = b.dataset.val;

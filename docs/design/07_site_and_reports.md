@@ -40,7 +40,8 @@ flowchart TD
 ```
 
 Overview page: the architecture diagram, the one-line story, and a card per module with its
-current p2 verdict.
+current p2 verdict. Superseded on 20261121 by the capability story in §7.1; the module cards
+moved to the Lab Notebook page.
 
 Each module page has the same five sections:
 
@@ -106,6 +107,29 @@ Smoke checks (`tests/site/`): the committed site data equals a fresh export (ign
 and commit), `docs/findings.md` is current, every evidence path exists, every page has `noindex`,
 `robots.txt` disallows all.
 
+### 7.1 Capability story (20261121)
+
+The home page now describes what the platform delivers, not how the repository is split. Four
+capabilities, read bottom-up: inputs feed two engines, agents in the Studio call the engines,
+results that pass the Evaluator go to Systematic Credit, and a person approves.
+
+```mermaid
+flowchart BT
+    IN["Inputs, not capabilities<br/>vendor data (public stand-in) · filings and news · PM know-how"] --> KE["Knowledge Engine<br/>p4 · facts with sources, skills, alerts"]
+    IN --> SF["Signal Forge<br/>p3 · predictive signals"]
+    KE --> AS["Agent Studio<br/>p5 planned · Evaluator = p2"]
+    SF --> AS
+    AS -->|passed signals| SC["Systematic Credit<br/>p1 · portfolios and costs"]
+    AS --> PM["Portfolio manager<br/>asks, approves"]
+    SC --> PM
+```
+
+Every capability page has the same sections: problem, what it does, how it works, how we
+evaluate it (measure and prototype value, or "next"), risks and controls, prototype evidence,
+honest limit, next. Technical pages (p1 to p4, trials, journal, decisions) sit under the Lab
+Notebook. Routes of the earlier draft (`#cap-data`, `#cap-radar`, `#cap-forge`,
+`#cap-firewall`, `#cap-autopilot`) redirect to their successors.
+
 ## Why these choices
 
 Each choice below is argued from what is fundamentally true about the problem, not from habit.
@@ -121,6 +145,7 @@ alternatives, a decision record.
 | Findings register separate from the journal | A lesson buried in a dated narrative entry is hard to compare across the build; one line per tried idea with a fixed outcome vocabulary makes "what worked, what did not" a list. The journal stays the evidence. | Findings and journal start to disagree; then generate one from the other. |
 | System fonts, no external requests | A link-only site should not send each visitor's address to a third party; system font stacks cost nothing to load. | A typeface is needed that system stacks lack; then host it with the site. |
 | No chart library | The v0 charts are a dot plot, a bar-in-cell table and a line; a library adds a dependency and a version to pin for no gain. | A chart needs zoom, brushing or many series. |
+| Four capabilities, each with an evaluation and a risk table | A capability is kept only if removing it loses value the others cannot cover: bought data is an input, and validation is a step inside autonomous research (generate, test, evaluate), not a separate product. A capability without a stated measure and its failure modes cannot be trusted with decisions. | A reader needs a capability the four cannot express, or the Evaluator becomes a service used outside the Studio. |
 | Derived statistics only, short quotes | Raw data from some sources cannot be redistributed, and long quotations from filings are not needed to make a point. Publishing derived numbers respects both. | Never. |
 
 ## 8. Glossary
@@ -135,4 +160,7 @@ alternatives, a decision record.
 | Smoke check | Quick test that basic things work | Does every page load its data? |
 | CDN | Content delivery network serving shared files | Where fonts are loaded from |
 | Finding | One tried idea with its outcome (worked, failed, mixed, caught) and a one-line lesson | One line of "we tried X, it did / didn't work, because" |
+| Capability | A deliverable the platform offers a portfolio manager, kept only if no other capability covers its value | One thing the team can do for the PM |
+| Evaluator | The fixed validation step (purged tests, Deflated Sharpe, PBO, trial count, bias checks) every agent or human result passes before delivery; implemented by p2 | The judge no idea can skip |
+| Skill | A written, agent-executable procedure that captures how a person performs a task, scored on past cases | The PM's method, written so an agent can follow it |
 | Dumbbell chart | Two dots per row joined by a line (here gross and net Sharpe) | The line's length is what costs took away |

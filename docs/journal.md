@@ -1144,3 +1144,25 @@ no console errors, no horizontal scroll.
 Next:     hosting when chosen (backlog, site row 1); p5 page with its report.
 Evidence: site/app.js, site_export/run.py, docs/design/07_site_and_reports.md §7
 Tags:     site, p3, milestone
+
+## 20261121T1529 — Site home: four capabilities, each with evaluation and risks
+Context:  the overview page listed modules as cards and read as a lab notebook, not as a
+statement of what the platform delivers. A first rewrite (uncommitted) told it as six
+capabilities stacked bottom-up; review found overlap and invented names.
+Decision: keep only capabilities that cannot be removed without losing their value. Data is an
+input that would be bought from a vendor (the public-data `common` layer stands in for it), so
+it is not a capability. Validation is a step, not a component: it becomes the Evaluator inside
+autonomous research, whose definition is generate, test and evaluate. Result: one entry point
+(Agent Studio: summon agents, every result judged by the Evaluator, a person approves), two
+engines (Knowledge Engine: facts with sources plus the PM's judgement written down as skills,
+and actions on both; Signal Forge: predictive signals), one outlet (Systematic Credit). Each
+capability carries a measure table and a risk/control table; unbuilt measures say "next".
+Result:   `#overview` and four `#cap-*` pages; Notebook and technical pages unchanged apart from
+labels (p2's "referee" is now the Evaluator). Old routes (`#cap-data`, `#cap-firewall`, ...)
+redirect. Checked every route: renders, no horizontal scroll at 400 px.
+Failure:  the evidence is uneven and the pages say so: the Studio's orchestration is not built
+(only the Evaluator, p2), the Knowledge Engine's alerts are too noisy to act on (F33),
+and no PM know-how has been distilled into skills yet.
+Next:     a first research agent under the Evaluator (p5); alert precision floor in p4.
+Evidence: site/app.js, site/style.css, docs/design/07_site_and_reports.md, F51
+Tags:     site, design

@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 15 · Did not work: 9 · Mixed: 13 · Caught before it mattered: 13
+Worked: 15 · Did not work: 9 · Mixed: 14 · Caught before it mattered: 13
 
 ## Gist: worked
 
@@ -439,3 +439,11 @@ Worked: 15 · Did not work: 9 · Mixed: 13 · Caught before it mattered: 13
 - Tried: Descriptive checks on the stored p3 predictions after the quant review: skill against a reference shifted to the model's mean in each test block (no labels), calibration intervals from a date-block bootstrap, the skill interval across bootstrap seeds and block lengths, and a null test with labels independent of features.
 - Result: GBM keeps 0.0245 of its 0.0284 skill against the mean-matched reference, the logit 0.0032 of 0.0136. The logit's PASS lower bound is 0.0002 with p2's seed and about -0.001 with other seeds. Wider date-block intervals leave 1 logit decile outside, not 5. The reference's own estimation noise is worth about 0.0014 of free skill.
 - Evidence: `reports/p3/diagnostics/summary.json`, `reports/p3/figures/README.md`, `docs/journal.md`
+
+### F51 · 20261121T1529 · design — Site home rebuilt around four capabilities, each with its evaluation and risks
+
+**Outcome: Mixed.** Fewer, clearer capabilities, each paired with an evaluation and a risk table; the evidence is uneven (the Studio's orchestration and the PM-skill half of the Knowledge Engine are not built), and the pages say so.
+
+- Tried: Replaced the module-card overview with a capability story. A six-capability draft (data, knowledge, events, strategies, referee, autonomous research) was cut by asking of each: if it were removed, would the others cover its value? Data became an input (bought, not built), the referee became the Evaluator step inside autonomous research, and the rest were named after the research areas they serve.
+- Result: Four capabilities: Agent Studio (entry point, autonomous research), Knowledge Engine and Signal Forge (the engines), Systematic Credit (the outlet). Each page has the same sections: problem, what it does, how it works, how we evaluate it, risks and controls, prototype evidence, honest limit. Every number is still read from the committed reports; old capability routes redirect.
+- Evidence: `site/app.js`, `docs/design/07_site_and_reports.md`, `docs/journal.md`

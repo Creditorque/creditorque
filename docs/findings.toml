@@ -561,3 +561,14 @@ result = "GBM keeps 0.0245 of its 0.0284 skill against the mean-matched referenc
 outcome = "mixed"
 gist = "The GBM result holds up; the logit's PASS is borderline and mostly rate-tracking. Binomial calibration intervals had overstated the logit's miscalibration."
 evidence = ["reports/p3/diagnostics/summary.json", "reports/p3/figures/README.md", "docs/journal.md"]
+
+[[finding]]
+id = "F51"
+date = "20261121T1529"
+area = "design"
+title = "Site home rebuilt around four capabilities, each with its evaluation and risks"
+tried = "Replaced the module-card overview with a capability story. A six-capability draft (data, knowledge, events, strategies, referee, autonomous research) was cut by asking of each: if it were removed, would the others cover its value? Data became an input (bought, not built), the referee became the Evaluator step inside autonomous research, and the rest were named after the research areas they serve."
+result = "Four capabilities: Agent Studio (entry point, autonomous research), Knowledge Engine and Signal Forge (the engines), Systematic Credit (the outlet). Each page has the same sections: problem, what it does, how it works, how we evaluate it, risks and controls, prototype evidence, honest limit. Every number is still read from the committed reports; old capability routes redirect."
+outcome = "mixed"
+gist = "Fewer, clearer capabilities, each paired with an evaluation and a risk table; the evidence is uneven (the Studio's orchestration and the PM-skill half of the Knowledge Engine are not built), and the pages say so."
+evidence = ["site/app.js", "docs/design/07_site_and_reports.md", "docs/journal.md"]
