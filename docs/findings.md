@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 27 · Did not work: 9 · Mixed: 15 · Caught before it mattered: 15
+Worked: 27 · Did not work: 9 · Mixed: 16 · Caught before it mattered: 15
 
 ## Gist: worked
 
@@ -579,3 +579,11 @@ Worked: 27 · Did not work: 9 · Mixed: 15 · Caught before it mattered: 15
 - Tried: Added a pre-commit gate: a commit that stages code needs a review record (self-critique, rounds 1 to 3, round 3 clean) keyed by the hash of the exact staged diff; the self-review skill gives the procedure.
 - Result: Tests cover a missing record, a diff changed after review, an incomplete record and docs-only commits. First use is the step 1 commit.
 - Evidence: `scripts/review_gate.py`, `.githooks/pre-commit`, `.claude/skills/self-review/SKILL.md`, `tests/test_review_gate.py`
+
+### F67 · 20261121T2231 · flywheel — Walking skeleton runs; the real factor passes in 6 of 20 seeds
+
+**Outcome: Mixed.** Out-of-sample judging at quarter 28 has far less power than the in-sample power check suggested; fix power in step 3 as a recorded trial.
+
+- Tried: Built flywheel step 2: kernel clock and one shared feature and label definition, the five stages (scripted Idea agent with 22 specs judged once by the p2 Evaluator, logistic Signal, one-rule Invest with two rails and costs, Learn appending traces to the PIT store), and a 20-seed run.
+- Result: The loop closes: all 632 resolved traces are in the Context at t+4 and none earlier. Decoys pass 12 of 400 trials (3%), but the real factor passes in only 6 of 20 seeds against the 18 needed. A unit test caught a family closed before all its specs had history; the quant review caught traces reaching Know one turn late behind a check that could not fail.
+- Evidence: `flywheel/run.py`, `flywheel/explore.py`, `flywheel/learn.py`, `tests/flywheel/test_skeleton.py`, `docs/design/flywheel/20261121T2228_v0.3.0_flywheel_prototype_en.html`

@@ -1402,3 +1402,32 @@ docs-only commits pass). F66.
 Next:     run the gate on the step 1 commit (done: 89429de passed it).
 Evidence: commits 42c2542, 7cdc5b3, scripts/review_gate.py, .githooks/pre-commit, .claude/skills/self-review/SKILL.md, F66
 Tags:     process
+
+## 20261121T2231 — Flywheel step 2: the walking skeleton runs; the real factor lacks power
+Context:  build step 2 of Design 08: the clock and the thinnest version of all five stages.
+Tried:    `flywheel/kernel.py` (clock `turns`, one feature and label definition `panel`, a
+logistic fit), `contracts.py`, `know.py`, `explore.py` (22 scripted specs, judged once by
+p2 `evaluate_signal` on walk-forward predictions), `signals.py`, `invest.py` (one rule, two
+rails, 25 bp costs), `learn.py`, `run.py`. First turn at quarter 28, one turn per quarter.
+A unit test caught Explore closing the family at Q[19] with only the 11 level specs, so the
+change specs could never join it; fixed by registering a family whole once every spec has the
+history. A quant review found no look-ahead and the label windows and trial counting correct,
+but: Learn ran after Know, so a trace reached Know at t+5, while the run's check rebuilt
+Contexts after the turn and passed anyway; a Learn test survived counting pre-decision
+downgrades; a single-pass BH judging was not tested; restore decisions had no reasons; N came
+from the full world. All fixed: Learn resolves at the start of the turn and the check now uses
+the Contexts the loop built (present at t+4, absent at t+3); a control issuer downgraded just
+before the decision; `n_trials` 22 and not provisional asserted; `Score.fact_ids` feeds the
+reasons; N is the universe known at t; a crash after registration fails the open trials.
+Result:   20 seeds (100 s): the real factor passes in 6 of 20 (acceptance needs 18); decoys
+pass 12 of 400 trials (3%, inside 5%); all 632 resolved traces are in the Context at t+4, none
+earlier. 57 flywheel tests; the reviewer's two Learn mutations now fail them. Snapshot v0.3.0
+(kernel, signal, invest, learn 0.3.0; explore 0.2.1).
+Learned:  the loop closes and the null rate is in range, but p2's out-of-sample Brier test at
+quarter 28 (12 test dates) is far weaker than the in-sample clustered t of step 1 (18 / 20).
+Power, not leakage, is step 3's problem; nothing is tuned here.
+Next:     step 3: measure the evaluator's power and the b = 0 rate before the acceptance run;
+any change (judging later, more test dates, b) is a recorded trial or world revision.
+Evidence: flywheel/, tests/flywheel/test_skeleton.py,
+docs/design/flywheel/20261121T2228_v0.3.0_flywheel_prototype_en.html, F67, commit cd53f68
+Tags:     experiment, failure, fix
