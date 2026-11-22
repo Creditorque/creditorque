@@ -37,7 +37,7 @@ Worked: 30 · Did not work: 13 · Mixed: 16 · Caught before it mattered: 18
 - **F61** A filter is not a flywheel stage: keep the referee, draw it where the testing happens.
 - **F64** Components that evolve separately need their own numbers; the system number still names the snapshot that holds them.
 - **F66** Key the review to the exact staged diff, so a fix made after the review cannot slip through unreviewed.
-- **F73** The loop closes on a world with a visible answer: finds the cause, rejects decoys and the null world, learns each outcome when it is known.
+- **F73** The loop closes on a world with a visible answer: finds the cause, rejects decoys and the null world, learns each outcome when it is known. (Overstated per family; see F77.)
 - **F75** The loop runs end to end without inflating itself; on this panel costs and turnover decide before any factor does, as in p1.
 - **F76** Growth in volume is easy to show and easy to oversell; the page puts ideas passed next to ideas judged, and a rerun that changes only provenance counts as a clean reproduction.
 
@@ -52,7 +52,7 @@ Worked: 30 · Did not work: 13 · Mixed: 16 · Caught before it mattered: 18
 - **F33** Lead time on the one issuer that failed means nothing when most peers get the same alert; the pre-registered base rate caught it, and the cause was an event rule without direction.
 - **F36** Masking is a claim to be tested: names and years were hidden, but people, address and products still told the model whom it was reading.
 - **F40** A recognition probe must first recognise something: on short excerpts it named nobody even with lender and subsidiary names left in, so passing it proved nothing, and one event cannot settle memory against signal.
-- **F68** The null rate is sound but the out-of-sample judgement lacks power that a bigger world or stronger cause alone does not buy; examine the test before changing the world.
+- **F68** The null rate is sound but the out-of-sample judgement lacks power that a bigger world or stronger cause alone does not buy; examine the test before changing the world. (Overstated per family; see F77.)
 - **F70** More history makes the judgement stricter on the null without steadily finding the cause; find why skill does not grow with history before changing p2.
 - **F72** A 40-quarter demo world cannot give 95% power through a strict 22-spec test; the bar, a convention, asks too much of a demonstration.
 - **F74** A smaller family makes BH less strict for every member, so the decoys pass more often; 8 of 140 is within noise of 5% but the bar was fixed first, so it fails.
@@ -597,7 +597,7 @@ Worked: 30 · Did not work: 13 · Mixed: 16 · Caught before it mattered: 18
 
 ### F68 · 20261121T2253 · flywheel — No judging time, world size or cause strength in the grid gives acceptance power
 
-**Outcome: Did not work.** The null rate is sound but the out-of-sample judgement lacks power that a bigger world or stronger cause alone does not buy; examine the test before changing the world.
+**Outcome: Did not work.** The null rate is sound but the out-of-sample judgement lacks power that a bigger world or stronger cause alone does not buy; examine the test before changing the world. (Overstated per family; see F77.)
 
 - Tried: Measured Explore's p2 judgement on 40 seeds held out from acceptance over judging quarter {28, 32}, issuers {200, 400} and b {2, 3, 0}, with a decision rule fixed before the run (factor >= 38 / 40, decoys and b = 0 specs <= 5%).
 - Result: No setting qualifies. Best: b = 3, 400 issuers, quarter 32: factor 31 / 40. At b = 2 judging later adds nothing (6 / 40 both); 400 issuers gives 23 / 40. Decoys 0.8-3.3% and b = 0 specs 0.7-3.3% in every cell.
@@ -637,7 +637,7 @@ Worked: 30 · Did not work: 13 · Mixed: 16 · Caught before it mattered: 18
 
 ### F73 · 20261122T0010 · flywheel — The walking skeleton passes acceptance on seeds 0-19 (system v1.0.0)
 
-**Outcome: Worked.** The loop closes on a world with a visible answer: finds the cause, rejects decoys and the null world, learns each outcome when it is known.
+**Outcome: Worked.** The loop closes on a world with a visible answer: finds the cause, rejects decoys and the null world, learns each outcome when it is known. (Overstated per family; see F77.)
 
 - Tried: Revised the world to b = 6 and set a demonstration bar before the run (ADR-0029): factor >= 13 / 20, noise specs <= 5%, b = 0 world <= 5%, traces at t+4 and none at t+3; ran acceptance once.
 - Result: Passed: factor 15 / 20, decoys 3.0%, b = 0 world 2.3%, traces 3,844 / 3,844 at t+4, none early.

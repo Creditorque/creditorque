@@ -6,6 +6,27 @@ Version format: `<compact timestamp>_v<semver>` (US Eastern).
 
 (nothing yet)
 
+## 20261122T0856_v1.0.1 — correction: the flywheel's null rate fails per family
+
+A correction to what v1.0.0 claimed and one site addition; no change to any method, result
+file or verdict.
+
+- **flywheel** (F77): v1.0.0 recorded the prototype's null rate as sound (F68) and said the loop
+  rejects decoys and the no-cause world (F73). That holds per spec trial, the unit the
+  acceptance bar counted, and not per family, the unit Benjamini-Hochberg controls. On 304
+  seeds never used before, the unchanged judgement passes at least one spec in 34 % of
+  no-cause worlds (95 % interval 28 to 39 %) against at most 10 %, and decoys are 38 % of all
+  passes in the world with a cause; the factor is found in 70 % of seeds. Why: the block
+  bootstrap resamples only 3 or 4 blocks, and its percentile p-value is too small in the tail.
+  The acceptance numbers stand as measured. Also recorded: no stage reads what Learn writes.
+- **site** capability history (ADR-0032, F76): release snapshots counted from tags, a log of
+  end-to-end runs (`make capability`, `make e2e`) and a Progress page.
+
+Known limitations: the referee's signal test is not calibrated when there are few test blocks;
+it is not fixed here (a decision record comes first). The check behind F77 is not a committed
+script. p3's signal verdicts use the same test with about 22 blocks; their null calibration
+has not been measured.
+
 ## 20261122T0717_v1.0.0 — every module built, site with every module page (milestone M8)
 
 The reviewed v1.0.0 delivery: p1 to p5 each run end to end on public data, every trial is

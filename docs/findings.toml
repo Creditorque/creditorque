@@ -758,7 +758,7 @@ title = "No judging time, world size or cause strength in the grid gives accepta
 tried = "Measured Explore's p2 judgement on 40 seeds held out from acceptance over judging quarter {28, 32}, issuers {200, 400} and b {2, 3, 0}, with a decision rule fixed before the run (factor >= 38 / 40, decoys and b = 0 specs <= 5%)."
 result = "No setting qualifies. Best: b = 3, 400 issuers, quarter 32: factor 31 / 40. At b = 2 judging later adds nothing (6 / 40 both); 400 issuers gives 23 / 40. Decoys 0.8-3.3% and b = 0 specs 0.7-3.3% in every cell."
 outcome = "failed"
-gist = "The null rate is sound but the out-of-sample judgement lacks power that a bigger world or stronger cause alone does not buy; examine the test before changing the world."
+gist = "The null rate is sound but the out-of-sample judgement lacks power that a bigger world or stronger cause alone does not buy; examine the test before changing the world. (Overstated per family; see F77.)"
 evidence = ["scripts/flywheel_evaluator_power.py", "docs/journal.md"]
 
 [[finding]]
@@ -813,7 +813,7 @@ title = "The walking skeleton passes acceptance on seeds 0-19 (system v1.0.0)"
 tried = "Revised the world to b = 6 and set a demonstration bar before the run (ADR-0029): factor >= 13 / 20, noise specs <= 5%, b = 0 world <= 5%, traces at t+4 and none at t+3; ran acceptance once."
 result = "Passed: factor 15 / 20, decoys 3.0%, b = 0 world 2.3%, traces 3,844 / 3,844 at t+4, none early."
 outcome = "worked"
-gist = "The loop closes on a world with a visible answer: finds the cause, rejects decoys and the null world, learns each outcome when it is known."
+gist = "The loop closes on a world with a visible answer: finds the cause, rejects decoys and the null world, learns each outcome when it is known. (Overstated per family; see F77.)"
 evidence = ["flywheel/run.py", "docs/decisions/0029-flywheel-demo-acceptance-bar.md", "docs/journal.md"]
 
 [[finding]]
