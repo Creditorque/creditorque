@@ -17,7 +17,7 @@ const PARTS: [string, string, string, string][] = [
   ["4", "Cost model", "What each trade costs, from liquidity and size.", "built"],
   ["5", "Portfolio construction", "Views into target weights, trading expected gain against risk and cost under the limits.", "built"],
   ["6", "Execution", "Target weights into trades the market can absorb.", "built"],
-  ["7", "Attribution", "The book's return and cost split among the ideas behind each position.", "designed"],
+  ["7", "Attribution", "The book's return and cost split among the ideas behind each position.", "built"],
 ];
 
 const PROOF: [IconName, string, string][] = [
@@ -42,9 +42,9 @@ export function CreditAgents() {
           </li>
         ))}</ol>
         <p className="small muted">Status is that of the flywheel prototype, where each built part is deliberately simple: an equal-weight
-          universe, the highest approved probability as the view, a flat cost, a threshold rule in place of an optimizer, and a
-          turnover cap. The risk model (a cap on active weight per macro theme) and attribution (one account per signal and
-          skill, summing to the book) are designed and come next.</p>
+          universe, the largest approved excess over its average rate as the view, a flat cost, a threshold rule in place of an optimizer, a
+          turnover cap, and one account per signal and skill, owned by whatever opened the position and summing to the book.
+          The risk model (a cap on active weight per macro theme) is designed and comes next.</p>
       </section>
       <section className="panel k-credit">
         <div><span className="label">Agent judgement, fixed rails</span>

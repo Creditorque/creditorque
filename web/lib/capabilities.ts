@@ -165,7 +165,7 @@ export function capabilities(S: Site): Capability[] {
         ["An agent proposes a trade beyond its remit", "Every proposal passes fixed risk and cost rails; the PM approves rules and limits", "planned"],
         ["Agents search until something looks good", "Every agent trial is logged in the ledger and discounted by the Evaluator", "built"]],
       evidence: [[e.gross, "best Sharpe ratio before costs"], [e.net, "best Sharpe ratio after costs: the small edge does not survive trading"]],
-      limit: "The machinery works; the classic factors on public data did not beat their costs, so nothing ships. That honest no is the cost discipline working. In the flywheel prototype five of the seven parts run; the risk model and attribution are designed and not built.",
+      limit: "The machinery works; the classic factors on public data did not beat their costs, so nothing ships. That honest no is the cost discipline working. In the flywheel prototype six of the seven parts run; the risk model is designed and not built.",
       next: ["Level 1: an agent loop that runs the engine within a trial budget.", "Start a paper-traded agent book against the rules-based book.", "Better cost models from dealer quotes."],
       forPM: "Approves the book's rules and limits, can read every decision with its reasons, limit checks and cost, and reviews flagged exits, each with its thesis and the premise that broke.",
       links: [["/notebook/p1/", "Technical page: factor results and costs"]] },

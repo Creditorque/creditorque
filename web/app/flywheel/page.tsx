@@ -70,6 +70,8 @@ export default function HowItWorks() {
   const top = D.signal.bands[D.signal.bands.length - 1], low = D.signal.bands[0];
   const won = passed.find((c: any) => c.planted), lost = D.explore.find((c: any) => !c.planted && !c.passed);
   const sum = (a: number[]) => a.reduce((x, y) => x + y, 0), N = D.explore.length;
+  const pts = (x: number) => `${(x * 100).toFixed(0)} percentage points`;
+  const acct = (pick: (k: string) => boolean) => sum(Object.entries(D.accounts).filter(([k]) => pick(k)).map(([, a]: any) => a.net));
   const vs = (x: number) => `${pct(Math.abs(x), 2)} ${x >= 0 ? "ahead of" : "behind"} its benchmark`;
   const inStore = { form: "A field in the store", d: "Each issuer's published values, cut at the decision day." };
   const recipe = { form: "A recipe with a forecast history", d: `1 of ${N} on the Forge's list. The Forge shows how it would have forecast, period by period, and does not judge it.` };
@@ -126,7 +128,7 @@ export default function HowItWorks() {
           <Lane kind="Real cause" name={spec(won)} note="goes all the way round" steps={[
             inStore, recipe,
             { form: "A candidate, then an approved signal", d: `Registered as 1 of ${N}. Still passed after the bar was raised for ${N} tries. From then on the Forge scores ${D.issuers} issuers with it every quarter.` },
-            { form: "Positions in the book", d: `Of the scores that could be checked, ${pct(D.signal.zones.underweight)} were above ${pct(D.enter)}. ${num(sum(D.live.decisions))} decisions over ${D.turns} turns, each with its reasons and its cost.` },
+            { form: "Positions in the book", d: `Of the scores that could be checked, ${pct(D.signal.zones.underweight)} were more than ${pts(D.enter_edge)} above the average rate. ${num(sum(D.live.decisions))} decisions over ${D.turns} turns, each with its reasons and its cost.` },
             { form: "A track record", d: `The book ended ${vs(D.live.net[last])}, after costs. Each outcome is written back once its year is up.`, tag: "back to stage 1" },
           ]} />
           {lost && <Lane kind="Decoy" name={spec(lost)} note="stopped by the judge" steps={[
@@ -145,7 +147,7 @@ export default function HowItWorks() {
             { form: "A note, filed as a skill", d: `It fires an insight for each issuer linked to ${realThemes} for ${yrs(P.horizon_q)} after a shock, with the records that made it fire.` },
             noRecipe,
             { form: "A rule on trial, then approved", d: `Registered as 1 of ${PM.skills.length} rules. On the history, ${pct(rule.rate_fired)} of the issuers it flagged were downgraded within ${yrs(P.horizon_q)}, against ${pct(rule.rate_not_fired, 1)} of the same issuers otherwise.` },
-            { form: "Positions in the book", d: `Each insight counts as the rate measured so far where the rule fired (${pct(rule.rate_fired)} when it was approved), above the ${pct(D.enter)} needed to trade.` },
+            { form: "Positions in the book", d: `Each insight counts as the rate measured so far where the rule fired (${pct(rule.rate_fired)} when it was approved), against ${pct(rule.rate_not_fired, 1)} for the same issuers otherwise: more than the ${pts(D.enter_edge)} needed to trade.` },
             { form: "A hit rate", d: `Of ${num(rule.insights)} insights graded during the run, ${share(rule)} were followed by a downgrade.`, tag: "back to stage 1" },
           ]} />}
           {fake && <Lane kind="PM's rule, false" name={fake.text} note={fake.approved ? "approved by mistake" : "stopped by the judge"} steps={[
@@ -271,18 +273,18 @@ export default function HowItWorks() {
 
       <Stage id="invest" k="credit" n="Stage 4 · Invest" name="Systematic Credit" icon="briefcase" title="Trade only when it pays"
         job="Decides which names to hold less of, after trading costs."
-        how={[`Underweights a name when its downgrade probability is above ${pct(D.enter)}: the level at which the loss avoided covers the cost of trading out and back.`,
-          `Returns a name to benchmark when its probability falls below ${pct(D.exit)}, the assumed average rate. In between it does not trade.`,
-          "Fixed limits on position size and turnover apply to every trade, and every decision records its reasons."]}
+        how={[`Underweights a name when its downgrade probability is more than ${pts(D.enter_edge)} above the average rate: the excess at which the loss avoided covers the cost of trading out and back (derived for a signal's score and applied to a rule's insight as well).`,
+          "Returns a name to benchmark when its probability falls below the average rate. In between it does not trade. The average is measured, not assumed: each score carries the rate of the history it was fitted on.",
+          "Fixed limits on position size and turnover apply to every trade, and every decision records its reasons and the signals or rules that opened it."]}
         takes="Downgrade probabilities" gives="Decisions with reasons and costs"
         flow={[
-          { h: "Take the highest score", d: "Per issuer, across all approved signals and the insights of approved rules. An insight counts as the downgrade rate measured where its rule fired." },
-          { h: "Propose", d: `Above ${pct(D.enter)}: sell the whole position. Below ${pct(D.exit)}: back to benchmark weight. Between: no change.` },
+          { h: "Take the largest excess", d: "Per issuer, across all approved signals and the insights of approved rules: each probability minus its own average rate. For an insight, the rate measured where its rule fired minus the rate of the same issuers otherwise." },
+          { h: "Propose", d: `More than ${pts(D.enter_edge)} above average: sell the whole position. Below average: back to benchmark weight. Between: no change.` },
           { h: "Limit positions", d: "A name can go from benchmark weight down to zero, never below. The freed weight is spread evenly over the rest.", tag: "rail 1" },
           { h: "Limit turnover", d: `If the trades add up to more than ${pct(P.max_turnover)} of the book, all are scaled down together.`, tag: "rail 2" },
           { h: "Record the decision", d: `With its reasons, both rail checks and its cost: ${(P.cost * 1e4).toFixed(0)} basis points on each of its two legs.`, tag: "to Outcomes" },
         ]}
-        chartTitle="What the book does at each probability"
+        chartTitle="What the book does at each excess over the average rate"
         takeaway={<>Only <b>{pct(D.signal.zones.underweight)}</b> of scores were high enough to open a position. A cap on turnover spreads each trade over several quarters.</>}>
         <TradeZones d={D} />
       </Stage>
@@ -290,17 +292,19 @@ export default function HowItWorks() {
       <Stage id="learn" k="learn" n="Stage 5 · Learn" name="Outcomes" icon="refresh" title="Check the outcome, feed it back"
         job="Closes the loop: compares every score and decision with what happened a year later."
         how={["Settles the book each quarter and charges every trade its cost.",
+          "Keeps one account per signal and rule: a position belongs to whatever opened it, and the accounts add up to the book.",
           "Writes each outcome back to the store, where the Knowledge Engine reads it.",
           "That record is what lets the Agent Studio withdraw a signal once its cause is gone."]}
         takes="Decisions and scores" gives="Results, back to the Knowledge Engine"
         flow={[
           { h: "Settle the book", d: "The quarter's return of the book, minus the benchmark's.", tag: "start of the turn" },
+          { h: "Split it by source", d: "Each position's part of that return goes to the signal or rule that opened it. The parts add up to the book's return exactly.", tag: "start of the turn" },
           { h: "Resolve what is due", d: `Each decision, score, insight and PM view made ${yrs(P.horizon_q)} ago gets its outcome: downgraded or not.`, tag: "start of the turn" },
           { h: "Write it back", d: "Outcomes go into the store stamped today, before any stage reads it this turn.", tag: "to the Knowledge Engine" },
           { h: "Queue the new ones", d: "This turn's decisions and scores wait for their outcome; trading costs are charged now.", tag: "end of the turn" },
         ]}
         chartTitle="Return against the benchmark, after costs, cumulative"
-        takeaway={<>With the cause in place the book ended <b>{pct(D.live.net[last], 2)}</b> ahead of its benchmark. With the leverage cause switched off it ended at <b>{pct(D.stopped.net[last], 2)}</b>: the Studio withdrew that signal at turn {D.stopped.stop_turn} and the book closed its positions, while the PM&apos;s rule went on working. An outcome takes a year to arrive, so three bad years of results cannot exist sooner.</>}>
+        takeaway={<>With the cause in place the book ended <b>{pct(D.live.net[last], 2)}</b> ahead of its benchmark. With the leverage cause switched off it ended at <b>{pct(D.stopped.net[last], 2)}</b>: the Studio withdrew that signal at turn {D.stopped.stop_turn} and the book closed its positions, while the PM&apos;s rule went on working. An outcome takes a year to arrive, so three bad years of results cannot exist sooner. By source, with the cause in place: positions opened by the signal earned <b>{pct(acct((k) => k.includes(":")), 2)}</b> after costs, positions opened by the PM&apos;s rules <b>{pct(acct((k) => k.startsWith("skill-")), 2)}</b>.</>}>
         <ReturnPaths live={D.live} stopped={D.stopped} />
       </Stage>
 
@@ -318,7 +322,7 @@ export default function HowItWorks() {
           <li>The PM is a script, and the links between issuers and themes are given, not extracted from documents.</li>
           <li>The check that withdraws a signal is noisier for a rule, which rests on ten issuers a shock: it withdrew the main true rule in {F.skills["skill-shock"].withdrawn} of the {F.skills["skill-shock"].approved} markets that approved it, and the narrowed one in {F.skills["skill-shock-leverage"].withdrawn} of {F.skills["skill-shock-leverage"].approved}, though their cause held.</li>
           <li>Designed and not yet running: signals from bond time series and text, a catalogue of agents and teams,
-            a risk model and attribution.</li>
+            and a risk model.</li>
         </ul></div>
       </section>
 

@@ -244,9 +244,19 @@ decoy skill turned down and no insight read ahead, and over all seeds each skill
 insights; `reports/flywheel/demo.json` carries a `pm` block for one market (the skills with
 their verdicts and measured rates, one insight with its evidence path, the views with their
 grades). `/flywheel/` gains a panel "What the PM said, and what became of it" and follows two
-PM rules through the stages; `/notebook/flywheel/` has nine questions. The market shown is
+PM rules through the stages; `/notebook/flywheel/` has nine questions (eleven since v1.7.0). The market shown is
 the first of the run in which the factor was found and the true skill approved (market 2),
 chosen by that rule in `scripts/flywheel_demo.py`, not by its result.
+
+Since system v1.7.0 (ADR-0039) the site shows the trading rule as an excess over the average
+rate and the return by source. `summary.json` carries `accounts` (per source over all seeds:
+seeds with a position, seeds above zero after costs, median, sums before costs and of costs)
+and two more per-seed flags; `demo.json` carries `enter_edge`, `exit_edge`, the mean reference
+of the scores and the market's `accounts`. `/flywheel/` draws the trading zones on the edge
+axis and names the two accounts of its market; `/notebook/flywheel/` has eleven questions and
+a table "Who earned it", which states that ownership by who opened the position is a
+convention. On the Systematic Credit page attribution is marked built; the risk model stays
+designed.
 
 Rule kept from 7.3: the home and capability pages show the target design and say what is
 designed and not built; `/flywheel/` and the notebook show only what runs.

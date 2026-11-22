@@ -147,19 +147,21 @@ export function ScoreBands({ s }: { s: any }) {
   );
 }
 
-// Invest: the two thresholds on the probability axis, and the share of scores in each zone.
+// Invest: the two thresholds on the edge axis (a score's probability minus the average rate its
+// fit measured), and the share of scores in each zone.
 export function TradeZones({ d }: { d: any }) {
-  const W = 520, H = 150, L = 10, R = 10, top = 0.2, y0 = 44, h = 46;
-  const x = (p: number) => L + (Math.min(p, top) / top) * (W - L - R);
+  const W = 520, H = 150, L = 10, R = 10, lo = -0.05, top = 0.15, y0 = 44, h = 46;
+  const x = (e: number) => L + ((Math.min(Math.max(e, lo), top) - lo) / (top - lo)) * (W - L - R);
+  const pts = (e: number) => (e === 0 ? "0" : `+${(e * 100).toFixed(0)} points`);
   const z = d.signal.zones;
   const zones: [number, number, string, string, string][] = [
-    [0, d.exit, "var(--sunk)", "Not held", pct(z.restore)],
-    [d.exit, d.enter, "var(--warn-bg)", "No trade", pct(z.hold)],
-    [d.enter, top, "var(--c-credit)", "Underweight", pct(z.underweight)],
+    [lo, d.exit_edge, "var(--sunk)", "Not held", pct(z.restore)],
+    [d.exit_edge, d.enter_edge, "var(--warn-bg)", "No trade", pct(z.hold)],
+    [d.enter_edge, top, "var(--c-credit)", "Underweight", pct(z.underweight)],
   ];
   return (
     <div className="chart">
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="What Systematic Credit does at each downgrade probability">
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="What Systematic Credit does at each excess of the downgrade probability over the average rate">
         {zones.map(([a, e, fill, label, share], i) => (
           <g key={label}>
             <rect x={x(a)} y={y0} width={x(e) - x(a)} height={h} fill={fill} rx={i === 0 || i === 2 ? 6 : 0} />
@@ -167,13 +169,13 @@ export function TradeZones({ d }: { d: any }) {
             <text x={(x(a) + x(e)) / 2} y={y0 + 36} textAnchor="middle" fontSize={11} fill={i === 2 ? "var(--accent-ink)" : "var(--ink-2)"}>{share} of scores</text>
           </g>
         ))}
-        {[d.exit, d.enter].map((t, i) => (
-          <g key={t}><line x1={x(t)} x2={x(t)} y1={y0 - 14} y2={y0 + h + 8} stroke="var(--ink)" strokeWidth={2} />
-            <text x={x(t)} y={y0 - 20} textAnchor="middle" fill="var(--ink)" fontSize={12} fontWeight={700}>{pct(t)}</text>
-            <text className="axis-text" x={i ? x(t) + 6 : L} y={y0 + h + 22}>{i ? "break-even of a round trip" : "assumed average"}</text></g>
+        {[d.exit_edge, d.enter_edge].map((t, i) => (
+          <g key={i}><line x1={x(t)} x2={x(t)} y1={y0 - 14} y2={y0 + h + 8} stroke="var(--ink)" strokeWidth={2} />
+            <text x={x(t)} y={y0 - 20} textAnchor="middle" fill="var(--ink)" fontSize={12} fontWeight={700}>{pts(t)}</text>
+            <text className="axis-text" x={i ? x(t) + 6 : x(t) - 6} y={y0 + h + 22} textAnchor={i ? "start" : "end"}>{i ? "break-even of a round trip" : "the average rate"}</text></g>
         ))}
-        <text className="axis-text" x={L} y={H - 4}>Probability of a downgrade within a year →</text>
-        <text className="axis-text" x={W - R} y={H - 4} textAnchor="end">axis cut at {pct(top)}</text>
+        <text className="axis-text" x={L} y={H - 4}>cut at {(lo * 100).toFixed(0)} points · probability minus the average rate →</text>
+        <text className="axis-text" x={W - R} y={H - 4} textAnchor="end">cut at +{(top * 100).toFixed(0)} points</text>
       </svg>
     </div>
   );

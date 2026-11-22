@@ -1,5 +1,5 @@
 {
- "commit": "f9674c7",
+ "commit": "6093123",
  "turns": 44,
  "specs_per_family": 22,
  "acceptance": {
@@ -8,8 +8,8 @@
   "decoy_share_of_passes": 0.0,
   "null_seeds_with_a_pass": 0,
   "traces": {
-   "checked": 60194,
-   "found": 60194,
+   "checked": 59946,
+   "found": 59946,
    "early": 0
   },
   "seeds_with_positive_active_return": 19,
@@ -22,6 +22,8 @@
    "fired": 16342,
    "late_records": 0
   },
+  "seeds_with_factor_account_positive": 18,
+  "largest_attribution_gap": 4.145989107584569e-16,
   "conditions": {
    "factor >= 13 / 20": true,
    "decoys <= 10% of passes": true,
@@ -31,15 +33,17 @@
    "factor suspended in <= 2 / 20": true,
    "cause stops: factor suspended in >= 13 / 20": true,
    "PM's true skill approved in >= 13 / 20, decoy skill in <= 2": true,
-   "no insight reads ahead": true
+   "no insight reads ahead": true,
+   "factor's own account after costs > 0 in >= 13 / 20": true,
+   "accounts sum to the book, every seed": true
   },
   "passed": true
  },
- "median_net": 0.023245000000000002,
- "median_gross": 0.027269,
- "cost_share_of_gross": 0.15510736806335895,
- "median_net_cause_stops": 0.0096565,
- "decisions": 68097,
+ "median_net": 0.023409,
+ "median_gross": 0.027505500000000002,
+ "cost_share_of_gross": 0.15189712562470958,
+ "median_net_cause_stops": 0.009967,
+ "decisions": 68167,
  "skills": {
   "skill-shock": {
    "approved": 18,
@@ -58,6 +62,29 @@
    "withdrawn": 3,
    "insights": 3717,
    "hits": 1428
+  }
+ },
+ "accounts": {
+  "change:net_leverage": {
+   "seeds": 18,
+   "positive": 18,
+   "median_net": 0.012834499999999999,
+   "gross": 0.290193,
+   "cost": 0.06561600000000001
+  },
+  "skill-shock": {
+   "seeds": 18,
+   "positive": 18,
+   "median_net": 0.0089055,
+   "gross": 0.206318,
+   "cost": 0.012908
+  },
+  "skill-shock-leverage": {
+   "seeds": 10,
+   "positive": 10,
+   "median_net": 0.002581,
+   "gross": 0.030735,
+   "cost": 0.001562
   }
  },
  "views": {
@@ -83,7 +110,10 @@
    "cost": 0.0016,
    "false_stop_turn": null,
    "stop_turn": null,
-   "stop_net": 0.024725
+   "stop_net": 0.024725,
+   "factor_account": null,
+   "own_positive": null,
+   "accounts_sum": true
   },
   {
    "seed": 1,
@@ -102,7 +132,10 @@
    "cost": 0,
    "false_stop_turn": null,
    "stop_turn": null,
-   "stop_net": 0.0
+   "stop_net": 0.0,
+   "factor_account": null,
+   "own_positive": null,
+   "accounts_sum": true
   },
   {
    "seed": 2,
@@ -116,12 +149,15 @@
    "true_skill": true,
    "no_decoy_skill": true,
    "no_look_ahead": true,
-   "net": 0.019442,
-   "gross": 0.023842,
+   "net": 0.020333,
+   "gross": 0.024733,
    "cost": 0.0044,
    "false_stop_turn": null,
    "stop_turn": 15,
-   "stop_net": 0.008588
+   "stop_net": 0.009668,
+   "factor_account": 0.013132,
+   "own_positive": true,
+   "accounts_sum": true
   },
   {
    "seed": 3,
@@ -135,12 +171,15 @@
    "true_skill": true,
    "no_decoy_skill": true,
    "no_look_ahead": true,
-   "net": 0.024294,
-   "gross": 0.028694,
-   "cost": 0.0044,
+   "net": 0.024028,
+   "gross": 0.028426,
+   "cost": 0.004398,
    "false_stop_turn": null,
    "stop_turn": 15,
-   "stop_net": 0.005644
+   "stop_net": 0.006034,
+   "factor_account": 0.01608,
+   "own_positive": true,
+   "accounts_sum": true
   },
   {
    "seed": 4,
@@ -154,12 +193,15 @@
    "true_skill": true,
    "no_decoy_skill": true,
    "no_look_ahead": true,
-   "net": 0.023993,
-   "gross": 0.028393,
+   "net": 0.026174,
+   "gross": 0.030574,
    "cost": 0.0044,
    "false_stop_turn": null,
    "stop_turn": 15,
-   "stop_net": 0.009612
+   "stop_net": 0.010111,
+   "factor_account": 0.015542,
+   "own_positive": true,
+   "accounts_sum": true
   },
   {
    "seed": 5,
@@ -173,12 +215,15 @@
    "true_skill": true,
    "no_decoy_skill": true,
    "no_look_ahead": true,
-   "net": 0.023145,
-   "gross": 0.027545,
+   "net": 0.022315,
+   "gross": 0.026715,
    "cost": 0.0044,
    "false_stop_turn": null,
    "stop_turn": 15,
-   "stop_net": 0.011348
+   "stop_net": 0.011179,
+   "factor_account": 0.010687,
+   "own_positive": true,
+   "accounts_sum": true
   },
   {
    "seed": 6,
@@ -192,12 +237,15 @@
    "true_skill": true,
    "no_decoy_skill": true,
    "no_look_ahead": true,
-   "net": 0.019264,
-   "gross": 0.023664,
+   "net": 0.022759,
+   "gross": 0.027159,
    "cost": 0.0044,
    "false_stop_turn": null,
    "stop_turn": 15,
-   "stop_net": 0.010201
+   "stop_net": 0.011215,
+   "factor_account": 0.011157,
+   "own_positive": true,
+   "accounts_sum": true
   },
   {
    "seed": 7,
@@ -211,12 +259,15 @@
    "true_skill": true,
    "no_decoy_skill": true,
    "no_look_ahead": true,
-   "net": 0.025984,
-   "gross": 0.02992,
-   "cost": 0.003936,
+   "net": 0.023371,
+   "gross": 0.027164,
+   "cost": 0.003793,
    "false_stop_turn": null,
    "stop_turn": 15,
-   "stop_net": 0.007111
+   "stop_net": 0.007729,
+   "factor_account": 0.014017,
+   "own_positive": true,
+   "accounts_sum": true
   },
   {
    "seed": 8,
@@ -230,12 +281,15 @@
    "true_skill": true,
    "no_decoy_skill": true,
    "no_look_ahead": true,
-   "net": 0.009363,
-   "gross": 0.013763,
+   "net": 0.009297,
+   "gross": 0.013697,
    "cost": 0.0044,
    "false_stop_turn": null,
    "stop_turn": 15,
-   "stop_net": 0.007638
+   "stop_net": 0.007591,
+   "factor_account": 0.007967,
+   "own_positive": true,
+   "accounts_sum": true
   },
   {
    "seed": 9,
@@ -249,12 +303,15 @@
    "true_skill": true,
    "no_decoy_skill": true,
    "no_look_ahead": true,
-   "net": 0.035961,
-   "gross": 0.040361,
+   "net": 0.033917,
+   "gross": 0.038317,
    "cost": 0.0044,
    "false_stop_turn": null,
    "stop_turn": 15,
-   "stop_net": 0.025853
+   "stop_net": 0.026157,
+   "factor_account": 0.008433,
+   "own_positive": true,
+   "accounts_sum": true
   },
   {
    "seed": 10,
@@ -268,12 +325,15 @@
    "true_skill": true,
    "no_decoy_skill": true,
    "no_look_ahead": true,
-   "net": 0.02524,
-   "gross": 0.02964,
+   "net": 0.025399,
+   "gross": 0.029799,
    "cost": 0.0044,
    "false_stop_turn": null,
    "stop_turn": 15,
-   "stop_net": 0.011917
+   "stop_net": 0.012169,
+   "factor_account": 0.011419,
+   "own_positive": true,
+   "accounts_sum": true
   },
   {
    "seed": 11,
@@ -287,12 +347,15 @@
    "true_skill": true,
    "no_decoy_skill": true,
    "no_look_ahead": true,
-   "net": 0.04018,
-   "gross": 0.04458,
+   "net": 0.042903,
+   "gross": 0.047303,
    "cost": 0.0044,
    "false_stop_turn": null,
    "stop_turn": 23,
-   "stop_net": 0.022615
+   "stop_net": 0.023766,
+   "factor_account": 0.015775,
+   "own_positive": true,
+   "accounts_sum": true
   },
   {
    "seed": 12,
@@ -306,12 +369,15 @@
    "true_skill": true,
    "no_decoy_skill": true,
    "no_look_ahead": true,
-   "net": 0.022593,
-   "gross": 0.026993,
+   "net": 0.023447,
+   "gross": 0.027847,
    "cost": 0.0044,
    "false_stop_turn": null,
    "stop_turn": 19,
-   "stop_net": 0.006209
+   "stop_net": 0.007386,
+   "factor_account": 0.016648,
+   "own_positive": true,
+   "accounts_sum": true
   },
   {
    "seed": 13,
@@ -325,12 +391,15 @@
    "true_skill": true,
    "no_decoy_skill": true,
    "no_look_ahead": true,
-   "net": 0.028662,
-   "gross": 0.033062,
-   "cost": 0.0044,
+   "net": 0.02774,
+   "gross": 0.03207,
+   "cost": 0.00433,
    "false_stop_turn": null,
    "stop_turn": 15,
-   "stop_net": 0.012239
+   "stop_net": 0.012373,
+   "factor_account": 0.015835,
+   "own_positive": true,
+   "accounts_sum": true
   },
   {
    "seed": 14,
@@ -344,12 +413,15 @@
    "true_skill": true,
    "no_decoy_skill": true,
    "no_look_ahead": true,
-   "net": 0.025003,
-   "gross": 0.029403,
+   "net": 0.025298,
+   "gross": 0.029698,
    "cost": 0.0044,
    "false_stop_turn": null,
    "stop_turn": 15,
-   "stop_net": 0.009701
+   "stop_net": 0.010189,
+   "factor_account": 0.014667,
+   "own_positive": true,
+   "accounts_sum": true
   },
   {
    "seed": 15,
@@ -363,12 +435,15 @@
    "true_skill": true,
    "no_decoy_skill": true,
    "no_look_ahead": true,
-   "net": 0.016121,
-   "gross": 0.020521,
+   "net": 0.017819,
+   "gross": 0.022219,
    "cost": 0.0044,
    "false_stop_turn": null,
    "stop_turn": 15,
-   "stop_net": 0.005912
+   "stop_net": 0.00699,
+   "factor_account": 0.009391,
+   "own_positive": true,
+   "accounts_sum": true
   },
   {
    "seed": 16,
@@ -382,12 +457,15 @@
    "true_skill": false,
    "no_decoy_skill": true,
    "no_look_ahead": true,
-   "net": 0.008193,
-   "gross": 0.012593,
+   "net": 0.009123,
+   "gross": 0.013523,
    "cost": 0.0044,
    "false_stop_turn": null,
    "stop_turn": 15,
-   "stop_net": -0.00341
+   "stop_net": -0.002725,
+   "factor_account": 0.009123,
+   "own_positive": true,
+   "accounts_sum": true
   },
   {
    "seed": 17,
@@ -401,12 +479,15 @@
    "true_skill": true,
    "no_decoy_skill": true,
    "no_look_ahead": true,
-   "net": 0.020395,
-   "gross": 0.024795,
+   "net": 0.020909,
+   "gross": 0.025309,
    "cost": 0.0044,
    "false_stop_turn": null,
    "stop_turn": 15,
-   "stop_net": 0.007472
+   "stop_net": 0.009182,
+   "factor_account": 0.012537,
+   "own_positive": true,
+   "accounts_sum": true
   },
   {
    "seed": 18,
@@ -420,12 +501,15 @@
    "true_skill": true,
    "no_decoy_skill": true,
    "no_look_ahead": true,
-   "net": 0.022166,
-   "gross": 0.026566,
+   "net": 0.023957,
+   "gross": 0.028357,
    "cost": 0.0044,
    "false_stop_turn": null,
    "stop_turn": 23,
-   "stop_net": 0.013135
+   "stop_net": 0.013834,
+   "factor_account": 0.008324,
+   "own_positive": true,
+   "accounts_sum": true
   },
   {
    "seed": 19,
@@ -439,12 +523,15 @@
    "true_skill": true,
    "no_decoy_skill": true,
    "no_look_ahead": true,
-   "net": 0.024258,
-   "gross": 0.028658,
-   "cost": 0.0044,
+   "net": 0.025024,
+   "gross": 0.02939,
+   "cost": 0.004366,
    "false_stop_turn": null,
    "stop_turn": 15,
-   "stop_net": 0.010075
+   "stop_net": 0.009823,
+   "factor_account": 0.013844,
+   "own_positive": true,
+   "accounts_sum": true
   }
  ]
 }
