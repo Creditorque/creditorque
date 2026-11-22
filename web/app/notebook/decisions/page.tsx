@@ -1,7 +1,7 @@
 import { site } from "@/lib/data";
 import { Chip } from "@/lib/format";
 
-export const metadata = { title: "Decisions · Credit Research Lab" };
+export const metadata = { title: "Decisions" };
 
 export default function Decisions() {
   return (

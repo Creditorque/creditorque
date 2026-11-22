@@ -3,7 +3,7 @@ import { site } from "@/lib/data";
 import { Findings } from "@/components/cards";
 import { Dumbbell, QuintTable } from "@/components/charts";
 
-export const metadata = { title: "p1 Systematic credit · Credit Research Lab" };
+export const metadata = { title: "p1 Systematic credit" };
 
 export default function P1() {
   const S = site(), p = S.p1;

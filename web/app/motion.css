@@ -1,0 +1,20 @@
+/* Motion: CSS owns every frame; JS (lib/motion.ts) only mounts the ruler.
+   Colors fall back to the host site's tokens (--muted, --accent). */
+
+/* Scroll ruler: fixed left rail, ticks and a moving dot.
+   Markup in motion.ts: mountRuler(). Hidden below 1024px. */
+.m-ruler { position: fixed; left: 0; top: 0; z-index: 50; width: 64px; height: 100vh;
+  pointer-events: none; color: var(--muted, #7d838a); display: none; }
+@media (min-width: 1024px) { .m-ruler { display: block; } }
+.m-ruler svg { position: absolute; inset: 0 auto auto 0; width: 64px; height: 100%; }
+.m-ruler-dot { position: absolute; left: 47px; top: 0; width: 14px; height: 14px; border-radius: 50%;
+  display: grid; place-items: center; will-change: transform;
+  background: color-mix(in srgb, var(--accent, #1f5fa8) 22%, transparent); }
+.m-ruler-dot::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent, #1f5fa8); }
+/* Pure-CSS variant (no scroll listener) where supported: */
+@supports (animation-timeline: scroll()) {
+  .m-ruler[data-css-driven] .m-ruler-dot { animation: m-ruler-travel linear both; animation-timeline: scroll(root block); }
+}
+@keyframes m-ruler-travel { from { transform: translateY(0) } to { transform: translateY(calc(100vh - 14px)) } }
+
+@media (prefers-reduced-motion: reduce) { .m-ruler-dot { animation: none !important; } }

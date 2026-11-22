@@ -4,7 +4,7 @@ import { Chip, num, pct } from "@/lib/format";
 import { Findings } from "@/components/cards";
 import { DecileChart, ImportanceBars } from "@/components/charts";
 
-export const metadata = { title: "p3 Predictive signals · Credit Research Lab" };
+export const metadata = { title: "p3 Predictive signals" };
 
 const ci = (c: number[], d = 3) => `[${c[0].toFixed(d)}, ${c[1].toFixed(d)}]`;
 const NAMES: Record<string, string> = { ref: "Naive history (reference)", logit: "Logistic regression", gbm: "Gradient boosting" };

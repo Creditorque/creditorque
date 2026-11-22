@@ -4,7 +4,7 @@ import { Chip } from "@/lib/format";
 import { Findings } from "@/components/cards";
 import { CalTable } from "@/components/charts";
 
-export const metadata = { title: "p2 Evaluator · Credit Research Lab" };
+export const metadata = { title: "p2 Evaluator" };
 
 export default function P2() {
   const S = site(), d = S.p2_demo;

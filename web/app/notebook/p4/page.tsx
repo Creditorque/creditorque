@@ -4,7 +4,7 @@ import { Chip, num } from "@/lib/format";
 import { Expectations, Findings } from "@/components/cards";
 import { AlertBars } from "@/components/charts";
 
-export const metadata = { title: "p4 Knowledge layer · Credit Research Lab" };
+export const metadata = { title: "p4 Knowledge layer" };
 
 const relevant = (a: any) => a.premise_breach + a.falsifier + a.commitment_at_risk;
 

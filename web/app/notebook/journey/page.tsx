@@ -1,7 +1,7 @@
 import { site } from "@/lib/data";
 import { JourneyView } from "@/components/interactive";
 
-export const metadata = { title: "Journey · Credit Research Lab" };
+export const metadata = { title: "Journey" };
 
 export default function Journey() {
   const S = site();

@@ -7,14 +7,14 @@ const PAGES: [string, string, string][] = [
   ["/notebook/journey/", "Journey", "What worked and what did not, idea by idea."],
   ["/notebook/trials/", "Trials", "Every idea judged by the Evaluator, with its verdict."],
   ["/notebook/p1/", "Systematic Credit", "Factor strategies, gross and net of trading costs."],
-  ["/notebook/p2/", "Evaluator", "The Agent Studio's Evaluator catching planted flaws."],
+  ["/notebook/p2/", "Evaluator", "The Evaluator catching planted flaws."],
   ["/notebook/p3/", "Signal Forge", "Skill, calibration and diagnostics of the first signal family."],
   ["/notebook/p4/", "Knowledge Engine", "Extraction counts, precision and a replay of the alerts."],
   ["/notebook/journal/", "Journal", "How the build evolved, step by step."],
   ["/notebook/decisions/", "Decisions", "Choices with real alternatives, and why."],
 ];
 
-export const metadata = { title: "Lab Notebook · Credit Research Lab" };
+export const metadata = { title: "Lab Notebook" };
 
 export default function Notebook() {
   const S = site(), oc = S.finding_counts, vc = S.verdict_counts;

@@ -3,11 +3,15 @@ import Link from "next/link";
 import { Nav } from "@/components/Nav";
 import { LegacyHashRedirect } from "@/components/LegacyHashRedirect";
 import { site } from "@/lib/data";
+import { BRAND } from "@/lib/brand";
+import { Mark } from "@/components/Mark";
+import { ScrollRuler } from "@/components/motion";
 import "./globals.css";
+import "./motion.css";
 
 export const metadata: Metadata = {
-  title: "Credit Research Lab",
-  description: "Agents do the reading and the testing. People make the calls.",
+  title: { default: BRAND.name, template: `%s · ${BRAND.name}` },
+  description: BRAND.tagline,
   robots: { index: false, follow: false },
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
@@ -18,9 +22,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body>
         <LegacyHashRedirect />
+        <ScrollRuler />
         <header className="top">
           <div className="top-in">
-            <Link className="brand" href="/">Credit Research Lab</Link>
+            <Link className="brand" href="/"><Mark />{BRAND.name}</Link>
             <Nav />
           </div>
         </header>
