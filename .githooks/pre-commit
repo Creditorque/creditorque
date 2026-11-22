@@ -24,3 +24,6 @@ if [ -s "$deny" ] && [ -n "$staged" ]; then
   done)
   if [ -n "$hits" ]; then echo "pre-commit: denylisted terms found in:"; echo "$hits"; exit 1; fi
 fi
+
+# Code needs a self-critique and three review rounds on this exact staged diff.
+python3 "$root/scripts/review_gate.py" check

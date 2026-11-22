@@ -84,3 +84,5 @@ text — never bypass the hook.
 
 Before declaring a module done, run the `quant-reviewer` agent on it. Before any release, run
 the `release-auditor` agent.
+Every commit that stages code passes the review gate first: a self-critique and three review
+rounds recorded for that exact staged diff (`self-review` skill; enforced by `.githooks/pre-commit`).
