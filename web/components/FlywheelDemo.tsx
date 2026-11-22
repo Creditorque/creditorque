@@ -10,11 +10,11 @@ export function PrototypeLoop({ issuers, turns }: { issuers: number; turns: numb
   return (
     <Flywheel id="fw-proto" label="Prototype loop: Know, Explore, Signal, Invest, Learn, then back to Know"
       stages={[
-        { icon: "book", title: "Know", sub: "What was public that day", k: "knowledge", href: "#know" },
-        { icon: "bot", title: "Explore", sub: "Test ideas, count every one", k: "studio", href: "#explore" },
-        { icon: "activity", title: "Signal", sub: "A probability per issuer", k: "signals", href: "#signal" },
-        { icon: "briefcase", title: "Invest", sub: "Trade only if it pays", k: "credit", href: "#invest" },
-        { icon: "refresh", title: "Learn", sub: "Check what happened", k: "learn", href: "#learn" },
+        { icon: "book", title: "Know", sub: "Knowledge Engine", k: "knowledge", href: "#know" },
+        { icon: "bot", title: "Explore", sub: "Agent Studio", k: "studio", href: "#explore" },
+        { icon: "activity", title: "Signal", sub: "Signal Forge", k: "signals", href: "#signal" },
+        { icon: "briefcase", title: "Invest", sub: "Systematic Credit", k: "credit", href: "#invest" },
+        { icon: "refresh", title: "Learn", sub: "Outcomes", k: "learn", href: "#learn" },
       ]}
       arcs={["facts with dates", "signals that passed", "downgrade probabilities", "decisions with reasons", "outcomes, a year later"]}
       hub={<><span className="fw-hub-ico"><Icon name="database" size={20} /></span><b>Simulated market</b>

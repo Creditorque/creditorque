@@ -65,12 +65,12 @@ export default function HowItWorks() {
         <div className="fw-wrap">
           <PrototypeLoop issuers={D.issuers} turns={D.turns} />
           <ol className="fw-list">
-            {([["knowledge", "Know", "Collects what was public on the day, and nothing later."],
-              ["studio", "Explore", "Tests candidate signals and counts every attempt."],
-              ["signals", "Signal", "Turns a passed signal into a downgrade probability per issuer."],
-              ["credit", "Invest", "Trades only where the expected saving covers the cost."],
-              ["learn", "Learn", "A year later, checks what happened and writes it back."]] as [string, string, string][]).map(([k, h, d], i) => (
-              <li key={h} className={`k-${k}`}><span className="fw-n">{i + 1}</span><span><b>{h}</b><span className="fw-d">{d}</span></span></li>
+            {([["knowledge", "Know", "Knowledge Engine", "Collects what was public on the day, and nothing later."],
+              ["studio", "Explore", "Autonomous Agent Studio", "Tests candidate signals and counts every attempt."],
+              ["signals", "Signal", "Signal Forge", "Turns a passed signal into a downgrade probability per issuer."],
+              ["credit", "Invest", "Systematic Credit", "Trades only where the expected saving covers the cost."],
+              ["learn", "Learn", "Outcomes", "A year later, checks what happened and writes it back."]] as [string, string, string, string][]).map(([k, h, name, d], i) => (
+              <li key={h} className={`k-${k}`}><span className="fw-n">{i + 1}</span><span><b>{h} · {name}</b><span className="fw-d">{d}</span></span></li>
             ))}
           </ol>
         </div>
@@ -96,7 +96,7 @@ export default function HowItWorks() {
         <CauseBars w={W} />
       </Stage>
 
-      <Stage id="know" k="knowledge" n="Stage 1 · Know" icon="book" title="Only what was public that day"
+      <Stage id="know" k="knowledge" n="Stage 1 · Know · Knowledge Engine" icon="book" title="Only what was public that day"
         job="Answers one question for every later stage: what did we know on this date?"
         how={["Every record carries the moment it became public.",
           "A stage asking about day t gets only records published by day t.",
@@ -113,7 +113,7 @@ export default function HowItWorks() {
         <KnownByT />
       </Stage>
 
-      <Stage id="explore" k="studio" n="Stage 2 · Explore" icon="bot" title="Test many ideas, believe few"
+      <Stage id="explore" k="studio" n="Stage 2 · Explore · Autonomous Agent Studio" icon="bot" title="Test many ideas, believe few"
         job="Finds signals worth using, and keeps itself honest about how many it tried."
         how={[`Proposes ${D.explore.length} candidate signals and registers every one before testing.`,
           "A judge tests each on periods it was not fitted on.",
@@ -131,7 +131,7 @@ export default function HowItWorks() {
         <CandidateStrip rows={D.explore} pPass={D.p_pass} />
       </Stage>
 
-      <Stage id="signal" k="signals" n="Stage 3 · Signal" icon="activity" title="A probability for every issuer"
+      <Stage id="signal" k="signals" n="Stage 3 · Signal · Signal Forge" icon="activity" title="A probability for every issuer"
         job="Turns a passed signal into a number a portfolio can act on."
         how={["Each quarter, refits a simple model on every outcome known so far.",
           "Scores each issuer: the probability of a downgrade within a year.",
@@ -148,7 +148,7 @@ export default function HowItWorks() {
         <ScoreBands s={D.signal} />
       </Stage>
 
-      <Stage id="invest" k="credit" n="Stage 4 · Invest" icon="briefcase" title="Trade only when it pays"
+      <Stage id="invest" k="credit" n="Stage 4 · Invest · Systematic Credit" icon="briefcase" title="Trade only when it pays"
         job="Decides which names to hold less of, after trading costs."
         how={[`Underweights a name when its downgrade probability is above ${pct(D.enter)}: the level at which the loss avoided covers the cost of trading out and back.`,
           `Returns a name to benchmark when its probability falls below ${pct(D.exit)}, the assumed average rate. In between it does not trade.`,
@@ -166,7 +166,7 @@ export default function HowItWorks() {
         <TradeZones d={D} />
       </Stage>
 
-      <Stage id="learn" k="learn" n="Stage 5 · Learn" icon="refresh" title="Check the outcome, feed it back"
+      <Stage id="learn" k="learn" n="Stage 5 · Learn · Outcomes" icon="refresh" title="Check the outcome, feed it back"
         job="Closes the loop: compares every score and decision with what happened a year later."
         how={["Settles the book each quarter and charges every trade its cost.",
           "Writes each outcome back to the store, where stage 1 reads it.",
