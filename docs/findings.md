@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 26 · Did not work: 9 · Mixed: 15 · Caught before it mattered: 14
+Worked: 27 · Did not work: 9 · Mixed: 15 · Caught before it mattered: 15
 
 ## Gist: worked
 
@@ -36,6 +36,7 @@ Worked: 26 · Did not work: 9 · Mixed: 15 · Caught before it mattered: 14
 - **F60** Draw the work as a loop the team runs; the PM touches it at three points and gets the value.
 - **F61** A filter is not a flywheel stage: keep the referee, draw it where the testing happens.
 - **F64** Components that evolve separately need their own numbers; the system number still names the snapshot that holds them.
+- **F66** Key the review to the exact staged diff, so a fix made after the review cannot slip through unreviewed.
 
 ## Gist: did not work
 
@@ -562,3 +563,19 @@ Worked: 26 · Did not work: 9 · Mixed: 15 · Caught before it mattered: 14
 - Tried: Added one A.B.C version file per flywheel component (seven, all at 0.2.0) next to the system version, a make target to bump one component, a Components table in the snapshot README for each component's history, and the component version in each snapshot heading. The system version still names each snapshot and moves by the largest part any component moved.
 - Result: Snapshot v0.2.1 (a patch: no component changed). Bumping reuses the existing script unchanged; a test fails if a version file is not A.B.C or is missing from the README table.
 - Evidence: `docs/design/flywheel/README.md`, `docs/design/flywheel/20261121T2114_v0.2.1_flywheel_prototype_en.html`, `Makefile`, `.claude/skills/prototype-stage/SKILL.md`
+
+### F65 · 20261121T2149 · flywheel — Mock world's planted cause was published after its effect
+
+**Outcome: Caught before it mattered.** A planted cause must be public before its effect, or the acceptance test rewards look-ahead.
+
+- Tried: Built flywheel step 1: a mock world (200 issuers x 40 quarters, one planted cause, ten random-walk decoys) and an append-only PIT store, with look-ahead tests; then a quant review of both.
+- Result: The review found a quarter-q downgrade driven by leverage published 45 days after q, so an honest model passed about 14 of 20 seeds and a leaky one passed easily; the store also allowed back-dating. Fixed: the cause is the change to q-1 and the downgrade falls after its report; appends carry the clock time. Honest power now: median clustered t 3.5, 18 of 20 seeds, exactly the acceptance bar. Ten decoys pooled pass 22% with ordinary errors and 4% clustered.
+- Evidence: `flywheel/world.py`, `flywheel/store.py`, `tests/flywheel/test_world_and_store.py`, `scripts/flywheel_honest_power.py`, `docs/design/flywheel/20261121T2147_v0.2.2_flywheel_prototype_en.html`
+
+### F66 · 20261121T2150 · process — Code commits gated on a self-critique and three review rounds
+
+**Outcome: Worked.** Key the review to the exact staged diff, so a fix made after the review cannot slip through unreviewed.
+
+- Tried: Added a pre-commit gate: a commit that stages code needs a review record (self-critique, rounds 1 to 3, round 3 clean) keyed by the hash of the exact staged diff; the self-review skill gives the procedure.
+- Result: Tests cover a missing record, a diff changed after review, an incomplete record and docs-only commits. First use is the step 1 commit.
+- Evidence: `scripts/review_gate.py`, `.githooks/pre-commit`, `.claude/skills/self-review/SKILL.md`, `tests/test_review_gate.py`

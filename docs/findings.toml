@@ -716,3 +716,25 @@ result = "Snapshot v0.2.1 (a patch: no component changed). Bumping reuses the ex
 outcome = "worked"
 gist = "Components that evolve separately need their own numbers; the system number still names the snapshot that holds them."
 evidence = ["docs/design/flywheel/README.md", "docs/design/flywheel/20261121T2114_v0.2.1_flywheel_prototype_en.html", "Makefile", ".claude/skills/prototype-stage/SKILL.md"]
+
+[[finding]]
+id = "F65"
+date = "20261121T2149"
+area = "flywheel"
+title = "Mock world's planted cause was published after its effect"
+tried = "Built flywheel step 1: a mock world (200 issuers x 40 quarters, one planted cause, ten random-walk decoys) and an append-only PIT store, with look-ahead tests; then a quant review of both."
+result = "The review found a quarter-q downgrade driven by leverage published 45 days after q, so an honest model passed about 14 of 20 seeds and a leaky one passed easily; the store also allowed back-dating. Fixed: the cause is the change to q-1 and the downgrade falls after its report; appends carry the clock time. Honest power now: median clustered t 3.5, 18 of 20 seeds, exactly the acceptance bar. Ten decoys pooled pass 22% with ordinary errors and 4% clustered."
+outcome = "caught"
+gist = "A planted cause must be public before its effect, or the acceptance test rewards look-ahead."
+evidence = ["flywheel/world.py", "flywheel/store.py", "tests/flywheel/test_world_and_store.py", "scripts/flywheel_honest_power.py", "docs/design/flywheel/20261121T2147_v0.2.2_flywheel_prototype_en.html"]
+
+[[finding]]
+id = "F66"
+date = "20261121T2150"
+area = "process"
+title = "Code commits gated on a self-critique and three review rounds"
+tried = "Added a pre-commit gate: a commit that stages code needs a review record (self-critique, rounds 1 to 3, round 3 clean) keyed by the hash of the exact staged diff; the self-review skill gives the procedure."
+result = "Tests cover a missing record, a diff changed after review, an incomplete record and docs-only commits. First use is the step 1 commit."
+outcome = "worked"
+gist = "Key the review to the exact staged diff, so a fix made after the review cannot slip through unreviewed."
+evidence = ["scripts/review_gate.py", ".githooks/pre-commit", ".claude/skills/self-review/SKILL.md", "tests/test_review_gate.py"]

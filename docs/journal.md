@@ -1359,3 +1359,46 @@ Learned:  writing the contracts with an owner per arc fixes which component a co
 Next:     build step 1: Mock World + PIT store with look-ahead tests.
 Evidence: docs/design/08_flywheel_prototype.md, docs/decisions/0028-flywheel-prototype-scope.md
 Tags:     decision, design ([ADR-0028](decisions/0028-flywheel-prototype-scope.md))
+
+## 20261121T2149 — Flywheel step 1: mock world and PIT store; review caught a late cause
+Context:  build step 1 of Design 08: the mock world and the PIT store, with look-ahead tests.
+Tried:    `flywheel/world.py` (200 issuers × 40 quarters, one planted cause in `TRUTH`, ten
+random-walk decoys `field_01`–`field_10`) and `flywheel/store.py` (append-only, `as_of(t)`).
+A first test caught financial source ids shared by all 11 fields of one report. A quant review
+then found the cause dated after its effect: a quarter-q downgrade was driven by quarter q's
+leverage, published 45 days after q, so only a look-ahead model could learn it well (honest
+pass rate about 14 / 20 in the reviewer's simulation). It also found that the store accepted
+back-dated records and that `len(store)` counted future rows.
+Result:   ratings now react to published financials: quarter-q hazard uses the change to q−1
+and the downgrade falls after that report. Store appends carry the clock time; back-dating,
+non-datetime times and `len` are gone. 20 seeds: 85–121 downgrades (mean 101.8, 5.09% a year).
+`scripts/flywheel_honest_power.py`: real factor median clustered t 3.5, passes 18 / 20; ten
+decoys pooled (200 null trials) 4% clustered vs 22% ordinary. 41 flywheel tests; with the old
+timing put back, the fit and alignment tests fail; with the loss booked a quarter late, the
+return test fails. Self-review rounds 1 and 2 added: no append without a clock time, a missing
+source id rejected, renamed-away code still gated, tests for the clustered fit. Design snapshot v0.2.2 (world 0.2.1, kernel
+0.2.1).
+Learned:  a planted cause must be public before its effect, or the acceptance test rewards a
+leak; and the honest pass rate sits on the 18 / 20 bar (P(pass) about 0.68), so b = 2.0 is
+fixed now and any change before step 3 is a recorded world revision.
+Ordinary standard errors overstate significance for random-walk fields with overlapping labels.
+Next:     build step 2 (clock and walking skeleton); step 3 scoring with clustered errors and a
+b = 0 check.
+Evidence: flywheel/, tests/flywheel/, scripts/flywheel_honest_power.py,
+docs/design/flywheel/20261121T2147_v0.2.2_flywheel_prototype_en.html, F65, commit 89429de
+Tags:     experiment, failure, fix
+
+## 20261121T2150 — English only in the repo; three-round review gate for code commits
+Context:  translated copies of design snapshots were tracked; and bugs in step 1 were caught
+only by tests and a reviewer after the fact.
+Decision: no Chinese version of any file is tracked; translations live in the ignored
+`private.docs/`. Every commit that stages code needs a self-critique and three review rounds
+recorded for that exact staged diff (`self-review` skill); `scripts/review_gate.py`, run by the
+pre-commit hook, blocks the commit otherwise. The record is keyed by the hash of the staged
+diff, so the last round must have seen what is committed. Rejected: one parallel review only
+(the existing commit flow), because a fix made after it is never reviewed.
+Result:   11 tests for the gate (missing record, changed diff after review, incomplete record,
+docs-only commits pass). F66.
+Next:     run the gate on the step 1 commit (done: 89429de passed it).
+Evidence: commits 42c2542, 7cdc5b3, scripts/review_gate.py, .githooks/pre-commit, .claude/skills/self-review/SKILL.md, F66
+Tags:     process
