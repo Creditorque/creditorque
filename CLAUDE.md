@@ -10,7 +10,7 @@ This file holds the rules that are easy to break and expensive to get wrong.
    `available_at <= t` — use `common.pit.as_of` / `latest_as_of`, never ad-hoc date filters.
    Call `common.pit.assert_no_look_ahead` on every feature matrix before training or backtesting.
 2. **One referee.** Every backtest or signal evaluation goes through `p2_research_validation`
-   (use the `validate` skill). Every trial is logged to the experiment ledger, including failed
+   (use the `validate` skill); in the flywheel prototype, through `flywheel/judge.py`. Every trial is logged to the experiment ledger, including failed
    and abandoned ones: DSR and PBO are meaningless if trials are undercounted.
 3. **Splits.** Time-ordered only. Purged k-fold with embargo or walk-forward; no shuffled CV.
    Label horizon determines the purge window; state it in code, not just prose.
@@ -48,7 +48,8 @@ text — never bypass the hook.
 - Statistical functions get tests against known values *and* a defining property
   (e.g. PBO on pure noise averages ≈ 0.5 across seeds).
 - Packages: `common` (data layer) ← `p2` (validation) ← `p1`, `p3`, `p4` ← `p5`. Lower layers
-  never import higher ones.
+  never import higher ones. `flywheel/` stands alone (ADR-0034): it imports none of these and
+  has its own judge (`flywheel/judge.py`); `make flywheel-test` runs only its tests.
 - Versions: `<YYYYMMDDTHHMM>_v<semver>` (US Eastern) in `CHANGELOG.md`; release via the `release` skill.
 - Do not rewrite pushed history.
 

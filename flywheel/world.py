@@ -32,7 +32,7 @@ import numpy as np
 import pandas as pd
 from scipy.special import expit
 
-from common.pit import AVAILABLE_AT
+from .pit import AVAILABLE_AT
 
 FACTOR = "net_leverage"
 NOISE_FIELDS = tuple(f"field_{k:02d}" for k in range(1, 11))

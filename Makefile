@@ -1,10 +1,14 @@
-.PHONY: setup test lint fmt site site-build site-dev site-serve capability e2e flywheel-version flywheel-component
+.PHONY: setup test flywheel-test lint fmt site site-build site-dev site-serve capability e2e flywheel-version flywheel-component
 
 setup:
 	uv sync
 
 test:
 	uv run pytest -q
+
+# The flywheel stands alone (ADR-0034): its own tests, without the older modules.
+flywheel-test:
+	uv run pytest tests/flywheel -q
 
 lint:
 	uv run ruff check .

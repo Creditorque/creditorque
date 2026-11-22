@@ -881,3 +881,14 @@ result = "0 of 304 seeds pass any spec in every world; the issuer test alone is 
 outcome = "mixed"
 gist = "An exact test is honest by construction and needs no simulation sweep to show it: below 6 time blocks nothing can pass, so a 40-quarter mock world cannot make a discovery and p3's one PASS is the result that counts."
 evidence = ["reports/p2_calibration/signflip_stage1_confirmation.json", "reports/p2_calibration/signflip_stage2_confirmation.json", "reports/p3/validation/p3_events_v1.logit.json", "reports/p3/validation/p3_events_v1.gbm.json", "scripts/flywheel_referee_null.py", "docs/decisions/0033-p2-signal-test-few-blocks-and-issuers.md"]
+
+[[finding]]
+id = "F80"
+date = "20261122T1039"
+area = "flywheel"
+title = "The flywheel with its own judge and an 80-quarter run passes acceptance: factor 19 / 20, no false pass"
+tried = "ADR-0034: the flywheel imports nothing else from the repository; its judge is a sign-flip test over time blocks plus a t-test clustered by issuer, with Benjamini-Hochberg across the closed family of 22. The run's world is 80 quarters with the first turn at quarter 68 (13 or 14 blocks). Bar fixed before the run and counted per family; seeds 0-19 run once."
+result = "Factor found in 19 / 20 seeds (needs 13); decoys 0 of 19 passes (needs at most 10%); no-cause world 0 of 20 seeds with a pass (needs at most 2); traces 5,071 / 5,071 on time. Development seeds 200-219 gave the same picture. Acceptance takes 34 s; the flywheel's 85 tests take 20 s."
+outcome = "worked"
+gist = "The planted cause was never too weak, the world was too short: evidence is counted in time blocks, and 13 or 14 blocks support what 3 could not. A prototype that carries only what it uses is tested in seconds."
+evidence = ["docs/decisions/0034-flywheel-stands-alone.md", "flywheel/judge.py", "flywheel/run.py", "tests/flywheel/test_judge.py", "docs/design/08_flywheel_prototype.md"]

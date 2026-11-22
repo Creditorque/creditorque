@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 from scipy.special import expit
 
-from common.pit import AVAILABLE_AT
+from .pit import AVAILABLE_AT
 
 HORIZON_Q = 4  # label horizon: downgrade within 4 quarters after the decision
 TARGET = "downgrade_4q"

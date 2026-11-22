@@ -5,18 +5,17 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from common.pit import AVAILABLE_AT
 from flywheel import know
 from flywheel.contracts import Score
-from flywheel.explore import Explore, idea_agent, signal_result, spec_id
+from flywheel.explore import Explore, idea_agent, predictions, spec_id
 from flywheel.invest import COST, Invest, position_limit, turnover_limit
+from flywheel.judge import Ledger, walk_forward
 from flywheel.kernel import HORIZON_Q, feature_at, fit_logit, label_end, labels, panel, turns
 from flywheel.learn import Learn
+from flywheel.pit import AVAILABLE_AT
 from flywheel.run import run_seed
 from flywheel.store import PITStore
 from flywheel.world import FINANCIAL_FIELDS, generate
-from p2_research_validation import bias
-from p2_research_validation.ledger import Ledger
 
 W = generate(0)
 Q = W.quarter_ends
@@ -105,12 +104,36 @@ def test_idea_agent_proposes_22_distinct_specs():
     assert len({spec_id(s) for s in specs}) == 22
 
 
-def test_explore_hands_p2_clean_out_of_fold_predictions(store):
+def test_explore_predictions_are_out_of_fold_and_purged(store):
     t = Q[28]
-    r = signal_result(panel(store.as_of(t), "net_leverage", "change", t, Q))
-    checks = [bias.check_look_ahead(r.features), *bias.check_label_leakage(r),
-              bias.check_out_of_fold(r)]  # fmt: skip
-    assert [c.status for c in checks] == ["PASS"] * 4
+    rows = panel(store.as_of(t), "net_leverage", "change", t, Q)
+    pred = predictions(rows)
+    d = rows.sort_values(["decision_at", "issuer"]).reset_index(drop=True)
+    splits = walk_forward(d, 8, 4)
+    # Every test row is predicted exactly once, and no fit saw a label still open at its
+    # block's first decision date.
+    assert (
+        len(pred)
+        == sum(len(te) for _, te in splits)
+        == pred[["decision_at", "entity_id"]].drop_duplicates().shape[0]
+    )
+    for tr, te in splits:
+        first = d.iloc[te]["decision_at"].min()
+        assert (d.iloc[tr]["label_end"] < first).all() and len(tr) > 0
+        # Independent of the splitter: the reference each test row carries is the downgrade
+        # rate of exactly the rows resolved before its block began.
+        resolved = d[d["label_end"] < first]["label"].mean()
+        block = pred[pred["decision_at"].isin(d.iloc[te]["decision_at"])]
+        assert block["ref"].nunique() == 1 and block["ref"].iloc[0] == pytest.approx(resolved)
+    assert pred["fold"].nunique() == len(splits) and pred["score"].between(0, 1).all()
+
+
+def test_explore_refuses_a_feature_from_the_future(store):
+    t = Q[28]
+    rows = panel(store.as_of(t), "net_leverage", "change", t, Q)
+    late = rows.assign(feature_available_at=rows["decision_at"] + pd.Timedelta(days=1))
+    with pytest.raises(ValueError, match="not yet available"):
+        predictions(late)
 
 
 def test_explore_judges_each_spec_once_in_one_whole_family(store, tmp_path):
@@ -120,14 +143,14 @@ def test_explore_judges_each_spec_once_in_one_whole_family(store, tmp_path):
     passed = ex.run(store, Q[28], {})
     n_events = len(ex.ledger.events())
     assert len(ex.report) == 22 and ex.ledger.family_closed("fam")
-    assert {(r["n_trials"], r["provisional"]) for r in ex.report.values()} == {(22, False)}
+    assert {r["n_trials"] for r in ex.report.values()} == {22}
     assert ex.run(store, Q[29], {}) == passed and len(ex.ledger.events()) == n_events
 
 
 def test_a_crash_after_registering_still_counts_every_trial(store, tmp_path, monkeypatch):
     import flywheel.explore as E
 
-    real, calls = E.signal_result, []
+    real, calls = E.predictions, []
 
     def third_fails(rows):
         calls.append(1)
@@ -135,11 +158,11 @@ def test_a_crash_after_registering_still_counts_every_trial(store, tmp_path, mon
             raise RuntimeError("fit failed")
         return real(rows)
 
-    monkeypatch.setattr(E, "signal_result", third_fails)
+    monkeypatch.setattr(E, "predictions", third_fails)
     ex = Explore(Ledger(tmp_path), "fam", Q, 0)
     with pytest.raises(RuntimeError, match="fit failed"):
         ex.run(store, Q[28], {})
-    statuses = [ex.ledger.trial(spec_id(s))["status"] for s in idea_agent()[:3]]
+    statuses = [ex.ledger.status(spec_id(s)) for s in idea_agent()[:3]]
     assert statuses == ["fail"] * 3 and ex.ledger.family_closed("fam")
 
 
@@ -216,50 +239,11 @@ def test_learn_realized_brier_is_the_mean_squared_error(store):
 
 
 def test_one_seed_runs_every_turn_and_each_trace_reaches_know_at_t_plus_4(tmp_path):
-    # This test is about the loop, not the referee. Since ADR-0033 a spec passing alone in a
-    # family of 22 needs at least 8 time blocks and a 40-quarter world has 3 or 4 at the first
-    # judgement, so this world is longer: 64 quarters, first turn at quarter 58 (10 or 11 blocks).
-    long = {"start_q": 58, "n_quarters": 64}
-    out = run_seed(0, tmp_path, **long)
-    assert out["turns"] == 6 and [r["contexts"] for r in out["turn_log"]] == [200] * 6
+    # Seed 200 is a development seed (ADR-0034); the acceptance seeds 0-19 are not run here.
+    out = run_seed(200, tmp_path)
+    assert out["turns"] == 12 and [r["contexts"] for r in out["turn_log"]] == [200] * 12
     tic = out["trace_in_context"]
     assert tic["checked"] == out["traces"] > 0
     assert tic["found"] == tic["checked"] and tic["early"] == 0
     with pytest.raises(FileExistsError):
-        run_seed(0, tmp_path, **long)
-
-
-def test_a_changed_test_rejudges_a_completed_trial_once_and_keeps_the_old_p_value(
-    store, tmp_path, monkeypatch
-):
-    # ADR-0033: p3's trials were completed under the old test. Judged again on the same inputs,
-    # the ledger gets one rejudge event, Benjamini-Hochberg ranks on the new p-value, and the
-    # report shows the old one beside it.
-    from p2_research_validation import evaluate, stats
-    from p2_research_validation.evaluate import evaluate_signal
-    from p2_research_validation.ledger import Ledger
-
-    t = Q[28]
-    r = signal_result(panel(store.as_of(t), "net_leverage", "change", t, Q))
-    led = Ledger(tmp_path)
-    led.register("f", "flywheel", "h", trial_id="s")
-    led.register("f", "flywheel", "a sibling completed under the old test", trial_id="old")
-    led.complete("old", None, {"p_value": 0.0001}, inputs_hash="x")
-    led.close_family("f")
-    with monkeypatch.context() as m:  # stands in for the test in force when the trial completed
-        m.setattr(evaluate, "SIGNAL_TEST", "an earlier test")
-        m.setattr(stats, "block_signflip_pvalue", lambda df, block, **k: (0.001, 3))
-        m.setattr(stats, "cluster_t_pvalue", lambda df, **k: (0.001, 200))
-        old = evaluate_signal(r, "s", led)
-    assert old.metrics["p_value"] == 0.001 and old.verdict.verdict == "PASS"
-    new = evaluate_signal(r, "s", led)
-    assert new.metrics["p_value"] >= 1 / 8  # three blocks cannot do better
-    assert new.metrics["p_value_before_rejudge"] == 0.001 and new.verdict.verdict == "REJECT"
-    # Ranked on the new value; the sibling's stale 0.0001 counts as p = 1 until it is rejudged.
-    assert new.metrics["p_value_bh"] == pytest.approx(min(1.0, 2 * new.metrics["p_value"]))
-    again = evaluate_signal(r, "s", led, seed=7)  # another seed is not another test
-    assert [e["event"] for e in led.events() if e["trial_id"] == "s"] == [
-        "register", "complete", "rejudge",
-    ]  # fmt: skip
-    assert again.metrics["p_value_before_rejudge"] == 0.001
-    assert again.verdict.verdict == "REJECT"
+        run_seed(200, tmp_path)

@@ -13,11 +13,10 @@ from dataclasses import dataclass, field
 
 import pandas as pd
 
-from common.pit import AVAILABLE_AT
-
 from .contracts import Decision, Score, Trace
 from .kernel import label_end
 from .know import TRACE_FIELD
+from .pit import AVAILABLE_AT
 from .store import PITStore
 
 

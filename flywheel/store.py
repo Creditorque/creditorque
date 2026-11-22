@@ -1,7 +1,7 @@
 """L1 PIT event store: one append-only table, read only through ``as_of(t)``.
 
 Design 08 §4. Every stage reads the world through this store, so the one point-in-time rule
-(``available_at <= t``, via ``common.pit.as_of``) is enforced in one place. Appends are
+(``available_at <= t``, via ``flywheel.pit.as_of``) is enforced in one place. Appends are
 checked; nothing is ever updated, removed or back-dated; reads return copies.
 """
 
@@ -9,8 +9,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from common.pit import AVAILABLE_AT, as_of
-
+from .pit import AVAILABLE_AT, as_of
 from .world import COLUMNS
 
 

@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from common.pit import AVAILABLE_AT
+from flywheel.pit import AVAILABLE_AT
 from flywheel.run import NULL_TRUTH
 from flywheel.store import PITStore
 from flywheel.world import COLUMNS, FIELDS, NOISE_FIELDS, TRUTH, Truth, generate
@@ -310,7 +310,8 @@ def test_the_store_has_no_length_that_would_count_future_rows(store):
 def test_issuer_effect_persists_keeps_the_rate_and_leaves_the_fields_alone():
     # ADR-0033 stage 2 null: downgrades cluster in issuers, at the same 5% a year, and no field
     # changes, so no field can explain them.
-    from scripts.flywheel_referee_null import issuer_null
+    # Intercept solved for 5% downgrades a year when the effect's log-odds sd is 1.
+    issuer_null = lambda: Truth(a=-4.8294, b=0.0, issuer_sd=1.0)  # noqa: E731
 
     plain, pers = (
         pd.concat([generate(s, truth=t).records.assign(seed=s) for s in range(5)])

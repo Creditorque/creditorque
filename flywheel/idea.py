@@ -11,8 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from common import llm
-
+from . import llm
 from .kernel import HORIZON_Q, TARGET, TRANSFORMS
 from .world import FACTOR, NOISE_FIELDS
 

@@ -6,11 +6,11 @@ reads the world through the PIT store at t. Per seed the run prints what each st
 and one acceptance check on the Contexts the loop actually built: a decision made at turn k is
 in its issuer's precedents at turn k + 4 and not at k + 3.
 
-``--accept`` runs the acceptance test (ADR-0029): the same seeds on the world and on a world
+``--accept`` runs the acceptance test (ADR-0034): the same seeds on the world and on a world
 with no cause (b = 0, intercept re-solved for 5% annual downgrades), and prints the verdict.
 ``--agent llm`` swaps the scripted Idea agent for the ``claude -p`` one (ADR-0030).
 
-Reproduce: ``uv run python -m flywheel.run --seeds 20`` (JSON per seed; the p2 ledger of each
+Reproduce: ``uv run python -m flywheel.run --seeds 20`` (JSON per seed; the ledger of each
 seed goes under ``--out``); ``uv run python -m flywheel.run --seeds 20 --accept [--agent llm]``.
 """
 
@@ -20,24 +20,30 @@ import argparse
 import json
 import math
 from datetime import UTC, datetime
+from functools import partial
+from multiprocessing import Pool
 from pathlib import Path
-
-from common.pit import AVAILABLE_AT
-from p2_research_validation.ledger import Ledger
 
 from . import know
 from .explore import Explore, idea_agent
 from .idea import llm_idea_agent
 from .invest import Invest
+from .judge import Ledger
 from .kernel import HORIZON_Q, turns
 from .learn import Learn
+from .pit import AVAILABLE_AT
 from .signals import scores as signal_scores
 from .store import PITStore
 from .world import TRUTH, Truth, generate
 
-START_Q = 28  # first turn: 7 years in, so Explore has 20 labelled decision dates (convention)
-FACTOR_MIN = 13  # of 20 seeds (ADR-0029): held-out pass rate 0.775 gives P(>= 13) ~ 0.93
-NULL_MAX = 0.05  # share of noise-spec trials, and of every spec in the b = 0 world
+# ADR-0034: the judge counts evidence in blocks of one label horizon and cannot pass a spec
+# with fewer than 6, so the run's world is 80 quarters and the first turn is quarter 68: 13 or
+# 14 blocks at the first judgement, and 12 turns.
+N_QUARTERS = 80
+START_Q = 68
+FACTOR_MIN = 13  # of 20 seeds: a demonstration bar, kept from the first acceptance record
+DECOY_MAX = 0.10  # decoys as a share of all passes: the rate Benjamini-Hochberg controls
+NULL_SEEDS_MAX = 2  # of 20 seeds of the b = 0 world that pass any spec
 # No cause: a with 1 - (1 - expit(a))^4 = 5% annual downgrades.
 NULL_TRUTH = Truth(a=-math.log(1 / (1 - 0.95**0.25) - 1), b=0.0)
 
@@ -51,7 +57,7 @@ def run_seed(
     start_q: int = START_Q,
     truth: Truth = TRUTH,
     agent=idea_agent,
-    n_quarters: int = 40,
+    n_quarters: int = N_QUARTERS,
 ) -> dict:
     world = generate(seed, n_quarters=n_quarters, truth=truth)
     store = PITStore()
@@ -114,25 +120,25 @@ def summary(world, explore: Explore, learn: Learn, log: list) -> dict:
 
 
 def accept(runs: list[dict], null_runs: list[dict]) -> dict:
-    """The acceptance test of ADR-0029 over the seeds in ``runs`` and ``null_runs``."""
+    """The acceptance test of ADR-0034 over the seeds in ``runs`` and ``null_runs``."""
     n = len(runs)
     factor = sum(r["factor_passed"] for r in runs)
-    # Over the decoy specs actually judged: 20 per seed for the scripted agent, the agent's
-    # choice (at least its 2 controls) for the LLM agent (ADR-0030).
-    noise = sum(r["noise_passed"] for r in runs) / sum(r["noise_judged"] for r in runs)
-    null = sum(len(r["passed"]) for r in null_runs) / sum(r["specs_judged"] for r in null_runs)
+    passes = sum(len(r["passed"]) for r in runs)
+    # Decoys among everything that passed (0 when nothing passed), counted per family result.
+    noise = sum(r["noise_passed"] for r in runs) / passes if passes else 0.0
+    null = sum(bool(r["passed"]) for r in null_runs)
     found = sum(r["trace_in_context"]["found"] for r in runs)
     checked = sum(r["trace_in_context"]["checked"] for r in runs)
     early = sum(r["trace_in_context"]["early"] for r in runs)
     conditions = {
         f"factor >= {FACTOR_MIN} / 20": factor >= FACTOR_MIN * n / 20,
-        f"noise <= {NULL_MAX:.0%}": noise <= NULL_MAX,
-        f"b = 0 world <= {NULL_MAX:.0%}": null <= NULL_MAX,
+        f"decoys <= {DECOY_MAX:.0%} of passes": noise <= DECOY_MAX,
+        f"b = 0 seeds with a pass <= {NULL_SEEDS_MAX} / 20": null <= NULL_SEEDS_MAX * n / 20,
         "traces at t+4, none at t+3": found == checked and early == 0,
     }
     return {
-        "seeds": n, "factor_passed": factor, "noise_rate": round(noise, 4),
-        "null_rate": round(null, 4), "traces": {"checked": checked, "found": found,
+        "seeds": n, "factor_passed": factor, "decoy_share_of_passes": round(noise, 4),
+        "null_seeds_with_a_pass": null, "traces": {"checked": checked, "found": found,
         "early": early}, "conditions": conditions, "passed": all(conditions.values()),
     }  # fmt: skip
 
@@ -144,17 +150,26 @@ def main() -> None:
     p.add_argument("--out", type=Path, default=Path("data/flywheel/runs") / stamp)
     p.add_argument("--accept", action="store_true", help="also run b = 0 and print the verdict")
     p.add_argument("--agent", choices=AGENTS, default="scripted", help="the Idea agent")
+    p.add_argument("--workers", type=int, default=8, help="seeds run in parallel")
     args = p.parse_args()
     if args.accept and args.seeds != 20:
         p.error("--accept is defined on seeds 0-19: use --seeds 20")
-    agent = AGENTS[args.agent]
-    runs = [run_seed(s, args.out, agent=agent) for s in range(args.seeds)]
+    # The agent is asked once, here: every seed and both worlds judge the same family, also
+    # when the LLM agent's cache is cold and the seeds run in parallel.
+    agent = partial(list, AGENTS[args.agent]())
+    with Pool(args.workers) as pool:  # seeds are independent worlds
+        runs = pool.map(partial(run_seed, out=args.out, agent=agent), range(args.seeds))
+        null = (
+            pool.map(
+                partial(run_seed, out=args.out / "null", truth=NULL_TRUTH, agent=agent),
+                range(args.seeds),
+            )
+            if args.accept
+            else []
+        )
     if not args.accept:
         print(json.dumps(runs, indent=1))
         return
-    null = [
-        run_seed(s, args.out / "null", truth=NULL_TRUTH, agent=agent) for s in range(args.seeds)
-    ]
     verdict = accept(runs, null)
     (args.out / "acceptance.json").write_text(json.dumps(verdict, indent=1))
     # Per-seed summaries, so which specs passed can be read later without rerunning a trial.

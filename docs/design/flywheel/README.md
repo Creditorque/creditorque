@@ -10,7 +10,7 @@ its own `A.B.C` in `VERSION.<component>`, because components are deepened one at
 needs its own history. A component's version moves only when that component changes; a contract
 belongs to the component that produces it. The system version moves on every snapshot, by the
 largest part any component moved, or by a patch when only text outside the components changed.
-The `flywheel/` package, once it exists, reads these files. They are separate from the repository
+The `flywheel/` package does not read these files; they version its design. They are separate from the repository
 release version in `pyproject.toml`, which covers the real-data pipelines.
 
 | Part | Bumps when |
@@ -28,10 +28,10 @@ diagrams render only where Mermaid is available (the published page), otherwise 
 
 | Component | File | Version | Changes |
 |---|---|---|---|
-| Mock World (L0) | [`VERSION.world`](VERSION.world) | 0.2.2 | 0.2.2 (system v1.0.0): the planted cause is b = 6, a = −7.8834 (ADR-0029); 0.2.1 (system v0.2.2): a quarter-q downgrade is driven by the change to q−1 and falls after its report, so the cause is public first; 0.2.0 baseline |
-| Shared kernel (L1) | [`VERSION.kernel`](VERSION.kernel) | 0.3.0 | 0.3.0 (system v0.3.0): built the clock and one feature and label definition (`panel`) shared by Explore and Signal; 0.2.1 (system v0.2.2): store appends carry the clock time and cannot back-date a record; 0.2.0 baseline |
+| Mock World (L0) | [`VERSION.world`](VERSION.world) | 0.3.0 | 0.3.0 (system v1.1.0): a run's world is 80 quarters (the generator's default stays 40); an optional issuer effect, off by default; 0.2.2 (system v1.0.0): the planted cause is b = 6, a = −7.8834 (ADR-0029); 0.2.1 (system v0.2.2): a quarter-q downgrade is driven by the change to q−1 and falls after its report, so the cause is public first; 0.2.0 baseline |
+| Shared kernel (L1) | [`VERSION.kernel`](VERSION.kernel) | 0.4.0 | 0.4.0 (system v1.1.0): the kernel's Evaluator is the package's own `judge.py`, with its own ledger and point-in-time helper (ADR-0034); 0.3.0 (system v0.3.0): built the clock and one feature and label definition (`panel`) shared by Explore and Signal; 0.2.1 (system v0.2.2): store appends carry the clock time and cannot back-date a record; 0.2.0 baseline |
 | Know (stage 1) | [`VERSION.know`](VERSION.know) | 0.2.0 | 0.2.0 baseline |
-| Explore (stage 2) | [`VERSION.explore`](VERSION.explore) | 0.2.1 | 0.2.1 (system v0.3.0): a family is registered whole once every spec has the history, and a crash fails its open trials; 0.2.0 baseline |
+| Explore (stage 2) | [`VERSION.explore`](VERSION.explore) | 0.3.0 | 0.3.0 (system v1.1.0): judged by `judge.py` in one call per family; first judgement at quarter 68; 0.2.1 (system v0.3.0): a family is registered whole once every spec has the history, and a crash fails its open trials; 0.2.0 baseline |
 | Signal (stage 3) | [`VERSION.signal`](VERSION.signal) | 0.3.0 | 0.3.0 (system v0.3.0): `Score.fact_ids`, the facts each feature used; 0.2.0 baseline |
 | Invest (stage 4) | [`VERSION.invest`](VERSION.invest) | 0.3.0 | 0.3.0 (system v0.3.0): `Decision.cost`; reasons are the specs and facts behind the trade; N is the universe known at t; 0.2.0 baseline |
 | Learn (stage 5) | [`VERSION.learn`](VERSION.learn) | 0.3.0 | 0.3.0 (system v0.3.0): resolves at the start of the turn, before Know, and appends traces to the PIT store; 0.2.0 baseline |
@@ -44,7 +44,8 @@ front of its Changes cell.
 
 | Version | File | Status | Summary |
 |---|---|---|---|
-| 20261122T0009_v1.0.0 | [en](20261122T0009_v1.0.0_flywheel_prototype_en.html) | Current; the walking skeleton passes acceptance | World b = 6 and a 13 / 20 bar (ADR-0029); acceptance on seeds 0–19: factor 15 / 20, decoys 3.0%, b = 0 world 2.3%, traces 3,844 / 3,844 at t+4 |
+| 20261122T1038_v1.1.0 | no snapshot file: [Design 08](../08_flywheel_prototype.md) is the current text | Current; stands alone and passes acceptance | Own judge, 80-quarter run, bar counted per family (ADR-0034); acceptance on seeds 0–19: factor 19 / 20, no decoy pass, no pass in the b = 0 world |
+| 20261122T0009_v1.0.0 | [en](20261122T0009_v1.0.0_flywheel_prototype_en.html) | Superseded by v1.1.0; the walking skeleton passed acceptance under the platform's first signal test | World b = 6 and a 13 / 20 bar (ADR-0029); acceptance on seeds 0–19: factor 15 / 20, decoys 3.0%, b = 0 world 2.3%, traces 3,844 / 3,844 at t+4 |
 | 20261121T2228_v0.3.0 | [en](20261121T2228_v0.3.0_flywheel_prototype_en.html) | Superseded by v1.0.0; steps 1–2 built | The walking skeleton runs: kernel clock and `panel`, five stages, `Score.fact_ids` and `Decision.cost`; Learn resolves first so the Context at t+4 holds turn t's trace |
 | 20261121T2147_v0.2.2 | [en](20261121T2147_v0.2.2_flywheel_prototype_en.html) | Superseded by v0.3.0 | Two fixes from the step 1 review (world: cause public before its effect; kernel: no back-dating) and acceptance scoring that corrects for clustering, with a `b = 0` check |
 | 20261121T2114_v0.2.1 | [en](20261121T2114_v0.2.1_flywheel_prototype_en.html) | Signed off (ADR-0028, Design 08); superseded by v0.2.2 | One version per component (`VERSION.<component>`, all at 0.2.0) alongside the system version; no component changed |

@@ -1,2 +1,2 @@
-"""Flywheel prototype on mock data (Design 08, ADR-0028). May import ``common`` and
-``p2_research_validation``; nothing imports it."""
+"""Flywheel prototype on mock data (Design 08). Stands alone: it imports no other package of
+this repository and nothing imports it (ADR-0034)."""

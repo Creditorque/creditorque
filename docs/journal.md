@@ -1798,3 +1798,26 @@ reports/p2_calibration/signflip_stage2_confirmation.json,
 reports/p3/validation/p3_events_v1.gbm.json, reports/p3/validation/p3_events_v1.logit.json,
 ADR-0033, F78
 Tags:     experiment, referee, p3, flywheel, process
+
+## 20261122T1039 — The flywheel stands alone: own judge, 80-quarter run, acceptance passed (ADR-0034)
+Context:  the owner's direction after the referee fix: build only the flywheel, without what
+came before it, because the older modules' weight slowed it down. Under the corrected signal
+test a 40-quarter world could not pass any spec (F79), so the old bar was void anyway.
+Tried:    ADR-0034, with the bar fixed before the run. `flywheel/judge.py` (ledger,
+walk-forward splits, sign-flip and issuer tests, Benjamini-Hochberg, verdict), small copies of
+the point-in-time helper and the LLM wrapper, no import from `common` or p2 (a test checks
+the imports). The run's world is 80 quarters, first turn at quarter 68; seeds run in parallel.
+Checked first on development seeds 200-219, then acceptance on seeds 0-19 once.
+Result:   development seeds: factor 19 / 20, no decoy pass, no b = 0 seed with a pass.
+Acceptance, seeds 0-19: factor 19 / 20 (needs 13), decoys 0 of 19 passes (needs at most 10%),
+b = 0 world 0 of 20 seeds with a pass (needs at most 2), traces 5,071 / 5,071 at t + 4 and
+none early. Passed. The acceptance run takes 34 s on 8 cores; `make flywheel-test` runs 85
+tests in 20 s, against 65 s for the whole repository.
+Learned:  the planted cause was never too weak; the world was too short for the claim. With
+13 or 14 blocks an exact test finds it in 19 of 20 worlds and passes no decoy. Before the bar
+was fixed, a command-line smoke test ran seeds 0 and 1; only their turn counts were read.
+No design snapshot file was written for system v1.1.0; Design 08 is the current text.
+Next:     flywheel work only. The older modules stay at v1.1.0.
+Evidence: docs/decisions/0034-flywheel-stands-alone.md, flywheel/judge.py,
+tests/flywheel/test_judge.py, F79
+Tags:     decision, experiment, flywheel, process

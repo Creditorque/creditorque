@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 30 · Did not work: 14 · Mixed: 17 · Caught before it mattered: 18
+Worked: 31 · Did not work: 14 · Mixed: 17 · Caught before it mattered: 18
 
 ## Gist: worked
 
@@ -40,6 +40,7 @@ Worked: 30 · Did not work: 14 · Mixed: 17 · Caught before it mattered: 18
 - **F73** The loop closes on a world with a visible answer: finds the cause, rejects decoys and the null world, learns each outcome when it is known. (Overstated per family; see F77.)
 - **F75** The loop runs end to end without inflating itself; on this panel costs and turnover decide before any factor does, as in p1.
 - **F76** Growth in volume is easy to show and easy to oversell; the page puts ideas passed next to ideas judged, and a rerun that changes only provenance counts as a clean reproduction.
+- **F80** The planted cause was never too weak, the world was too short: evidence is counted in time blocks, and 13 or 14 blocks support what 3 could not. A prototype that carries only what it uses is tested in seconds.
 
 ## Gist: did not work
 
@@ -691,3 +692,11 @@ Worked: 30 · Did not work: 14 · Mixed: 17 · Caught before it mattered: 18
 - Tried: ADR-0033 confirmation, once per stage, on seeds 1000-1303: the sign-flip test over time blocks alone, then with the issuer-clustered t-test, in a no-cause world, the planted-cause world and a no-cause world with a persistent issuer effect. Then p3's two trials judged again once on the same predictions.
 - Result: 0 of 304 seeds pass any spec in every world; the issuer test alone is at or below 0.05 in 0.36% of specs under the issuer effect. Power for the planted factor is 0: 3 or 4 blocks cannot give p below 1/8. p3 (20 blocks, 870 issuers): gradient boosting stays PASS (p 0.0001, was 0.001); the logistic model becomes REJECT (p 0.042 clustered by issuer, was 0.025). The seven sweeps cost about 45 minutes and mostly confirmed arithmetic.
 - Evidence: `reports/p2_calibration/signflip_stage1_confirmation.json`, `reports/p2_calibration/signflip_stage2_confirmation.json`, `reports/p3/validation/p3_events_v1.logit.json`, `reports/p3/validation/p3_events_v1.gbm.json`, `scripts/flywheel_referee_null.py`, `docs/decisions/0033-p2-signal-test-few-blocks-and-issuers.md`
+
+### F80 · 20261122T1039 · flywheel — The flywheel with its own judge and an 80-quarter run passes acceptance: factor 19 / 20, no false pass
+
+**Outcome: Worked.** The planted cause was never too weak, the world was too short: evidence is counted in time blocks, and 13 or 14 blocks support what 3 could not. A prototype that carries only what it uses is tested in seconds.
+
+- Tried: ADR-0034: the flywheel imports nothing else from the repository; its judge is a sign-flip test over time blocks plus a t-test clustered by issuer, with Benjamini-Hochberg across the closed family of 22. The run's world is 80 quarters with the first turn at quarter 68 (13 or 14 blocks). Bar fixed before the run and counted per family; seeds 0-19 run once.
+- Result: Factor found in 19 / 20 seeds (needs 13); decoys 0 of 19 passes (needs at most 10%); no-cause world 0 of 20 seeds with a pass (needs at most 2); traces 5,071 / 5,071 on time. Development seeds 200-219 gave the same picture. Acceptance takes 34 s; the flywheel's 85 tests take 20 s.
+- Evidence: `docs/decisions/0034-flywheel-stands-alone.md`, `flywheel/judge.py`, `flywheel/run.py`, `tests/flywheel/test_judge.py`, `docs/design/08_flywheel_prototype.md`

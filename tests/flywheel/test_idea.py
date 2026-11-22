@@ -4,14 +4,14 @@ import inspect
 
 import pytest
 
-from common.llm import Result
-from common.pit import AVAILABLE_AT
 from flywheel import idea
 from flywheel.explore import Explore, idea_agent
+from flywheel.judge import Ledger
+from flywheel.llm import Result
+from flywheel.pit import AVAILABLE_AT
 from flywheel.run import run_seed
 from flywheel.store import PITStore
 from flywheel.world import FACTOR, generate
-from p2_research_validation.ledger import Ledger
 
 
 def _spec(field, transform="change", role="hypothesis"):
@@ -84,5 +84,5 @@ def test_explore_asks_the_agent_once(tmp_path):
 
 def test_run_counts_only_the_decoys_the_agent_proposed(tmp_path):
     out = idea.llm_idea_agent(_call(GOOD))
-    r = run_seed(0, tmp_path, agent=lambda: out)
+    r = run_seed(200, tmp_path, agent=lambda: out)  # a development seed (ADR-0034)
     assert r["specs_judged"] == 4 and r["noise_judged"] == 2

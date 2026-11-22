@@ -1,6 +1,6 @@
 # 0029 — Flywheel acceptance: a demonstration bar and a stronger planted cause
 
-Status: accepted    Date: 20261122T0004
+Status: superseded by 0034    Date: 20261122T0004
 
 ## Context
 Design 08 set acceptance for system v1.0.0 at: the real factor passes in at least 18 of 20
