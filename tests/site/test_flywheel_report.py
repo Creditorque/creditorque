@@ -13,6 +13,10 @@ def _run(
     seed, net, gross, cost, suspended_at=None, passed=("f",), noise=0, early=0,
     skills=("skill-shock",), late=0,
 ):  # fmt: skip
+    # The book's return split between the factor (when it passed) and the true skill.
+    owners = ["change:net_leverage"] * bool(passed) + [s for s in skills if s == "skill-shock"]
+    share = {k: {"gross": gross / len(owners), "cost": cost / len(owners),
+                 "net": net / len(owners)} for k in owners}  # fmt: skip
     log = [
         {"suspended": ["x"] if k == suspended_at else [],
          # every approved skill holds, except that seed 1 loses the true skill at its last turn
@@ -30,6 +34,7 @@ def _run(
         "skill_records": {"skill-shock": {"insights": 10, "hits": 4}},
         "insight_paths": {"insights": 6, "records": 12, "late": late},
         "views": {"v1": 1, "v2": 0, "v3": 0},
+        "attribution": share, "attribution_gap": 1e-6 if (seed, net) == (2, -0.02) else 0.0,
     }  # fmt: skip
 
 
@@ -72,6 +77,16 @@ def test_summary_by_hand():
         "approved": 1, "withdrawn": 0, "insights": 0, "hits": 0
     }  # fmt: skip
     assert out["views"] == {"graded": 9, "hits": 3}
+    # Accounts: the factor has one in all three seeds, the true skill in seeds 0 and 1; seed 2
+    # is the factor's alone.
+    lev, sk = out["accounts"]["change:net_leverage"], out["accounts"]["skill-shock"]
+    assert (lev["seeds"], lev["positive"], sk["seeds"], sk["positive"]) == (3, 2, 2, 1)
+    assert lev["median_net"] == pytest.approx(0.01) and lev["gross"] == pytest.approx(0.08)
+    assert lev["cost"] + sk["cost"] == pytest.approx(0.05)  # every cost is in an account
+    assert [s["factor_account"] for s in (s0, s1, s2)] == pytest.approx([0.01, -0.005, 0.04])
+    assert [s["own_positive"] for s in (s0, s1, s2)] == [True, False, True]
+    # Seed 2's accounts are off in the world whose cause stops: that seed's flag fails.
+    assert [s["accounts_sum"] for s in (s0, s1, s2)] == [True, True, False]
     # Nothing to check is not a pass: no factor found, or no decision resolved.
     quiet = _run(3, 0, 0, 0, passed=()) | {
         "trace_in_context": {"checked": 0, "found": 0, "early": 0},
@@ -79,7 +94,8 @@ def test_summary_by_hand():
     }
     row = summarize(verdict, {k: [quiet] for k in runs}, "c")["seeds"][0]
     assert row["kept"] is None and row["traces_on_time"] is None and row["no_decoy"] is True
-    assert row["no_look_ahead"] is None
+    assert row["no_look_ahead"] is None and row["factor_account"] is None
+    assert row["own_positive"] is None
 
 
 def test_committed_summary_matches_its_own_verdict():

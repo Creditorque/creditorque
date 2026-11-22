@@ -17,10 +17,17 @@ Active return (ADR-0035): the book held since the last turn is settled on the re
 quarter ending at t. Weights are the benchmark 1/N plus the active weights, rescaled to sum
 to 1 (fully invested); the active return is the book's return minus the equal-weight return,
 and each turn's trading costs are charged when the trades are recorded.
+
+Attribution (ADR-0039): every active weight belongs to the sources (specs and skills) that
+opened it. With R the book's return, the active return is exactly the sum over names of
+active weight x (name's return - R), so each source's account takes that term for the weight
+it owns, and the accounts sum to the book in every turn. A restore shrinks the owners'
+shares in proportion and charges them its cost in the same proportion.
 """
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 
 import pandas as pd
@@ -47,6 +54,29 @@ def active_return(book: dict[str, float], returns: pd.Series) -> float:
     return float(w @ r / w.sum() - r.mean())
 
 
+# An underweight that names no source, or the cost of a trade in a name nobody owns: kept in
+# an account of its own so the accounts still sum to the book (none in a run).
+UNATTRIBUTED = "unattributed"
+
+
+def contributions(owners: dict[str, dict[str, float]], returns: pd.Series) -> dict[str, float]:
+    """Each source's part of the book's active return over one quarter: the active weight it
+    owns in each name times that name's return in excess of the book's return. The parts sum
+    to ``active_return`` of the same book."""
+    if returns.empty:
+        return {}
+    a = returns.index.map(lambda i: sum(owners.get(i, {}).values())).to_numpy(float)
+    r = returns.to_numpy(float)
+    w = 1 / len(r) + a
+    excess = dict(zip(returns.index, (r - w @ r / w.sum()).tolist(), strict=True))
+    out: dict[str, float] = {}
+    for issuer, shares in owners.items():
+        if issuer in excess:
+            for source, weight in shares.items():
+                out[source] = out.get(source, 0.0) + weight * excess[issuer]
+    return out
+
+
 def _hit(dg: dict[str, pd.Series], issuer: str, t0: pd.Timestamp) -> int:
     """1 if ``issuer`` was downgraded in (t0, t0 + 4 quarters], else 0."""
     times = dg.get(issuer)
@@ -65,6 +95,12 @@ class Learn:
     book: dict[str, float] = field(default_factory=dict)  # issuer -> active weight held
     gross: list[float] = field(default_factory=list)  # per turn: active return before costs
     costs: float = 0.0  # trading costs of every recorded decision
+    # Attribution: issuer -> source -> the active weight that source owns (sums to ``book``),
+    # and source -> its account; ``gap`` is the largest difference, over turns, between the
+    # sources' parts and the book's active return (``attribution_gap`` adds the accounts).
+    owners: dict[str, dict[str, float]] = field(default_factory=dict)
+    accounts: dict[str, dict[str, float]] = field(default_factory=dict)
+    gap: float = 0.0
 
     def record(
         self,
@@ -80,14 +116,46 @@ class Learn:
         self.pending_insights += insights
         self.pending_views += [v for v in views if v.view_id not in self.seen_views]
         self.seen_views |= {v.view_id for v in views}
-        self.book.update({d.issuer: d.size for d in decisions})
+        for d in decisions:
+            self._own(d)
         self.costs += sum(d.cost for d in decisions)
+
+    def _account(self, source: str) -> dict[str, float]:
+        return self.accounts.setdefault(source, {"gross": 0.0, "cost": 0.0})
+
+    def _own(self, d: Decision) -> None:
+        """Move the book and the ownership of one name's active weight by one trade and
+        charge its cost: an underweight is shared equally by its sources; a restore shrinks
+        every owner's share in proportion and charges them in the same proportion."""
+        if d.size > 0:
+            raise ValueError(f"{d.id}: the book takes no overweight, so nothing can own one")
+        shares = self.owners.setdefault(d.issuer, {})
+        old = self.book.get(d.issuer, 0.0)
+        if d.size < old:  # more underweight
+            sources = d.sources or (UNATTRIBUTED,)
+            for s in sources:
+                shares[s] = shares.get(s, 0.0) + (d.size - old) / len(sources)
+                self._account(s)["cost"] += d.cost / len(sources)
+        elif old < 0:
+            for s, w in shares.items():
+                self._account(s)["cost"] += d.cost * w / old
+                shares[s] = w * d.size / old
+        else:  # a trade in a name the book does not hold: nobody's position, but a cost
+            self._account(UNATTRIBUTED)["cost"] += d.cost
+        self.owners[d.issuer] = {s: w for s, w in shares.items() if abs(w) > 1e-15}
+        self.book[d.issuer] = d.size
 
     def resolve(self, store: PITStore, t: pd.Timestamp) -> list[Trace]:
         """Resolve what is due at t (first step of the turn): traces into the store, Brier."""
         view = store.as_of(t)
         ret = view[(view["field"] == "return") & (view["period_end"] == t)]
-        self.gross.append(active_return(self.book, ret.set_index("issuer")["value"]))
+        returns = ret.set_index("issuer")["value"]
+        self.gross.append(active_return(self.book, returns))
+        parts = contributions(self.owners, returns)
+        for source, x in parts.items():
+            self._account(source)["gross"] += x
+        miss = float(abs(sum(parts.values()) - self.gross[-1]))
+        self.gap = miss if math.isnan(miss) else max(self.gap, miss)  # a NaN is kept, not lost
         dg = _downgrades(view)
         due = [d for d in self.pending if label_end(d.as_of) <= t]
         self.pending = [d for d in self.pending if label_end(d.as_of) > t]
@@ -161,6 +229,26 @@ class Learn:
     def active_return_net(self) -> float:
         """Sum over turns of the gross active return minus the trading costs (not compounded)."""
         return sum(self.gross) - self.costs
+
+    def attribution_gap(self) -> float:
+        """How far the accounts are from the book: the largest of the per-turn gap between the
+        sources' parts and the book's active return, the gap between the accounts' returns and
+        the book's over the run, and the same for costs. Infinite if any of them is not a
+        number, so a broken account cannot pass as a small gap."""
+        acc = self.accounts.values()
+        gaps = [
+            self.gap,
+            abs(sum(a["gross"] for a in acc) - sum(self.gross)),
+            abs(sum(a["cost"] for a in acc) - self.costs),
+        ]
+        return math.inf if any(math.isnan(g) for g in gaps) else float(max(gaps))
+
+    def attribution(self) -> dict[str, dict[str, float]]:
+        """Per source: active return before costs, costs, and after costs, over the run."""
+        return {
+            s: {"gross": a["gross"], "cost": a["cost"], "net": a["gross"] - a["cost"]}
+            for s, a in sorted(self.accounts.items())
+        }
 
     def realized_brier(self) -> dict[str, float]:
         return {k: round(sum(v) / len(v), 5) for k, v in self.brier.items()}

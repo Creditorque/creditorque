@@ -1002,3 +1002,25 @@ result = "All nine conditions hold. True skill approved in 18 / 20 (needs at lea
 outcome = "worked"
 gist = "What a PM knows can go through the same examiner as a signal: file it as data, test it where it speaks, trade it only after a verdict, and grade it afterwards."
 evidence = ["docs/decisions/0038-flywheel-pm-skills-and-event-cause.md", "flywheel/know.py", "flywheel/pm.py", "flywheel/explore.py", "flywheel/world.py", "tests/flywheel/test_knowledge.py"]
+
+[[finding]]
+id = "F91"
+date = "20261122T1830"
+area = "flywheel"
+title = "The Forge's scores were not biased: Systematic Credit compared them with a constant from a 5% world"
+tried = "ADR-0038 recorded the Forge's leverage scores as biased upward by event downgrades. Before changing anything, the planted recipe's scores at every turn on development seeds 100-105, in the world and in the same world without shocks: mean score, reference (the downgrade rate of the rows the fit used), share above the constant entry 0.10, share with an edge over the reference above 0.05."
+result = "Mean score 0.042 without shocks and 0.057 with them; the reference is 0.042 and 0.058: a logistic fit reproduces the rate of its rows, so the scores are right for an issuer of unknown theme. The constant entry let through 6.0% of scores without shocks and 10.0% with them; the edge let through 7.6% in both. The stale part was the trading rule's assumed 5%, not the forecast. The Forge was not changed; the measurement script was scratch work and was not kept."
+outcome = "caught"
+gist = "Before fixing a biased forecast, check what it is compared with: a fit reproduces its own base rate, and a constant threshold goes stale the day the base rate moves."
+evidence = ["docs/decisions/0039-flywheel-edge-over-reference-and-attribution.md", "flywheel/invest.py", "flywheel/signals.py"]
+
+[[finding]]
+id = "F92"
+date = "20261122T1830"
+area = "flywheel"
+title = "Trading on the edge over the reference, with one account per source: the leverage signal's positions pay for themselves in 18 of 20 markets"
+tried = "ADR-0039. Systematic Credit enters when a score's probability exceeds its own reference by 4 x cost / loss (0.05) and restores below zero; each underweight names the specs and skills that opened it; Outcomes splits each quarter's active return by owned weight using the identity active return = sum of active weight x (name's return - book's return). Two conditions fixed before the run: the factor's own account above zero after costs in at least 13 of 20 seeds; accounts sum to the book in every seed and turn. Development seeds 100-119 first, then seeds 0-19, twice: a review of the first run found the accounts check never read the accounts (an account that overwrote its return would have passed), the check was tightened with no trading rule changed, and the run was repeated."
+result = "Eleven conditions hold on both sets. Seeds 0-19: the factor's account is above zero in 18 / 20 (every seed that found the factor); the largest gap between accounts and book is 1.4e-17 under the first check and 4.1e-16 under the tightened one; the two runs agree in every other number. Summed over the 20 seeds the leverage signal earned 0.290 of NAV before costs and paid 0.066 in costs, the PM's true skill 0.206 and 0.013, the narrowed skill 0.031 and 0.002. Median active return after costs 2.34% of NAV (2.32% before). The guess that higher scores explained the number of trades was wrong: 3,972 decisions a seed at the median against 3,978, costs unchanged, because the turnover cap binds in 89% of turns. Where the leverage cause stops the median number of decisions fell from 1,816 to 1,272. Limits: ownership by who opened the position is a convention; the accounts are not what the book would lose without a source, and no run has the signal alone in the book; a skill's position can be kept open by the signal's hold zone."
+outcome = "worked"
+gist = "Split a book's return with an identity, not with reruns: weights times return in excess of the book sum exactly, and then each source has to pay its own way."
+evidence = ["docs/decisions/0039-flywheel-edge-over-reference-and-attribution.md", "flywheel/learn.py", "flywheel/invest.py", "flywheel/run.py", "tests/flywheel/test_skeleton.py", "tests/flywheel/test_acceptance.py"]

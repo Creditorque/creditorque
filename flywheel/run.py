@@ -68,6 +68,10 @@ SUSPEND_MIN = 13  # of 20 seeds of the world whose cause stops that suspend the 
 # theme in at most 2 (the bars of ADR-0034, for a real cause and for a false discovery).
 TRUE_SKILL, DECOY_SKILL = "skill-shock", "skill-shock-decoy"
 SKILL_MIN, SKILL_DECOY_MAX = 13, 2
+# ADR-0039: the factor's own account is above zero after costs in at least 13 of 20 seeds
+# (condition 5 could be met by a skill alone), and the accounts sum to the book.
+FACTOR_PNL_MIN = 13
+GAP_MAX = 1e-9  # floating-point room: the identity is exact
 
 
 AGENTS = {"scripted": idea_agent, "llm": llm_idea_agent}
@@ -147,6 +151,13 @@ def run_seed(
     return summary(world, explore, learn, log) | extra
 
 
+def factor_account(run: dict) -> float | None:
+    """The active return after costs of the positions opened by specs on the planted factor
+    (either transform), or None where no such spec opened one."""
+    mine = [a["net"] for k, a in run["attribution"].items() if k.split(":")[-1] == TRUTH.factor]
+    return sum(mine) if mine else None
+
+
 def late_records(insights: list, public_at: dict[str, pd.Timestamp]) -> int:
     """Condition 9: how many records on the insights' paths were not public on the insight's
     day. Checked against the world's own dates, not the store's cut, so a path the engine
@@ -189,6 +200,12 @@ def summary(world, explore: Explore, learn: Learn, log: list) -> dict:
         "active_return_gross": round(sum(learn.gross), 6),
         "active_return_net": round(learn.active_return_net(), 6),
         "realized_brier": {name.get(k, k): v for k, v in learn.realized_brier().items()},
+        # One account per source that opened a position (ADR-0039); they sum to the book.
+        "attribution": {
+            name.get(k, k): {x: round(v, 6) for x, v in a.items()}
+            for k, a in learn.attribution().items()
+        },
+        "attribution_gap": learn.attribution_gap(),
         "turn_log": log,
     }
 
@@ -210,6 +227,8 @@ def accept(runs: list[dict], null_runs: list[dict], stop_runs: list[dict]) -> di
     stops = sum(r["factor_suspended"] for r in stop_runs)
     true_skill = sum(TRUE_SKILL in r["skills_passed"] for r in runs)
     decoy_skill = sum(DECOY_SKILL in r["skills_passed"] for r in runs)
+    own = sum((factor_account(r) or 0.0) > 0 for r in runs)
+    gap = max(r["attribution_gap"] for r in [*runs, *null_runs, *stop_runs])
     fired = sum(r["insight_paths"]["insights"] for r in runs)
     late = sum(r["insight_paths"]["late"] for r in runs)
     conditions = {
@@ -224,6 +243,10 @@ def accept(runs: list[dict], null_runs: list[dict], stop_runs: list[dict]) -> di
             true_skill >= SKILL_MIN * n / 20 and decoy_skill <= SKILL_DECOY_MAX * n / 20
         ),
         "no insight reads ahead": fired > 0 and late == 0,
+        f"factor's own account after costs > 0 in >= {FACTOR_PNL_MIN} / 20": (
+            own >= FACTOR_PNL_MIN * n / 20
+        ),
+        "accounts sum to the book, every seed": gap <= GAP_MAX,
     }
     return {
         "seeds": n, "factor_passed": factor, "decoy_share_of_passes": round(noise, 4),
@@ -235,6 +258,7 @@ def accept(runs: list[dict], null_runs: list[dict], stop_runs: list[dict]) -> di
         "seeds_with_decoy_skill_approved": decoy_skill,
         "null_seeds_with_a_skill_approved": sum(bool(r["skills_passed"]) for r in null_runs),
         "insights": {"fired": fired, "late_records": late},
+        "seeds_with_factor_account_positive": own, "largest_attribution_gap": gap,
         "conditions": conditions, "passed": all(conditions.values()),
     }  # fmt: skip
 

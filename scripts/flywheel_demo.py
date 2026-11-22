@@ -3,9 +3,10 @@
     uv run python scripts/flywheel_demo.py data/flywheel/runs/<run> --commit <hash> [--seed 0]
 
 One simulated market, stage by stage: what the world plants, what Explore judged, how the
-passed signal's scores turned out, what the PM's skills did, and the book's active return
-with and without the leverage cause stopping. Without ``--seed`` the market is the first of
-the run in which the factor was found and the PM's true skill approved. Explore and the
+passed signal's scores turned out, what the PM's skills did, the book's active return with
+and without the leverage cause stopping, and the account of each source (ADR-0039).
+Without ``--seed`` the market is the first of the run in which the factor was found and the
+PM's true skill approved. Explore and the
 per-turn numbers are read from the run's own output; the world and the scores are regenerated
 from the same seed with the flywheel's own functions. The site shows this file
 (``reports/flywheel/demo.json``) and recomputes nothing.
@@ -23,7 +24,7 @@ import pandas as pd
 from flywheel import know, pm
 from flywheel import signals as forge
 from flywheel.explore import SUSPEND_AFTER
-from flywheel.invest import COST, ENTER, EXIT, MAX_TURNOVER
+from flywheel.invest import COST, ENTER_EDGE, EXIT_EDGE, MAX_TURNOVER
 from flywheel.judge import P_PASS, benjamini_hochberg
 from flywheel.kernel import HORIZON_Q, TARGET, labels, panel, turns
 from flywheel.pit import AVAILABLE_AT
@@ -33,7 +34,7 @@ from flywheel.store import PITStore
 from flywheel.world import EVENT, TRUTH, generate
 
 OUT = Path("reports/flywheel/demo.json")
-BANDS = (0.0, EXIT, ENTER, 0.20, 1.0)  # score bands: the two thresholds of Invest, then 20%
+BANDS = (0.0, 0.05, 0.10, 0.20, 1.0)  # score bands of the calibration chart (display only)
 GROUPS = 5  # issuers sorted into fifths by a field's 4-quarter change
 
 
@@ -212,21 +213,22 @@ def build(run_dir: Path, seed: int, commit: str) -> dict:
     recipe = {"field": TRUTH.factor, "transform": "change", "target": TARGET,
               "horizon_q": HORIZON_Q}  # fmt: skip
     rows = [
-        {"decision_at": s.as_of, "issuer": s.issuer, "p": s.p}
+        {"decision_at": s.as_of, "issuer": s.issuer, "p": s.p, "ref": s.ref}
         for t in turns(cal, START_Q)
         for s in forge.score(store, recipe, t, cal)
     ]
     scored = pd.DataFrame(rows)
     closed = scored[scored["decision_at"] + pd.offsets.QuarterEnd(HORIZON_Q) <= cal[-1]]
     scored = labels(end, closed)
+    edge = scored["p"] - scored["ref"]  # what Systematic Credit compares with its thresholds
     return {
         "commit": commit,
         "seed": seed,
         "issuers": int(world.records.loc[world.records["field"] == "return", "issuer"].nunique()),
         "quarters": N_QUARTERS,
         "turns": live["turns"],
-        "enter": ENTER,
-        "exit": EXIT,
+        "enter_edge": ENTER_EDGE,
+        "exit_edge": EXIT_EDGE,
         "p_pass": P_PASS,
         "params": params(),
         "world": {"factor": TRUTH.factor, "decoy": decoy, "groups": GROUPS, "rate": cause},
@@ -235,16 +237,20 @@ def build(run_dir: Path, seed: int, commit: str) -> dict:
             "scores": int(len(scored)),
             "base_rate": round(float(scored["label"].mean()), 4),
             "bands": score_bands(scored),
-            # Share of scores on each side of Invest's two thresholds.
+            # The mean reference the scores carried: the rate of someone with no signal.
+            "ref": round(float(scored["ref"].mean()), 4),
+            # Share of scores whose edge is on each side of Invest's two thresholds.
             "zones": {
-                "restore": round(float((scored["p"] < EXIT).mean()), 4),
-                "hold": round(float(((scored["p"] >= EXIT) & (scored["p"] <= ENTER)).mean()), 4),
-                "underweight": round(float((scored["p"] > ENTER).mean()), 4),
+                "restore": round(float((edge < EXIT_EDGE).mean()), 4),
+                "hold": round(float(((edge >= EXIT_EDGE) & (edge <= ENTER_EDGE)).mean()), 4),
+                "underweight": round(float((edge > ENTER_EDGE).mean()), 4),
             },
         },
         "live": path(live),
         "stopped": path(stopped),
         "pm": pm_block(world, store, live),
+        # One account per source that opened a position; they sum to the book (ADR-0039).
+        "accounts": live["attribution"],
     }
 
 

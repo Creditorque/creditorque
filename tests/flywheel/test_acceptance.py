@@ -1,15 +1,18 @@
 """The acceptance verdict of ADR-0034, ADR-0035, step 4e and ADR-0038 (flywheel.run.accept) on
 hand-built run summaries."""
 
+import json
+
+import pytest
 from scipy.special import expit
 
-from flywheel.run import NULL_TRUTH, STOP_TRUTH
+from flywheel.run import NULL_TRUTH, STOP_TRUTH, factor_account, run_seed
 from flywheel.run import accept as _accept
 
 
 def _run(
     factor: bool, noise: int, traces=(10, 10, 0), net=0.01, off=False,
-    skills=("skill-shock",), paths=(5, 0),
+    skills=("skill-shock",), paths=(5, 0), own=0.01, gap=0.0,
 ) -> dict:  # fmt: skip
     checked, found, early = traces
     passed = [{"field": "net_leverage"}] * factor + [{"field": "field_01"}] * noise
@@ -19,6 +22,9 @@ def _run(
         "trace_in_context": {"checked": checked, "found": found, "early": early},
         "skills_passed": list(skills),
         "insight_paths": {"insights": paths[0], "records": 2 * paths[0], "late": paths[1]},
+        # The factor has an account only where it passed and opened a position.
+        "attribution": {"change:net_leverage": {"net": own}} if factor else {},
+        "attribution_gap": gap,
     }  # fmt: skip
 
 
@@ -109,3 +115,42 @@ def test_one_late_record_on_any_path_fails_and_so_does_a_run_that_fired_nothing(
     assert out["insights"] == {"fired": 100, "late_records": 1}
     silent = [_run(True, 0, paths=(0, 0))] * 20  # nothing fired: nothing was checked
     assert not accept(silent, null)["conditions"]["no insight reads ahead"]
+
+
+def test_the_factors_own_account_is_counted_apart_from_the_book():
+    null = [_run(False, 0, skills=())] * 20
+    name = "factor's own account after costs > 0 in >= 13 / 20"
+    # The book is above zero in every seed, the factor's own account in 12: a skill carried it.
+    carried = [_run(True, 0, own=0.01 if k < 12 else -0.01) for k in range(20)]
+    out = accept(carried, null)
+    assert out["conditions"]["active return after costs > 0 in >= 13 / 20"]
+    assert not out["conditions"][name] and out["seeds_with_factor_account_positive"] == 12
+    assert accept([_run(True, 0, own=0.01 * (k < 13)) for k in range(20)], null)["conditions"][name]
+    # A seed that did not find the factor has no such account and does not count.
+    assert accept([_run(k < 13, 0) for k in range(20)], null)["conditions"][name]
+    assert not accept([_run(k < 12, 0) for k in range(20)], null)["conditions"][name]
+    # Both transforms of the factor count as the factor; a skill's or a decoy's account does not.
+    two = {"change:net_leverage": {"net": -0.01}, "level:net_leverage": {"net": 0.03},
+           "skill-shock": {"net": 0.5}, "change:field_01": {"net": 0.5}}  # fmt: skip
+    assert factor_account(_run(True, 0) | {"attribution": two}) == pytest.approx(0.02)
+    assert factor_account(_run(False, 0)) is None
+
+
+def test_accounts_that_do_not_sum_to_the_book_fail_in_any_of_the_three_worlds():
+    null = [_run(False, 0, skills=())] * 20
+    ok = [_run(True, 0)] * 20
+    name = "accounts sum to the book, every seed"
+    assert accept(ok, null)["conditions"][name]
+    off = [_run(True, 0, gap=1e-6 * (k == 3)) for k in range(20)]
+    assert not accept(off, null)["conditions"][name]
+    assert not accept(ok, [_run(False, 0, skills=(), gap=1e-6)] * 20)["conditions"][name]
+    assert not accept(ok, null, [_run(True, 0, off=True, gap=1e-6)] * 20)["conditions"][name]
+    assert accept(ok, null)["largest_attribution_gap"] == 0.0
+
+
+def test_the_verdict_and_a_run_summary_are_plain_json(tmp_path):
+    out = run_seed(200, tmp_path, n_quarters=80)
+    assert out["attribution"] and out["attribution_gap"] <= 1e-12
+    net = sum(a["net"] for a in out["attribution"].values())
+    assert net == pytest.approx(out["active_return_net"], abs=1e-5)  # each rounded to 6 places
+    json.dumps(accept([out] * 20, [out] * 20, [out] * 20))  # no numpy scalar in the verdict

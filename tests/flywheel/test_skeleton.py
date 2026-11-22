@@ -9,10 +9,17 @@ from flywheel import know
 from flywheel import signals as forge
 from flywheel.contracts import Decision, PassedSpec, Score, SpecRecord
 from flywheel.explore import SUSPEND_AFTER, Explore, idea_agent, suspended
-from flywheel.invest import COST, ENTER, EXIT, Invest, position_limit, turnover_limit
+from flywheel.invest import (
+    COST,
+    ENTER_EDGE,
+    EXIT_EDGE,
+    Invest,
+    position_limit,
+    turnover_limit,
+)
 from flywheel.judge import Ledger, walk_forward
 from flywheel.kernel import HORIZON_Q, feature_at, fit_logit, label_end, labels, panel, turns
-from flywheel.learn import Learn, active_return
+from flywheel.learn import UNATTRIBUTED, Learn, active_return, contributions
 from flywheel.pit import AVAILABLE_AT
 from flywheel.run import run_seed
 from flywheel.signals import predictions
@@ -180,8 +187,12 @@ def test_rails():
     assert small.tolist() == [-0.01] and check == "pass"
 
 
-def _score(issuer, t, p, spec="spec-x", facts=None):
-    return Score(issuer, t, "downgrade", p, 0.05, spec, facts or (f"fin:{issuer}:net_leverage",))
+REF = 0.05  # the reference of the scores built here
+ENTER, EXIT = REF + ENTER_EDGE, REF + EXIT_EDGE  # the same thresholds as probabilities
+
+
+def _score(issuer, t, p, spec="spec-x", facts=None, ref=REF):
+    return Score(issuer, t, "downgrade", p, ref, spec, facts or (f"fin:{issuer}:net_leverage",))
 
 
 def test_invest_underweights_hot_names_with_reasons_and_cost_then_restores():
@@ -192,15 +203,37 @@ def test_invest_underweights_hot_names_with_reasons_and_cost_then_restores():
     assert [(d.issuer, d.action, d.size) for d in dec] == [("A", "underweight", -1 / 200)]
     assert dec[0].reasons == ("spec-x", "fin:A:net_leverage")  # the spec and its facts only
     assert dec[0].cost == pytest.approx(2 * COST / 200)  # the trade and its funding leg
+    assert dec[0].sources == ("spec-x",)  # the account that owns the position
     assert dec[0].rail_checks["position_limit"] == "pass"
     again = inv.run(t2, [_score("A", t2, 0.01)], ctx)
     assert [(d.issuer, d.action, d.size) for d in again] == [("A", "restore", 0.0)]
     assert again[0].reasons == ("spec-x", "fin:A:net_leverage")  # the spec now below it
+    assert again[0].sources == ()  # a restore opens nothing
+
+
+def test_invest_trades_on_the_edge_over_each_scores_own_reference():
+    # The same probability is an entry against a 5% reference and no trade against 8%: the
+    # break-even is an excess over the names that fund the underweight (ADR-0039).
+    ctx = {i: None for i in ["A", "B", *(f"Z{k:03d}" for k in range(198))]}
+    inv = Invest()
+    dec = inv.run(Q[16], [_score("A", Q[16], 0.12), _score("B", Q[16], 0.12, ref=0.08)], ctx)
+    assert [d.issuer for d in dec] == ["A"]
+    # A restores below its own reference; a name scored above a low reference is held.
+    out = inv.run(Q[17], [_score("A", Q[17], 0.07, ref=0.08)], ctx)
+    assert [(d.issuer, d.action) for d in out] == [("A", "restore")]
+    # Two sources above the entry both own the position; one below it does not.
+    three = [
+        _score("B", Q[18], 0.30, "skill-s", ref=0.04),
+        _score("B", Q[18], 0.20, "spec-x"),
+        _score("B", Q[18], 0.06, "spec-y"),
+        _score("B", Q[18], 0.25, "skill-s", ref=0.04),  # the same source twice counts once
+    ]
+    assert inv.run(Q[18], three, ctx)[0].sources == ("skill-s", "spec-x")
 
 
 def test_invest_enters_above_break_even_and_holds_until_the_base_rate():
     # Break-even: a round trip costs 4 * COST per unit of weight, a downgrade avoided saves 8%.
-    assert ENTER == pytest.approx(0.05 + 4 * COST / 0.08) and EXIT == 0.05
+    assert ENTER_EDGE == pytest.approx(4 * COST / 0.08) and EXIT_EDGE == 0.0
     inv = Invest()
     ctx = {i: None for i in ["A", "B", *(f"Z{k:03d}" for k in range(198))]}
     held = lambda: {i: w for i, w in inv.active.items() if w}  # noqa: E731
@@ -403,6 +436,99 @@ def test_active_return_of_a_fully_invested_book_by_hand():
     assert active_return({"A": -0.25}, pd.Series(dtype=float)) == 0.0
 
 
+def test_contributions_sum_to_the_active_return_for_any_book():
+    # The defining property: sum over names of active weight x (return - book return) is the
+    # book's active return, whatever the weights, the owners and the returns.
+    rng = np.random.default_rng(0)
+    for _ in range(50):
+        n = int(rng.integers(3, 30))
+        names = [f"I{k}" for k in range(n)]
+        r = pd.Series(rng.normal(0, 0.05, n), index=names)
+        owners, book = {}, {}
+        for i in names[: int(rng.integers(0, n))]:
+            w = -rng.uniform(0, 1 / n)
+            cut = rng.uniform(0, 1)
+            owners[i], book[i] = {"a": w * cut, "b": w * (1 - cut)}, w
+        owners["GONE"], book["GONE"] = {"a": -0.01}, -0.01  # a name with no return this quarter
+        parts = contributions(owners, r)
+        assert sum(parts.values()) == pytest.approx(active_return(book, r), abs=1e-14)
+    # By hand: A fully underweighted in a book of four, owned 3:1 by two sources.
+    r = pd.Series({"A": -0.08, "B": 0.01, "C": 0.01, "D": 0.01})
+    parts = contributions({"A": {"s1": -0.1875, "s2": -0.0625}}, r)
+    assert parts["s1"] == pytest.approx(0.75 * 0.0225) and parts["s2"] == pytest.approx(0.005625)
+    assert contributions({"A": {"s1": -0.25}}, pd.Series(dtype=float)) == {}
+
+
+def test_learn_shares_a_position_and_its_costs_between_its_sources():
+    def trade(k, size, cost, sources=()):
+        action = "underweight" if sources else "restore"
+        return Decision(f"d{k}", Q[20 + k], "A", action, size, (), {}, cost, sources)
+
+    learn = Learn()
+    learn.record([trade(0, -0.002, 0.0004, ("s1", "s2"))], [])  # shared equally
+    assert learn.owners["A"] == pytest.approx({"s1": -0.001, "s2": -0.001})
+    learn.record([trade(1, -0.005, 0.0006, ("s1",))], [])  # the add-on is s1's alone
+    assert learn.owners["A"] == pytest.approx({"s1": -0.004, "s2": -0.001})
+    learn.record([trade(2, -0.0025, 0.0005)], [])  # half restored: in proportion, 4 : 1
+    assert learn.owners["A"] == pytest.approx({"s1": -0.002, "s2": -0.0005})
+    learn.record([trade(3, 0.0, 0.0005)], [])
+    assert learn.owners["A"] == {} and learn.book["A"] == 0.0
+    acc = learn.attribution()
+    assert acc["s1"]["cost"] == pytest.approx(0.0002 + 0.0006 + 0.0004 + 0.0004)
+    assert acc["s2"]["cost"] == pytest.approx(0.0002 + 0.0001 + 0.0001)
+    assert sum(a["cost"] for a in acc.values()) == pytest.approx(learn.costs)
+    # An underweight that names no source is kept in an account of its own, not dropped; so
+    # is the cost of a trade in a name the book does not hold.
+    learn.record([Decision("d9", Q[30], "B", "underweight", -0.001, (), {}, 0.0001)], [])
+    assert learn.owners["B"] == {UNATTRIBUTED: -0.001}
+    learn.record([Decision("d10", Q[30], "C", "restore", 0.0, (), {}, 0.0003)], [])
+    assert learn.attribution()[UNATTRIBUTED]["cost"] == pytest.approx(0.0004)
+    assert learn.attribution_gap() < 1e-15
+    # Two trades in one name in one call: the second sees the first.
+    two = Learn()
+    two.record([trade(0, -0.002, 0.0, ("s1",)), trade(1, -0.005, 0.0, ("s2",))], [])
+    assert two.owners["A"] == pytest.approx({"s1": -0.002, "s2": -0.003})
+    assert two.book["A"] == -0.005
+    with pytest.raises(ValueError, match="no overweight"):
+        two.record([Decision("d11", Q[30], "A", "restore", 0.001, (), {}, 0.0)], [])
+
+
+def test_the_attribution_gap_is_large_when_the_accounts_are_wrong():
+    def settled():
+        store = PITStore()
+        store.append(W.records, at=W.records[AVAILABLE_AT].min())
+        learn = Learn()
+        ret = W.records[(W.records["field"] == "return") & (W.records["period_end"] == Q[21])]
+        names = ret.sort_values("value")["issuer"].tolist()
+        n = len(names)
+        learn.record(
+            [Decision("a", Q[20], names[0], "underweight", -1 / n, (), {}, 0.001, ("s1",)),
+             Decision("b", Q[20], names[-1], "underweight", -1 / n, (), {}, 0.001, ("s2",))], []
+        )  # fmt: skip
+        return learn, store, names
+
+    learn, store, names = settled()
+    learn.resolve(store, Q[21])
+    assert learn.attribution_gap() < 1e-15 and abs(learn.gross[-1]) > 1e-5
+    # The owners no longer hold what the book holds: the per-turn gap shows it.
+    learn, store, names = settled()
+    learn.owners[names[0]]["s1"] *= 0.5
+    learn.resolve(store, Q[21])
+    assert learn.gap > 1e-6 and learn.attribution_gap() == pytest.approx(learn.gap)
+    # A return or a cost that reached the book and no account, or the reverse.
+    for key in ("gross", "cost"):
+        learn, store, names = settled()
+        learn.resolve(store, Q[21])
+        learn.accounts["s1"][key] += 1e-4
+        assert learn.attribution_gap() == pytest.approx(1e-4)
+    learn.accounts["s1"]["gross"] = float("nan")
+    assert learn.attribution_gap() == float("inf")  # not a number is not a small gap
+    learn, store, names = settled()
+    learn.owners[names[0]]["s1"] = float("nan")
+    learn.resolve(store, Q[21])
+    assert learn.attribution_gap() == float("inf")
+
+
 def test_learn_settles_the_book_on_the_next_quarter_and_charges_costs():
     t = Q[20]
     store = PITStore()
@@ -419,6 +545,10 @@ def test_learn_settles_the_book_on_the_next_quarter_and_charges_costs():
     r = ret.set_index("issuer")["value"]
     assert learn.gross[1] == pytest.approx(r.drop(loser).mean() - r.mean())
     assert learn.active_return_net() == pytest.approx(learn.gross[1] - 0.001)
+    # The one position names no source: its whole return and cost are in one account.
+    acc = learn.attribution()[UNATTRIBUTED]
+    assert acc["gross"] == pytest.approx(learn.gross[1]) and acc["cost"] == pytest.approx(0.001)
+    assert learn.gap < 1e-15
 
 
 def test_control_arm_ignores_a_record_that_says_stop(tmp_path, monkeypatch):

@@ -27,8 +27,8 @@ PM receives: issuer, skill, action, evidence path, whether its skill is approved
 | `know.py` | Stage 1, Knowledge Engine: facts known at t plus traces resolved by t, per issuer; each spec's live record in blocks; PM notes digested into skills, links and views; the knowledge layer (`layer`, `reach`); insights with evidence paths | step 2; ADR-0036; ADR-0038 |
 | `signals.py` | Stage 2, Signal Forge: `recipes` (22), `history` (a recipe's walk-forward forecasts known at t), `score` (one logistic fit, a probability per issuer); independent of the Studio, no verdict | step 2; ADR-0037 |
 | `explore.py` | Stage 3, Autonomous Agent Studio: scripted Idea agent (every recipe), judged once by `judge.py` on the Forge's history; withdraws a spec on its live record; audits the PM's skills in a family of their own | step 2; ADR-0036; ADR-0037; ADR-0038 |
-| `invest.py` | Stage 4, Systematic Credit: one-rule Proposer (enter above the break-even of a round trip, restore below the base rate), position and turnover rails, costs on both legs of a trade | step 2; ADR-0035; step 4c |
-| `learn.py` | Stage 5, Outcomes: resolves outcomes at t + 4 quarters, appends traces and score outcomes, realized Brier, the book's active return after costs; grades every insight and PM view | step 2; ADR-0035; ADR-0036 |
+| `invest.py` | Stage 4, Systematic Credit: one-rule Proposer on a score's edge over its own reference (enter above the break-even of a round trip, restore below zero), position and turnover rails, costs on both legs of a trade; an underweight names the sources that own it | step 2; ADR-0035; step 4c; ADR-0039 |
+| `learn.py` | Stage 5, Outcomes: resolves outcomes at t + 4 quarters, appends traces and score outcomes, realized Brier, the book's active return after costs; grades every insight and PM view; one account per source, summing to the book | step 2; ADR-0035; ADR-0036; ADR-0039 |
 | `run.py` | The loop each turn: Outcomes resolves, Knowledge Engine, Studio (calling the Forge), the Forge's scores, Systematic Credit, Outcomes records | step 2; ADR-0037 |
 
 Tests: `tests/flywheel/` (look-ahead, append-only, the generator against its stated truth,

@@ -85,7 +85,8 @@ class Decision:
     """Systematic Credit -> Outcomes: one trade. ``size`` is the issuer's active weight after
     the trade (0 = benchmark, -1/N = fully underweight); ``cost`` is the trading cost of both
     legs as a fraction of NAV; ``reasons`` are the spec ids and fact source ids behind it (for
-    a restore: the specs now below the exit level)."""
+    a restore: the specs now below the exit level); ``sources`` are the specs and skills whose
+    edge opened an underweight, which share the position's account (empty for a restore)."""
 
     id: str
     as_of: pd.Timestamp
@@ -95,6 +96,7 @@ class Decision:
     reasons: tuple[str, ...]
     rail_checks: dict[str, str]
     cost: float
+    sources: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

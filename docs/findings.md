@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 39 · Did not work: 16 · Mixed: 17 · Caught before it mattered: 18
+Worked: 40 · Did not work: 16 · Mixed: 17 · Caught before it mattered: 19
 
 ## Gist: worked
 
@@ -49,6 +49,7 @@ Worked: 39 · Did not work: 16 · Mixed: 17 · Caught before it mattered: 18
 - **F87** A model refitted on a dead cause keeps trading: its scores still cross the entry line. A stop rule earns its place by the costs it ends, so measure it against the same world with the rule off.
 - **F88** Move responsibilities before adding ideas, and demand identical output: a refactor that must reproduce every number has only one way to be right.
 - **F90** What a PM knows can go through the same examiner as a signal: file it as data, test it where it speaks, trade it only after a verdict, and grade it afterwards.
+- **F92** Split a book's return with an identity, not with reruns: weights times return in excess of the book sum exactly, and then each source has to pay its own way.
 
 ## Gist: did not work
 
@@ -790,3 +791,19 @@ Worked: 39 · Did not work: 16 · Mixed: 17 · Caught before it mattered: 18
 - Tried: ADR-0038. The event cause on top of the leverage cause: 10 issuers a theme, each downgraded with probability 0.3 in the fourth quarter after a shock on a real theme. A scripted PM provides three skills, ten links and three views; the Knowledge Engine digests them, fires insights with evidence paths, and the Studio judges each skill only where it fires, against the same issuers when it did not. Parameters set on development seeds 100-119 (true skill 18 / 20, decoy 0). Nine conditions fixed before the run; seeds 0-19 run twice, the second time after a review of the first found the judge could pass a skill that was reliably wrong about the direction and the forecast was corrected.
 - Result: All nine conditions hold. True skill approved in 18 / 20 (needs at least 13), decoy skill in 0 (at most 2), no skill approved in the no-cause world; 16,342 insights, no record on any path published after its insight. Factor 18 / 20, no decoy spec, traces 60,194 / 60,194, active return after costs above zero in 19 / 20 (median 2.32% of NAV; costs 16% of the gross), factor suspended in 0 / 20 and in 18 / 20 where the cause stops. Live, 38% of the true skill's 7,540 graded insights were followed by a downgrade against 4% of the decoy skill's 3,590. The narrowed skill passed in 10 / 20. Downgrades are 6.9% a year, not 5%. Both runs give the same verdict in every count. A review's null simulation on 400 fresh worlds: the judge alone passed 2.4-3.3% of skills with no effect, nearly all in the wrong direction; the approval rule 0.2%. Limits: the skill alone can meet the active-return condition, and the Forge's leverage scores are biased upward by the event downgrades. One defect surfaced on development seeds: the scripted PM chose one issuer for two views and the store refused the second note.
 - Evidence: `docs/decisions/0038-flywheel-pm-skills-and-event-cause.md`, `flywheel/know.py`, `flywheel/pm.py`, `flywheel/explore.py`, `flywheel/world.py`, `tests/flywheel/test_knowledge.py`
+
+### F91 · 20261122T1830 · flywheel — The Forge's scores were not biased: Systematic Credit compared them with a constant from a 5% world
+
+**Outcome: Caught before it mattered.** Before fixing a biased forecast, check what it is compared with: a fit reproduces its own base rate, and a constant threshold goes stale the day the base rate moves.
+
+- Tried: ADR-0038 recorded the Forge's leverage scores as biased upward by event downgrades. Before changing anything, the planted recipe's scores at every turn on development seeds 100-105, in the world and in the same world without shocks: mean score, reference (the downgrade rate of the rows the fit used), share above the constant entry 0.10, share with an edge over the reference above 0.05.
+- Result: Mean score 0.042 without shocks and 0.057 with them; the reference is 0.042 and 0.058: a logistic fit reproduces the rate of its rows, so the scores are right for an issuer of unknown theme. The constant entry let through 6.0% of scores without shocks and 10.0% with them; the edge let through 7.6% in both. The stale part was the trading rule's assumed 5%, not the forecast. The Forge was not changed; the measurement script was scratch work and was not kept.
+- Evidence: `docs/decisions/0039-flywheel-edge-over-reference-and-attribution.md`, `flywheel/invest.py`, `flywheel/signals.py`
+
+### F92 · 20261122T1830 · flywheel — Trading on the edge over the reference, with one account per source: the leverage signal's positions pay for themselves in 18 of 20 markets
+
+**Outcome: Worked.** Split a book's return with an identity, not with reruns: weights times return in excess of the book sum exactly, and then each source has to pay its own way.
+
+- Tried: ADR-0039. Systematic Credit enters when a score's probability exceeds its own reference by 4 x cost / loss (0.05) and restores below zero; each underweight names the specs and skills that opened it; Outcomes splits each quarter's active return by owned weight using the identity active return = sum of active weight x (name's return - book's return). Two conditions fixed before the run: the factor's own account above zero after costs in at least 13 of 20 seeds; accounts sum to the book in every seed and turn. Development seeds 100-119 first, then seeds 0-19, twice: a review of the first run found the accounts check never read the accounts (an account that overwrote its return would have passed), the check was tightened with no trading rule changed, and the run was repeated.
+- Result: Eleven conditions hold on both sets. Seeds 0-19: the factor's account is above zero in 18 / 20 (every seed that found the factor); the largest gap between accounts and book is 1.4e-17 under the first check and 4.1e-16 under the tightened one; the two runs agree in every other number. Summed over the 20 seeds the leverage signal earned 0.290 of NAV before costs and paid 0.066 in costs, the PM's true skill 0.206 and 0.013, the narrowed skill 0.031 and 0.002. Median active return after costs 2.34% of NAV (2.32% before). The guess that higher scores explained the number of trades was wrong: 3,972 decisions a seed at the median against 3,978, costs unchanged, because the turnover cap binds in 89% of turns. Where the leverage cause stops the median number of decisions fell from 1,816 to 1,272. Limits: ownership by who opened the position is a convention; the accounts are not what the book would lose without a source, and no run has the signal alone in the book; a skill's position can be kept open by the signal's hold zone.
+- Evidence: `docs/decisions/0039-flywheel-edge-over-reference-and-attribution.md`, `flywheel/learn.py`, `flywheel/invest.py`, `flywheel/run.py`, `tests/flywheel/test_skeleton.py`, `tests/flywheel/test_acceptance.py`

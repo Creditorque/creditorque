@@ -2175,3 +2175,53 @@ Next:     the site's numbers and walk-through from this run; then step 3 (spread
 Evidence: F89, F90, ADR-0038, flywheel/know.py, flywheel/pm.py, flywheel/explore.py,
 tests/flywheel/test_knowledge.py
 Tags:     decision, experiment, flywheel
+
+## 20261122T1830 — Flywheel v1.7.0: the score's edge over its reference, and an account per source (ADR-0039)
+
+Context:  ADR-0038 left two limits: the Forge's leverage scores called "biased upward", and
+an active-return condition a skill alone could meet. The owner chose to settle both before
+step 3, which builds on the same probability. Bars fixed before any run: the factor's own
+account above zero after costs in at least 13 of 20 seeds; accounts sum to the book.
+Tried:    first the diagnosis, on development seeds 100-105, before changing anything. The
+planted recipe's mean score is 0.042 without shocks and 0.057 with them, and its reference
+(the downgrade rate of the rows its fit used) moves with it: a logistic fit reproduces the
+rate of its rows. The scores were right for an issuer of unknown theme. What was stale was
+Systematic Credit, which compared them with 0.10 and 0.05, constants built on a 5% world: the
+constant entry let through 6.0% of scores without shocks and 10.0% with them, an edge of 0.05
+over the reference 7.6% in both (F91). So the Forge was left alone. Built: `invest.py` trades
+on `p - ref` (enter above 4 x cost / loss, restore below zero) and names each underweight's
+sources; `learn.py` keeps one account per source from the identity active return = sum of
+active weight x (name's return - book's return); `run.py` adds conditions 10 and 11.
+Result:   development seeds 100-119: eleven conditions hold, factor's account 20 / 20. Seeds
+0-19 (3 minutes a run; run twice, see Review): eleven hold. Factor's account above zero in
+18 / 20, every seed that found it; largest gap between accounts and book 1.4e-17. Over the 20 seeds the leverage
+signal earned 0.290 of NAV before costs and paid 0.066 (23%), the true skill 0.206 and 0.013
+(6%), the narrowed skill 0.031 and 0.002. Median after costs 2.34% (2.32% before the change).
+Surprise: ADR-0038 guessed the higher scores explained the number of trades. Wrong: the
+median is 3,972 decisions a seed against 3,978 and total costs are unchanged, because the
+turnover cap binds in 89% of turns and sets the trading, not the entry level (F92). Where the
+leverage cause stops the median falls from 1,816 to 1,272.
+Caught:   the first development run died writing its verdict: a numpy scalar in the accounts
+(3 minutes lost). The accounts are plain floats now and a test serializes a run's summary and
+the verdict.
+Limits:   ownership by who opened the position is a convention, and the accounts say what a
+source's positions earned, not what the book would lose without the source. A name outside
+every theme is still scored about 1.5 points high, with its reference: the edge is unaffected
+on average, the Brier score is not. The turnover cap binding in most turns was observed and
+left alone.
+Review:   a fresh review of the diff found no wrong number and one weak check: condition 11
+compared each turn's parts with the book and never read the accounts, so an account that
+overwrote its return passed (shown on a scratch copy), and two parts of the check had no test
+that could fail. The gap now includes the accounts' returns and costs against the book's over
+the run and fails on a value that is not a number; `Learn` updates the book inside the
+ownership step, refuses an overweight and books the cost of a trade in an unowned name to an
+account of its own; three tests build states in which the gap must be large. Seeds 0-19 were
+then run a second time on the tightened check: the verdict and every per-seed summary of the
+three worlds are identical, except the gap, 4.1e-16 where it was 1.4e-17 (it now adds up a run).
+The review also asked for softer words: "earns on its own" is "its positions pay for
+themselves", since the skill shares the book and the turnover cap in every such seed.
+Next:     the site's numbers and an "who earned it" view from this run; then step 3 (spreads
+and text), now system v1.8.0.
+Evidence: F91, F92, ADR-0039, flywheel/invest.py, flywheel/learn.py, flywheel/run.py,
+tests/flywheel/test_skeleton.py, tests/flywheel/test_acceptance.py
+Tags:     decision, experiment, flywheel

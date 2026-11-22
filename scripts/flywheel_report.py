@@ -15,7 +15,7 @@ import json
 from pathlib import Path
 from statistics import median
 
-from flywheel.run import DECOY_SKILL, TRUE_SKILL
+from flywheel.run import DECOY_SKILL, GAP_MAX, TRUE_SKILL, factor_account
 
 OUT = Path("reports/flywheel/summary.json")
 
@@ -64,6 +64,11 @@ def summarize(acceptance: dict, runs: dict, commit: str) -> dict:
                 "false_stop_turn": _stop_turn(w) if w["factor_suspended"] else None,
                 "stop_turn": _stop_turn(s) if s["factor_suspended"] else None,
                 "stop_net": s["active_return_net"],
+                # None: the factor opened no position in this seed, so it has no account.
+                "factor_account": (own := factor_account(w)),
+                "own_positive": None if own is None else own > 0,
+                # In all three worlds of this seed.
+                "accounts_sum": all(x["attribution_gap"] <= GAP_MAX for x in (w, n, s)),
             }
         )
     gross = sum(w["active_return_gross"] for w in world)
@@ -88,6 +93,19 @@ def summarize(acceptance: dict, runs: dict, commit: str) -> dict:
                 "hits": sum(w["skill_records"].get(k, {}).get("hits", 0) for w in world),
             }
             for k in world[0]["skills"]
+        },
+        # One account per source over all seeds (ADR-0039): how many seeds it opened a
+        # position in, in how many its account ended above zero after costs, and its sums.
+        "accounts": {
+            k: {
+                "seeds": len(acc),
+                "positive": sum(a["net"] > 0 for a in acc),
+                "median_net": median(a["net"] for a in acc),
+                "gross": sum(a["gross"] for a in acc),
+                "cost": sum(a["cost"] for a in acc),
+            }
+            for k in sorted({k for w in world for k in w["attribution"]})
+            for acc in [[w["attribution"][k] for w in world if k in w["attribution"]]]
         },
         "views": {
             "graded": sum(len(w["views"]) for w in world),
