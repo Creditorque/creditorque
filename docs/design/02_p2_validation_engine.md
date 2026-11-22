@@ -1,6 +1,6 @@
 # Design 02 — `p2_research_validation`: the validation engine
 
-Status: prototype v1 (20261120): strategies validated, signal verdicts uncalibrated (open items in [backlog](../backlog.md)); v0.8 ADR-0009 applied; v0.7 quant review 2 fixes; v0.6 ADR-0008 applied; v0.5 review fixes (quant review 1); v0.4 PBO rule per ADR-0007; v0.3 first implementation; v0.2 revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common` · Used by: p1, p3, p4 (replay), p5
+Status: v1.1 (20261122): signal verdicts use the sign-flip and issuer tests of ADR-0033 (§5.3); prototype v1 (20261120): strategies validated, signal verdicts uncalibrated (open items in [backlog](../backlog.md)); v0.8 ADR-0009 applied; v0.7 quant review 2 fixes; v0.6 ADR-0008 applied; v0.5 review fixes (quant review 1); v0.4 PBO rule per ADR-0007; v0.3 first implementation; v0.2 revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common` · Used by: p1, p3, p4 (replay), p5
 
 ## In plain words
 

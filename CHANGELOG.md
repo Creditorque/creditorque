@@ -6,6 +6,39 @@ Version format: `<compact timestamp>_v<semver>` (US Eastern).
 
 (nothing yet)
 
+## 20261122T1028_v1.1.0 — the referee's signal test is replaced; p3 keeps one PASS
+
+A fix to the referee, announced as needed in v1.0.1, and what it changes downstream.
+
+- **p2** signal test (ADR-0033, F78, F79). What was wrong: the block bootstrap p-value passed a
+  world with no cause in 34 % of families when it had 3 or 4 time blocks (F77), and it treated
+  rows of one issuer as independent. Now the verdict uses the largest of four p-values: a
+  sign-flip test over time blocks (exact under symmetry, never below 1 / 2^B) and a t-test
+  clustered by issuer, each against the caller's reference and p2's past base rate. PASS needs
+  p ≤ 0.025 and a Benjamini–Hochberg rejection; the bootstrap interval stays as a description.
+  The record's first choice, a t-test on block means, missed its pre-set decoy limit on the
+  development seeds (2 of 19 passes, 10.5 % against 10 %) and was dropped by the rule fixed
+  before the run. On seeds never used before (1000-1303) no spec passes in a no-cause world,
+  with or without a persistent issuer effect.
+- **p2** ledger: a `rejudge` event records a completed trial judged again on the same inputs;
+  stored p-values name their test, and a sibling stored under an older test counts as p = 1.
+- **p3**: both trials re-judged once on the same predictions (20 time blocks, 870 issuers).
+  Gradient boosting stays PASS (p = 0.0001). The logistic model is now REJECT (p = 0.042
+  clustered by issuer; it was PASS at 0.025). Old p-values stay in the ledger and reports.
+- **flywheel**: an optional issuer effect and world length in the mock world (defaults
+  unchanged), and the calibration bench `scripts/flywheel_referee_null.py`.
+- **site**: the p3 page text follows the new verdicts.
+
+Known limitations: the signal test has no power below 6 time blocks, so the 40-quarter
+flywheel world cannot pass any spec and its v1.0.0 acceptance bar no longer holds under this
+referee; a new record is needed before further flywheel work. The strategy path (survivorship
+threshold, Deflated Sharpe variance) is unchanged and has its own open review items. The
+sign-flip test assumes block means symmetric about zero under no skill and independent across
+blocks. One sentence of ADR-0033 overstates the 8-block minimum; the journal corrects it.
+The site's one-line p2 status still reads "signal verdicts uncalibrated" (a string in the
+exporter, left for the next code change), and the regenerated p2 demo signal report is stamped
+with a dirty commit because it was written during the release.
+
 ## 20261122T0856_v1.0.1 — correction: the flywheel's null rate fails per family
 
 A correction to what v1.0.0 claimed and one site addition; no change to any method, result
