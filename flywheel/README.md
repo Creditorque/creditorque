@@ -32,5 +32,6 @@ each stage, one run of the loop).
 
 The package stands alone (ADR-0034): it imports nothing else from this repository. Tests:
 `make flywheel-test` (about 25 s). Acceptance: `uv run python -m flywheel.run --seeds 20 --accept`
-(about 90 s on 8 cores). The scripts `scripts/flywheel_*.py` measured the platform's referee through the
+(about 90 s on 8 cores). Control for the suspension rule (step 4f): the same command with
+`--stopped` and with `--stopped --no-suspend` in place of `--accept` (about 35 s each). The scripts `scripts/flywheel_*.py` measured the platform's referee through the
 flywheel and reproduce only at tag `20261122T1028_v1.1.0`.

@@ -381,3 +381,21 @@ def test_learn_settles_the_book_on_the_next_quarter_and_charges_costs():
     r = ret.set_index("issuer")["value"]
     assert learn.gross[1] == pytest.approx(r.drop(loser).mean() - r.mean())
     assert learn.active_return_net() == pytest.approx(learn.gross[1] - 0.001)
+
+
+def test_control_arm_ignores_a_record_that_says_stop(tmp_path, monkeypatch):
+    # A record of three losing blocks for every spec, from the first turn on.
+    class Dead(dict):
+        def __contains__(self, key):
+            return True
+
+        def __getitem__(self, key):
+            return SpecRecord(key, (-1.0,) * SUSPEND_AFTER)
+
+    monkeypatch.setattr(know, "spec_records", lambda store, t: Dead())
+    on = run_seed(200, tmp_path / "on", n_quarters=80)
+    off = run_seed(200, tmp_path / "off", n_quarters=80, suspend=False)
+    assert on["passed"] == off["passed"] != []  # the same family result in both arms
+    assert on["factor_suspended"] and on["scores"] == 0 and on["decisions"] == 0
+    assert not off["factor_suspended"] and off["scores"] > 0 and off["decisions"] > 0
+    assert all(r["suspended"] == [] for r in off["turn_log"])

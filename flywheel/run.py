@@ -11,6 +11,8 @@ in its issuer's precedents at turn k + 4 and not at k + 3.
 world, on a world with no cause (b = 0, intercept re-solved for 5% annual downgrades) and on a
 world whose cause stops at the first turn, and prints the verdict.
 ``--agent llm`` swaps the scripted Idea agent for the ``claude -p`` one (ADR-0030).
+``--stopped`` runs only the world whose cause stops and ``--no-suspend`` switches the
+suspension off: together they are the control arm that measures what suspending saves.
 
 Reproduce: ``uv run python -m flywheel.run --seeds 20`` (JSON per seed; the ledger of each
 seed goes under ``--out``); ``uv run python -m flywheel.run --seeds 20 --accept [--agent llm]``.
@@ -65,7 +67,10 @@ def run_seed(
     truth: Truth = TRUTH,
     agent=idea_agent,
     n_quarters: int = N_QUARTERS,
+    suspend: bool = True,
 ) -> dict:
+    """``suspend=False`` is the control arm: Signal never sees the live record, so no spec is
+    suspended (the record is still built and logged)."""
     world = generate(seed, n_quarters=n_quarters, truth=truth)
     store = PITStore()
     store.append(world.records, at=world.records[AVAILABLE_AT].min())
@@ -81,8 +86,9 @@ def run_seed(
         ctx = know.contexts(store, t)
         passed = explore.run(store, t, ctx)
         recs = know.spec_records(store, t)
-        off = suspended(passed, recs)
-        sc = signal_scores(store, t, passed, calendar, recs)
+        live = recs if suspend else {}
+        off = suspended(passed, live)
+        sc = signal_scores(store, t, passed, calendar, live)
         dec = invest.run(t, sc, ctx)
         learn.record(dec, sc)
         seen.append({p.decision_id for c in ctx.values() for p in c.precedents})
@@ -178,14 +184,25 @@ def main() -> None:
     p.add_argument("--accept", action="store_true", help="also run b = 0 and print the verdict")
     p.add_argument("--agent", choices=AGENTS, default="scripted", help="the Idea agent")
     p.add_argument("--workers", type=int, default=8, help="seeds run in parallel")
+    p.add_argument("--stopped", action="store_true", help="the world whose cause stops")
+    p.add_argument("--no-suspend", action="store_true", help="control: no spec is suspended")
     args = p.parse_args()
     if args.accept and args.seeds != 20:
         p.error("--accept is defined on seeds 0-19: use --seeds 20")
+    if args.accept and (args.stopped or args.no_suspend):
+        p.error("--accept runs its own three worlds with suspension on")
     # The agent is asked once, here: every seed and both worlds judge the same family, also
     # when the LLM agent's cache is cold and the seeds run in parallel.
     agent = partial(list, AGENTS[args.agent]())
     with Pool(args.workers) as pool:  # seeds are independent worlds
-        runs = pool.map(partial(run_seed, out=args.out, agent=agent), range(args.seeds))
+        one = partial(
+            run_seed,
+            out=args.out,
+            agent=agent,
+            truth=STOP_TRUTH if args.stopped else TRUTH,
+            suspend=not args.no_suspend,
+        )
+        runs = pool.map(one, range(args.seeds))
         null = (
             pool.map(
                 partial(run_seed, out=args.out / "null", truth=NULL_TRUTH, agent=agent),

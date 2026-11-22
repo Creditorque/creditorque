@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 36 · Did not work: 15 · Mixed: 17 · Caught before it mattered: 18
+Worked: 37 · Did not work: 15 · Mixed: 17 · Caught before it mattered: 18
 
 ## Gist: worked
 
@@ -46,6 +46,7 @@ Worked: 36 · Did not work: 15 · Mixed: 17 · Caught before it mattered: 18
 - **F84** A trading threshold is a statement about costs: for a position held over the forecast's horizon, compute it as base rate + round-trip cost / loss avoided, and hold until the name is no riskier than average.
 - **F85** A threshold written as a formula of the cost moves when the cost does; the higher return is the assumption's, not the rule's.
 - **F86** The rule that failed on single scores works on blocks: count live evidence in the judge's unit, and test a stop rule in two worlds, one for each kind of error.
+- **F87** A model refitted on a dead cause keeps trading: its scores still cross the entry line. A stop rule earns its place by the costs it ends, so measure it against the same world with the rule off.
 
 ## Gist: did not work
 
@@ -754,3 +755,11 @@ Worked: 36 · Did not work: 15 · Mixed: 17 · Caught before it mattered: 18
 - Tried: ADR-0036: Learn stores each resolved score's loss difference, Know gathers them into blocks of 4 decision dates, Signal suspends a spec after 3 consecutive blocks at or below zero. Run lengthened to 112 quarters (44 turns); a third world whose cause stops at the first turn. The 3 set on development seeds 100-119; bars fixed before the run: at most 2 false stops, at least 13 real stops in 20. Seeds 0-19, run once.
 - Result: Passed: the factor was suspended in 1 / 20 seeds of the world and in 19 / 20 where the cause stops (the other seed found no factor), 15 of them at turn 15, the earliest possible. The five earlier acceptance conditions hold. On development seeds a block was at or below zero 7% of the time with the cause and 87% without.
 - Evidence: `docs/decisions/0036-flywheel-live-record-suspension.md`, `flywheel/signals.py`, `flywheel/know.py`, `flywheel/learn.py`, `docs/design/08_flywheel_prototype.md`
+
+### F87 · 20261122T1414 · flywheel — Suspending a dead signal halves the loss, 0.41% to 0.19% of NAV, and the saving is trading cost
+
+**Outcome: Worked.** A model refitted on a dead cause keeps trading: its scores still cross the entry line. A stop rule earns its place by the costs it ends, so measure it against the same world with the rule off.
+
+- Tried: The world whose cause stops at the first turn, run with the suspension rule and with it switched off (--no-suspend), seeds 0-19, paired. Fixed before the run: the rule saves money if the net active return is higher with it in at least 13 of 20 seeds. Run once, nothing tuned.
+- Result: Higher with the rule in 18 / 20 seeds (one seed found no factor and is equal; one is lower by 0.01% of NAV by chance). Median net -0.19% with the rule, -0.41% without; median costs 0.17% against 0.34%; median gross -0.02% against -0.05%; median decisions 652 against 987.
+- Evidence: `flywheel/run.py`, `docs/design/08_flywheel_prototype.md`, `docs/journal.md`

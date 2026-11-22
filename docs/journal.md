@@ -2002,3 +2002,31 @@ Next:     open as before: what suspension saves; a cause that weakens without st
 Evidence: reports/flywheel/summary.json, scripts/flywheel_report.py,
 web/app/notebook/flywheel/page.tsx, tests/site/test_flywheel_report.py
 Tags:     site, flywheel
+
+## 20261122T1414 — Control run: suspending a dead signal halves the loss, and the saving is trading cost
+
+Context:  step 4e showed that the live record stops a signal whose cause stopped (19 / 20) and
+left open what that is worth: the book lost a median 0.19% of NAV in that world and nobody had
+run it without the rule.
+Did:      `flywheel.run` takes `--stopped` (only the world whose cause stops) and
+`--no-suspend` (Signal never sees the live record); `run_seed(suspend=False)` is the control
+arm. Fixed before the run: suspending saves money if the net active return is higher with it
+in at least 13 of 20 seeds. Seeds 0-19, both arms, run once, no parameter changed.
+Result:   higher with the rule in 18 / 20 seeds. Seed 1 found no factor and is equal in both
+arms; seed 12 is lower by 0.01% of NAV (its unsuspended scores earned 0.26% gross by chance).
+Median net -0.19% with the rule and -0.41% without; median paired difference 0.19%. Median
+costs 0.17% against 0.34%; median gross -0.02% against -0.05%; median decisions 652 against
+987. The arm with the rule reproduces the per-seed numbers of the accepted run exactly.
+Learned:  a model refitted on a dead cause does not go quiet by itself: its scores still
+cross the entry line and the book keeps paying for trades that earn nothing. What the rule
+saves is that cost, not a loss on the positions. Of the median 0.19% that remains, about
+0.15% is lost in the 15 turns before a third losing block can exist; the rest comes from the
+four seeds that stop later and from the cost of restoring the book after the stop.
+Limits:   one world, a cause that stops completely at the first turn; the same 20 seeds as
+the acceptance run, used here to measure and not to choose anything. The arm with the rule
+pays to restore its book; positions still open at the end of the other arm are not charged
+their way back, so the comparison leans against the rule.
+Next:     open: a cause that weakens without stopping.
+Evidence: flywheel/run.py, tests/flywheel/test_skeleton.py,
+docs/design/08_flywheel_prototype.md (step 4f), F87
+Tags:     experiment, flywheel
