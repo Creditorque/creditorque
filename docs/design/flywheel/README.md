@@ -29,12 +29,12 @@ diagrams render only where Mermaid is available (the published page), otherwise 
 | Component | File | Version | Changes |
 |---|---|---|---|
 | Mock World (L0) | [`VERSION.world`](VERSION.world) | 0.2.1 | 0.2.1 (system v0.2.2): a quarter-q downgrade is driven by the change to q−1 and falls after its report, so the cause is public first; 0.2.0 baseline |
-| Shared kernel (L1) | [`VERSION.kernel`](VERSION.kernel) | 0.2.1 | 0.2.1 (system v0.2.2): store appends carry the clock time and cannot back-date a record; 0.2.0 baseline |
+| Shared kernel (L1) | [`VERSION.kernel`](VERSION.kernel) | 0.3.0 | 0.3.0 (system v0.3.0): built the clock and one feature and label definition (`panel`) shared by Explore and Signal; 0.2.1 (system v0.2.2): store appends carry the clock time and cannot back-date a record; 0.2.0 baseline |
 | Know (stage 1) | [`VERSION.know`](VERSION.know) | 0.2.0 | 0.2.0 baseline |
-| Explore (stage 2) | [`VERSION.explore`](VERSION.explore) | 0.2.0 | 0.2.0 baseline |
-| Signal (stage 3) | [`VERSION.signal`](VERSION.signal) | 0.2.0 | 0.2.0 baseline |
-| Invest (stage 4) | [`VERSION.invest`](VERSION.invest) | 0.2.0 | 0.2.0 baseline |
-| Learn (stage 5) | [`VERSION.learn`](VERSION.learn) | 0.2.0 | 0.2.0 baseline |
+| Explore (stage 2) | [`VERSION.explore`](VERSION.explore) | 0.2.1 | 0.2.1 (system v0.3.0): a family is registered whole once every spec has the history, and a crash fails its open trials; 0.2.0 baseline |
+| Signal (stage 3) | [`VERSION.signal`](VERSION.signal) | 0.3.0 | 0.3.0 (system v0.3.0): `Score.fact_ids`, the facts each feature used; 0.2.0 baseline |
+| Invest (stage 4) | [`VERSION.invest`](VERSION.invest) | 0.3.0 | 0.3.0 (system v0.3.0): `Decision.cost`; reasons are the specs and facts behind the trade; N is the universe known at t; 0.2.0 baseline |
+| Learn (stage 5) | [`VERSION.learn`](VERSION.learn) | 0.3.0 | 0.3.0 (system v0.3.0): resolves at the start of the turn, before Know, and appends traces to the PIT store; 0.2.0 baseline |
 
 Every component starts at 0.2.0, the system version when component versions began (system
 v0.2.1). When a component changes, add `<new version> (system v<A.B.C>): <what changed>` to the
@@ -44,7 +44,8 @@ front of its Changes cell.
 
 | Version | File | Status | Summary |
 |---|---|---|---|
-| 20261121T2147_v0.2.2 | [en](20261121T2147_v0.2.2_flywheel_prototype_en.html) | Current; step 1 built | Two fixes from the step 1 review (world: cause public before its effect; kernel: no back-dating) and acceptance scoring that corrects for clustering, with a `b = 0` check |
+| 20261121T2228_v0.3.0 | [en](20261121T2228_v0.3.0_flywheel_prototype_en.html) | Current; steps 1–2 built | The walking skeleton runs: kernel clock and `panel`, five stages, `Score.fact_ids` and `Decision.cost`; Learn resolves first so the Context at t+4 holds turn t's trace |
+| 20261121T2147_v0.2.2 | [en](20261121T2147_v0.2.2_flywheel_prototype_en.html) | Superseded by v0.3.0 | Two fixes from the step 1 review (world: cause public before its effect; kernel: no back-dating) and acceptance scoring that corrects for clustering, with a `b = 0` check |
 | 20261121T2114_v0.2.1 | [en](20261121T2114_v0.2.1_flywheel_prototype_en.html) | Signed off (ADR-0028, Design 08); superseded by v0.2.2 | One version per component (`VERSION.<component>`, all at 0.2.0) alongside the system version; no component changed |
 | 20261121T2020_v0.2.0 | [en](20261121T2020_v0.2.0_flywheel_prototype_en.html) | Superseded by v0.2.1 | Simplicity review: Know cut to one read function, one kernel clock replaces the Invest simulator, Brier computed once (in Learn), thesis and PM rating out of the contracts, acceptance fixed (turn t+4, rates over 20 seeds), versioning section |
 | 20261121T2011_v0.1.0 | [en](20261121T2011_v0.1.0_flywheel_prototype_en.html) | Superseded by v0.2.0 | Three first principles, five contracts, per-component v0 scope, build order, four open decisions |

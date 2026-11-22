@@ -1,7 +1,7 @@
 # Design 08 — `flywheel/`: the flywheel prototype on mock data
 
-Status: design signed off (ADR-0028); system v0.2.2 · build step 1 done (mock world,
-PIT store; [`flywheel/`](../../flywheel/README.md)) · Depends on:
+Status: design signed off (ADR-0028); system v0.3.0 · build steps 1-2 done (mock world,
+PIT store, walking skeleton; [`flywheel/`](../../flywheel/README.md)) · Depends on:
 `common.pit` (Design 01), `p2_research_validation` (Design 02) · Snapshots and per-component
 versions: [`flywheel/`](flywheel/README.md)
 
@@ -69,8 +69,8 @@ flowchart BT
 |---|---|---|---|
 | Know → Explore | `Context` | `as_of`, `issuer`, `facts` (each with a source id), `precedents` (resolved traces for this issuer) | know |
 | Explore → Signal | `PassedSpec` | `spec_id`, feature formula, target, horizon, `verdict_id` | explore |
-| Signal → Invest | `Score` | `issuer`, `as_of`, `event`, `p`, `spec_id` | signal |
-| Invest → Learn | `Decision` | `id`, `as_of`, `issuer`, action, size, `reasons[]` (spec and fact ids), `rail_checks` | invest |
+| Signal → Invest | `Score` | `issuer`, `as_of`, `event`, `p`, `spec_id`, `fact_ids` (facts the feature used) | signal |
+| Invest → Learn | `Decision` | `id`, `as_of`, `issuer`, action, size, `reasons[]` (spec and fact ids), `rail_checks`, `cost` | invest |
 | Learn → Know | `Trace` | `decision_id`, outcome, `realized_at` | learn |
 
 ## 4. Components (v0)
@@ -78,12 +78,12 @@ flowchart BT
 | Component | v0 | Not yet |
 |---|---|---|
 | Mock World (L0) | 200 issuers × 40 quarters. Net leverage is a random walk; ratings react to published financials: the quarter-q downgrade hazard = logistic(a + b·Δleverage over the 4 quarters to q−1), b > 0, and the downgrade falls after q−1's report and before q ends; 10 noise fields drawn independently; return = carry minus a fixed loss on downgrade; financials available 45 days after quarter end, ratings on the day. | Filing text, bonds, spreads, call / tender, sectors, macro |
-| Shared kernel (L1) | PIT store (one append-only table + `as_of`; each append carries the clock time and cannot back-date a record), ledger (one row per trial), Evaluator (p2, thin adapter if needed), clock `turn(t)` | — |
+| Shared kernel (L1) | PIT store (one append-only table + `as_of`; each append carries the clock time and cannot back-date a record), ledger (one row per trial), Evaluator (p2, thin adapter if needed), clock `turn(t)`, the one feature and label definition (`panel`) that Explore and Signal share | — |
 | Know | `context(issuer, as_of)`: facts known at t joined with traces resolved by t | Extraction, entity graph, theses, premise monitor, search |
-| Explore | Scripted Idea agent: 11 fields × 2 transforms (level, 4-quarter change) = 22 declarative specs, target `downgrade_4q`; skips spec hashes already in the ledger; template Reporter | LLM agents (Idea agent first), skills library, scheduler, sandbox |
+| Explore | Scripted Idea agent: 11 fields × 2 transforms (level, 4-quarter change) = 22 declarative specs, target `downgrade_4q`; skips spec hashes already in the ledger; waits until every new spec has 12 labelled decision dates, then registers the whole family, closes it and has p2 judge each spec on walk-forward predictions; template Reporter | LLM agents (Idea agent first), skills library, scheduler, sandbox |
 | Signal | One logistic fit per passed spec on data available before t; downgrade only | Call / tender, ensembles, feature store, serving |
-| Invest | One-rule Proposer (underweight if p above the policy threshold); two rails (position limit, turnover limit) as pure functions; costs on every trade | Thesis input, liquidity rail, optimizer, L2 / L3 judgement |
-| Learn | Outcome resolver at t+h, trace table, realized Brier per signal | Re-evaluation flag, PM ratings, P&L attribution |
+| Invest | One-rule Proposer (underweight if p above the policy threshold); two rails (position limit, turnover limit) as pure functions; costs on every trade (recorded per decision; charged against returns only when P&L exists) | Thesis input, liquidity rail, optimizer, P&L with costs charged, L2 / L3 judgement |
+| Learn | Acts first and last in each turn: resolves outcomes due at t (each trace appended to the PIT store, which is how Know reads it), then records the turn's decisions; realized Brier per signal | Re-evaluation flag, PM ratings, P&L attribution |
 
 Each component's version and change history: [`flywheel/README.md`](flywheel/README.md#components).
 
@@ -107,7 +107,16 @@ Each component's version and change history: [`flywheel/README.md`](flywheel/REA
    system v1.0.0.
 4. Deepen one stage at a time, each step with a journal entry and a finding.
 
-Reproduce command (once built): `uv run python -m flywheel.run --seeds 20`.
+Reproduce: `uv run python -m flywheel.run --seeds 20` (step 2 built; JSON per seed).
+
+## Progress
+
+| Step | Status | Evidence |
+|---|---|---|
+| 1. Mock World + PIT store | Done (system v0.2.2) | 41 tests; honest power check 18 / 20 in sample (F65) |
+| 2. Clock + walking skeleton | Done (system v0.3.0) | The loop runs every turn on 20 seeds (F67) |
+| 3. Acceptance over 20 seeds | Not passed | Real factor 6 / 20 (needs ≥ 18); decoys 3% (needs ≤ 5%); traces at t+4 632 / 632 (needs all) |
+| 4. Deepen one stage at a time | Not started | After step 3 passes (system v1.0.0) |
 
 ## Why these choices
 
@@ -125,6 +134,10 @@ Reproduce command (once built): `uv run python -m flywheel.run --seeds 20`.
 | Store rejects a reused source id or a back-dated record; a correction is a new record | An update in place, or a record added later with an earlier `available_at`, would let a later read show a value that was not known at the earlier time; append-only at a clock time keeps every past `as_of(t)` reproducible. | A stage needs revised financials; then add a revision record type with its own `available_at`. |
 | The cause is public before its effect (quarter-q downgrades driven by the change to q−1, dated after its report) | A rating action can only react to financials already published. If the cause were published after the downgrade, only a model with look-ahead could learn it well, and acceptance would reward the leak. Measured after the fix (`scripts/flywheel_honest_power.py`, 20 seeds, one in-sample fit per seed on point-in-time features, decision at each quarter end): median clustered t = 3.5, real factor passes 18 / 20 at \|t\| > 1.96, exactly the acceptance bar. At a true pass rate of 0.90, P(≥ 18 / 20) is only 0.68, and a correction for 22 specs would lower it further. b = 2.0 is fixed before step 3 runs; any later change is a world revision with its own journal entry and finding, never tuning until the method passes. | Step 3's evaluator gives a pass rate below 0.90 for the real factor: raise b as a recorded world revision before the acceptance run, not after a failure. |
 | Scoring corrects for clustering and overlapping labels; a b = 0 world is checked | Random-walk fields barely move between quarters and 4-quarter labels overlap, so ordinary standard errors are far too small: in the same simulation the ten decoys pooled (200 null trials) passed 22% with ordinary errors and 4% with issuer-clustered ones; the b = 0 world's 25% vs 15% is only 20 trials each and within noise of the decoys. A noise rate is only meaningful if the null world gives about the nominal rate. | The b = 0 world passes at about 5% with the real evaluator; then the check can run less often. |
+| Traces go into the PIT store | Know must see a trace exactly when it is resolved and never before; storing it as a record with `available_at` = resolution time gives that through the one `as_of` rule, with no second path to check. Learn resolves at the start of turn t+4, before Know reads the store at t+4, so that turn's Context already holds the trace and no read at t changes later in the turn (the run checks it present at t+4 and absent at t+3 in the Contexts the loop built). | A stage needs traces that the store's columns cannot hold. |
+| Explore judges a family whole, once | Benjamini-Hochberg across a family is only valid if every member is in it; registering specs as each gets enough history would close the family with some missing, or judge early members against a smaller N. Each spec is one trial, so a rerun or a later turn never retries it. 12 labelled dates (8 before the first test block, 4 to test) is the smallest walk-forward with one test year; p2 purges a training row whose closed label interval touches the test span, so the first fold fits on 4 dates, one quarter staler than Signal's fit: the conservative side, and p2's purge is not loosened. A crash after registration fails every open trial and closes the family, so it still counts. | The LLM Idea agent proposes specs over many turns; then one family per proposal batch. |
+| First turn at quarter 28, Explore judges then | At quarter 28 every spec has 20 labelled decision dates (the change transform needs 5 quarters of history, the label 4 more), so walk-forward has 12 test dates; later turns still leave decisions at t ≤ 35 resolvable by quarter 39. A convention. First run (step 2, 20 seeds): the real factor passes in 6 of 20 (acceptance needs 18), decoys in 12 of 400 trials (3%), and all 632 resolved traces are in the Context at t+4, none earlier; power, not the null rate, is what step 3 must fix, as a recorded trial or world revision. | Step 3's measured power or null rate; any change is a recorded trial, not tuning. |
+| Invest: threshold 0.10, full underweight, turnover cap 5%, cost 25 bp | 0.10 is twice the ~5% 4-quarter base rate, so only names a spec ranks as clearly riskier move; a full underweight (active weight −1/N) needs no sizing model; the cap (10 full underweights at N = 200) makes the turnover rail bind sometimes, so it is exercised; 25 bp per unit traded is a plain cost on every trade. All conventions. | Invest is deepened (sizing, optimizer, liquidity). |
 | Acceptance as rates over 20 seeds, outcome checked at t+4 | One seed's pass or fail is luck; a 4-quarter outcome is not known sooner than four turns later, so an earlier check would need look-ahead. 18 / 20 and 5% are conventions. | The rates are unstable across reruns with new seeds. |
 | One system version plus one per component | Components deepen independently and need their own history; the system number still names the snapshot that holds them. | Components stop changing independently. |
 
@@ -134,11 +147,11 @@ Reproduce command (once built): `uv run python -m flywheel.run --seeds 20`.
 |---|---|---|
 | Flywheel | The five stages connected so each turn's outcomes feed the next turn's knowledge | A loop that gets better each time it turns |
 | Walking skeleton | The thinnest end-to-end version of every stage, run once | Every part working badly, but connected |
-| Turn | One quarter of the clock: Know, Explore, Signal, Invest, Learn in order | One lap of the loop |
+| Turn | One quarter of the clock: Learn resolves what is due, then Know, Explore, Signal, Invest, and Learn records the new decisions | One lap of the loop |
 | Contract | The fixed record type passed across one arc between stages | The plug shape between two parts |
 | Spec | A declarative feature definition, e.g. `delta(net_leverage, 4q) → downgrade_4q`, hashed for deduplication | An idea written as a recipe, not as code |
 | Planted factor | The cause the mock world uses to generate downgrades (Δleverage over 4 quarters) | The answer key |
-| Noise field | A generated field independent of downgrades | A decoy |
+| Noise field | A generated field independent of downgrades; see Decoy | A decoy |
 | Rail | A pure function that accepts, clips or rejects a proposed trade against a fixed limit | A guardrail the agent cannot move |
 | Trace | A decision joined with its realized outcome | How a choice turned out |
 | Brier score | Mean squared error between predicted probabilities and 0/1 outcomes | How far the forecasts were from what happened |
@@ -146,3 +159,26 @@ Reproduce command (once built): `uv run python -m flywheel.run --seeds 20`.
 | Clustered standard error | A standard error that treats all rows of one issuer as one correlated group instead of independent draws | Not counting the same issuer's evidence many times over |
 | Overlapping labels | Targets such as `downgrade_4q` at consecutive quarters that share 3 of their 4 quarters, so neighbouring rows are not independent | One event counted in four rows |
 | Back-dating | Adding a record later with an `available_at` earlier than the time it was added | Rewriting what you "knew" in the past |
+| Decoy | One of ten generated fields (`field_01` to `field_10`) that move like the real cause but have no effect on downgrades | A fake clue planted to see whether the loop is fooled |
+| Seed | The number that starts the random generator; the same seed always gives the same world | One of 20 different random worlds |
+| Acceptance test | The fixed pass/fail conditions over 20 seeds that system v1.0.0 must meet | The final exam |
+| Trial | One spec tested once by the Evaluator; every trial is logged in the ledger before it runs, including failures | One attempt, always counted |
+| Ledger | The append-only log of every trial: what was tried, when, and the result | The lab notebook nobody can erase |
+| Family | The set of trials testing one question together (here the 22 specs of one seed); significance is corrected across the whole family | All the ideas tried at once, judged as a group |
+| Benjamini-Hochberg | A correction that raises each trial's p-value according to how many trials were run, controlling the share of false discoveries | The more you try, the stronger the evidence must be |
+| In sample / out of sample | Fitted and scored on the same data / scored on data the model never saw while fitting | Marking your own homework / sitting a real exam |
+| Walk-forward | Each test block is predicted by a model trained only on earlier decision dates, the training window growing each block | Always test on the future |
+| Purging | Dropping training rows whose label window overlaps the test period, so no test outcome leaks into training | Removing answers that also appear on the exam |
+| Label window | The period after a decision in which an outcome counts: (t, t + 4 quarters] for `downgrade_4q` | How long we wait to see if we were right |
+| Base rate | The share of rows with the event, here about 5% of issuers downgraded within 4 quarters | How often it happens anyway |
+| Brier skill score | 1 minus the model's Brier score divided by the base-rate forecast's; above 0 means better than always predicting the base rate | Beats the lazy guess or not |
+| Power | The probability that a test passes a cause that is real | How often a real effect gets found |
+| Null rate | How often specs with no real effect pass; it should be near the nominal 5% | How often noise is mistaken for a signal |
+| b = 0 world | The mock world with the planted cause switched off, so every spec is noise | An exam with no right answer, to check the marker |
+| Look-ahead | Using information at time t that was not available until after t | Peeking at tomorrow's newspaper |
+| Logistic fit | A model of the probability of an event as logistic(a + b·x), fitted by maximum likelihood | A curve from a number to a 0-1 chance |
+| Precedent | A trace of an earlier decision on the same issuer, returned in its Context | What happened last time |
+| Active weight | An issuer's portfolio weight minus its benchmark weight (1/N); a full underweight is −1/N | How far we lean away from the index |
+| Turnover | Total absolute change in weights in one turn, as a fraction of the portfolio | How much we traded |
+| Basis point (bp) | One hundredth of a percent (0.01%) | A tiny slice of a percent |
+| Mutation test | Deliberately breaking the code to confirm that a test fails | Checking the smoke alarm with smoke |
