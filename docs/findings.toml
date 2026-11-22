@@ -936,3 +936,14 @@ result = "Active return after costs above zero in 19 / 20 seeds (17 before); med
 outcome = "worked"
 gist = "A trading threshold is a statement about costs: for a position held over the forecast's horizon, compute it as base rate + round-trip cost / loss avoided, and hold until the name is no riskier than average."
 evidence = ["flywheel/invest.py", "tests/flywheel/test_skeleton.py", "docs/design/08_flywheel_prototype.md", "docs/journal.md"]
+
+[[finding]]
+id = "F85"
+date = "20261122T1216"
+area = "flywheel"
+title = "At 10 bp the entry falls to 0.10 by the same formula and the net active return rises to 0.33%"
+tried = "Trading cost lowered from 25 bp to 10 bp per leg by the owner's choice (a convention of the mock world). The entry follows: 0.05 + 4 x 10 bp / 8% = 0.10. Fixed before the run: the five acceptance conditions hold. Seeds 0-19, run once."
+result = "Passed: active return after costs above zero in 19 / 20 seeds; median gross 0.42% of NAV, median net 0.33%; costs take 25% of the gross (30% with the way back of the 1,100 names still underweight); 6,243 decisions against 644; the turnover rail binds on 165 of 240 turns."
+outcome = "worked"
+gist = "A threshold written as a formula of the cost moves when the cost does; the higher return is the assumption's, not the rule's."
+evidence = ["flywheel/invest.py", "docs/design/08_flywheel_prototype.md", "docs/journal.md"]

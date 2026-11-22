@@ -20,13 +20,13 @@ import pandas as pd
 from .contracts import Context, Decision, Score
 
 MAX_TURNOVER = 0.05  # traded weight per turn: 10 full underweights at N = 200 (convention)
-COST = 0.0025  # 25 bp per unit of traded weight, on each of a trade's two legs (convention)
+COST = 0.0010  # 10 bp per unit of traded weight, on each of a trade's two legs (convention)
 BASE_RATE = 0.05  # assumed share of issuers downgraded within 4 quarters
 LOSS = 0.08  # assumed return lost in the quarter of a downgrade
 # Leaving the benchmark and coming back is two trades of two legs each: 4 * COST per unit of
 # weight. Avoiding a downgrade saves LOSS per unit. So an underweight held over the score's
-# horizon pays only when the probability exceeds the base rate by 4 * COST / LOSS (0.125).
-ENTER = BASE_RATE + 4 * COST / LOSS  # 0.175
+# horizon pays only when the probability exceeds the base rate by 4 * COST / LOSS (0.05).
+ENTER = BASE_RATE + 4 * COST / LOSS  # 0.10
 # Holding an underweight costs nothing; it loses only when the name is safer than average.
 EXIT = BASE_RATE
 

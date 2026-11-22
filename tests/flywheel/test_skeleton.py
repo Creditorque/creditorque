@@ -201,13 +201,14 @@ def test_invest_enters_above_break_even_and_holds_until_the_base_rate():
     inv = Invest()
     ctx = {i: None for i in ["A", "B", *(f"Z{k:03d}" for k in range(198))]}
     held = lambda: {i: w for i, w in inv.active.items() if w}  # noqa: E731
-    assert inv.run(Q[16], [_score("A", Q[16], 0.17), _score("B", Q[16], 0.18)], ctx)
-    assert held() == {"B": -1 / 200}  # 0.17 would not pay for its round trip
+    lo, hi, mid = ENTER - 0.005, ENTER + 0.005, (ENTER + EXIT) / 2
+    assert inv.run(Q[16], [_score("A", Q[16], lo), _score("B", Q[16], hi)], ctx)
+    assert held() == {"B": -1 / 200}  # just below the entry would not pay for its round trip
     # In the band nothing trades: B stays underweight, A stays at benchmark.
-    assert inv.run(Q[17], [_score("A", Q[17], 0.17), _score("B", Q[17], 0.06)], ctx) == []
+    assert inv.run(Q[17], [_score("A", Q[17], lo), _score("B", Q[17], mid)], ctx) == []
     assert held() == {"B": -1 / 200}
     # One spec below the base rate does not restore a name another spec keeps in the band.
-    both = [_score("B", Q[18], 0.01, "s1"), _score("B", Q[18], 0.06, "s2")]
+    both = [_score("B", Q[18], 0.01, "s1"), _score("B", Q[18], mid, "s2")]
     assert inv.run(Q[18], both, ctx) == []
     out = inv.run(Q[19], [_score("B", Q[19], 0.04)], ctx)
     assert [(d.issuer, d.action, d.size) for d in out] == [("B", "restore", 0.0)]
@@ -226,7 +227,8 @@ def test_invest_holds_a_part_filled_underweight_while_the_score_is_in_the_band()
     dec = inv.run(Q[16], [_score(i, Q[16], 0.5) for i in names], ctx)
     assert [d.size for d in dec] == pytest.approx([-0.5 / 200] * 20)
     assert dec[0].rail_checks["turnover_limit"] == "scaled 0.500"
-    assert inv.run(Q[17], [_score(i, Q[17], 0.10) for i in names], ctx) == []
+    mid = (ENTER + EXIT) / 2
+    assert inv.run(Q[17], [_score(i, Q[17], mid) for i in names], ctx) == []
     assert inv.active[names].tolist() == pytest.approx([-0.5 / 200] * 20)
 
 

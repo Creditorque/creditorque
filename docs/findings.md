@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 34 · Did not work: 15 · Mixed: 17 · Caught before it mattered: 18
+Worked: 35 · Did not work: 15 · Mixed: 17 · Caught before it mattered: 18
 
 ## Gist: worked
 
@@ -44,6 +44,7 @@ Worked: 34 · Did not work: 15 · Mixed: 17 · Caught before it mattered: 18
 - **F81** A smaller, reasoned family passes more easily than 22 blind specs, but the field name gives the cause away: the agent has shown it can propose, not that it can discover.
 - **F82** A forecast is worth what its decision earns after the cost of the change: the ranking is real, and a one-threshold rule hands most of it back in trading.
 - **F84** A trading threshold is a statement about costs: for a position held over the forecast's horizon, compute it as base rate + round-trip cost / loss avoided, and hold until the name is no riskier than average.
+- **F85** A threshold written as a formula of the cost moves when the cost does; the higher return is the assumption's, not the rule's.
 
 ## Gist: did not work
 
@@ -736,3 +737,11 @@ Worked: 34 · Did not work: 15 · Mixed: 17 · Caught before it mattered: 18
 - Tried: Invest's single threshold (0.10, a convention) replaced by two derived from costs: a round trip costs 4 x 25 bp = 1% of the position and a downgrade avoided saves 8%, so enter above base rate + 12.5 points = 0.175; holding is free, so restore only below the 5% base rate. Fixed before the run: acceptance passes and the median net active return exceeds 0.09%. Seeds 0-19, run once, no search.
 - Result: Active return after costs above zero in 19 / 20 seeds (17 before); median net 0.14% of NAV (0.09%), median gross 0.23% (0.37%); costs take 35% of the gross (72%); 644 decisions, 385 of them old enough to leave a trace against 5,071 before; the turnover rail never binds. The other four acceptance conditions hold. 130 of 387 underweights are still open at the end and their way back is not charged: with it, costs take 41%, the median net is 0.13% and the count is 18 / 20. The base rate and the loss are the mock world's parameters, given to Invest as assumptions.
 - Evidence: `flywheel/invest.py`, `tests/flywheel/test_skeleton.py`, `docs/design/08_flywheel_prototype.md`, `docs/journal.md`
+
+### F85 · 20261122T1216 · flywheel — At 10 bp the entry falls to 0.10 by the same formula and the net active return rises to 0.33%
+
+**Outcome: Worked.** A threshold written as a formula of the cost moves when the cost does; the higher return is the assumption's, not the rule's.
+
+- Tried: Trading cost lowered from 25 bp to 10 bp per leg by the owner's choice (a convention of the mock world). The entry follows: 0.05 + 4 x 10 bp / 8% = 0.10. Fixed before the run: the five acceptance conditions hold. Seeds 0-19, run once.
+- Result: Passed: active return after costs above zero in 19 / 20 seeds; median gross 0.42% of NAV, median net 0.33%; costs take 25% of the gross (30% with the way back of the 1,100 names still underweight); 6,243 decisions against 644; the turnover rail binds on 165 of 240 turns.
+- Evidence: `flywheel/invest.py`, `docs/design/08_flywheel_prototype.md`, `docs/journal.md`

@@ -1918,3 +1918,22 @@ Next:     the loop Learn → Know → Signal is still open (step 4b).
 Evidence: flywheel/invest.py, tests/flywheel/test_skeleton.py,
 docs/design/08_flywheel_prototype.md (step 4c), F84
 Tags:     experiment, flywheel
+
+## 20261122T1216 — Trading cost lowered from 25 bp to 10 bp per leg: an assumption, not a method
+Context:  the owner asked for a lower trading cost; the 25 bp was a convention of the mock
+world.
+Tried:    COST = 10 bp. The entry follows from the formula of step 4c: 0.05 + 4 x 10 bp / 8%
+= 0.10; the exit stays at the base rate. Fixed before the run: the five acceptance conditions
+hold. Seeds 0-19, run once.
+Result:   passed. Active return after costs above zero in 19 / 20 seeds; the other found no
+factor and did not trade. Median gross 0.42% of NAV over the run, median net 0.33%; costs
+take 25% of the gross. 6,243 decisions (644 at 25 bp); the turnover rail binds on 165 of 240
+turns. 1,100 names are still underweight at the last turn: charging their way back gives
+30%, a median net of 0.31% and still 19 / 20. Factor 19 / 20, no decoy pass, no-cause world
+0 / 20, traces 3,352 / 3,352.
+Learned:  the rule moved with the cost as the formula says: cheaper trading admits more
+names. The net is higher than in step 4c because the assumption changed, which is not
+evidence about the rule.
+Next:     close the loop Learn → Know → Signal on a longer run and a world whose cause stops.
+Evidence: flywheel/invest.py, docs/design/08_flywheel_prototype.md (step 4d), F85
+Tags:     decision, experiment, flywheel
