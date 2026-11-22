@@ -140,6 +140,152 @@ Reproduce: `uv run python -m flywheel.run --seeds 20` (JSON per seed);
 | 4e. The loop closes: live record per spec, suspension in blocks (ADR-0036) | Passed (system v1.4.0) | Learn stores each resolved score's loss difference, Know gathers them into blocks of 4 decision dates, Signal suspends a spec after 3 consecutive blocks at or below zero. Run 112 quarters (44 turns); a third world whose cause stops at quarter 68. The 3 was set on development seeds 100-119 with the rule off (a block at or below zero: 7% in the world, 87% where the cause stops). Bars fixed before the run. Seeds 0-19, run once: factor suspended in 1 / 20 seeds of the world (bar at most 2; seed 18 at turn 35) and in 19 / 20 where the cause stops (bar at least 13; the other seed found no factor), 15 of them at turn 15, the earliest possible, the last at turn 31. The five earlier conditions hold: factor 19 / 20, no decoy pass, no-cause world 0 / 20, traces 49,726 / 49,726, active return after costs above zero in 19 / 20 (median net 1.36% of NAV over 44 turns, costs 24% of the gross). Where the cause stops the book loses a median 0.19% before and around the suspension; what the rule saved against never stopping was not measured |
 | 4f. Control: what suspending saves where the cause stops | Measured (system v1.4.0, no rule changed) | Step 4e left this open. The world whose cause stops, run twice on seeds 0-19: as accepted, and with `--no-suspend` (Signal never sees the live record). Fixed before the run: suspending saves money if the net active return is higher with it in at least 13 of 20 seeds. Run once: higher in 18 / 20 (seed 1 found no factor and is equal in both arms; seed 12 is lower by 0.01% of NAV, its unsuspended scores having earned 0.26% gross by chance). Median net −0.19% of NAV with the rule, −0.41% without; median paired difference 0.19%. The saving is cost: median costs 0.17% against 0.34%, median gross −0.02% against −0.05%. Without the rule the refitted model keeps trading, in 17 of 19 seeds to the last turn (median 987 decisions against 652). Of the median 0.19% still lost, about 0.15% is lost in the 15 turns before the earliest possible stop (turn 15 counted from 0, as in step 4e); the rest comes from the four seeds that stop later and from the cost of restoring the book after the stop. The arm with the rule pays for that way back and the positions still open at the end of the other arm are not charged theirs, so the comparison leans against the rule |
 
+## Design for v1.5 to v1.9 (ADR-0037)
+
+Accepted, built step by step; the Progress table says how far. Sections 3 to 6 above describe
+what is built. Stage names from here on: Knowledge Engine (`know`), Signal Forge (`signals`),
+Autonomous Agent Studio (`explore`), Systematic Credit (`invest`), Outcomes (`learn`).
+
+**In plain words:** the Forge becomes a workshop that makes any signal on its list without
+waiting for permission, and the Studio's agents take signals off its shelf to test ideas. A PM
+tells the platform what they know; the Knowledge Engine files it as rules, links and views, and
+the same examiner that tests signals tests the PM's rules. The trading stage gets the usual names
+for its parts, and the two parts it lacked.
+
+### The loop and the person
+
+```mermaid
+flowchart LR
+  K["1 Knowledge Engine<br/>facts, links, insights"] --> F["2 Signal Forge<br/>forecasts for any recipe"]
+  F --> S["3 Autonomous Agent Studio<br/>verdicts on hypotheses"]
+  K --> S
+  S --> C["4 Systematic Credit<br/>decisions with reasons and costs"]
+  C --> O["5 Outcomes<br/>what happened a year later"]
+  O --> K
+  PM(["PM"]) -->|"notes: rules, links, views"| K
+  K -->|"insights"| PM
+  PM -->|"questions, choice of team"| S
+  S -->|"research answers"| PM
+  C -->|"decisions with reasons"| PM
+```
+
+| Touch point | The PM | The platform | In the prototype |
+|---|---|---|---|
+| Provides | States a rule of thumb, a link or a view on a name | The Knowledge Engine digests each note into a skill, a link or a view, keeping the note and its date | A scripted PM writes dated notes; some are true, some are not |
+| Receives | Reads insights as they fire | Each insight names the issuer, the skill, the evidence path and a suggested action | One report per turn |
+| Asks | Poses a question and picks a team | The team returns a verdict with its evidence | A hypothesis and a team are entries in a file |
+| Oversees | Reads each decision with its reasons, rail checks and cost | Nothing trades without a recorded reason | Built (v0.3.0) |
+
+One rule: **a PM's insight is a hypothesis until it is tested.** It is stored and shown at once;
+it moves the book only after the Evaluator has approved its skill, and it keeps a live record
+afterwards like a signal. A view on one issuer is recorded and graded, never traded.
+
+### Target architecture
+
+```mermaid
+flowchart BT
+  subgraph L0["L0 Mock World"]
+    W1["financials, ratings, returns"]
+    W2["macro themes, exposures, market events"]
+    W3["bond spreads, short texts"]
+    W4["scripted PM: dated notes"]
+  end
+  subgraph L1["L1 Store and kernel"]
+    ST["PIT store, append only"]
+    KN["clock, fit, Evaluator and ledger"]
+  end
+  subgraph L2["L2 Knowledge Engine"]
+    DG["digest: notes into skills, links, views"]
+    KL["knowledge layer: issuer, theme, event, links"]
+    PB["PM playbook: skills that fire insights"]
+    DG --> KL --> PB
+  end
+  subgraph L3["L3 Signal Forge"]
+    RC["recipes: bond time series, text, financials"]
+    FC["forecast history and scores"]
+    RC --> FC
+  end
+  subgraph L4["L4 Autonomous Agent Studio"]
+    CAT["agent catalogue"]
+    TM["teams: predefined or picked"]
+    VD["verdicts, live check"]
+    CAT --> TM --> VD
+  end
+  subgraph L5["L5 Systematic Credit and Outcomes"]
+    INV["universe, alpha, risk, cost, construction, execution"]
+    OUT["outcomes and attribution, written back to L1"]
+    INV --> OUT
+  end
+  L0 --> L1 --> L2 --> L3 --> L4 --> L5
+```
+
+### Components
+
+| Component | Design | Tested by | Not doing |
+|---|---|---|---|
+| Knowledge Engine | **Layer:** nodes (issuer, macro theme, market event), links (`exposed_to`, `hits`), each with `available_at`. **One query:** `reach(event, t)` returns the issuers an event reaches and the path to each; the path is the evidence. **Digest:** a note becomes a skill (trigger, condition, suggested action), a link or a view, keeping its source and date. **Playbook:** the skills, held as data. **Insight:** one firing of a skill: issuer, skill, evidence path, suggested action. Outcomes resolves each insight after a year; the engine keeps each skill's record | The true skill is approved in at least 13 of 20 seeds, the skill on the decoy theme in at most 2; no insight's path holds a record published after the insight's date | Extracting the graph from documents, entity resolution, a graph database, trading on a view |
+| Signal Forge | Independent of the Studio. `recipes()` lists what it can make; `history(recipe, t)` gives the recipe's walk-forward forecasts known at t; `score(recipe, t)` gives today's probability per issuer. Three recipe families: bond time series (spread change, momentum, volatility), text (a tone score from a scripted extractor, also run with names and dates masked), financial fields. No verdicts and no retirement | Step 1: the seven conditions unchanged. Step 3: the spread recipe and the tone recipe each approved in at least 13 of 20 seeds, decoys at most 10% of approvals | Models beyond the logistic fit, combining signals, real text, embeddings |
+| Autonomous Agent Studio | The unit of work is a **hypothesis**: a statement, a prediction that can fail, and its test. Two kinds: signal ("this recipe predicts downgrades") and event ("after this kind of event, exposed issuers are downgraded more often"). **Catalogue** of seven agents: Idea, Knowledge Retriever, Event Reader, Signal Builder, Analyst, Evaluator, Reporter. **Predefined teams:** Signal Search, Event Impact Study, Skill Audit. **Pick your own:** any list of catalogue entries with the Evaluator before the Reporter; any other list is refused. Outputs: an approved signal or skill, a research answer, a note back to the Knowledge Engine. The Evaluator checks each approved item's live record every turn and withdraws approval after three bad blocks (ADR-0036) | The three teams and one picked team run with every trial registered; a true event hypothesis is approved in at least 13 of 20 seeds; in the world with no cause at most 2 of 20 seeds approve anything | Agents that write code or negotiate, a team builder inside the prototype, ranking of agents |
+| Systematic Credit | Seven parts, below | The theme cap is never breached; the accounts sum to the book in every seed and turn | An optimizer, a factor covariance matrix, bond-level duration, liquidity-dependent costs, overweights |
+| Outcomes | Resolves insights and views as it resolves scores and decisions; computes the attribution accounts | With the two rows above | |
+| Mock World | Three macro themes, each issuer exposed to one; dated shocks; for a year after a shock on two themes, exposed issuers are downgraded more often, and the third theme is a decoy. A spread per issuer that moves with its true downgrade chance plus noise. One templated text per issuer and quarter, public at quarter end, 45 days before the financials, whose tone follows the change in leverage. A scripted PM who knows nothing the world has not published. Downgrades stay at 5% a year | Each new input has a planted truth and a decoy | |
+
+**Systematic Credit, in the usual parts of a systematic process:**
+
+```mermaid
+flowchart LR
+  U["1 Universe"] --> AL["2 Alpha model"]
+  AL --> PC["5 Portfolio construction"]
+  RK["3 Risk model"] --> PC
+  TC["4 Cost model"] --> PC
+  PC --> EX["6 Execution"]
+  EX --> AT["7 Attribution"]
+  AT -.-> AL
+```
+
+| Part | Its job in any systematic process | At v1.4.0 | Design |
+|---|---|---|---|
+| 1 Universe | Which bonds may be held | All 200 issuers, equal benchmark weight | Named |
+| 2 Alpha model | One expected view per issuer from every approved forecast | The highest downgrade probability across approved specs | Also reads insights of approved skills, each counted as a probability equal to its skill's measured downgrade rate |
+| 3 Risk model | The risk an active position adds and where it is concentrated; in credit usually duration times spread, limited by issuer and sector | Missing; a per-name limit only | New: active weight per macro theme, with one rail capping it |
+| 4 Cost model | The cost of each trade | 10 bp per leg | Named |
+| 5 Portfolio construction | Views into target weights under risk, cost and constraints; usually an optimizer | Enter above 0.10, restore below 0.05, freed weight spread evenly | Named; reads the theme cap. No optimizer |
+| 6 Execution | Target weights into trades the market can absorb | Trades scaled together when they exceed 5% of the book | Named |
+| 7 Attribution | The book's active return and cost split among the sources of each position | Missing; only the book's total | New: one account per spec and per skill, summing to the book each turn; computed by Outcomes |
+
+### Contracts after the design
+
+| Arc | At v1.4.0 | After |
+|---|---|---|
+| PM → Knowledge Engine | none | `Note`, digested into `Skill`, link or `View` |
+| Knowledge Engine → Forge, Studio | `Context` | `Context` gains links; `Skill`, `Insight`, `View` |
+| Knowledge Engine → Studio | `SpecRecord` (to Signal) | `SpecRecord`, read by the Studio's live check |
+| Forge → Studio | none (the arc ran the other way) | a recipe's forecast history |
+| Studio → Systematic Credit | `PassedSpec` (to Signal) | the approved specs and skills; the Forge's `Score` for each approved spec |
+| Systematic Credit → Outcomes | `Decision` | unchanged |
+| Outcomes → Knowledge Engine | `Trace`, score outcomes | also insight and view outcomes, attribution accounts |
+
+### Build steps
+
+| Step | What | Acceptance, fixed before the run | System |
+|---|---|---|---|
+| 0 | Site: the new order, the PM, the parts of each stage | Read the pages | unchanged |
+| 1 | Reorder the code: Forge independent, Studio calls it and owns the live check | The seven conditions give the same numbers as v1.4.0 | v1.5.0 |
+| 2 | Scripted PM, digest, knowledge layer, playbook; insights resolved and, once approved, traded | 8: true skill approved in at least 13 of 20, decoy skill in at most 2. 9: no insight reads ahead | v1.6.0 |
+| 3 | Forge reads spreads and text | 10: spread recipe and tone recipe each approved in at least 13 of 20; decoys at most 10% of approvals | v1.7.0 |
+| 4 | Studio: hypothesis, catalogue, three teams, pick your own | 11: four teams run with every trial registered; a true event hypothesis approved in at least 13 of 20 | v1.8.0 |
+| 5 | Systematic Credit in seven parts; risk model and attribution | 12: the theme cap is never breached; accounts sum to the book in every seed and turn | v1.9.0 |
+
+From step 2 the world draws more random numbers, so seeds 0-19 are new worlds; conditions 1 to
+7 are rerun on them with their bars unchanged. Parameters are set on development seeds 100 and
+up, and the run time is stated before each run.
+
+| Risk | Why | Answer |
+|---|---|---|
+| A higher bar | Benjamini-Hochberg is stricter as recipes, skills and hypotheses are added | Each team's trials are one family; checked on development seeds first |
+| Too few events | An event hypothesis needs enough shocks in 112 quarters | The shock rate is set on development seeds; if 112 quarters is too short it is said before the run |
+| A truth that is too easy | A spread built from the true hazard could make every other input pointless | The noise is set so the spread recipe alone does not make the tone recipe redundant; the number goes in the step's record |
+
 ## Why these choices
 
 | Choice | Reasoning from first principles | Revisit if |
@@ -165,6 +311,10 @@ Reproduce: `uv run python -m flywheel.run --seeds 20` (JSON per seed);
 | Invest: enter above 0.10, restore below 0.05, full underweight, turnover cap 5%, cost 10 bp | A trade is worth making when what it is expected to save exceeds what it costs. Leaving the benchmark and returning is two trades of two legs: 4 × 10 bp = 0.4% of the position. A downgrade avoided saves 8%. So the underweight pays when the probability over the score's horizon exceeds the base rate (5%) by 0.4% / 8% = 5 points (at the 25 bp of steps 4a to 4c: 12.5 points, entry 0.175). Once underweight, holding is free, and it loses only when the name is safer than average, so the exit is the base rate. Between the two the book does not trade. The single threshold of 0.10 (twice the base rate, a convention) traded names that could not pay for their round trip: at 25 bp costs took 72% of the gross under that rule and 35% under this one. A full underweight (active weight −1/N) needs no sizing model. The cap (10 full underweights at N = 200) and 10 bp are conventions (25 bp until system v1.3.1, lowered by the owner's choice); the base rate and the loss are assumptions equal to the mock world's parameters. | The cost or the loss changes (the entry moves with 4 × cost / loss); on real data both are estimates with error; sizing by probability replaces the full underweight. |
 | Active return of a fully invested book, both legs costed (ADR-0035) | A forecast is worth what the decision it changes earns after the cost of the change. If proceeds sat in cash, an underweight would give up 1.25% carry for certain and pay only above a 15.6% quarterly downgrade probability: that measures the funding choice. Spread over the other names, the active return is what the underweighted names earned against the rest, which is the signal's ranking. The funding leg is a real trade, so it is costed. | Invest gains sizing or an optimizer; or the rate over fresh seeds is unstable. |
 | Acceptance as rates over 20 seeds, outcome checked at t+4 | One seed's pass or fail is luck; a 4-quarter outcome is not known sooner than four turns later, so an earlier check would need look-ahead. 13 / 20 is set from the held-out pass rate 0.775 (P(≥ 13 / 20) ≈ 0.93), so a failure points at the loop, not at luck; the null-side 5% bars are what guard against false discovery and did not move (ADR-0029). All conventions. Since ADR-0034 the null side is counted per family, the unit the family test controls (F77): decoys at most 10% of passes, at most 2 of 20 no-cause seeds with a pass. | The rates are unstable across reruns with new seeds. |
+| Forge before Studio, and no verdict in the Forge (ADR-0037) | A tool a researcher can pick up must work without asking the researcher's permission first; and one judge is only one if nothing else approves or retires. So the maker runs for any recipe and the Studio alone decides, before go-live and after. | A recipe is so expensive to make that it must be gated; then the gate is a budget, not a verdict. |
+| A PM's insight is a hypothesis until tested (ADR-0037) | What a PM knows is a claim about the world like any other; exempting it from the referee would make a second, untested path to the book. Storing it at once and trading it only after a verdict keeps the PM's knowledge visible and the book honest. | PMs will not provide notes unless they act at once; then show the untested insight more prominently, still without trading it. |
+| Skills, teams and the playbook are data, not code (ADR-0037) | A PM must be able to read and change a rule, and a team must be checkable before it runs (is the Evaluator in it?). Both need the thing to be a record. | A skill needs logic the template cannot express. |
+| Systematic Credit keeps its threshold rule; the risk model is a theme cap (ADR-0037) | An optimizer needs a covariance matrix and a risk aversion, and the mock world gives no ground for either: they would be parameters chosen to look right. A cap on active weight per theme is the smallest risk model that can be breached and so can be tested. | The world gains a factor structure with a known covariance. |
 | One system version plus one per component | Components deepen independently and need their own history; the system number still names the snapshot that holds them. | Components stop changing independently. |
 
 ## 7. Glossary
@@ -216,3 +366,26 @@ Reproduce: `uv run python -m flywheel.run --seeds 20` (JSON per seed);
 | Idea agent | The part of Explore that proposes which specs to test; scripted (every spec) or an LLM behind `claude -p` | The one who suggests what to try |
 | Negative control | A spec the agent itself expects to fail, tested alongside its hypotheses; the referee must reject it | A test you know should come out empty, to check the test |
 | Hypothesis (role) | A spec the agent proposes because it expects it to pass | A real guess |
+| Knowledge layer | Typed nodes (issuer, macro theme, market event) and typed links between them, each with `available_at` | A map of who is tied to what |
+| Macro theme | A common driver several issuers are exposed to | A weather system several companies stand under |
+| Market event | A dated shock to one theme, public the day it happens | The storm arriving |
+| PM | Portfolio manager: owns the investment decisions, provides notes and receives the platform's output | The person the machine works for and learns from |
+| Note | What the PM provides: a filled template or a short text, with the day it was provided | Something the PM tells the machine |
+| Digest | Turning a note into typed records (skill, link, view) that keep their source | Filing what was said in a form that can be used |
+| View | A PM's stance on one issuer with its reason; recorded and graded, not traded | "I do not like this name, because..." |
+| Skill | A PM rule held as data: trigger, condition, suggested action, source | A rule of thumb, written down |
+| Insight | One firing of a skill: issuer, skill, evidence path, suggested action, date | "Look at this name, for this reason" |
+| Evidence path | The chain of nodes and links from an event to an issuer that made a skill fire | The dots that were connected |
+| Recipe | A declarative signal definition the Signal Forge can make: an input, a transform, a target and a horizon; a spec is a recipe put on trial | Instructions for making one signal |
+| Masked variant | The same text signal with issuer names and dates removed | Marking the exam with the names covered |
+| Alpha model | The part of Systematic Credit that combines approved forecasts into one view per issuer | What we think of each name |
+| Risk model | The part that measures the risk each active position adds and where it is concentrated | Where we would be hurt together |
+| Duration times spread | A bond's spread duration multiplied by its spread; the usual measure of credit exposure | How much a bond moves when credit markets move |
+| Portfolio construction | The part that turns views into target weights under risk, cost and constraints | Deciding how much of each |
+| Execution | The part that turns target weights into trades | Getting from the book we have to the book we want |
+| Attribution | The book's active return and cost split among the sources that caused each position | One account per idea |
+| Hypothesis | A statement with a prediction that can fail and the test that would show it (distinct from the role of that name an Idea agent gives a spec) | A claim you can check |
+| Agent catalogue | The list of available agents, each with what it does, reads and returns | The staff list |
+| Team | An ordered list of catalogue agents that takes a hypothesis to a verdict | The people put on one job |
+| Verdict | The Evaluator's decision on one trial, with its evidence and ledger entry | Pass or fail, with the working shown |
+| Development seed | A seed of 100 or more, used to set parameters; seeds 0-19 only accept | Practice papers, kept apart from the exam |

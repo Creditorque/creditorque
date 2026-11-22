@@ -2078,3 +2078,26 @@ not generated from it; only the numbers in them are tied to the code by a test.
 Evidence: web/app/flywheel/page.tsx, web/components/FlywheelDemo.tsx (`StageFlow`),
 scripts/flywheel_demo.py (`params`), tests/site/test_flywheel_demo.py
 Tags:     site, flywheel
+
+## 20261122T1556 — Flywheel: a new stage order, a PM in the loop, and each stage's parts named (ADR-0037)
+
+Context:  system v1.4.0 passes its seven conditions, but read against the platform's design goals
+three components are narrower than their names: the Knowledge Engine holds facts with no links,
+skills or insights; the Signal Forge reads only financial fields and runs only for specs the
+Studio passed; the Studio can ask one question (does this field predict downgrades). The PM is
+absent, and Systematic Credit is one block with no risk model and no attribution.
+Did:      a design round with the owner before any build, as the owner's rule for deepening a
+component requires. Accepted: the order Knowledge Engine, Signal Forge, Autonomous Agent Studio,
+Systematic Credit, Outcomes; the Forge independent and without verdicts; the Studio owning all
+judging and working on hypotheses with a catalogue of agents and teams; a PM who provides notes
+that the engine digests into skills, links and views; Systematic Credit as seven named parts
+with a theme cap and attribution added. Five build steps to system v1.9.0, each with its bar
+fixed before the run (Design 08, "Design for v1.5 to v1.9").
+Result:   nothing built yet; no number changed.
+Learned:  the site told a wider story than the code ran. The design starts by moving
+responsibilities with no change of method (step 1 must reproduce v1.4.0 exactly), so a later
+difference can be blamed on the idea added, not on the move.
+Next:     step 0 (site), then step 1 (reorder).
+Evidence: docs/decisions/0037-flywheel-pm-forge-studio-redesign.md,
+docs/design/08_flywheel_prototype.md
+Tags:     decision, flywheel
