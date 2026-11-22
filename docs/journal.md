@@ -1329,3 +1329,33 @@ The prototype gets one A.B.C version (`docs/design/flywheel/VERSION`, `make flyw
 Result:   snapshots 20261121T2020_v0.2.0; skill `prototype-stage`. F63.
 Evidence: docs/design/flywheel/, scripts/bump_version.sh, F63
 Tags:     design, cut, process
+
+## 20261121T2115 — Flywheel components get their own versions (v0.2.1)
+Context:  the components will be deepened one at a time, so one system number cannot say which
+component changed or how far each one has come.
+Decision: keep the system A.B.C (`VERSION`, names each snapshot) and add one A.B.C per component
+(`VERSION.<component>`, seven files, all starting at 0.2.0). A component's number moves only when
+it changes; a contract belongs to the component that produces it; the system moves on every
+snapshot by the largest part any component moved, or by a patch. Rejected: a version only per
+component (no single name for a snapshot) and one TOML file of versions (needs a parser; the bump
+script already handles one file per number).
+Result:   snapshots 20261121T2114_v0.2.1 with each component's version in its heading;
+`make flywheel-component`; the README Components table keeps each component's change history;
+a test checks every version file is A.B.C and listed in the README. F64.
+Learned:  the snapshot generator replaced the wrong section in one snapshot file (build order overwritten
+by the new versioning text); review caught it before commit and the file was regenerated.
+Next:     sign-off on the four open decisions.
+Evidence: docs/design/flywheel/, Makefile, tests/test_bump_version.py, F64
+Tags:     design, process
+
+## 20261121T2118 — Flywheel prototype signed off; Design 08 and ADR-0028
+Context:  the v0.2.1 design left four questions open; all four recommendations were approved.
+Decision: a standalone `flywheel/` package reusing `common.pit` and p2; scripted agents for all
+of v0 behind the LLM interface (the Idea agent moves to `claude -p` after the skeleton passes);
+command line and JSON output, no site page; downgrades only. ADR-0028.
+Result:   docs/design/08_flywheel_prototype.md (architecture, contracts with owners, components,
+build order, acceptance, "Why these choices", glossary). No code yet.
+Learned:  writing the contracts with an owner per arc fixes which component a contract change bumps.
+Next:     build step 1: Mock World + PIT store with look-ahead tests.
+Evidence: docs/design/08_flywheel_prototype.md, docs/decisions/0028-flywheel-prototype-scope.md
+Tags:     decision, design ([ADR-0028](decisions/0028-flywheel-prototype-scope.md))

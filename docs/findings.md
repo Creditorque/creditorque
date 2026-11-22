@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 25 · Did not work: 9 · Mixed: 15 · Caught before it mattered: 14
+Worked: 26 · Did not work: 9 · Mixed: 15 · Caught before it mattered: 14
 
 ## Gist: worked
 
@@ -35,6 +35,7 @@ Worked: 25 · Did not work: 9 · Mixed: 15 · Caught before it mattered: 14
 - **F59** Keep the exploration loop with the builders; the PM sees only what survived testing.
 - **F60** Draw the work as a loop the team runs; the PM touches it at three points and gets the value.
 - **F61** A filter is not a flywheel stage: keep the referee, draw it where the testing happens.
+- **F64** Components that evolve separately need their own numbers; the system number still names the snapshot that holds them.
 
 ## Gist: did not work
 
@@ -553,3 +554,11 @@ Worked: 25 · Did not work: 9 · Mixed: 15 · Caught before it mattered: 14
 - Tried: Reviewed the v0.1.0 prototype design with one test per part: does a stage of the first full turn read it, or does the acceptance test need it? Cut the Know extractor, entity graph and premise monitor, the Invest simulator (one kernel clock instead), the duplicate Brier in Signal, thesis and PM rating fields, spreads and bonds in the mock world, and the liquidity rail. Added one A.B.C version for the whole prototype with a bump script.
 - Result: v0.2.0 has 4 kernel parts and fewer moving pieces per stage. The review also caught two acceptance errors: turn two could not see turn one's 4-quarter outcome without look-ahead (now turn t+4), and a one-seed noise test was luck (now rates over 20 seeds).
 - Evidence: `docs/design/flywheel/20261121T2020_v0.2.0_flywheel_prototype_en.html`, `docs/design/flywheel/VERSION`, `scripts/bump_version.sh`, `.claude/skills/prototype-stage/SKILL.md`
+
+### F64 · 20261121T2115 · design — Flywheel components versioned independently of the system
+
+**Outcome: Worked.** Components that evolve separately need their own numbers; the system number still names the snapshot that holds them.
+
+- Tried: Added one A.B.C version file per flywheel component (seven, all at 0.2.0) next to the system version, a make target to bump one component, a Components table in the snapshot README for each component's history, and the component version in each snapshot heading. The system version still names each snapshot and moves by the largest part any component moved.
+- Result: Snapshot v0.2.1 (a patch: no component changed). Bumping reuses the existing script unchanged; a test fails if a version file is not A.B.C or is missing from the README table.
+- Evidence: `docs/design/flywheel/README.md`, `docs/design/flywheel/20261121T2114_v0.2.1_flywheel_prototype_en.html`, `Makefile`, `.claude/skills/prototype-stage/SKILL.md`

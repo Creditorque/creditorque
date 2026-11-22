@@ -705,3 +705,14 @@ result = "v0.2.0 has 4 kernel parts and fewer moving pieces per stage. The revie
 outcome = "caught"
 gist = "Keep a part only if the first turn reads it; the cut also exposed a test that needed look-ahead to pass."
 evidence = ["docs/design/flywheel/20261121T2020_v0.2.0_flywheel_prototype_en.html", "docs/design/flywheel/VERSION", "scripts/bump_version.sh", ".claude/skills/prototype-stage/SKILL.md"]
+
+[[finding]]
+id = "F64"
+date = "20261121T2115"
+area = "design"
+title = "Flywheel components versioned independently of the system"
+tried = "Added one A.B.C version file per flywheel component (seven, all at 0.2.0) next to the system version, a make target to bump one component, a Components table in the snapshot README for each component's history, and the component version in each snapshot heading. The system version still names each snapshot and moves by the largest part any component moved."
+result = "Snapshot v0.2.1 (a patch: no component changed). Bumping reuses the existing script unchanged; a test fails if a version file is not A.B.C or is missing from the README table."
+outcome = "worked"
+gist = "Components that evolve separately need their own numbers; the system number still names the snapshot that holds them."
+evidence = ["docs/design/flywheel/README.md", "docs/design/flywheel/20261121T2114_v0.2.1_flywheel_prototype_en.html", "Makefile", ".claude/skills/prototype-stage/SKILL.md"]
