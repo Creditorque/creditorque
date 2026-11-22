@@ -1720,3 +1720,26 @@ calibration with placebo labels. No further agent work on the flywheel until the
 Evidence: p2_research_validation/stats.py (`brier_skill_bootstrap`, `bootstrap_pvalue`),
 flywheel/explore.py, flywheel/run.py, ADR-0029, F68, F73, F74
 Tags:     failure, review, flywheel, referee
+
+## 20261122T0912 — Decision: a new signal test for the referee, with its calibration fixed first (ADR-0033)
+Context:  F77 showed the block bootstrap passes a no-cause world in 34% of families when it has
+3 or 4 blocks. A separate uncommitted check of p3 suggested its logistic PASS does not hold when
+issuers, not dates, are resampled. Both are defects of the referee's signal test.
+Tried:    wrote ADR-0033 before running anything. Four options for time (minimum block count,
+sign-flip test, t-test on block means, re-centred bootstrap) and three for issuers.
+Result:   chosen: a t-test on per-block mean loss differences with B - 1 degrees of freedom, a
+second t-test clustered by issuer, and the larger p-value decides (four p-values with the two
+references). PASS needs p at or below 0.025 and a Benjamini-Hochberg rejection; the bootstrap
+interval becomes description only. The sign-flip test is the single fallback. Acceptance is the
+null error rate only: at most 10% of b = 0 seeds with any pass, decoys at most 10% of passes at
+b = 6, on development seeds 200-503 and then once on seeds 1000-1303. Stage 2 repeats this on a
+null with a persistent issuer effect. Finding the planted factor is reported, not required.
+Nothing has been run yet.
+Learned:  two things changed from the plan in the previous entry. "While the factor is still
+found" is dropped as a condition: a referee accepted for finding a planted answer is fitted to
+it. The strategy path (survivorship threshold, Deflated Sharpe variance) gets its own record.
+The decisions index had stopped at 0028; rows for 0029 to 0033 are added.
+Next:     implement the two tests in p2 with property tests, a committed bench script, stage 1
+on the development seeds, then the confirmation run. p3 is re-judged once after stage 2.
+Evidence: docs/decisions/0033-p2-signal-test-few-blocks-and-issuers.md, F77, ADR-0008, ADR-0029
+Tags:     decision, referee, flywheel, p3

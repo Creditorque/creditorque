@@ -44,3 +44,8 @@ Status: proposed | accepted | superseded by NNNN    Date: YYYYMMDDTHHMM ET
 | [0026](0026-site-nextjs-static-export.md) | Site: Next.js with static export replaces the hand-written single page | accepted |
 | [0027](0027-p1-agent-judgement-fixed-rails.md) | p1: agents judge and build the book; costs, limits and accounting stay fixed code | accepted |
 | [0028](0028-flywheel-prototype-scope.md) | Flywheel prototype: standalone package, scripted agents, JSON output, downgrades only | accepted |
+| [0029](0029-flywheel-demo-acceptance-bar.md) | Flywheel acceptance: a demonstration bar and a stronger planted cause | accepted |
+| [0030](0030-flywheel-llm-idea-agent.md) | Flywheel step 4: the Idea agent moves to `claude -p` | accepted |
+| [0031](0031-p5-minimum-run.md) | p5 minimum run: one family of 30, three roles, pre-registered expectations | accepted |
+| [0032](0032-capability-history.md) | Capability history: release snapshots and a log of end-to-end runs | accepted |
+| [0033](0033-p2-signal-test-few-blocks-and-issuers.md) | p2 signal test: a p-value valid with few time blocks and across issuers; calibration protocol fixed before any run | accepted |
