@@ -58,13 +58,13 @@ def test_verdict_rules():
     assert decide([], dsr=0.97, pbo=0.55).verdict == "INCONCLUSIVE"
     assert decide([], dsr=0.79, pbo=0.1).verdict == "REJECT"
     assert decide([], dsr=0.99, pbo=0.6).verdict == "REJECT"
-    assert decide([], bss_low=0.01).verdict == "PASS"
-    assert decide([], bss_low=-0.01).verdict == "REJECT"
+    assert decide([], skill_p=0.025).verdict == "PASS"
+    assert decide([], skill_p=0.026).verdict == "REJECT"
 
 
 def test_undefined_statistics_never_pass():
     assert decide([], dsr=float("nan"), pbo=None).verdict == "REJECT"
-    assert decide([], bss_low=float("nan")).verdict == "REJECT"
+    assert decide([], skill_p=float("nan")).verdict == "REJECT"
 
 
 def test_heavily_smoothed_returns_are_rejected_not_passed():
@@ -156,8 +156,8 @@ def test_caps_and_bh_never_create_a_pass():
         "INCONCLUSIVE"
     )
     assert decide([], dsr=0.5, pbo=0.2, caps=["x"]).verdict == "REJECT"
-    assert decide([], bss_low=0.05, bh_rejected=False).verdict == "INCONCLUSIVE"
-    assert decide([], bss_low=0.05, bh_rejected=True).verdict == "PASS"
+    assert decide([], skill_p=0.01, bh_rejected=False).verdict == "INCONCLUSIVE"
+    assert decide([], skill_p=0.01, bh_rejected=True).verdict == "PASS"
 
 
 def test_delay_canary_catches_look_ahead_behind_honest_timestamps():

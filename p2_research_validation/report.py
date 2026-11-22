@@ -87,6 +87,13 @@ def to_markdown(d: dict) -> str:
         *[f"| {k} | {_fmt(v)} |" for k, v in m.items() if not isinstance(v, dict | list)],
         "",
     ]
+    if "p_time" in m:
+        lines += [
+            "The verdict uses `p_value`: the largest of the time-block and issuer p-values against "
+            "both references (ADR-0033). The bootstrap interval of the skill is a description "
+            "and decides nothing.",
+            "",
+        ]
     if m.get("waivers"):
         lines += [
             "## Waivers",

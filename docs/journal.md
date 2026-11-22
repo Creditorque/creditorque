@@ -1743,3 +1743,30 @@ Next:     implement the two tests in p2 with property tests, a committed bench s
 on the development seeds, then the confirmation run. p3 is re-judged once after stage 2.
 Evidence: docs/decisions/0033-p2-signal-test-few-blocks-and-issuers.md, F77, ADR-0008, ADR-0029
 Tags:     decision, referee, flywheel, p3
+
+## 20261122T0944 — ADR-0033 on the development seeds: the t-test fails by 2 decoy passes; the sign-flip test replaces it
+Context:  ADR-0033 fixed the order: the t-test on block means first, checked on development
+seeds 200-503 with the time test alone; if it fails there, the sign-flip test replaces it.
+Tried:    implemented both time tests, the issuer-clustered t-test, a `rejudge` ledger event, an
+optional issuer effect in the mock world and the bench `scripts/flywheel_referee_null.py`.
+Ran the bench on the development seeds (304 seeds, 22 specs each, quarter 28).
+Result:   t-test, time test alone: b = 0 world 2 of 304 seeds pass a spec (0.7%, limit 10%):
+met. b = 6 world: 19 passes, 2 of them decoys = 10.5% against a limit of 10%: not met. The
+factor's change spec passed in 16 of 304 seeds (5.3%). With the issuer test also on: 0 of 304
+at b = 0, 7 passes at b = 6 and no decoy, 0 of 304 with an issuer effect. By the fixed rule the
+t-test fails stage 1, so the sign-flip test is now the time test. Sign-flip on the same seeds,
+both stages: no spec passes in any world, and it cannot: with 3 or 4 blocks its smallest
+p-value is 1/8 or 1/16, above 0.025. Power at quarter 28 is 0.
+Learned:  the miss is two events, and a different seed set could have gone the other way. The
+rule was written before the run so that this judgement would not be made afterwards; it is
+followed. What the two tests agree on matters more: the 70% factor rate of the old bootstrap
+was almost all miscalibration. An honest test finds the planted cause in about 5% of worlds at
+3 or 4 blocks, and an exact one in none. A 40-quarter world cannot support a discovery here:
+nothing passes below 6 blocks, and a spec passing alone in a family of 22 needs 8. One flywheel test that needed a passed spec now runs a
+64-quarter world.
+Next:     commit the code and the bench, then one confirmation run per stage on seeds
+1000-1303; then re-judge p3 once.
+Evidence: reports/p2_calibration/option3_t_test_development.json,
+reports/p2_calibration/signflip_stage1_development.json,
+reports/p2_calibration/signflip_stage2_development.json, ADR-0033, F77
+Tags:     experiment, failure, referee, flywheel

@@ -140,3 +140,21 @@ def test_completed_signal_cannot_be_rejudged_on_new_predictions():
     other = replace(first, predictions=first.predictions.assign(score=0.9))
     with pytest.raises(ValueError, match="differ"):
         _open_trial(led, "s", signal_inputs_hash(other))
+
+
+def test_rejudge_updates_the_family_p_value_and_keeps_the_trial_complete():
+    # ADR-0033: when the referee's test changes, a completed trial is judged again on the same
+    # inputs; the family is ranked on the new p-value and the old one stays in the log.
+    led = Ledger(tempfile.mkdtemp())
+    led.register("f", "p3", "h", trial_id="s")
+    with pytest.raises(ValueError, match="not complete"):
+        led.rejudge("s", {"p_value": 0.5}, "too early")
+    led.complete("s", None, {"p_value": 0.001, "bss": 0.02}, inputs_hash="x")
+    led.rejudge("s", {"p_value": 0.2, "p_value_before_rejudge": 0.001}, "test changed")
+    (t,) = led.family("f")
+    assert t.status == "complete" and led.trial("s")["status"] == "complete"
+    assert t.metrics == {"p_value": 0.2, "bss": 0.02, "p_value_before_rejudge": 0.001}
+    assert [e["event"] for e in led.events()] == ["register", "complete", "rejudge"]
+    assert led.stored_inputs_hash("s") == "x"
+    with pytest.raises(ValueError, match="already ended"):
+        led.fail("s", "cannot end twice")

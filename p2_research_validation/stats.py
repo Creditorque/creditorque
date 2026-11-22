@@ -310,12 +310,99 @@ def brier_skill_interval(
     return point, float(lo), float(hi)
 
 
-def bootstrap_pvalue(draws: np.ndarray) -> float:
-    """One-sided p-value for "skill <= 0" from bootstrap draws of the skill score: the share
-    of draws at or below 0, with the +1 correction so it is never exactly 0. A percentile
-    approximation (the draws are not re-centred under the null), used for BH ranking."""
-    d = draws[np.isfinite(draws)]
-    return float((1 + (d <= 0).sum()) / (1 + len(d)))
+def _loss_difference(df: pd.DataFrame) -> np.ndarray:
+    """Per row, reference squared error minus model squared error; its mean is positive exactly
+    when the Brier skill against ``ref`` is positive."""
+    y, s, r = (df[c].to_numpy(float) for c in ("label", "score", "ref"))
+    return (r - y) ** 2 - (s - y) ** 2
+
+
+def _upper_t_pvalue(mean: float, se: float, dof: int) -> float:
+    # No spread (or no clusters to estimate it from) is no evidence, whatever the mean.
+    if dof < 1 or not se > 0 or not math.isfinite(mean):
+        return 1.0
+    return float(sps.t.sf(mean / se, dof))
+
+
+def _block_means(df: pd.DataFrame, block: int, date_col: str) -> np.ndarray:
+    """Mean loss difference per time block. The decision dates, in order, are cut into
+    consecutive blocks of ``block`` dates (the label horizon, so overlapping labels stay
+    together); a shorter last block joins the one before it."""
+    d = _loss_difference(df)
+    dates = df[date_col].to_numpy()
+    order = np.unique(dates)
+    n_blocks = max(1, len(order) // max(1, block))
+    block_of_date = np.minimum(np.arange(len(order)) // max(1, block), n_blocks - 1)
+    return pd.Series(d).groupby(block_of_date[np.searchsorted(order, dates)]).mean().to_numpy()
+
+
+# Sign assignments are enumerated up to 2^22 (4 million); beyond that, drawn at random.
+SIGNFLIP_EXACT_MAX_BLOCKS = 22
+SIGNFLIP_DRAWS = 200_000
+
+
+def block_signflip_pvalue(
+    df: pd.DataFrame, block: int, date_col: str = "decision_at", seed: int = 0
+) -> tuple[float, int]:
+    """One-sided p-value for "no skill" from time blocks, and the block count B (ADR-0033,
+    option 2; the test p2 uses).
+
+    If there is no skill, each block's mean loss difference is as likely to be +x as -x. The
+    p-value is the share of the 2^B sign assignments whose sum is at least the observed sum,
+    so it is exact under that symmetry and can never be below 1 / 2^B: with few blocks the
+    test cannot pass, which is the point. Above ``SIGNFLIP_EXACT_MAX_BLOCKS`` blocks the share
+    is estimated from random assignments (with the +1 correction).
+    """
+    means = _block_means(df, block, date_col)
+    n_blocks, observed = len(means), float(means.sum())
+    if not np.isfinite(observed):
+        return 1.0, n_blocks
+    tol = 1e-12 * float(np.abs(means).sum())  # equal sums must count as equal
+    if n_blocks <= SIGNFLIP_EXACT_MAX_BLOCKS:
+        sums = np.zeros(1)
+        for x in means:
+            sums = np.concatenate([sums + x, sums - x])
+        return float((sums >= observed - tol).mean()), n_blocks
+    signs = np.random.default_rng(seed).choice([-1.0, 1.0], size=(SIGNFLIP_DRAWS, n_blocks))
+    hits = int(((signs @ means) >= observed - tol).sum())
+    return (1 + hits) / (1 + SIGNFLIP_DRAWS), n_blocks
+
+
+def block_t_pvalue(
+    df: pd.DataFrame, block: int, date_col: str = "decision_at"
+) -> tuple[float, int]:
+    """Student's t on the B block means with B - 1 degrees of freedom (ADR-0033, option 3).
+
+    Not used by p2: it failed stage 1 of its calibration on the development seeds (F78). Kept
+    so ``scripts/flywheel_referee_null.py --time-test t`` reproduces that result. B < 2 or
+    zero spread gives p = 1.
+    """
+    means = _block_means(df, block, date_col)
+    n_blocks = len(means)
+    if n_blocks < 2:
+        return 1.0, n_blocks
+    se = float(means.std(ddof=1) / np.sqrt(n_blocks))
+    return _upper_t_pvalue(float(means.mean()), se, n_blocks - 1), n_blocks
+
+
+def cluster_t_pvalue(df: pd.DataFrame, cluster_col: str = "entity_id") -> tuple[float, int]:
+    """One-sided p-value for "no skill" across issuers, and the issuer count G (ADR-0033).
+
+    The mean loss difference over rows is tested with a cluster-robust variance (rows of one
+    issuer are one piece of evidence; finite-cluster factor G / (G - 1)) and Student's t on
+    G - 1 degrees of freedom. G < 2 or zero variance gives p = 1.
+    """
+    d = _loss_difference(df)
+    mean = float(d.mean())
+    # dropna=False: rows without an issuer id form one cluster; dropping them would keep them
+    # in the mean and leave them out of the variance.
+    ids = df[cluster_col].to_numpy()
+    sums = pd.Series(d - mean).groupby(ids, dropna=False).sum().to_numpy()
+    g = len(sums)
+    if g < 2:
+        return 1.0, g
+    se = float(np.sqrt(g / (g - 1) * (sums**2).sum()) / len(d))
+    return _upper_t_pvalue(mean, se, g - 1), g
 
 
 def brier_skill_bootstrap(

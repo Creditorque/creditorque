@@ -60,6 +60,11 @@ def returns_hash(returns: pd.Series) -> str:
     return h.hexdigest()[:16]
 
 
+def _last_state(events: list[dict]) -> dict:
+    """A trial's latest event that changes its status; a rejudge does not."""
+    return next(e for e in reversed(events) if e["event"] != "rejudge")
+
+
 @dataclass(frozen=True)
 class FamilyTrial:
     trial_id: str
@@ -110,6 +115,10 @@ class Ledger:
             return
         if not any(e["event"] == "register" for e in history):
             raise KeyError(f"trial {tid} was not registered before running")
+        if kind == "rejudge":
+            if not any(e["event"] == "complete" for e in history):
+                raise ValueError(f"trial {tid} is not complete; only a completed trial is rejudged")
+            return
         ended = [e["event"] for e in history if e["event"] in TERMINAL]
         if ended:
             raise ValueError(f"trial {tid} already ended ({ended[0]}); the ledger is append-only")
@@ -173,6 +182,14 @@ class Ledger:
             }
         )
 
+    def rejudge(self, trial_id: str, metrics: dict, reason: str) -> None:
+        """Record that a completed trial was judged again on the same inputs and some stored
+        metrics changed (the referee's test changed, not the trial). The complete event stays
+        in the log; ``family`` shows the latest values."""
+        self._append(
+            {"event": "rejudge", "trial_id": trial_id, "metrics": metrics, "reason": reason}
+        )
+
     def fail(self, trial_id: str, reason: str) -> None:
         self._append({"event": "fail", "trial_id": trial_id, "reason": reason})
 
@@ -216,7 +233,7 @@ class Ledger:
         if not evs:
             raise KeyError(trial_id)
         reg = next(e for e in evs if e["event"] == "register")
-        return {**reg, "status": evs[-1]["event"]}
+        return {**reg, "status": _last_state(evs)["event"]}
 
     def family(self, family_id: str) -> list[FamilyTrial]:
         """Every trial registered in a family, in registration order, with its status."""
@@ -225,14 +242,18 @@ class Ledger:
             reg = next((e for e in evs if e["event"] == "register"), None)
             if reg is None or reg["family_id"] != family_id:
                 continue
-            last = evs[-1]
+            last = _last_state(evs)
             done = next((e for e in reversed(evs) if e["event"] == "complete"), None)
+            metrics = dict(done["metrics"]) if done else {}
+            for e in evs:
+                if e["event"] == "rejudge":
+                    metrics |= e["metrics"]
             out.append(
                 FamilyTrial(
                     trial_id=tid,
                     status="registered" if last["event"] == "register" else last["event"],
                     hypothesis=reg["hypothesis"],
-                    metrics=done["metrics"] if done else {},
+                    metrics=metrics,
                     returns_path=done["returns_path"] if done else None,
                 )
             )

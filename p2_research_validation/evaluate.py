@@ -7,7 +7,6 @@ checks run first; statistics use the family's N from the ledger, not the caller'
 from __future__ import annotations
 
 import hashlib
-import math
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -249,6 +248,11 @@ def evaluate_strategy(
     return Evaluation(trial, verdict, checks, metrics, _family_rows(ledger, family_id), series)
 
 
+# The test behind a stored signal p-value. A completed trial stored under another value is
+# rejudged on the same inputs before its p-value is used (ADR-0033).
+SIGNAL_TEST = "adr0033-signflip-issuer-t"
+
+
 def _horizon_periods(labels: pd.DataFrame) -> int:
     dates = np.sort(labels["decision_at"].unique())
     step = pd.Series(dates).diff().median()
@@ -259,10 +263,16 @@ def _horizon_periods(labels: pd.DataFrame) -> int:
 def _bh_for_trial(ledger: Ledger, family_id: str, trial_id: str) -> tuple[bool, float, int]:
     """Benjamini-Hochberg across every registered trial of the family (ADR-0008 item 2).
     Trials without a p-value yet (running, failed, abandoned) enter as p = 1, so an open
-    family is judged conservatively. Returns (rejected, adjusted p, m)."""
+    family is judged conservatively; so does a completed trial whose stored p-value comes from
+    an earlier signal test and has not been rejudged. Returns (rejected, adjusted p, m)."""
     fam = ledger.family(family_id)
     ids = [t.trial_id for t in fam]
-    p = [t.metrics.get("p_value", 1.0) if t.status == "complete" else 1.0 for t in fam]
+    p = [
+        t.metrics.get("p_value", 1.0)
+        if t.status == "complete" and t.metrics.get("signal_test") == SIGNAL_TEST
+        else 1.0
+        for t in fam
+    ]
     p = [1.0 if v is None else v for v in p]
     rejected, adjusted = st.benjamini_hochberg(p)
     k = ids.index(trial_id)
@@ -291,13 +301,19 @@ def evaluate_signal(
     df = result.predictions.merge(labels[[*keys, "label", "ref_p2"]], on=keys)
     df = df.reset_index(drop=True)
     block = _horizon_periods(result.labels)
-    # Skill must hold against the caller's reference and against p2's past base rate.
+    # Skill must hold against the caller's reference and against p2's past base rate. The
+    # bootstrap intervals describe the skill; the verdict uses the p-value (ADR-0033).
     bss, draws = st.brier_skill_bootstrap(df, block=block, seed=seed)
     lo, hi = (float(x) for x in np.nanquantile(draws, [0.025, 0.975]))
     own = df.dropna(subset=["ref_p2"]).assign(ref=lambda d: d["ref_p2"])
     bss_p2, draws_p2 = st.brier_skill_bootstrap(own, block=block, seed=seed)
     lo_p2, hi_p2 = (float(x) for x in np.nanquantile(draws_p2, [0.025, 0.975]))
-    p_value = max(st.bootstrap_pvalue(draws), st.bootstrap_pvalue(draws_p2))
+    # Two tests (time blocks, issuers) against two references; the weakest one decides.
+    p_time, n_blocks = st.block_signflip_pvalue(df, block, seed=seed)
+    p_issuer, n_issuers = st.cluster_t_pvalue(df)
+    p_time_p2 = st.block_signflip_pvalue(own, block, seed=seed)[0]
+    p_issuer_p2 = st.cluster_t_pvalue(own)[0]
+    p_value = max(p_time, p_issuer, p_time_p2, p_issuer_p2)
     y, p = df["label"].to_numpy(float), df["score"].to_numpy(float)
 
     bins = np.clip((p * 10).astype(int), 0, 9)
@@ -317,30 +333,48 @@ def evaluate_signal(
         "bss_vs_past_base_rate": bss_p2,
         "bss_vs_past_base_rate_ci": [lo_p2, hi_p2],
         "p_value": p_value,
+        "p_time": p_time,
+        "p_issuer": p_issuer,
+        "p_time_vs_past_base_rate": p_time_p2,
+        "p_issuer_vs_past_base_rate": p_issuer_p2,
+        "n_blocks": n_blocks,
+        "n_issuers": n_issuers,
         "bootstrap_block_periods": block,
         "auc": st.auc(y, p),
         "event_rate": float(y.mean()),
         "n": len(df),
         "reference_model": result.reference_model,
     }
+    family_id = trial["family_id"]
     if trial["status"] != "complete":
         ledger.complete(
             trial_id,
             None,
-            {k: metrics[k] for k in ("bss", "auc", "n", "p_value")},
+            {k: metrics[k] for k in ("bss", "auc", "n", "p_value")} | {"signal_test": SIGNAL_TEST},
             inputs_hash=digest,
         )
-    family_id = trial["family_id"]
+    else:
+        # Same inputs (hash-checked above) under another test: record the new p-value so
+        # the family is ranked on the current test. The old value stays in the log.
+        stored = next(t for t in ledger.family(family_id) if t.trial_id == trial_id).metrics
+        first = stored.get("p_value_before_rejudge")
+        if stored.get("signal_test") != SIGNAL_TEST:
+            first = stored.get("p_value") if first is None else first
+            ledger.rejudge(
+                trial_id,
+                {"p_value": p_value, "p_value_before_rejudge": first, "signal_test": SIGNAL_TEST},
+                f"judged again on the same inputs with the current signal test ({SIGNAL_TEST})",
+            )
+        if first is not None:
+            metrics["p_value_before_rejudge"] = first
     bh, p_adj, m = _bh_for_trial(ledger, family_id, trial_id)
     metrics |= {
         "n_trials": m,
         "p_value_bh": p_adj,
         "waivers": waivers,
     }
-    # min() would silently skip a NaN in its second argument; any NaN bound is undefined.
-    low = min(lo, lo_p2) if not (math.isnan(lo) or math.isnan(lo_p2)) else float("nan")
     provisional = _cap_open_family(caps, ledger, family_id, m)
-    verdict = decide(checks, bss_low=low, caps=caps, bh_rejected=bh)
+    verdict = decide(checks, skill_p=p_value, caps=caps, bh_rejected=bh)
     verdict.reasons.extend(waiver_notes)
     metrics |= {"family_closed": not provisional, "provisional": provisional}
     series = {

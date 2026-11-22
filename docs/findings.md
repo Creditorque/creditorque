@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 30 · Did not work: 13 · Mixed: 16 · Caught before it mattered: 18
+Worked: 30 · Did not work: 14 · Mixed: 16 · Caught before it mattered: 18
 
 ## Gist: worked
 
@@ -56,6 +56,7 @@ Worked: 30 · Did not work: 13 · Mixed: 16 · Caught before it mattered: 18
 - **F70** More history makes the judgement stricter on the null without steadily finding the cause; find why skill does not grow with history before changing p2.
 - **F72** A 40-quarter demo world cannot give 95% power through a strict 22-spec test; the bar, a convention, asks too much of a demonstration.
 - **F74** A smaller family makes BH less strict for every member, so the decoys pass more often; 8 of 140 is within noise of 5% but the bar was fixed first, so it fails.
+- **F78** A rule fixed before the run is followed even when the miss is two events; and both honest tests say the same thing: three or four time blocks cannot support a discovery in a family of 22.
 
 ## All findings
 
@@ -674,3 +675,11 @@ Worked: 30 · Did not work: 13 · Mixed: 16 · Caught before it mattered: 18
 - Tried: After v1.0.0, an independent review ran the unchanged Explore judgement (quarter 28, 22 specs, Benjamini-Hochberg at q = 0.10) on 304 seeds never used before (200-503), in the b = 0 and the b = 6 world. Nothing was tuned; the check script is not committed.
 - Result: b = 0: 102 / 304 seeds pass at least one spec (34%, 95% interval 28-39%) against at most 10%; per spec 2.0%, which is why the per-spec acceptance bar passed. Raw p-values are calibrated at 0.05 (3.96%) but not in the tail (1.8% at or below 0.0045, nominal 0.45%). b = 6: factor found in 70% of seeds; decoys are 147 / 387 passes (38%). Cause: the block bootstrap resamples only 3 or 4 blocks and its percentile p-value reaches 0.001. Also, no stage reads what Learn writes.
 - Evidence: `p2_research_validation/stats.py`, `flywheel/explore.py`, `flywheel/run.py`, `docs/decisions/0029-flywheel-demo-acceptance-bar.md`, `docs/journal.md`
+
+### F78 · 20261122T0944 · p2 — A t-test on block means misses its decoy limit by two passes; the sign-flip test replaces it
+
+**Outcome: Did not work.** A rule fixed before the run is followed even when the miss is two events; and both honest tests say the same thing: three or four time blocks cannot support a discovery in a family of 22.
+
+- Tried: ADR-0033 option 3: Student's t on per-block mean loss differences (B - 1 degrees of freedom), time test alone, on development seeds 200-503 with the unchanged flywheel Explore at quarter 28 (3 or 4 blocks). Conditions fixed before the run: at most 10% of b = 0 seeds with any pass, decoys at most 10% of passes at b = 6.
+- Result: b = 0: 2 / 304 seeds pass a spec (0.7%), met. b = 6: 19 passes, 2 decoys = 10.5%, not met; the factor's change spec passes in 5.3% of seeds, against 68% under the old bootstrap. By the fixed rule the fallback, a sign-flip test, replaces it: on the same seeds nothing passes in any world, because 3 or 4 blocks cannot give a p-value below 1/8.
+- Evidence: `reports/p2_calibration/option3_t_test_development.json`, `reports/p2_calibration/signflip_stage1_development.json`, `p2_research_validation/stats.py`, `scripts/flywheel_referee_null.py`, `docs/decisions/0033-p2-signal-test-few-blocks-and-issuers.md`

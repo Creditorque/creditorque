@@ -1,6 +1,7 @@
 """Verdict rules (Design 02 §5.5). Thresholds are pre-registered (ADR-0006): changing them
 needs a new decision record, never a re-run after seeing a result. The PBO rule follows
-ADR-0007: a high PBO rejects only when the in-sample winner also fails out of sample."""
+ADR-0007: a high PBO rejects only when the in-sample winner also fails out of sample. The
+signal rule follows ADR-0033: a one-sided p-value for "no skill", not a bootstrap bound."""
 
 from __future__ import annotations
 
@@ -13,6 +14,9 @@ DSR_PASS = 0.95
 DSR_REJECT = 0.80
 PBO_PASS = 0.5
 PBO_REJECT = 0.6
+# ADR-0033: one-sided level for "no skill"; the same condition as a two-sided 95% t-interval
+# excluding zero.
+SKILL_P_PASS = 0.025
 # ADR-0007: with PBO >= PBO_REJECT, REJECT only if the in-sample winner is profitable out of
 # sample in at most this share of splits (its out-of-sample Sharpe <= 0 in at least half).
 WINNER_OOS_FAIL_SHARE = 0.5
@@ -30,21 +34,22 @@ def decide(
     checks: list[CheckResult],
     dsr: float | None = None,
     pbo: float | None = None,
-    bss_low: float | None = None,
+    skill_p: float | None = None,
     winner_oos_positive: float | None = None,
     caps: list[str] | None = None,
     bh_rejected: bool | None = None,
 ) -> Verdict:
-    """Strategies are judged on DSR and PBO; binary signals on the lower end of the Brier
-    skill interval (``bss_low``) instead of DSR. ``pbo=None`` means not assessed.
+    """Strategies are judged on DSR and PBO; binary signals on ``skill_p`` instead of DSR:
+    the largest one-sided p-value for "no skill" over the time-block and issuer tests and both
+    references (ADR-0033). ``pbo=None`` means not assessed.
     ``winner_oos_positive`` is the share of PBO splits in which the in-sample winner's
     out-of-sample Sharpe is > 0; when it is missing a high PBO rejects (the conservative side).
     ``caps``: reasons that limit the verdict to INCONCLUSIVE (ADR-0008: something p2 could not
     verify; ADR-0009: open family, project-wide DSR). ``bh_rejected``: for signals, whether
     Benjamini-Hochberg across the family rejects "no skill" for this trial; False caps the
     verdict."""
-    if dsr is None and bss_low is None:
-        raise ValueError("decide() needs dsr (strategies) or bss_low (signals)")
+    if dsr is None and skill_p is None:
+        raise ValueError("decide() needs dsr (strategies) or skill_p (signals)")
     fails = [c for c in checks if c.status == FAIL]
     if fails:
         return Verdict(REJECT, [f"{c.name}: {c.reason}" for c in fails])
@@ -54,18 +59,18 @@ def decide(
     # An undefined statistic (too few periods, T_eff <= 1 from heavy smoothing) is no evidence.
     for label, v in (
         ("DSR", dsr),
-        ("Brier skill lower bound", bss_low),
+        ("Brier skill p-value", skill_p),
         ("PBO", pbo),
         ("PBO winner out-of-sample share", winner_oos_positive),
     ):
         if v is not None and not math.isfinite(v):
             return Verdict(REJECT, [f"{label} undefined (too little effective data)"])
-    if bss_low is not None:
-        if bss_low > 0:
-            reasons.append(f"Brier skill interval excludes zero (lower end {bss_low:.3f})")
+    if skill_p is not None:
+        if skill_p <= SKILL_P_PASS:
+            reasons.append(f"Brier skill p-value {skill_p:.4f} <= {SKILL_P_PASS}")
         else:
             reject = True
-            reasons.append(f"Brier skill interval includes zero (lower end {bss_low:.3f})")
+            reasons.append(f"Brier skill p-value {skill_p:.4f} > {SKILL_P_PASS}")
     elif dsr is not None:
         if dsr < DSR_REJECT:
             reject = True

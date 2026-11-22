@@ -265,6 +265,26 @@ rate of labels already resolved at each decision, and the lower end used for the
 smaller of the two. Each signal trial stores a one-sided bootstrap p-value (share of draws ≤ 0,
 the larger of the two references); Benjamini–Hochberg at q = 0.10 runs over every registered
 trial of the family, with p = 1 for trials not completed.
+*v1.1 (ADR-0033):* the bootstrap no longer decides anything; its interval stays in the report as
+a description. The verdict uses a p-value from two tests on the per-row loss difference
+`d = (reference − label)² − (score − label)²`, whose mean is positive exactly when BSS > 0:
+
+- **Time (sign-flip test).** The decision dates are cut into B consecutive blocks of one label
+  horizon (a short last block joins the one before). With no skill each block mean of `d` is as
+  likely to be +x as −x, so the p-value is the share of the 2^B sign assignments whose sum is at
+  least the observed sum. It is exact under that symmetry and cannot be below 1 / 2^B: three
+  blocks give at best 0.125, so they cannot pass. Up to 22 blocks every assignment is counted;
+  beyond that 200,000 are drawn.
+- **Issuers (cluster-robust t-test).** The mean of `d` over rows, with a variance clustered by
+  `entity_id` (factor G / (G − 1)) and Student's t on G − 1 degrees of freedom. Rows of one
+  issuer count as one piece of evidence.
+
+Both tests run against both references and the trial's p-value is the largest of the four.
+Benjamini–Hochberg runs on that p-value. Each stored p-value carries the name of the test that
+produced it (`signal_test`). When a completed trial stored under an earlier test is judged
+again on the same inputs, the ledger gets a `rejudge` event with the new p-value; the old one
+stays in the log and in the report (`p_value_before_rejudge`). Until then it enters
+Benjamini–Hochberg as p = 1, so a family is never ranked on a mix of two tests.
 
 ### 5.4 Bias checks
 
@@ -323,6 +343,8 @@ flowchart TD
 
 For signals, DSR is replaced by the lower end of the BSS bootstrap interval > 0 (against both
 references), and PASS also needs Benjamini–Hochberg across the family to reject "no skill".
+*v1.1 (ADR-0033):* the first condition is now "p-value ≤ 0.025" (§5.3); a larger p-value is
+REJECT, as an interval that included zero was. The second condition is unchanged.
 
 **Caps (v0.6, ADR-0008).** After the rules above, any of these limits the verdict to INCONCLUSIVE
 (never changes a REJECT): a capping check that returned WARN and was not waived (§5.4), a
@@ -359,9 +381,9 @@ next to it.
 
 ```
 p2_research_validation/
-  ledger.py      Ledger.register / complete / fail / abandon / family(family_id)
+  ledger.py      Ledger.register / complete / rejudge / fail / abandon / family(family_id)
   splits.py      WalkForward, PurgedKFold, CPCV (stretch), check_splits(predictions, labels, embargo)
-  stats.py       sharpe, psr, expected_max_sharpe (returns 0 for N = 1), dsr, pbo_cscv, benjamini_hochberg, brier_skill
+  stats.py       sharpe, psr, expected_max_sharpe (returns 0 for N = 1), dsr, pbo_cscv, benjamini_hochberg, brier_skill, block_signflip_pvalue, cluster_t_pvalue
   bias.py        check_look_ahead, check_execution, check_survivorship, check_label_leakage, check_ic
   verdict.py     decide(metrics, bias_results) -> Verdict
   report.py      write_report(verdict, result, family) -> paths
@@ -460,6 +482,9 @@ the p2 report, so a reader can see how large an effect the engine can detect.
 | `dsr` | N = 1 equals PSR(0) | Decreases as N grows, all else fixed |
 | `pbo_cscv` | One trial with strong drift among noise → PBO < 0.05 | Pure noise: mean PBO over 20 seeds in [0.4, 0.6] |
 | `benjamini_hochberg` | Textbook example from the original paper | Never rejects more than unadjusted |
+| `block_signflip_pvalue` (v1.1) | Block means 1, 2, 6 → 1/8; 1, 2, −6 → 5/8; ties counted | Never below 1 / 2^B; with no skill, p ≤ a at most a of the time under unequal spread and heavy tails; the drawn version agrees with the exact count |
+| `block_t_pvalue` (v1.1, bench only: failed its calibration, F78) | Block means 1, 2, 6 against Student's t with 2 degrees of freedom | Normal block means, 3 blocks: p ≤ 0.05 about 5 % of the time and p ≤ 0.0045 under 0.9 % |
+| `cluster_t_pvalue` (v1.1) | Hand-built 3 issuers; one row per issuer equals the one-sample t-test | Holds 2.5 % when issuers persist, where treating rows as independent rejects over 20 % |
 | `PurgedKFold` | Hand-built 12-row example | No training label interval intersects test fold + embargo (random horizons) |
 | `check_label_leakage` | Shuffled k-fold on overlapping labels → FAIL | Purged k-fold output always PASS |
 | `sharpe_test` V floor (v0.8) | Best of 200 noise + 4 near-copies: V = 1/(T_eff − 1), DSR equals the no-family DSR | V from completed trials never lowers the bar; a wider family spread is kept |
@@ -473,6 +498,15 @@ the p2 report, so a reader can see how large an effect the engine can detect.
   later window, stamped at decision time, passes (quant review 3).
 - Signal verdicts are uncalibrated: the bootstrap resamples dates only, and on persistent scores
   zero-skill signals clear the interval 5–6.5 % against a nominal 2.5 % (quant review 3).
+  *v1.1:* replaced by the two tests of ADR-0033 (§5.3); their null rates on the flywheel bench
+  are in `reports/p2_calibration/`.
+- The signal test has no power with few time blocks: nothing passes below 6 blocks
+  (1 / 2^6 ≤ 0.025), and a spec that is alone in clearing Benjamini–Hochberg in a family of 22
+  needs 8 (1 / 2^8 ≤ 0.10 / 22); k specs that clear it together need p ≤ 0.10 · k / 22, so
+  four correlated specs can pass at 6 blocks. This is the price of a p-value that holds;
+  a t-test on block means kept some power at 3 blocks and failed its calibration (F78).
+- The sign-flip test assumes block means are symmetric about zero when there is no skill and
+  independent across blocks; neighbouring blocks share labels that overlap the boundary.
 - For signals, Benjamini–Hochberg runs within the family only; the project-wide count binds for
   strategies (ADR-0009 item 2) but not yet for signals. Raised for the next review.
 
@@ -518,6 +552,7 @@ alternatives, a decision record.
 | Signals: BH across the family, p = 1 for unfinished trials (v0.6) | Testing many signals guarantees some pass by chance; BH controls the share of false discoveries, which is what a research lab cares about, and has more power than Bonferroni. Counting unfinished trials as p = 1 makes an open family conservative, never optimistic. | A family is always closed before verdicts are read; then p for unfinished trials no longer matters. |
 | Effective sample size when ρ₁ > 0.1 (v0.1, superseded in v0.6) | Autocorrelated returns hold less independent information than T suggests: T_eff = T(1 − ρ₁)/(1 + ρ₁), so ρ₁ = 0.1 already removes 18 %. The standard error of ρ̂₁ is about 1/√T (0.13 at 60 months), so small estimates are mostly noise; the threshold corrects slightly more often than necessary, which errs toward a lower Sharpe, the safe side. | Smoothing is measured directly (bond-level data under plan A/B). |
 | Fallback variance `1/(T − 1)` with fewer than 5 trials | A variance estimated from n values has a relative standard error of √(2/(n − 1)): 82 % with 4 trials. Below 5 trials the cross-sectional estimate is too noisy, so the null sampling variance is used. | Never in principle; the cut-off of 5 is a convention. |
+| Signals: sign-flip test over time blocks, t-test clustered by issuer, the larger p-value decides (v1.1, ADR-0033) | With B independent blocks the evidence has about B − 1 degrees of freedom and no resampling scheme creates more; the block bootstrap reported p = 0.001 from 3 blocks and passed a world with no cause in 34 % of families (F77). The sign-flip test assumes only symmetry and is bounded below by 1 / 2^B, so it is honest about few blocks by construction. Dates and issuers are two separate ways rows fail to be independent, so each gets its own test and the weaker one decides. The 0.025 level is the old "95 % interval excludes zero" condition. | A real signal with 8 or more blocks is rejected only because blocks are weighted equally; or block means are far from symmetric at real event rates. |
 | Benjamini–Hochberg at q = 0.10 | With 30 hypotheses, controlling the chance of any false discovery (Bonferroni, 0.05 / 30 ≈ 0.0017 each) leaves almost no power. Exploratory research can tolerate 10 % of its discoveries being false because each one is re-checked (holdout, p2 verdict). | Results are used directly for decisions without a further check (then use a stricter q). |
 | Embargo = label horizon | The dependence between neighbouring rows comes from overlapping labels and persistent features; the label horizon bounds the first and is a conservative guess for the second. Too long only costs training rows. | Measured feature autocorrelation decays much faster than the horizon. |
 | Survivorship checked on the scored entities, not the declared universe | The declared universe is a claim the caller makes; the feature panel is what was ranked. Quant review 1 showed a survivors-only strategy passing by declaring the honest universe. | A strategy that legitimately scores a narrower set than it can trade (then check the weights too). |
@@ -555,6 +590,10 @@ alternatives, a decision record.
 | AUC | Probability a random positive is ranked above a random negative | How well scores separate yes from no |
 | Calibration | Agreement between predicted probabilities and observed frequencies | When we say 30 %, it happens about 30 % of the time |
 | Block bootstrap | Resampling contiguous blocks of data to estimate uncertainty with serial correlation | Re-shuffling chunks of history to get error bars |
+| Sign-flip test | A test that compares the observed sum of block values with the sums under every assignment of + and − signs; exact when each value is symmetric about zero under the null | If there were no skill, each block could as easily have come out negative; count how often flipping signs does as well |
+| Cluster-robust variance | A variance estimate that adds up errors within each cluster (here an issuer) before squaring, so correlated rows are not counted as independent | 40 rows from one company are one opinion, not 40 |
+| Degrees of freedom | The number of independent pieces of information left to estimate spread | With 3 blocks you have 2 chances to see how much blocks differ |
+| Rejudge | A ledger event recording that a completed trial was judged again on the same inputs with a changed test | The exam was re-marked; the paper is the same |
 | IC (information coefficient) | Correlation between a signal and the next-period outcome across entities | How well the score lines up with what happened next |
 | Turnover | Share of the portfolio traded per period | How much we trade |
 | Delay canary | p2 re-derives returns with every trade filled one period later and compares Sharpe ratios | If one period's delay kills it, suspect a peek |

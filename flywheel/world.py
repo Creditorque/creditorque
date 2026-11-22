@@ -5,8 +5,9 @@ react to published financials: the downgrade hazard in quarter q is
 ``logistic(a + b * Δleverage over the 4 quarters to q-1)`` with b > 0, the planted cause, and a
 quarter-q downgrade falls after quarter q-1's financials are published and before q ends. So
 the cause is always public before its effect. Ten more fields follow independent random walks
-of the same scale and affect nothing: the decoys. The truth is stated once, in ``TRUTH``; it
-never enters the store.
+of the same scale and affect nothing: the decoys. Optionally each issuer also has a fixed
+effect on its hazard that no field explains (``issuer_sd``, off by default). The truth is
+stated once, in ``TRUTH``; it never enters the store.
 
 Observable records (all with ``available_at``):
 
@@ -51,6 +52,9 @@ class Truth:
     report_lag_days: int = 45  # financials are known 45 days after the quarter ends
     carry_q: float = 0.0125  # quarterly carry (5% a year)
     downgrade_loss: float = 0.08  # fixed loss in the quarter of a downgrade
+    # A persistent issuer effect on the hazard's log-odds, unrelated to every field: a null for
+    # the referee's issuer test (ADR-0033). 0 = off, and then the world is unchanged.
+    issuer_sd: float = 0.0
     factor: str = FACTOR
     noise_fields: tuple[str, ...] = NOISE_FIELDS
 
@@ -95,7 +99,13 @@ def generate(
 
     lev = walks[0]
     driver = lev[:, h:-1] - lev[:, : -h - 1]  # (issuer, quarter q): change over 4 quarters to q-1
-    downgraded = rng.random(driver.shape) < expit(truth.a + truth.b * driver)
+    # Its own stream, so a world with the effect off is the same world as before.
+    effect = (
+        np.random.default_rng([seed, 1]).normal(0.0, truth.issuer_sd, size=(n_issuers, 1))
+        if truth.issuer_sd > 0
+        else 0.0
+    )
+    downgraded = rng.random(driver.shape) < expit(truth.a + effect + truth.b * driver)
 
     q_idx = np.arange(n_quarters)
     fin = pd.DataFrame(

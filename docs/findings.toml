@@ -859,3 +859,14 @@ result = "b = 0: 102 / 304 seeds pass at least one spec (34%, 95% interval 28-39
 outcome = "caught"
 gist = "A null rate must be counted in the unit the test controls: 2% per spec looked sound, 34% per family is not; a bootstrap over 3 blocks cannot support a p-value of 0.001."
 evidence = ["p2_research_validation/stats.py", "flywheel/explore.py", "flywheel/run.py", "docs/decisions/0029-flywheel-demo-acceptance-bar.md", "docs/journal.md"]
+
+[[finding]]
+id = "F78"
+date = "20261122T0944"
+area = "p2"
+title = "A t-test on block means misses its decoy limit by two passes; the sign-flip test replaces it"
+tried = "ADR-0033 option 3: Student's t on per-block mean loss differences (B - 1 degrees of freedom), time test alone, on development seeds 200-503 with the unchanged flywheel Explore at quarter 28 (3 or 4 blocks). Conditions fixed before the run: at most 10% of b = 0 seeds with any pass, decoys at most 10% of passes at b = 6."
+result = "b = 0: 2 / 304 seeds pass a spec (0.7%), met. b = 6: 19 passes, 2 decoys = 10.5%, not met; the factor's change spec passes in 5.3% of seeds, against 68% under the old bootstrap. By the fixed rule the fallback, a sign-flip test, replaces it: on the same seeds nothing passes in any world, because 3 or 4 blocks cannot give a p-value below 1/8."
+outcome = "failed"
+gist = "A rule fixed before the run is followed even when the miss is two events; and both honest tests say the same thing: three or four time blocks cannot support a discovery in a family of 22."
+evidence = ["reports/p2_calibration/option3_t_test_development.json", "reports/p2_calibration/signflip_stage1_development.json", "p2_research_validation/stats.py", "scripts/flywheel_referee_null.py", "docs/decisions/0033-p2-signal-test-few-blocks-and-issuers.md"]

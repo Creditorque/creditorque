@@ -305,3 +305,28 @@ def test_append_rejects_missing_columns():
 
 def test_the_store_has_no_length_that_would_count_future_rows(store):
     assert not hasattr(store, "__len__")
+
+
+def test_issuer_effect_persists_keeps_the_rate_and_leaves_the_fields_alone():
+    # ADR-0033 stage 2 null: downgrades cluster in issuers, at the same 5% a year, and no field
+    # changes, so no field can explain them.
+    from scripts.flywheel_referee_null import issuer_null
+
+    plain, pers = (
+        pd.concat([generate(s, truth=t).records.assign(seed=s) for s in range(5)])
+        for t in (NULL_TRUTH, issuer_null())
+    )
+    is_fin = plain["field"].isin([TRUTH.factor, *NOISE_FIELDS])
+    pd.testing.assert_frame_equal(
+        plain[is_fin].reset_index(drop=True),
+        pers[pers["field"].isin([TRUTH.factor, *NOISE_FIELDS])].reset_index(drop=True),
+    )
+
+    def per_issuer(r):
+        n = r[r["field"] == "downgrade"].groupby(["seed", "issuer"]).size()
+        return n.reindex(pd.MultiIndex.from_product([range(5), r["issuer"].unique()]), fill_value=0)
+
+    a, b = per_issuer(plain), per_issuer(pers)
+    assert b.mean() == pytest.approx(a.mean(), rel=0.15)  # 40 quarters x 1.27% = 0.51 each
+    assert a.var() / a.mean() < 1.2  # independent quarters: close to Poisson
+    assert b.var() / b.mean() > 1.5  # a persistent effect: some issuers downgrade repeatedly

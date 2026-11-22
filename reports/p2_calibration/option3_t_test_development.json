@@ -1,0 +1,132 @@
+{
+ "schema_note": "Written before the bench summary gained the per-test rates (time_p_le, issuer_p_le) and the time_test field; seeds, worlds and conditions are the same, and rerunning the bench reproduces these numbers with the extra fields.",
+ "note": "ADR-0033 option 3 (t-test on block means), development seeds 200-503, measured on the working tree before option 2 replaced it. Reproduce with --time-test t.",
+ "stage1_time_only": {
+  "seeds": [
+   200,
+   504
+  ],
+  "start_q": 28,
+  "issuer_test": false,
+  "worlds": {
+   "b0": {
+    "seeds": 304,
+    "specs": 6688,
+    "seeds_with_any_pass": 2,
+    "share": 0.0066,
+    "share_ci95": [
+     0.0018,
+     0.0237
+    ],
+    "spec_passes": 2,
+    "raw_p_le": {
+     "0.05": 0.00628,
+     "0.025": 0.00224,
+     "0.0045": 0.0003
+    },
+    "condition_met": true
+   },
+   "b6": {
+    "seeds": 304,
+    "specs": 6688,
+    "seeds_with_any_pass": 18,
+    "share": 0.0592,
+    "share_ci95": [
+     0.0378,
+     0.0916
+    ],
+    "spec_passes": 19,
+    "raw_p_le": {
+     "0.05": 0.02766,
+     "0.025": 0.0142,
+     "0.0045": 0.00254
+    },
+    "decoy_passes": 2,
+    "decoy_share_of_passes": 0.1053,
+    "seeds_factor_any_spec": 17,
+    "power_change_spec": 0.0526,
+    "condition_met": false
+   }
+  },
+  "all_conditions_met": false,
+  "time_test": "t"
+ },
+ "both_tests_b0_b6": {
+  "seeds": [
+   200,
+   504
+  ],
+  "start_q": 28,
+  "worlds": {
+   "b0": {
+    "seeds": 304,
+    "specs": 6688,
+    "seeds_with_any_pass": 0,
+    "share": 0.0,
+    "share_ci95": [
+     0.0,
+     0.0125
+    ],
+    "spec_passes": 0,
+    "raw_p_le": {
+     "0.05": 0.00045,
+     "0.025": 0.0,
+     "0.0045": 0.0
+    },
+    "condition_met": true
+   },
+   "b6": {
+    "seeds": 304,
+    "specs": 6688,
+    "seeds_with_any_pass": 7,
+    "share": 0.023,
+    "share_ci95": [
+     0.0112,
+     0.0468
+    ],
+    "spec_passes": 7,
+    "raw_p_le": {
+     "0.05": 0.0169,
+     "0.025": 0.00748,
+     "0.0045": 0.00105
+    },
+    "decoy_passes": 0,
+    "decoy_share_of_passes": 0.0,
+    "seeds_factor_any_spec": 7,
+    "power_change_spec": 0.023,
+    "condition_met": true
+   }
+  },
+  "all_conditions_met": true,
+  "time_test": "t"
+ },
+ "both_tests_b0_issuer": {
+  "seeds": [
+   200,
+   504
+  ],
+  "start_q": 28,
+  "issuer_test": true,
+  "worlds": {
+   "b0_issuer": {
+    "seeds": 304,
+    "specs": 6688,
+    "seeds_with_any_pass": 0,
+    "share": 0.0,
+    "share_ci95": [
+     0.0,
+     0.0125
+    ],
+    "spec_passes": 0,
+    "raw_p_le": {
+     "0.05": 0.00075,
+     "0.025": 0.00015,
+     "0.0045": 0.0
+    },
+    "condition_met": true
+   }
+  },
+  "all_conditions_met": true,
+  "time_test": "t"
+ }
+}

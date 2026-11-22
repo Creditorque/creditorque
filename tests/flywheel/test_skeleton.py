@@ -216,10 +216,50 @@ def test_learn_realized_brier_is_the_mean_squared_error(store):
 
 
 def test_one_seed_runs_every_turn_and_each_trace_reaches_know_at_t_plus_4(tmp_path):
-    out = run_seed(0, tmp_path, start_q=34)
+    # This test is about the loop, not the referee. Since ADR-0033 a spec passing alone in a
+    # family of 22 needs at least 8 time blocks and a 40-quarter world has 3 or 4 at the first
+    # judgement, so this world is longer: 64 quarters, first turn at quarter 58 (10 or 11 blocks).
+    long = {"start_q": 58, "n_quarters": 64}
+    out = run_seed(0, tmp_path, **long)
     assert out["turns"] == 6 and [r["contexts"] for r in out["turn_log"]] == [200] * 6
     tic = out["trace_in_context"]
     assert tic["checked"] == out["traces"] > 0
     assert tic["found"] == tic["checked"] and tic["early"] == 0
     with pytest.raises(FileExistsError):
-        run_seed(0, tmp_path, start_q=34)
+        run_seed(0, tmp_path, **long)
+
+
+def test_a_changed_test_rejudges_a_completed_trial_once_and_keeps_the_old_p_value(
+    store, tmp_path, monkeypatch
+):
+    # ADR-0033: p3's trials were completed under the old test. Judged again on the same inputs,
+    # the ledger gets one rejudge event, Benjamini-Hochberg ranks on the new p-value, and the
+    # report shows the old one beside it.
+    from p2_research_validation import evaluate, stats
+    from p2_research_validation.evaluate import evaluate_signal
+    from p2_research_validation.ledger import Ledger
+
+    t = Q[28]
+    r = signal_result(panel(store.as_of(t), "net_leverage", "change", t, Q))
+    led = Ledger(tmp_path)
+    led.register("f", "flywheel", "h", trial_id="s")
+    led.register("f", "flywheel", "a sibling completed under the old test", trial_id="old")
+    led.complete("old", None, {"p_value": 0.0001}, inputs_hash="x")
+    led.close_family("f")
+    with monkeypatch.context() as m:  # stands in for the test in force when the trial completed
+        m.setattr(evaluate, "SIGNAL_TEST", "an earlier test")
+        m.setattr(stats, "block_signflip_pvalue", lambda df, block, **k: (0.001, 3))
+        m.setattr(stats, "cluster_t_pvalue", lambda df, **k: (0.001, 200))
+        old = evaluate_signal(r, "s", led)
+    assert old.metrics["p_value"] == 0.001 and old.verdict.verdict == "PASS"
+    new = evaluate_signal(r, "s", led)
+    assert new.metrics["p_value"] >= 1 / 8  # three blocks cannot do better
+    assert new.metrics["p_value_before_rejudge"] == 0.001 and new.verdict.verdict == "REJECT"
+    # Ranked on the new value; the sibling's stale 0.0001 counts as p = 1 until it is rejudged.
+    assert new.metrics["p_value_bh"] == pytest.approx(min(1.0, 2 * new.metrics["p_value"]))
+    again = evaluate_signal(r, "s", led, seed=7)  # another seed is not another test
+    assert [e["event"] for e in led.events() if e["trial_id"] == "s"] == [
+        "register", "complete", "rejudge",
+    ]  # fmt: skip
+    assert again.metrics["p_value_before_rejudge"] == 0.001
+    assert again.verdict.verdict == "REJECT"

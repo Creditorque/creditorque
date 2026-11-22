@@ -46,9 +46,14 @@ AGENTS = {"scripted": idea_agent, "llm": llm_idea_agent}
 
 
 def run_seed(
-    seed: int, out: Path, start_q: int = START_Q, truth: Truth = TRUTH, agent=idea_agent
+    seed: int,
+    out: Path,
+    start_q: int = START_Q,
+    truth: Truth = TRUTH,
+    agent=idea_agent,
+    n_quarters: int = 40,
 ) -> dict:
-    world = generate(seed, truth=truth)
+    world = generate(seed, n_quarters=n_quarters, truth=truth)
     store = PITStore()
     store.append(world.records, at=world.records[AVAILABLE_AT].min())
     root = out / f"seed_{seed:02d}"
