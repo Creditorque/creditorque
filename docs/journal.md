@@ -2030,3 +2030,30 @@ Next:     open: a cause that weakens without stopping.
 Evidence: flywheel/run.py, tests/flywheel/test_skeleton.py,
 docs/design/08_flywheel_prototype.md (step 4f), F87
 Tags:     experiment, flywheel
+
+## 20261122T1437 — Site: a walk-through of how each stage works, with one chart per stage
+
+Context:  the prototype page lists the acceptance conditions; nothing showed a reader without
+the background what each stage does or how the stages connect. The owner's direction: no more
+deepening of the stages for now; explain what exists.
+Did:      `scripts/flywheel_demo.py` writes `reports/flywheel/demo.json` for one market
+(seed 0, the first) of the accepted run: the downgrade rate by fifth of the 4-quarter change
+of net leverage and of one decoy; the 22 candidates with their p-values; the factor's scores
+in bands against what followed; the cumulative active return with the cause holding and with
+it stopped. A new page, `/flywheel/`, draws the loop as a ring and then one panel per stage:
+its job, what it takes in and hands on, one chart and one sentence. Linked from the home band
+and the top navigation.
+Result:   in that market the fastest fifth by leverage change was downgraded 9.4% of the
+time against 2.1% for the slowest, and a decoy between 3.9% and 4.4% in every fifth; 1 of 22
+candidates passed, the planted one; issuers scored above 20% were downgraded 36.4% of the
+time against 2.8% below 5%; the book ended 1.05% ahead of its benchmark after costs, and at
+-0.20% where the cause stops, the signal retired at turn 16. The numbers agree with the
+committed summary of the same run.
+Caught:   the first version of the fifths put one issuer in ten in the lowest group and three
+in the highest (a rank of 1.0 times 5); a test on a hand-made table failed and the split was
+corrected before anything was published.
+Limits:   one market of twenty, shown as an example and said to be one; the page says the
+market is simulated and the cause strong on purpose.
+Evidence: scripts/flywheel_demo.py, reports/flywheel/demo.json, web/app/flywheel/page.tsx,
+web/components/FlywheelDemo.tsx, tests/site/test_flywheel_demo.py
+Tags:     site, flywheel

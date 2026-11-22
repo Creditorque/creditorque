@@ -13,6 +13,7 @@ and `public/robots.txt`).
 | `/notebook/journey/` | `docs/findings.toml` |
 | `/notebook/trials/` | `reports/*/validation/*.json` |
 | `/notebook/flywheel/` and the band on `/` | `reports/flywheel/summary.json`, written by `scripts/flywheel_report.py` from one acceptance run |
+| `/flywheel/` | `reports/flywheel/demo.json`, written by `scripts/flywheel_demo.py`: one market of that run, stage by stage |
 | `/notebook/p1/`, `/notebook/p2/` | `reports/p1/summary.csv|md`, `reports/p2_demo/summary.json` |
 | `/notebook/p3/` | `reports/p3/{labels,audit,model,diagnostics,importance}/summary.json` |
 | `/notebook/p4/` | `reports/p4/{full,precision,replay,confound,replay_masked}/summary.json` |

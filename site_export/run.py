@@ -9,6 +9,7 @@ Reads:  docs/findings.toml, docs/journal.md, docs/decisions/*.md,
         reports/p5/<run_id>/{funnel.json,hypotheses.jsonl,validation/*.json},
         reports/capability/{releases.json,runs.jsonl} (written by site_export.capability)
         reports/flywheel/summary.json (written by scripts/flywheel_report.py)
+        reports/flywheel/demo.json (written by scripts/flywheel_demo.py)
 Writes: web/data/site.json     read by the Next.js site in web/ at build time
         reports/index.json      latest status and verdict counts per module
         docs/findings.md        the findings register rendered for GitHub
@@ -325,7 +326,13 @@ def load_p2_demo(root: Path) -> dict | None:
 def load_flywheel(root: Path) -> dict | None:
     """The flywheel prototype's acceptance run, as scripts/flywheel_report.py summarized it."""
     p = root / "reports/flywheel/summary.json"
-    return json.loads(p.read_text()) | {"source": str(p.relative_to(root))} if p.exists() else None
+    if not p.exists():
+        return None
+    demo = root / "reports/flywheel/demo.json"  # one market stage by stage (flywheel_demo.py)
+    return json.loads(p.read_text()) | {
+        "source": str(p.relative_to(root)),
+        "demo": json.loads(demo.read_text()) if demo.exists() else None,
+    }
 
 
 JOURNAL_HEAD = re.compile(r"^## (\d{8}T\d{4}[a-z]?) — (.+)$")

@@ -38,7 +38,7 @@ export default function Overview() {
         <section className="panel">
           <div className="panel-head">
             <div><span className="label">Built and tested · prototype on a mock world</span><h2>The flywheel below already turns, end to end</h2></div>
-            <Link href="/notebook/flywheel/" className="cap-more">See the test <Icon name="arrow" size={14} /></Link>
+            <Link href="/flywheel/" className="cap-more">See how it works <Icon name="arrow" size={14} /></Link>
           </div>
           <p>All five stages run as one closed loop on a simulated credit market with one planted cause and ten
             decoys, so each claim can be checked against the truth. It finds the cause, ignores the decoys, never

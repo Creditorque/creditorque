@@ -290,3 +290,19 @@ a.fw-node:hover, a.fw-node:focus-visible { transform: translate(-50%, calc(-50% 
 .seedstrip .ok { background: var(--good); }
 .seedstrip .na { box-shadow: inset 0 0 0 1px var(--line); }
 .seedstrip .no { background: var(--bad-bg); color: var(--bad); box-shadow: inset 0 0 0 1px var(--bad); }
+
+/* Flywheel walk-through (/flywheel/): one panel per stage, text beside its chart. */
+.stage { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(16px, 3vw, 36px); align-items: center; border-top: 4px solid var(--c, var(--line)); scroll-margin-top: 70px; }
+.stage-text { display: grid; gap: 12px; min-width: 0; }
+.stage-head { display: flex; gap: 12px; align-items: center; }
+.stage-head h2 { margin: 2px 0 0; font-size: 1.35rem; }
+.stage-job { margin: 0; font-size: 1.05rem; color: var(--ink); }
+.stage-how { margin: 0; padding-left: 18px; display: grid; gap: 6px; color: var(--ink-2); }
+.stage-io { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; color: var(--muted); }
+.stage-io > span { display: grid; gap: 1px; padding: 7px 11px; border-radius: 9px; background: var(--sunk); color: var(--ink); font-size: 0.86rem; }
+.stage-io b { font-size: 0.66rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--c, var(--muted)); }
+.stage-fig { margin: 0; display: grid; gap: 10px; min-width: 0; }
+.stage-fig figcaption { font-family: var(--f-display); font-weight: 600; }
+.stage-take { margin: 0; padding: 10px 14px; border-radius: 9px; background: var(--sunk); color: var(--ink-2); }
+.stage-take b { color: var(--ink); }
+@media (max-width: 860px) { .stage { grid-template-columns: 1fr; } }
