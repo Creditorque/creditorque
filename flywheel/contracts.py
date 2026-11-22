@@ -95,3 +95,43 @@ class Decision:
     reasons: tuple[str, ...]
     rail_checks: dict[str, str]
     cost: float
+
+
+@dataclass(frozen=True)
+class Skill:
+    """PM -> Knowledge Engine, digested from a note: a rule held as data. It fires on an issuer
+    at t when an event on one of ``themes`` became public within ``within_q`` quarters before t,
+    the issuer is linked to that theme, and ``condition`` holds: None, or (field, transform):
+    that feature of the issuer, as known at t, is above zero. ``source_id`` is the note."""
+
+    skill_id: str
+    themes: tuple[str, ...]
+    within_q: int
+    condition: tuple[str, str] | None
+    action: str  # the suggested action: "underweight"
+    source_id: str
+
+
+@dataclass(frozen=True)
+class Insight:
+    """Knowledge Engine -> PM, and -> Systematic Credit once its skill is approved: one firing
+    of a skill. ``path`` is the evidence: the source ids of the event, the link and any fact
+    the condition used, every one public by ``as_of``."""
+
+    issuer: str
+    as_of: pd.Timestamp
+    skill_id: str
+    action: str
+    path: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class View:
+    """PM -> Knowledge Engine, digested from a note: a stance on one issuer with its reason,
+    provided at ``as_of``. Recorded and graded by Outcomes; never traded."""
+
+    view_id: str
+    issuer: str
+    as_of: pd.Timestamp
+    stance: str  # "underweight"
+    reason: str

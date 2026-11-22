@@ -323,11 +323,11 @@ def test_studio_withdraws_after_consecutive_blocks_at_or_below_zero(store):
     assert SUSPEND_AFTER == 3
     spec = PassedSpec("s", "net_leverage", "change", "downgrade_4q", HORIZON_Q, "v")
     rec = lambda *b: {"s": SpecRecord("s", b)}  # noqa: E731
-    assert suspended([spec], {}) == []  # no record yet
-    assert suspended([spec], rec(-1.0, -1.0)) == []  # two blocks are not enough
-    assert suspended([spec], rec(-1.0, -1.0, 0.1, -1.0, -1.0)) == []  # not consecutive
-    assert suspended([spec], rec(0.1, -1.0, 0.0, -1.0)) == ["s"]  # zero is not above zero
-    assert suspended([spec], rec(-1.0, -1.0, -1.0, 0.5, 0.5)) == ["s"]  # and it never lifts
+    assert suspended(["s"], {}) == []  # no record yet
+    assert suspended(["s"], rec(-1.0, -1.0)) == []  # two blocks are not enough
+    assert suspended(["s"], rec(-1.0, -1.0, 0.1, -1.0, -1.0)) == []  # not consecutive
+    assert suspended(["s"], rec(0.1, -1.0, 0.0, -1.0)) == ["s"]  # zero is not above zero
+    assert suspended(["s"], rec(-1.0, -1.0, -1.0, 0.5, 0.5)) == ["s"]  # and it never lifts
     live = forge.score(store, spec.recipe, Q[30], Q)
     assert len(live) == 200 and all(0 < s.ref < 0.2 for s in live)  # ref: the fit's event rate
     assert len({s.ref for s in live}) == 1

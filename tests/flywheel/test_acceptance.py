@@ -1,5 +1,5 @@
-"""The acceptance verdict of ADR-0034, ADR-0035 and step 4e (flywheel.run.accept) on hand-built
-run summaries."""
+"""The acceptance verdict of ADR-0034, ADR-0035, step 4e and ADR-0038 (flywheel.run.accept) on
+hand-built run summaries."""
 
 from scipy.special import expit
 
@@ -7,13 +7,18 @@ from flywheel.run import NULL_TRUTH, STOP_TRUTH
 from flywheel.run import accept as _accept
 
 
-def _run(factor: bool, noise: int, traces=(10, 10, 0), net=0.01, off=False) -> dict:
+def _run(
+    factor: bool, noise: int, traces=(10, 10, 0), net=0.01, off=False,
+    skills=("skill-shock",), paths=(5, 0),
+) -> dict:  # fmt: skip
     checked, found, early = traces
     passed = [{"field": "net_leverage"}] * factor + [{"field": "field_01"}] * noise
     return {
         "factor_passed": factor, "noise_passed": noise, "passed": passed,
         "active_return_net": net, "factor_suspended": off,
         "trace_in_context": {"checked": checked, "found": found, "early": early},
+        "skills_passed": list(skills),
+        "insight_paths": {"insights": paths[0], "records": 2 * paths[0], "late": paths[1]},
     }  # fmt: skip
 
 
@@ -58,8 +63,10 @@ def test_decoys_are_a_share_of_passes_and_nothing_passed_is_zero():
 
 
 def test_null_world_keeps_five_percent_annual_downgrades():
-    assert NULL_TRUTH.b == 0.0
+    assert NULL_TRUTH.b == 0.0 and NULL_TRUTH.shock_hazard == 0.0  # neither cause
     assert abs(1 - (1 - expit(NULL_TRUTH.a)) ** 4 - 0.05) < 1e-12
+    # Where the leverage cause stops, the event cause goes on.
+    assert STOP_TRUTH.stop_q is not None and STOP_TRUTH.shock_hazard > 0
 
 
 def test_suspension_bars_false_stops_at_most_2_and_real_stops_at_least_13():
@@ -70,3 +77,35 @@ def test_suspension_bars_false_stops_at_most_2_and_real_stops_at_least_13():
     out = accept(world(0), null, world(12))
     assert not out["passed"] and out["cause_stops_seeds_with_factor_suspended"] == 12
     assert STOP_TRUTH.stop_q == 68 and STOP_TRUTH.b == 6.0
+
+
+def test_the_pm_skill_conditions_count_the_true_skill_and_the_decoy_skill():
+    null = [_run(False, 0, skills=())] * 20
+    name = "PM's true skill approved in >= 13 / 20, decoy skill in <= 2"
+    both = ("skill-shock", "skill-shock-decoy")
+    # At the bar: the true skill in 13 seeds, the decoy skill in 2 of them.
+    at_bar = [
+        _run(True, 0, skills=both if k < 2 else ("skill-shock",) if k < 13 else ())
+        for k in range(20)
+    ]
+    out = accept(at_bar, null)
+    assert out["passed"] and out["seeds_with_true_skill_approved"] == 13
+    assert out["seeds_with_decoy_skill_approved"] == 2
+    twelve = [_run(True, 0, skills=("skill-shock",) if k < 12 else ()) for k in range(20)]
+    assert not accept(twelve, null)["conditions"][name]
+    three = [_run(True, 0, skills=both if k < 3 else ("skill-shock",)) for k in range(20)]
+    assert not accept(three, null)["conditions"][name]
+    # A skill approved where nothing is true is reported, not part of the condition.
+    assert accept(at_bar, [_run(False, 0)] * 20)["null_seeds_with_a_skill_approved"] == 20
+
+
+def test_one_late_record_on_any_path_fails_and_so_does_a_run_that_fired_nothing():
+    null = [_run(False, 0, skills=())] * 20
+    ok = [_run(True, 0)] * 20
+    assert accept(ok, null)["conditions"]["no insight reads ahead"]
+    late = [_run(True, 0, paths=(5, int(k == 7))) for k in range(20)]
+    out = accept(late, null)
+    assert not out["conditions"]["no insight reads ahead"] and not out["passed"]
+    assert out["insights"] == {"fired": 100, "late_records": 1}
+    silent = [_run(True, 0, paths=(0, 0))] * 20  # nothing fired: nothing was checked
+    assert not accept(silent, null)["conditions"]["no insight reads ahead"]

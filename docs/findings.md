@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 38 · Did not work: 15 · Mixed: 17 · Caught before it mattered: 18
+Worked: 39 · Did not work: 16 · Mixed: 17 · Caught before it mattered: 18
 
 ## Gist: worked
 
@@ -48,6 +48,7 @@ Worked: 38 · Did not work: 15 · Mixed: 17 · Caught before it mattered: 18
 - **F86** The rule that failed on single scores works on blocks: count live evidence in the judge's unit, and test a stop rule in two worlds, one for each kind of error.
 - **F87** A model refitted on a dead cause keeps trading: its scores still cross the entry line. A stop rule earns its place by the costs it ends, so measure it against the same world with the rule off.
 - **F88** Move responsibilities before adding ideas, and demand identical output: a refactor that must reproduce every number has only one way to be right.
+- **F90** What a PM knows can go through the same examiner as a signal: file it as data, test it where it speaks, trade it only after a verdict, and grade it afterwards.
 
 ## Gist: did not work
 
@@ -66,6 +67,7 @@ Worked: 38 · Did not work: 15 · Mixed: 17 · Caught before it mattered: 18
 - **F74** A smaller family makes BH less strict for every member, so the decoys pass more often; 8 of 140 is within noise of 5% but the bar was fixed first, so it fails.
 - **F78** A rule fixed before the run is followed even when the miss is two events; and both honest tests say the same thing: three or four time blocks cannot support a discovery in a family of 22.
 - **F83** One decision date is one time block whatever the number of issuers: a rule that acts on it is a coin toss, and a 12-turn run never holds more than two. Count a rule's errors over every turn it acts in, not at the end.
+- **F89** A world of ten downgrades a year cannot carry two diffuse causes; and a rule must be compared with the same cases when it did not fire, or membership of a group passes for skill.
 
 ## All findings
 
@@ -772,3 +774,19 @@ Worked: 38 · Did not work: 15 · Mixed: 17 · Caught before it mattered: 18
 - Tried: ADR-0037 step 1. The Signal Forge became independent (recipes, history, score for any recipe, no verdict); the Studio calls it for each spec's forecast history and took over the live check that withdraws a spec after 3 blocks at or below zero. No method changed. Fixed before the run: the seven acceptance conditions give the same numbers as v1.4.0. Seeds 0-19, three worlds, run once on the code before the change and once after.
 - Result: acceptance.json and the per-seed summaries of the three worlds are byte-identical; the 60 ledgers are identical apart from timestamps. Factor 19 / 20, no decoy pass, no-cause world 0 / 20, traces 49,726 / 49,726, active return after costs above zero in 19 / 20, factor suspended in 1 / 20 and in 19 / 20 where the cause stops. A test caught one defect on the way: an empty live record was read as no record.
 - Evidence: `docs/decisions/0037-flywheel-pm-forge-studio-redesign.md`, `flywheel/signals.py`, `flywheel/explore.py`, `flywheel/run.py`, `tests/flywheel/test_skeleton.py`
+
+### F89 · 20261122T1648 · flywheel — A PM skill on a market event could not pass as first designed: five formulations failed on development seeds
+
+**Outcome: Did not work.** A world of ten downgrades a year cannot carry two diffuse causes; and a rule must be compared with the same cases when it did not fire, or membership of a group passes for skill.
+
+- Tried: ADR-0037 step 2, before any acceptance run, on development seeds 100-119 in a quarterly simulation outside the package. (1) Theme shocks multiply the leverage odds for a year, total downgrades kept at 5% a year, every issuer in one of three themes; a skill scored as a 0/1 feature on all issuers against the rate of all issuers. (2) Scored on the theme's issuers only. (3) Scored only on rows where it fired. (4) The effect on top of the leverage cause, the reference the same issuers when the skill did not fire. (5) The same with 10 or 20 issuers a theme hit harder.
+- Result: True skill approved in 0-2, 2-6, 0-2, 5-7 and 4-11 of 20 seeds (bar: 13). In (1) the skill on the decoy theme was approved in up to 9 of 20: its issuers are downgraded less than average, so flagging them beats the rate of all issuers. The contrast between fired and not-fired rows was 4 points where 8 were needed, and blocks of dates at the edge of a shock counted against a true skill. The simulation script was scratch work, changed with each formulation, and was not kept.
+- Evidence: `docs/decisions/0038-flywheel-pm-skills-and-event-cause.md`, `docs/design/08_flywheel_prototype.md`
+
+### F90 · 20261122T1648 · flywheel — The PM's true skill is approved in 18 of 20 markets and the decoy skill in none; no insight reads ahead
+
+**Outcome: Worked.** What a PM knows can go through the same examiner as a signal: file it as data, test it where it speaks, trade it only after a verdict, and grade it afterwards.
+
+- Tried: ADR-0038. The event cause on top of the leverage cause: 10 issuers a theme, each downgraded with probability 0.3 in the fourth quarter after a shock on a real theme. A scripted PM provides three skills, ten links and three views; the Knowledge Engine digests them, fires insights with evidence paths, and the Studio judges each skill only where it fires, against the same issuers when it did not. Parameters set on development seeds 100-119 (true skill 18 / 20, decoy 0). Nine conditions fixed before the run; seeds 0-19 run twice, the second time after a review of the first found the judge could pass a skill that was reliably wrong about the direction and the forecast was corrected.
+- Result: All nine conditions hold. True skill approved in 18 / 20 (needs at least 13), decoy skill in 0 (at most 2), no skill approved in the no-cause world; 16,342 insights, no record on any path published after its insight. Factor 18 / 20, no decoy spec, traces 60,194 / 60,194, active return after costs above zero in 19 / 20 (median 2.32% of NAV; costs 16% of the gross), factor suspended in 0 / 20 and in 18 / 20 where the cause stops. Live, 38% of the true skill's 7,540 graded insights were followed by a downgrade against 4% of the decoy skill's 3,590. The narrowed skill passed in 10 / 20. Downgrades are 6.9% a year, not 5%. Both runs give the same verdict in every count. A review's null simulation on 400 fresh worlds: the judge alone passed 2.4-3.3% of skills with no effect, nearly all in the wrong direction; the approval rule 0.2%. Limits: the skill alone can meet the active-return condition, and the Forge's leverage scores are biased upward by the event downgrades. One defect surfaced on development seeds: the scripted PM chose one issuer for two views and the store refused the second note.
+- Evidence: `docs/decisions/0038-flywheel-pm-skills-and-event-cause.md`, `flywheel/know.py`, `flywheel/pm.py`, `flywheel/explore.py`, `flywheel/world.py`, `tests/flywheel/test_knowledge.py`

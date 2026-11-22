@@ -4,7 +4,10 @@ Each turn at quarter end t: Outcomes (``learn``) resolves what is due; the Knowl
 (``know``) builds the contexts and each spec's live record; the Autonomous Agent Studio
 (``explore``) judges new specs on the forecast history the Signal Forge (``signals``) makes
 for them and withdraws a spec whose live record says stop; the Forge scores the approved
-recipes; Systematic Credit (``invest``) decides; Outcomes records the new decisions. Only the
+recipes; Systematic Credit (``invest``) decides; Outcomes records the new decisions. A scripted
+PM's notes are in the store from the start (ADR-0038): each turn the Knowledge Engine digests
+them and fires the skills' insights, the Studio audits the skills once and keeps checking the
+approved ones, and an approved skill's insights reach Systematic Credit as scores. Only the
 clock (``kernel.turns``) moves t, and every stage reads the world through the PIT store at t.
 Per seed the run prints what each stage produced and one acceptance check on the Contexts the
 loop actually built: a decision made at turn k is in its issuer's precedents at turn k + 4
@@ -18,7 +21,8 @@ world whose cause stops at the first turn, and prints the verdict.
 withdrawal off: together they are the control arm that measures what withdrawing saves.
 
 Reproduce: ``uv run python -m flywheel.run --seeds 20`` (JSON per seed; the ledger of each
-seed goes under ``--out``); ``uv run python -m flywheel.run --seeds 20 --accept [--agent llm]``.
+seed goes under ``--out``, with ``insights.jsonl``: every insight the PM receives);
+``uv run python -m flywheel.run --seeds 20 --accept [--agent llm]``.
 """
 
 from __future__ import annotations
@@ -30,7 +34,9 @@ from functools import partial
 from multiprocessing import Pool
 from pathlib import Path
 
-from . import know
+import pandas as pd
+
+from . import know, pm
 from . import signals as forge
 from .explore import Explore, idea_agent
 from .idea import llm_idea_agent
@@ -52,11 +58,16 @@ FACTOR_MIN = 13  # of 20 seeds: a demonstration bar, kept from the first accepta
 DECOY_MAX = 0.10  # decoys as a share of all passes: the rate Benjamini-Hochberg controls
 NULL_SEEDS_MAX = 2  # of 20 seeds of the b = 0 world that pass any spec
 PNL_MIN = 13  # of 20 seeds whose active return after costs is above zero (ADR-0035)
-# No cause at all, and a cause that stops at the first turn (step 4e).
-NULL_TRUTH = Truth(a=NO_CAUSE_A, b=0.0)
+# No cause at all (no slope on leverage and no effect of any shock), and a leverage cause
+# that stops at the first turn (step 4e; the shocks go on).
+NULL_TRUTH = Truth(a=NO_CAUSE_A, b=0.0, shock_hazard=0.0)
 STOP_TRUTH = Truth(stop_q=START_Q)
 SUSPEND_MAX = 2  # of 20 seeds of the world that suspend the factor at any turn (false stops)
 SUSPEND_MIN = 13  # of 20 seeds of the world whose cause stops that suspend the factor
+# ADR-0038: the PM's true skill is approved in at least 13 of 20 seeds, the skill on the decoy
+# theme in at most 2 (the bars of ADR-0034, for a real cause and for a false discovery).
+TRUE_SKILL, DECOY_SKILL = "skill-shock", "skill-shock-decoy"
+SKILL_MIN, SKILL_DECOY_MAX = 13, 2
 
 
 AGENTS = {"scripted": idea_agent, "llm": llm_idea_agent}
@@ -75,7 +86,9 @@ def run_seed(
     spec is withdrawn (the record is still built and logged)."""
     world = generate(seed, n_quarters=n_quarters, truth=truth)
     store = PITStore()
-    store.append(world.records, at=world.records[AVAILABLE_AT].min())
+    everything = pd.concat([world.records, pm.notes(world)], ignore_index=True)
+    store.append(everything, at=everything[AVAILABLE_AT].min())
+    public_at = dict(zip(everything["source_id"], everything[AVAILABLE_AT], strict=True))
     root = out / f"seed_{seed:02d}"
     if (root / "ledger.jsonl").exists():
         raise FileExistsError(f"{root} already has a ledger; use a new --out")
@@ -83,25 +96,62 @@ def run_seed(
     explore = Explore(Ledger(root), f"flywheel.seed{seed}", calendar, seed, agent)
     invest, learn = Invest(), Learn()
     log, seen = [], []  # seen[k]: decision ids in the precedents Know built at turn k
+    paths = {"insights": 0, "records": 0, "late": 0}  # condition 9, on every insight fired
+    inbox = []  # what the PM receives: every insight, with its path and whether it may trade
     for t in turns(calendar, start_q):
         tr = learn.resolve(store, t)
         ctx = know.contexts(store, t)
         recs = know.spec_records(store, t)
-        approved = explore.run(store, t, ctx, recs if suspend else {})
+        live = recs if suspend else {}
+        approved = explore.run(store, t, ctx, live)
         sc = [s for p in approved for s in forge.score(store, p.recipe, t, calendar)]
+        skills, _, views = know.digest(store.as_of(t))
+        fired = know.insights(store, t, skills)  # of every skill: the PM sees them all
+        paths["insights"] += len(fired)
+        paths["records"] += sum(len(i.path) for i in fired)
+        paths["late"] += late_records(fired, public_at)
+        ok = explore.audit(store, t, skills, live)
+        inbox += [
+            {"day": str(t.date()), "issuer": i.issuer, "skill": i.skill_id, "action": i.action,
+             "path": list(i.path), "approved": i.skill_id in ok}
+            for i in fired
+        ]  # fmt: skip
+        for sk in skills:
+            mine = [i for i in fired if i.skill_id == sk.skill_id]
+            if sk.skill_id in ok:
+                sc += know.insight_scores(store, t, sk, mine, calendar)
         dec = invest.run(t, sc, ctx)
-        learn.record(dec, sc)
+        learn.record(dec, sc, fired, views)
         seen.append({p.decision_id for c in ctx.values() for p in c.precedents})
         log.append({"t": str(t.date()), "contexts": len(ctx), "passed": len(explore.passed),
                     "scores": len(sc), "decisions": [d.id for d in dec],
+                    "insights": len(fired), "skills_approved": ok,
                     "cost": sum(d.cost for d in dec), "traces": len(tr),
                     "suspended": explore.withdrawn,
                     "live_blocks": max((len(r.blocks) for r in recs.values()), default=0),
                     "active_return": learn.gross[-1]})  # fmt: skip
+    root.mkdir(parents=True, exist_ok=True)
+    (root / "insights.jsonl").write_text("".join(json.dumps(i) + "\n" for i in inbox))
     check = trace_timing(log, seen)
     for r in log:
         r["decisions"] = len(r["decisions"])
-    return summary(world, explore, learn, log) | {"trace_in_context": check}
+    last = calendar[-1]
+    extra = {
+        "trace_in_context": check,
+        "insight_paths": paths,
+        "skills": explore.skill_report,
+        "skills_passed": list(explore.skills_passed),
+        "skill_records": know.skill_records(store, last),
+        "views": know.view_records(store, last),
+    }
+    return summary(world, explore, learn, log) | extra
+
+
+def late_records(insights: list, public_at: dict[str, pd.Timestamp]) -> int:
+    """Condition 9: how many records on the insights' paths were not public on the insight's
+    day. Checked against the world's own dates, not the store's cut, so a path the engine
+    built by reading ahead is counted."""
+    return sum(public_at[s] > i.as_of for i in insights for s in i.path)
 
 
 def trace_timing(log: list[dict], seen: list[set[str]]) -> dict:
@@ -138,7 +188,7 @@ def summary(world, explore: Explore, learn: Learn, log: list) -> dict:
         "cost": round(sum(r["cost"] for r in log), 6),
         "active_return_gross": round(sum(learn.gross), 6),
         "active_return_net": round(learn.active_return_net(), 6),
-        "realized_brier": {name[k]: v for k, v in learn.realized_brier().items()},
+        "realized_brier": {name.get(k, k): v for k, v in learn.realized_brier().items()},
         "turn_log": log,
     }
 
@@ -158,6 +208,10 @@ def accept(runs: list[dict], null_runs: list[dict], stop_runs: list[dict]) -> di
     paid = sum(r["active_return_net"] > 0 for r in runs)
     false_stops = sum(r["factor_suspended"] for r in runs)
     stops = sum(r["factor_suspended"] for r in stop_runs)
+    true_skill = sum(TRUE_SKILL in r["skills_passed"] for r in runs)
+    decoy_skill = sum(DECOY_SKILL in r["skills_passed"] for r in runs)
+    fired = sum(r["insight_paths"]["insights"] for r in runs)
+    late = sum(r["insight_paths"]["late"] for r in runs)
     conditions = {
         f"factor >= {FACTOR_MIN} / 20": factor >= FACTOR_MIN * n / 20,
         f"decoys <= {DECOY_MAX:.0%} of passes": noise <= DECOY_MAX,
@@ -166,6 +220,10 @@ def accept(runs: list[dict], null_runs: list[dict], stop_runs: list[dict]) -> di
         f"active return after costs > 0 in >= {PNL_MIN} / 20": paid >= PNL_MIN * n / 20,
         f"factor suspended in <= {SUSPEND_MAX} / 20": false_stops <= SUSPEND_MAX * n / 20,
         f"cause stops: factor suspended in >= {SUSPEND_MIN} / 20": stops >= SUSPEND_MIN * n / 20,
+        f"PM's true skill approved in >= {SKILL_MIN} / 20, decoy skill in <= {SKILL_DECOY_MAX}": (
+            true_skill >= SKILL_MIN * n / 20 and decoy_skill <= SKILL_DECOY_MAX * n / 20
+        ),
+        "no insight reads ahead": fired > 0 and late == 0,
     }
     return {
         "seeds": n, "factor_passed": factor, "decoy_share_of_passes": round(noise, 4),
@@ -173,6 +231,10 @@ def accept(runs: list[dict], null_runs: list[dict], stop_runs: list[dict]) -> di
         "early": early}, "seeds_with_positive_active_return": paid,
         "seeds_with_factor_suspended": false_stops,
         "cause_stops_seeds_with_factor_suspended": stops,
+        "seeds_with_true_skill_approved": true_skill,
+        "seeds_with_decoy_skill_approved": decoy_skill,
+        "null_seeds_with_a_skill_approved": sum(bool(r["skills_passed"]) for r in null_runs),
+        "insights": {"fired": fired, "late_records": late},
         "conditions": conditions, "passed": all(conditions.values()),
     }  # fmt: skip
 
@@ -180,6 +242,7 @@ def accept(runs: list[dict], null_runs: list[dict], stop_runs: list[dict]) -> di
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--seeds", type=int, default=1)
+    p.add_argument("--first-seed", type=int, default=0, help="100 or more: development seeds")
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S")
     p.add_argument("--out", type=Path, default=Path("data/flywheel/runs") / stamp)
     p.add_argument("--accept", action="store_true", help="also run b = 0 and print the verdict")
@@ -189,7 +252,9 @@ def main() -> None:
     p.add_argument("--no-suspend", action="store_true", help="control: no spec is suspended")
     args = p.parse_args()
     if args.accept and args.seeds != 20:
-        p.error("--accept is defined on seeds 0-19: use --seeds 20")
+        p.error("--accept is defined on 20 seeds (0-19, or 20 development seeds): use --seeds 20")
+    if args.first_seed < 0 or 0 < args.first_seed < 100:
+        p.error("--first-seed is 0 (acceptance) or at least 100 (development)")
     if args.accept and (args.stopped or args.no_suspend):
         p.error("--accept runs its own three worlds with suspension on")
     # The agent is asked once, here: every seed and both worlds judge the same family, also
@@ -203,11 +268,12 @@ def main() -> None:
             truth=STOP_TRUTH if args.stopped else TRUTH,
             suspend=not args.no_suspend,
         )
-        runs = pool.map(one, range(args.seeds))
+        seeds = range(args.first_seed, args.first_seed + args.seeds)
+        runs = pool.map(one, seeds)
         null = (
             pool.map(
                 partial(run_seed, out=args.out / "null", truth=NULL_TRUTH, agent=agent),
-                range(args.seeds),
+                seeds,
             )
             if args.accept
             else []
@@ -215,7 +281,7 @@ def main() -> None:
         stopped = (
             pool.map(
                 partial(run_seed, out=args.out / "stopped", truth=STOP_TRUTH, agent=agent),
-                range(args.seeds),
+                seeds,
             )
             if args.accept
             else []

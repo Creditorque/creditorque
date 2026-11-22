@@ -1,4 +1,4 @@
-"""L0 Mock World: a synthetic credit universe with one planted cause and pure noise.
+"""L0 Mock World: a synthetic credit universe with two planted causes and pure noise.
 
 Design 08 §4. Each issuer has a quarterly net leverage that follows a random walk. Ratings
 react to published financials: the downgrade hazard in quarter q is
@@ -6,8 +6,14 @@ react to published financials: the downgrade hazard in quarter q is
 quarter-q downgrade falls after quarter q-1's financials are published and before q ends. So
 the cause is always public before its effect. Ten more fields follow independent random walks
 of the same scale and affect nothing: the decoys. Optionally each issuer also has a fixed
-effect on its hazard that no field explains (``issuer_sd``, off by default). The truth is
-stated once, in ``TRUTH``; it never enters the store.
+effect on its hazard that no field explains (``issuer_sd``, off by default).
+
+The second cause is an event (ADR-0038). Three macro themes each have ``theme_size`` exposed
+issuers. In any quarter a theme is shocked with probability ``shock_p``, and the shock is
+public that quarter. In the ``shock_lag_q``-th quarter after a shock on a real theme, each
+exposed issuer is downgraded with probability ``shock_hazard``, whatever its leverage; a shock
+on the third theme does nothing: the decoy. The leverage cause is untouched, so downgrades
+rise above 5% a year. The truth is stated once, in ``TRUTH``; it never enters the store.
 
 Observable records (all with ``available_at``):
 
@@ -17,7 +23,12 @@ Observable records (all with ``available_at``):
   on a quarter's last day, so every quarter-q event is known at q's end and none shares the
   quarter-end timestamp;
 - the quarter's ``return`` (carry, minus a fixed loss if downgraded that quarter), available at
-  the quarter end.
+  the quarter end;
+- an ``event`` record per shock (``issuer`` holds the theme's name), dated 30 days before the
+  end of its quarter and available that day;
+- an ``exposed_to`` record per issuer of a published theme (value: the theme's index),
+  available before the first quarter. Exposures to ``pm_theme`` are not published: the
+  scripted PM provides them (``flywheel.pm``).
 
 Reproduce: ``uv run python -m flywheel.world --seeds 20`` prints a JSON summary per seed.
 """
@@ -38,7 +49,9 @@ from .pit import AVAILABLE_AT
 FACTOR = "net_leverage"
 NOISE_FIELDS = tuple(f"field_{k:02d}" for k in range(1, 11))
 FINANCIAL_FIELDS = (FACTOR, *NOISE_FIELDS)
-FIELDS = (*FINANCIAL_FIELDS, "downgrade", "return")
+THEMES = ("energy", "rates", "trade")
+EVENT, EXPOSED_TO = "event", "exposed_to"  # the two record kinds of the knowledge layer
+FIELDS = (*FINANCIAL_FIELDS, "downgrade", "return", EVENT, EXPOSED_TO)
 COLUMNS = ("issuer", "field", "period_end", "value", AVAILABLE_AT, "source_id")
 
 
@@ -56,11 +69,21 @@ class Truth:
     # A persistent issuer effect on the hazard's log-odds, unrelated to every field: a null for
     # the referee's issuer test (ADR-0033). 0 = off, and then the world is unchanged.
     issuer_sd: float = 0.0
-    # From this quarter index on the cause is gone: the hazard no longer depends on the factor
-    # and downgrades stay at 5% a year. None = the cause never stops. Every financial value,
-    # and which issuers are downgraded in each earlier quarter, are as in the world without it
-    # (the day of a downgrade within its quarter may differ).
+    # From this quarter index on the leverage cause is gone: the hazard no longer depends on
+    # the factor and it alone gives 5% downgrades a year (the event cause, if on, goes on).
+    # None = the cause never stops. Every financial value, and which issuers are downgraded
+    # in each earlier quarter, are as in the world without it (the day of a downgrade within
+    # its quarter may differ).
     stop_q: int | None = None
+    # The event cause (ADR-0038). ``shock_hazard = 0`` switches it off, and then every
+    # downgrade and every financial value is as in the world without themes.
+    themes: tuple[str, ...] = THEMES
+    real_themes: tuple[str, ...] = ("energy", "rates")  # "trade" is the decoy theme
+    pm_theme: str = "rates"  # its exposures are known to the PM only
+    theme_size: int = 10  # issuers exposed to each theme; the rest are exposed to none
+    shock_p: float = 0.15  # a theme is shocked in a quarter with this probability
+    shock_lag_q: int = 4  # the quarter after a shock in which exposed issuers are hit
+    shock_hazard: float = 0.3  # ... each with this probability (development seeds, ADR-0038)
     factor: str = FACTOR
     noise_fields: tuple[str, ...] = NOISE_FIELDS
 
@@ -76,6 +99,9 @@ class World:
     quarter_ends: pd.DatetimeIndex
     records: pd.DataFrame  # observable rows only, in COLUMNS order
     truth: Truth = TRUTH
+    # issuer -> theme, every theme, published or not. Not a record: only ``flywheel.pm`` (for
+    # ``pm_theme``) and tests read it.
+    exposure: dict[str, str] | None = None
 
 
 def _ids(kind: str, df: pd.DataFrame) -> pd.Series:
@@ -116,7 +142,23 @@ def generate(
     logit = truth.a + effect + truth.b * driver
     if truth.stop_q is not None:
         logit[:, truth.stop_q :] = NO_CAUSE_A + effect
-    downgraded = rng.random(driver.shape) < expit(logit)
+    # The event cause, from its own stream so the fields above are those of a world without it.
+    r2 = np.random.default_rng([seed, 2])
+    k = len(truth.themes)
+    if k * truth.theme_size > n_issuers:
+        raise ValueError(f"{k} themes of {truth.theme_size} issuers need {k * truth.theme_size}")
+    if not 1 <= truth.shock_lag_q < n_quarters:
+        raise ValueError(f"shock_lag_q must be in [1, {n_quarters}), got {truth.shock_lag_q}")
+    members = r2.permutation(n_issuers)[: k * truth.theme_size].reshape(k, truth.theme_size)
+    shocks = r2.random((k, n_quarters)) < truth.shock_p  # (theme, quarter of the shock)
+    hit = np.zeros((n_issuers, n_quarters), dtype=bool)
+    for j, theme in enumerate(truth.themes):
+        if theme in truth.real_themes:
+            hit[members[j], truth.shock_lag_q :] = shocks[j, : -truth.shock_lag_q]
+    # Either cause may downgrade. One uniform draw per issuer and quarter, so every downgrade
+    # of the world without themes happens here too, in the same issuer and quarter (the day
+    # within the quarter is drawn after all downgrades, so it may differ).
+    downgraded = rng.random(driver.shape) < 1 - (1 - expit(logit)) * (1 - truth.shock_hazard * hit)
 
     q_idx = np.arange(n_quarters)
     fin = pd.DataFrame(
@@ -153,18 +195,46 @@ def generate(
     ret[AVAILABLE_AT] = ret["period_end"]
     ret["source_id"] = _ids("ret", ret)
 
+    jj, sq = np.nonzero(shocks)
+    ev = pd.DataFrame(
+        {
+            "issuer": np.array(truth.themes)[jj],
+            "field": EVENT,
+            "period_end": quarter_ends[sq] - pd.Timedelta(days=30),
+            "value": 1.0,
+        }
+    )
+    ev[AVAILABLE_AT] = ev["period_end"]
+    ev["source_id"] = _ids(EVENT, ev)
+    public = [j for j, th in enumerate(truth.themes) if th != truth.pm_theme]
+    before = quarter_ends[0] - pd.offsets.QuarterEnd(1)  # known before the first quarter
+    ex = pd.DataFrame(
+        {
+            "issuer": issuers[members[public].reshape(-1)],
+            "field": EXPOSED_TO,
+            "period_end": before,
+            "value": np.repeat(np.array(public, dtype=float), truth.theme_size),
+            AVAILABLE_AT: before,
+        }
+    )
+    ex["source_id"] = (
+        "link:" + ex["issuer"] + ":" + np.repeat(np.array(truth.themes)[public], truth.theme_size)
+    )
+
     records = (
-        pd.concat([fin, dg, ret], ignore_index=True)
+        pd.concat([fin, dg, ret, ev, ex], ignore_index=True)
         .sort_values([AVAILABLE_AT, "issuer", "field"], kind="stable")
         .reset_index(drop=True)[list(COLUMNS)]
     )
-    return World(seed=seed, quarter_ends=quarter_ends, records=records, truth=truth)
+    exposure = {issuers[i]: th for j, th in enumerate(truth.themes) for i in members[j]}
+    return World(seed, quarter_ends, records, truth, exposure)
 
 
 def summary(world: World) -> dict:
-    """Counts a reader can check against the stated truth (5% annual downgrades)."""
+    """Counts a reader can check against the stated truth (5% annual downgrades from the
+    leverage cause, about 6.9% with the event cause on)."""
     r = world.records
-    n_issuers = r["issuer"].nunique()
+    n_issuers = r.loc[r["field"] == "return", "issuer"].nunique()
     n_quarters = len(world.quarter_ends)
     n_dg = int((r["field"] == "downgrade").sum())
     return {
@@ -173,6 +243,7 @@ def summary(world: World) -> dict:
         "quarters": n_quarters,
         "records": len(r),
         "downgrades": n_dg,
+        "shocks": int((r["field"] == EVENT).sum()),
         "annual_downgrade_rate": round(n_dg / (n_issuers * n_quarters) * 4, 4),
     }
 

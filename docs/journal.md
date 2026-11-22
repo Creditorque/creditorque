@@ -2132,3 +2132,46 @@ Next:     the site in the new order (step 0), then the scripted PM and the knowl
 Evidence: F88, flywheel/signals.py, flywheel/explore.py, flywheel/run.py,
 tests/flywheel/test_skeleton.py
 Tags:     experiment, flywheel
+
+## 20261122T1648 — Flywheel v1.6.0: a scripted PM, a knowledge layer, skills through the same referee (ADR-0038)
+
+Context:  step 2 of ADR-0037. Bars fixed in advance: the PM's true skill approved in at least
+13 of 20 seeds, the skill on the decoy theme in at most 2; no insight reads ahead.
+Tried:    first a quarterly simulation on development seeds 100-119, before touching the
+package. Five formulations failed (F89): with theme shocks spread over a year inside a 5%
+total, the true skill was approved in 0 to 11 of 20 seeds, and in the first formulation the
+decoy skill in up to 9, because its issuers are simply safer than average. Three things
+changed (ADR-0038): the event cause sits on top of the leverage cause and falls in the fourth
+quarter after a shock, on 10 issuers a theme; a skill is scored only where it fires, against
+the same issuers when it did not; one true skill names both real themes. Then built:
+`world.py` (themes, shocks, exposure and event records), `pm.py` (three skills, ten links,
+three views), `know.py` (digest, layer, reach, insights with paths, a skill's history),
+`explore.py` (the audit, in a family of its own), `learn.py` (insight and view outcomes),
+`run.py` (conditions 8 and 9).
+Result:   development seeds 100-119: nine conditions hold, true skill 18 / 20, decoy 0. Seeds
+0-19 (3 minutes a run): nine conditions hold. True skill 18 / 20, decoy skill 0, no skill
+approved in the no-cause world; 16,342 insights and no record read ahead; factor 18 / 20;
+active return after costs above zero in 19 / 20, median 2.32% of NAV (F90). 123 flywheel
+tests; seven deliberate breaks of the new code, each caught by a test after two tests were
+added. Two fresh reviews of the diff followed. The first found the views graded nine quarters
+late (stated at quarter 60, before the first turn; now at quarter 72), two tests that could
+not fail and five behaviours untested. The second, a methodology review with its own null
+simulation on 400 fresh worlds, found that the judge alone passed 2.4% to 3.3% of skills with
+no effect, nearly all of them skills whose firing lowered the rate: the level was being held
+by a check after the verdict. The direction now sits inside the forecast, a property test
+holds the null rate, and seeds 0-19 were run a second time: the verdict is the same in every
+count. 130 flywheel tests.
+Caught:   on development seeds the scripted PM chose one issuer for two views and the store
+refused the second note; one view per name now.
+Limits:   the lag of the event cause is exactly four quarters, on purpose. A skill's evidence
+rests on 20 issuers. Downgrades are 6.9% a year while Systematic Credit still assumes 5% for
+an issuer no shock reaches, and the Forge's leverage scores are biased upward by downgrades
+its fit cannot explain. The skill alone can now meet the active-return condition (seed 0
+found no factor and earned 2.33%); the return is not split by source until step 5. The skills
+are a family of three, where Benjamini-Hochberg cannot bind; as one family of 25 the true
+skill would pass in 16 of 20. The acceptance seeds were run twice. Views are graded and
+nothing reads the grade. The factor is not found in seed 0, which the site showed.
+Next:     the site's numbers and walk-through from this run; then step 3 (spreads and text).
+Evidence: F89, F90, ADR-0038, flywheel/know.py, flywheel/pm.py, flywheel/explore.py,
+tests/flywheel/test_knowledge.py
+Tags:     decision, experiment, flywheel

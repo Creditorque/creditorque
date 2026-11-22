@@ -8,7 +8,16 @@ import pytest
 from flywheel.pit import AVAILABLE_AT
 from flywheel.run import NULL_TRUTH
 from flywheel.store import PITStore
-from flywheel.world import COLUMNS, FIELDS, NOISE_FIELDS, TRUTH, Truth, generate
+from flywheel.world import (
+    COLUMNS,
+    EVENT,
+    EXPOSED_TO,
+    FIELDS,
+    NOISE_FIELDS,
+    TRUTH,
+    Truth,
+    generate,
+)
 
 LOAD_AT = pd.Timestamp("2000-01-01")  # the whole world is appended once, before any record
 
@@ -23,6 +32,9 @@ def store(world):
     s = PITStore()
     s.append(world.records, at=LOAD_AT)
     return s
+
+
+LEV = Truth(shock_hazard=0.0)  # the leverage cause alone, to test it in isolation
 
 
 def _wide(records, field):
@@ -90,16 +102,21 @@ def test_lags_are_as_stated(world):
 
 def test_downgrade_rate_is_about_five_percent_a_year():
     # Defining property, averaged over seeds: 200 x 40 quarters at 5% a year is ~100 events.
-    counts = [(generate(seed=s).records["field"] == "downgrade").sum() for s in range(10)]
+    count = lambda s, t: (generate(seed=s, truth=t).records["field"] == "downgrade").sum()  # noqa: E731
+    counts = [count(s, LEV) for s in range(10)]
     annual = np.mean(counts) / (200 * 40) * 4
     assert 0.04 < annual < 0.06
     assert min(counts) > 60
+    # With the event cause on (ADR-0038): 2 real themes x 10 issuers x 0.15 shocks a quarter
+    # x 0.3 = 0.9 more downgrades a quarter on 2.5, about 6.9% a year.
+    both = np.mean([count(s, TRUTH) for s in range(10)]) / (200 * 40) * 4
+    assert 0.06 < both < 0.075
 
 
 def test_fit_recovers_the_stated_truth():
     # Pooled over seeds, a logistic of quarter-q downgrades on the change to q-1 must give back
     # a and b within 3 standard errors. A generator that shifted the cause would fail.
-    (a, b), (se_a, se_b) = _pooled_fit(TRUTH.factor, shift=0)
+    (a, b), (se_a, se_b) = _pooled_fit(TRUTH.factor, shift=0, truth=LEV)
     assert abs(b - TRUTH.b) < 3 * se_b
     assert abs(a - TRUTH.a) < 3 * se_a
 
@@ -311,7 +328,7 @@ def test_issuer_effect_persists_keeps_the_rate_and_leaves_the_fields_alone():
     # ADR-0033 stage 2 null: downgrades cluster in issuers, at the same 5% a year, and no field
     # changes, so no field can explain them.
     # Intercept solved for 5% downgrades a year when the effect's log-odds sd is 1.
-    issuer_null = lambda: Truth(a=-4.8294, b=0.0, issuer_sd=1.0)  # noqa: E731
+    issuer_null = lambda: Truth(a=-4.8294, b=0.0, issuer_sd=1.0, shock_hazard=0.0)  # noqa: E731
 
     plain, pers = (
         pd.concat([generate(s, truth=t).records.assign(seed=s) for s in range(5)])
@@ -351,7 +368,7 @@ def test_a_cause_that_stops_changes_nothing_before_and_removes_the_effect_after(
     # driver is within 2 standard errors of zero, and downgrades stay near 5% a year.
     xs, ys = [], []
     for s in range(8):
-        r = generate(seed=s, truth=Truth(stop_q=stop)).records
+        r = generate(seed=s, truth=Truth(stop_q=stop, shock_hazard=0.0)).records
         x = _wide(r, TRUTH.factor).diff(TRUTH.horizon_q).shift(1).to_numpy()[stop:]
         y = _downgrade_quarters(r).to_numpy(dtype=float)[stop:]
         xs.append(x.ravel())
@@ -360,3 +377,79 @@ def test_a_cause_that_stops_changes_nothing_before_and_removes_the_effect_after(
     beta, se = _logit(x, y)
     assert abs(beta[1]) < 2 * se[1]
     assert 0.04 < 1 - (1 - y.mean()) ** 4 < 0.06
+
+
+# --- the event cause (ADR-0038) ----------------------------------------------------------
+
+
+def test_themes_are_three_disjoint_groups_and_only_two_are_published(world):
+    assert sorted(set(world.exposure.values())) == sorted(TRUTH.themes)
+    assert all(list(world.exposure.values()).count(th) == TRUTH.theme_size for th in TRUTH.themes)
+    ex = world.records[world.records["field"] == EXPOSED_TO]
+    published = {TRUTH.themes[int(v)] for v in ex["value"]}
+    assert published == set(TRUTH.themes) - {TRUTH.pm_theme} and len(ex) == 2 * TRUTH.theme_size
+    for issuer, v in zip(ex["issuer"], ex["value"], strict=True):
+        assert world.exposure[issuer] == TRUTH.themes[int(v)]
+    assert (ex[AVAILABLE_AT] < world.quarter_ends[0]).all()  # known before the first decision
+
+
+def test_a_shock_is_public_in_its_quarter_and_the_same_day(world):
+    ev = world.records[world.records["field"] == EVENT]
+    assert set(ev["issuer"]) <= set(TRUTH.themes) and len(ev) > 0
+    assert (ev[AVAILABLE_AT] == ev["period_end"]).all()
+    ends = ev["period_end"] + pd.offsets.QuarterEnd(0)
+    assert ends.isin(world.quarter_ends).all() and ((ends - ev["period_end"]).dt.days == 30).all()
+
+
+def test_without_the_event_cause_the_world_is_the_one_before_it():
+    a, b = generate(seed=4, truth=LEV), generate(seed=4)
+    fin = lambda r: r[r["field"].isin([TRUTH.factor, *NOISE_FIELDS])].reset_index(drop=True)  # noqa: E731
+    pd.testing.assert_frame_equal(fin(a.records), fin(b.records))
+    lev_hits, hits = _downgrade_quarters(a.records), _downgrade_quarters(b.records)
+    assert (hits | ~lev_hits).all().all() and hits.sum().sum() > lev_hits.sum().sum()  # a superset
+    assert a.exposure == b.exposure  # the themes are there either way; only their effect is off
+
+
+def test_exposed_issuers_are_hit_in_the_fourth_quarter_after_a_real_shock_only():
+    # Pooled over 20 worlds: the share of exposed issuers downgraded in the quarter that is
+    # ``shock_lag_q`` after a shock, in the quarters next to it, and after a decoy shock.
+    share = {"real, on the quarter": [], "real, a quarter off": [], "decoy, on the quarter": []}
+    for s in range(20):
+        w = generate(seed=s)
+        hit, q = _downgrade_quarters(w.records), w.quarter_ends
+        ev = w.records[w.records["field"] == EVENT]
+        for theme, day in zip(ev["issuer"], ev["period_end"], strict=True):
+            k = q.get_loc(day + pd.offsets.QuarterEnd(0)) + TRUTH.shock_lag_q
+            members = [i for i, th in w.exposure.items() if th == theme]
+            if k + 1 >= len(q):
+                continue
+            kind = "real" if theme in TRUTH.real_themes else "decoy"
+            share[f"{kind}, on the quarter"].append(hit.iloc[k][members].mean())
+            if kind == "real":
+                share["real, a quarter off"].append(hit.iloc[k + 1][members].mean())
+    m = {k: float(np.mean(v)) for k, v in share.items()}
+    assert 0.25 < m["real, on the quarter"] < 0.37  # 0.3, plus the leverage cause
+    # A quarter later the only extra is another shock that happened to fall a quarter after
+    # this one: 0.15 x 0.3 on top of 1.3% a quarter.
+    assert m["real, a quarter off"] < 0.09 and m["decoy, on the quarter"] < 0.03
+
+
+def test_shocks_go_on_after_the_leverage_cause_stops_and_a_lag_of_zero_is_refused():
+    stop = 20
+    a, b = generate(seed=5), generate(seed=5, truth=Truth(stop_q=stop))
+    ev = lambda w: w.records[w.records["field"] == EVENT].reset_index(drop=True)  # noqa: E731
+    pd.testing.assert_frame_equal(ev(a), ev(b))  # the same shocks
+    hits = _downgrade_quarters(b.records)
+    late = [
+        e
+        for e in zip(ev(b)["issuer"], ev(b)["period_end"], strict=True)
+        if e[0] in TRUTH.real_themes
+    ]
+    share = []
+    for theme, day in late:
+        k = b.quarter_ends.get_loc(day + pd.offsets.QuarterEnd(0)) + TRUTH.shock_lag_q
+        if stop <= k < len(b.quarter_ends):
+            share.append(hits.iloc[k][[i for i, th in b.exposure.items() if th == theme]].mean())
+    assert len(share) > 3 and np.mean(share) > 0.15  # still hit after the stop
+    with pytest.raises(ValueError, match="shock_lag_q"):
+        generate(seed=0, truth=Truth(shock_lag_q=0))

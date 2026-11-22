@@ -8,7 +8,10 @@ closes. Each resolved decision becomes a ``Trace`` appended to the PIT store at 
 turn's Know already sees it and no read at t ever changes later in the turn.
 
 Each resolved score is appended the same way (field ``score_outcome``): its loss difference
-against the reference, which Know gathers into a record per spec.
+against the reference, which Know gathers into a record per spec. So is each insight of a PM
+skill and each PM view (ADR-0038): downgraded within the horizon or not, which gives every
+skill a hit rate and every view a grade, whether or not anything was traded on them. A view
+or insight is graded at the first turn at or after the end of its label window.
 
 Active return (ADR-0035): the book held since the last turn is settled on the returns of the
 quarter ending at t. Weights are the benchmark 1/N plus the active weights, rescaled to sum
@@ -22,9 +25,9 @@ from dataclasses import dataclass, field
 
 import pandas as pd
 
-from .contracts import Decision, Score, Trace
+from .contracts import Decision, Insight, Score, Trace, View
 from .kernel import label_end
-from .know import OUTCOME_FIELD, TRACE_FIELD
+from .know import INSIGHT_FIELD, OUTCOME_FIELD, TRACE_FIELD, VIEW_FIELD
 from .pit import AVAILABLE_AT
 from .store import PITStore
 
@@ -54,16 +57,29 @@ def _hit(dg: dict[str, pd.Series], issuer: str, t0: pd.Timestamp) -> int:
 class Learn:
     pending: list[Decision] = field(default_factory=list)
     pending_scores: list[Score] = field(default_factory=list)
+    pending_insights: list[Insight] = field(default_factory=list)
+    pending_views: list[View] = field(default_factory=list)
+    seen_views: set[str] = field(default_factory=set)
     traces: list[Trace] = field(default_factory=list)
     brier: dict[str, list[float]] = field(default_factory=dict)  # spec id -> squared errors
     book: dict[str, float] = field(default_factory=dict)  # issuer -> active weight held
     gross: list[float] = field(default_factory=list)  # per turn: active return before costs
     costs: float = 0.0  # trading costs of every recorded decision
 
-    def record(self, decisions: list[Decision], scores: list[Score]) -> None:
-        """Queue this turn's decisions and scores (last step of the turn)."""
+    def record(
+        self,
+        decisions: list[Decision],
+        scores: list[Score],
+        insights: list[Insight] = (),
+        views: list[View] = (),
+    ) -> None:
+        """Queue this turn's decisions, scores and insights, and any view not seen before
+        (last step of the turn)."""
         self.pending += decisions
         self.pending_scores += scores
+        self.pending_insights += insights
+        self.pending_views += [v for v in views if v.view_id not in self.seen_views]
+        self.seen_views |= {v.view_id for v in views}
         self.book.update({d.issuer: d.size for d in decisions})
         self.costs += sum(d.cost for d in decisions)
 
@@ -116,6 +132,30 @@ class Learn:
                 ),
                 at=t,
             )
+        for kind, queue, name in (
+            (
+                INSIGHT_FIELD,
+                self.pending_insights,
+                lambda i: f"{i.skill_id}:{i.as_of.date()}:{i.issuer}",
+            ),
+            (VIEW_FIELD, self.pending_views, lambda v: v.view_id),
+        ):
+            due_x = [x for x in queue if label_end(x.as_of) <= t]
+            queue[:] = [x for x in queue if label_end(x.as_of) > t]
+            if due_x:
+                store.append(
+                    pd.DataFrame(
+                        {
+                            "issuer": [x.issuer for x in due_x],
+                            "field": kind,
+                            "period_end": [x.as_of for x in due_x],
+                            "value": [float(_hit(dg, x.issuer, x.as_of)) for x in due_x],
+                            AVAILABLE_AT: t,
+                            "source_id": [f"{kind}:{name(x)}" for x in due_x],
+                        }
+                    ),
+                    at=t,
+                )
         return new
 
     def active_return_net(self) -> float:

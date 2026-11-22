@@ -1,8 +1,9 @@
 # Design 08 — `flywheel/`: the flywheel prototype on mock data
 
-Status: system v1.5.0: the stages run in the order Knowledge Engine, Signal Forge, Autonomous
-Agent Studio, Systematic Credit, Outcomes (ADR-0037, step 1 of 5; the later steps are designed
-below and not built); the flywheel stands alone, with its own judge (ADR-0034) and a 112-quarter
+Status: system v1.6.0: the stages run in the order Knowledge Engine, Signal Forge, Autonomous
+Agent Studio, Systematic Credit, Outcomes (ADR-0037); a scripted PM provides notes, the
+Knowledge Engine digests them into a knowledge layer and skills, and the Studio tests the
+skills (ADR-0038; steps 1 and 2 of 5 built, steps 3 to 5 designed below); the flywheel stands alone, with its own judge (ADR-0034) and a 112-quarter
 run, measures its book's active return after costs (ADR-0035), trades only above the
 break-even of a round trip, closes the loop from Outcomes through the Knowledge Engine to the Studio (ADR-0036), and
 passes its acceptance test; design signed off (ADR-0028); build steps 1-3 done
@@ -13,10 +14,13 @@ versions: [`flywheel/`](flywheel/README.md)
 
 **What it does:** a small, self-contained version of the whole platform. A synthetic world of 200
 issuers runs for 112 quarters (40 until system v1.0.0, 80 until v1.4.0), with turns from quarter 68. Each quarter, five stages take one turn: look up what is known, try
-ideas, score issuers, decide positions, and check old decisions against what happened.
+ideas, score issuers, decide positions, and check old decisions against what happened. Since
+system v1.6.0 a scripted PM also tells the platform three rules of thumb; the platform files
+them, tests each like a signal, and trades only on the ones that pass.
 
 **Why:** the platform's value is the loop, not any one stage. Running the loop on a world whose
-answer is known (one planted cause, ten noise fields) shows whether the loop finds the cause,
+answer is known (a planted cause in the financials with ten noise fields; since v1.6.0 a
+second cause in market events, with a decoy theme) shows whether the loop finds the cause,
 rejects the noise and remembers what it did, before any stage is built on real data.
 
 ## 1. Purpose
@@ -46,9 +50,11 @@ because the contracts between stages (§3) are fixed first.
 ```mermaid
 flowchart BT
   subgraph L0["L0 Mock World"]
-    GEN["generator: issuers, quarterly leverage, ratings, returns"]
-    TRUTH["hidden truth: real factor + noise fields"]
+    GEN["generator: issuers, quarterly leverage, ratings, returns, themes, shocks"]
+    TRUTH["hidden truth: real factor + noise fields; real themes + a decoy theme"]
+    PMN["scripted PM: dated notes"]
     GEN --- TRUTH
+    GEN --- PMN
   end
   subgraph L1["L1 Shared kernel (not a stage)"]
     PIT["PIT event store: append-only, available_at"]
@@ -81,18 +87,21 @@ flowchart BT
 | Outcomes → Knowledge Engine | `Trace` | `decision_id`, outcome, `realized_at` | learn |
 | Outcomes → Knowledge Engine | score outcome (a PIT store row, field `score_outcome`) | spec, decision date, issuer, loss difference against `ref`; known from the turn the score resolved | learn |
 | Knowledge Engine → Studio | `SpecRecord` | `spec_id`, `blocks` (mean loss difference per complete block of 4 resolved decision dates, oldest first) | know |
+| PM → Knowledge Engine | a note (a store record whose value is a filled template), digested into `Skill`, a link or `View` | `Skill`: `skill_id`, `themes`, `within_q`, `condition`, `action`, `source_id`. `View`: `view_id`, `issuer`, `as_of`, `stance`, `reason` | world (the scripted PM), know (the digest) |
+| Knowledge Engine → PM, Studio, Systematic Credit | `Insight` | `issuer`, `as_of`, `skill_id`, `action`, `path` (the source ids of the event, the link and any fact the condition used). An approved skill's insight reaches Systematic Credit as a `Score` | know |
+| Outcomes → Knowledge Engine | insight outcome, view outcome (PIT store rows, fields `insight_outcome`, `view_outcome`) | downgraded within the horizon or not; known from the turn it resolved | learn |
 
 ## 4. Components (v0)
 
 | Component | v0 | Not yet |
 |---|---|---|
-| Mock World (L0) | 200 issuers × 112 quarters in a run (the generator's default is 40, used by unit tests; optionally the cause stops at a given quarter, ADR-0036). Net leverage is a random walk; ratings react to published financials: the quarter-q downgrade hazard = logistic(a + b·Δleverage over the 4 quarters to q−1), b > 0, and the downgrade falls after q−1's report and before q ends; 10 noise fields drawn independently; return = carry minus a fixed loss on downgrade; financials available 45 days after quarter end, ratings on the day. Options, all off by default: a persistent issuer effect on the hazard that no field explains (`issuer_sd`, the null for the referee's issuer test, ADR-0033), and a longer world (`n_quarters`). | Filing text, bonds, spreads, call / tender, sectors, macro |
+| Mock World (L0) | 200 issuers × 112 quarters in a run (the generator's default is 40, used by unit tests; optionally the cause stops at a given quarter, ADR-0036). Net leverage is a random walk; ratings react to published financials: the quarter-q downgrade hazard = logistic(a + b·Δleverage over the 4 quarters to q−1), b > 0, and the downgrade falls after q−1's report and before q ends; 10 noise fields drawn independently; return = carry minus a fixed loss on downgrade; financials available 45 days after quarter end, ratings on the day. Options, all off by default: a persistent issuer effect on the hazard that no field explains (`issuer_sd`, the null for the referee's issuer test, ADR-0033), and a longer world (`n_quarters`). **Since system v1.6.0 (ADR-0038):** three macro themes (energy, rates, trade), 10 issuers exposed to each; a theme is shocked in a quarter with probability 0.15, public 30 days before the quarter ends; in the fourth quarter after a shock on energy or rates each exposed issuer is downgraded with probability 0.3, independently of leverage (trade is the decoy), so downgrades are about 6.9% a year; exposure records for energy and trade, event records for every shock; a scripted PM (`pm.py`) whose notes are three skills, the rates exposures and three views. | Filing text, bonds, spreads, call / tender, sectors |
 | Shared kernel (L1) | PIT store (one append-only table + `as_of`; each append carries the clock time and cannot back-date a record), ledger (one line per event, a trial registered before it runs), Evaluator (`judge.py`: walk-forward splits, a sign-flip test over time blocks, a t-test clustered by issuer, Benjamini-Hochberg across the closed family; ADR-0034), clock `turn(t)`, the one feature and label definition (`panel`) that the Forge's history and score share | — |
-| Knowledge Engine (`know`) | `context(issuer, as_of)`: facts known at t joined with traces resolved by t; `spec_records(as_of)`: each spec's live record, the mean loss difference of its resolved scores per block of one horizon (ADR-0036) | Extraction, entity graph, theses, premise monitor, search |
+| Knowledge Engine (`know`) | `context(issuer, as_of)`: facts known at t joined with traces resolved by t; `spec_records(as_of)`: each spec's live record, the mean loss difference of its resolved scores per block of one horizon (ADR-0036). **Since system v1.6.0 (ADR-0038):** `digest`: each PM note becomes a skill, a link or a view that keeps its note as source; `layer`: the links (published and the PM's) and the events known at t; `reach(event, t)`: the issuers an event reaches, each with the path (event, link); `insights(t, skills)`: one insight per firing with its path; `skill_rows` and `measured_rates`: a skill's history and the downgrade rate where it fired and where it did not; `skill_records`, `view_records`: how insights and views turned out | Extraction, entity resolution, a graph database, theses, premise monitor, search |
 | Signal Forge (`signals`, stage 2 since ADR-0037) | Independent of the Studio and without verdicts. `recipes()`: 11 fields × 2 transforms (level, 4-quarter change) = 22 declarative recipes, target `downgrade_4q`. `history(recipe, t)`: the recipe's walk-forward forecasts known at t, each block of 4 decision dates predicted by a logistic fit on earlier resolved rows (12 labelled dates needed). `score(recipe, t)`: one logistic fit on data available before t, a probability per issuer; downgrade only | Bond time series and text recipes (step 3), call / tender, ensembles, feature store, serving |
-| Autonomous Agent Studio (`explore`, stage 3 since ADR-0037) | Idea agent, scripted by default: every recipe of the Forge, 22 specs; or the `claude -p` Idea agent (step 4, ADR-0030), asked once per run through one cached model call, the same specs for every seed: 3 to 22 specs from the same menu, each a hypothesis or a negative control, at least 2 controls on undefined fields; skips spec hashes already in the ledger; waits until every new spec has 12 labelled decision dates, then registers the whole family, closes it and has the judge (`flywheel/judge.py`; p2 until system v1.0.0) judge each spec on the forecast history the Forge makes for it; template Reporter; after go-live, a spec whose live record holds 3 consecutive blocks at or below zero loses its approval for good (ADR-0036; in the Forge until system v1.5.0) | Hypotheses, the agent catalogue and teams (step 4), the other LLM agents, an Idea agent that reads `Context`, skills library, scheduler, sandbox |
+| Autonomous Agent Studio (`explore`, stage 3 since ADR-0037) | Idea agent, scripted by default: every recipe of the Forge, 22 specs; or the `claude -p` Idea agent (step 4, ADR-0030), asked once per run through one cached model call, the same specs for every seed: 3 to 22 specs from the same menu, each a hypothesis or a negative control, at least 2 controls on undefined fields; skips spec hashes already in the ledger; waits until every new spec has 12 labelled decision dates, then registers the whole family, closes it and has the judge (`flywheel/judge.py`; p2 until system v1.0.0) judge each spec on the forecast history the Forge makes for it; template Reporter; after go-live, a spec whose live record holds 3 consecutive blocks at or below zero loses its approval for good (ADR-0036; in the Forge until system v1.5.0); **since system v1.6.0 (ADR-0038)** `audit`: the PM's skills as one family of trials, each forecast walk-forward from its own measured rates, scored only where it fires and against the same issuers when it did not; approved if the judge passes it and firing raises the rate; withdrawn by the same live check | Hypotheses, the agent catalogue and teams (step 4), the other LLM agents, an Idea agent that reads `Context`, skills library, scheduler, sandbox |
 | Systematic Credit (`invest`) | One-rule Proposer with two thresholds (underweight if p is above the break-even of a round trip, 0.10 at a cost of 10 bp; restore when p is below the base rate, 0.05; no trade in between); two rails (position limit, turnover limit) as pure functions; costs on both legs of every trade, the trade and its funding: the book stays fully invested (ADR-0035) | Thesis input, liquidity rail, optimizer, sizing, L2 / L3 judgement |
-| Outcomes (`learn`) | Acts first and last in each turn: resolves outcomes due at t (each trace appended to the PIT store, which is how Know reads it), then records the turn's decisions; realized Brier per signal; settles the book held since the last turn on the quarter's returns: active return = fully invested book minus equal weight, costs charged when trades are recorded (ADR-0035) | Re-evaluation flag, PM ratings, P&L attribution |
+| Outcomes (`learn`) | Acts first and last in each turn: resolves outcomes due at t (each trace appended to the PIT store, which is how Know reads it), then records the turn's decisions; realized Brier per signal; settles the book held since the last turn on the quarter's returns: active return = fully invested book minus equal weight, costs charged when trades are recorded (ADR-0035); since system v1.6.0 grades every insight and every PM view a year later (ADR-0038) | Re-evaluation flag, PM ratings, P&L attribution |
 
 Each component's version and change history: [`flywheel/README.md`](flywheel/README.md#components).
 
@@ -119,7 +128,10 @@ Each component's version and change history: [`flywheel/README.md`](flywheel/REA
    run is 80 quarters from quarter 68. Since system v1.2.0 (ADR-0035) a fifth condition: the
    active return after costs is above zero in at least 13 seeds. Since system v1.4.0 (ADR-0036)
    the run is 112 quarters and two more conditions: the factor is suspended in at most 2 seeds
-   of the world, and in at least 13 seeds of a world whose cause stops at the first turn.*
+   of the world, and in at least 13 seeds of a world whose cause stops at the first turn.
+   Since system v1.6.0 (ADR-0038) two more, on new worlds: the PM's true skill is approved in
+   at least 13 seeds and the skill on the decoy theme in at most 2; at least one insight fired
+   and no record on any insight's path was published after the insight's day.*
 4. Deepen one stage at a time, each step with a journal entry and a finding.
 
 Reproduce: `uv run python -m flywheel.run --seeds 20` (JSON per seed);
@@ -143,10 +155,14 @@ Reproduce: `uv run python -m flywheel.run --seeds 20` (JSON per seed);
 | 4e. The loop closes: live record per spec, suspension in blocks (ADR-0036) | Passed (system v1.4.0) | Learn stores each resolved score's loss difference, Know gathers them into blocks of 4 decision dates, Signal suspends a spec after 3 consecutive blocks at or below zero. Run 112 quarters (44 turns); a third world whose cause stops at quarter 68. The 3 was set on development seeds 100-119 with the rule off (a block at or below zero: 7% in the world, 87% where the cause stops). Bars fixed before the run. Seeds 0-19, run once: factor suspended in 1 / 20 seeds of the world (bar at most 2; seed 18 at turn 35) and in 19 / 20 where the cause stops (bar at least 13; the other seed found no factor), 15 of them at turn 15, the earliest possible, the last at turn 31. The five earlier conditions hold: factor 19 / 20, no decoy pass, no-cause world 0 / 20, traces 49,726 / 49,726, active return after costs above zero in 19 / 20 (median net 1.36% of NAV over 44 turns, costs 24% of the gross). Where the cause stops the book loses a median 0.19% before and around the suspension; what the rule saved against never stopping was not measured |
 | 4f. Control: what suspending saves where the cause stops | Measured (system v1.4.0, no rule changed) | Step 4e left this open. The world whose cause stops, run twice on seeds 0-19: as accepted, and with `--no-suspend` (Signal never sees the live record). Fixed before the run: suspending saves money if the net active return is higher with it in at least 13 of 20 seeds. Run once: higher in 18 / 20 (seed 1 found no factor and is equal in both arms; seed 12 is lower by 0.01% of NAV, its unsuspended scores having earned 0.26% gross by chance). Median net −0.19% of NAV with the rule, −0.41% without; median paired difference 0.19%. The saving is cost: median costs 0.17% against 0.34%, median gross −0.02% against −0.05%. Without the rule the refitted model keeps trading, in 17 of 19 seeds to the last turn (median 987 decisions against 652). Of the median 0.19% still lost, about 0.15% is lost in the 15 turns before the earliest possible stop (turn 15 counted from 0, as in step 4e); the rest comes from the four seeds that stop later and from the cost of restoring the book after the stop. The arm with the rule pays for that way back and the positions still open at the end of the other arm are not charged theirs, so the comparison leans against the rule |
 | 5. ADR-0037 step 1: the stages reordered | Passed (system v1.5.0) | The Signal Forge (`signals`) no longer waits for the Studio and gives no verdict: `recipes`, `history`, `score`. The Studio (`explore`) calls it and owns the live check. Fixed before the run: the seven conditions give the same numbers as v1.4.0. Seeds 0-19, run once before the change and once after: `acceptance.json`, the per-seed summaries of all three worlds and the 60 ledgers (timestamps aside) are identical (F88) |
+| 6. ADR-0037 step 2: a scripted PM, a knowledge layer, skills (ADR-0038) | Passed (system v1.6.0) | Before any acceptance run, five formulations failed on development seeds 100-119 (true skill approved in 0 to 11 of 20; in the first, the decoy skill in up to 9), F89. The one built: the event cause on top of the leverage cause, in the fourth quarter after a shock, 10 issuers a theme; a skill scored only where it fires, against the same issuers when it did not. Development seeds: true skill 18 / 20, decoy 0. Fixed before the run: nine conditions. Seeds 0-19, run twice with the same verdict (a review of the first run moved the skill's direction into its forecast, ADR-0038): true skill 18 / 20 (needs ≥ 13), decoy skill 0 (needs ≤ 2), no skill approved in the no-cause world, 16,342 insights and no record read ahead; factor 18 / 20, no decoy spec, no-cause world 0 / 20, traces 60,194 / 60,194, active return after costs above zero in 19 / 20 (median 2.32% of NAV, costs 16% of the gross), factor suspended in 0 / 20 and in 18 / 20 where the cause stops. The narrowed skill was approved in 10 / 20; the true skill lost its approval later in 1 of 18 and the narrowed one in 3 of 10; 10 of 60 views were followed by a downgrade. Limits: the skill alone can meet the active-return condition (seed 0 found no factor and earned 2.33%), the return is not split by source, and the Forge's leverage scores are biased upward by the event downgrades (F90) |
 
 ## Design for v1.5 to v1.9 (ADR-0037)
 
-Accepted, built step by step; the Progress table says how far. Sections 3 to 6 above describe
+Accepted, built step by step; the Progress table says how far. Step 2 was built with three
+changes decided in ADR-0038: downgrades rise above 5% a year, the event cause falls in the
+fourth quarter after a shock (not over the year after it) on 10 issuers a theme, and one true
+skill names both real themes. Sections 3 to 6 above describe
 what is built. Stage names from here on: Knowledge Engine (`know`), Signal Forge (`signals`),
 Autonomous Agent Studio (`explore`), Systematic Credit (`invest`), Outcomes (`learn`).
 
@@ -319,6 +335,9 @@ up, and the run time is stated before each run.
 | A PM's insight is a hypothesis until tested (ADR-0037) | What a PM knows is a claim about the world like any other; exempting it from the referee would make a second, untested path to the book. Storing it at once and trading it only after a verdict keeps the PM's knowledge visible and the book honest. | PMs will not provide notes unless they act at once; then show the untested insight more prominently, still without trading it. |
 | Skills, teams and the playbook are data, not code (ADR-0037) | A PM must be able to read and change a rule, and a team must be checkable before it runs (is the Evaluator in it?). Both need the thing to be a record. | A skill needs logic the template cannot express. |
 | Systematic Credit keeps its threshold rule; the risk model is a theme cap (ADR-0037) | An optimizer needs a covariance matrix and a risk aversion, and the mock world gives no ground for either: they would be parameters chosen to look right. A cap on active weight per theme is the smallest risk model that can be breached and so can be tested. | The world gains a factor structure with a known covariance. |
+| The event cause sits on top of the leverage cause, in few issuers, at a fixed lag (ADR-0038) | Evidence for a rate difference grows with n × difference², and 200 issuers at 5% a year give ten downgrades a year: inside that total a second cause starves the first, and the same extra downgrades are worth more evidence in 10 issuers hit hard than in 66 hit lightly. A fixed lag makes every day the skill fires see the whole effect and no other day see any of it, so a block of dates at the edge of a shock is not evidence against a true skill. | A skill must be tested where the lag is unknown; then the forecast needs the time since the event. |
+| A skill is scored only where it fires, against the same issuers when it did not (ADR-0038) | A skill claims something about the cases it flags and nothing about the rest. Against the rate of all issuers, belonging to a theme is itself information, and a rule on the decoy theme passed in up to 9 of 20 development seeds for saying its issuers are safer. Against the same issuers on the other days, only the event can make the difference. | A skill is meant to rank issuers, not to flag them. |
+| An approved skill's insight is a score (ADR-0038) | Systematic Credit already turns a probability into a trade after costs, and Outcomes already keeps a live record per score. Counting an insight as the rate measured where its skill fired reuses both, so a skill is traded, recorded and withdrawn by the rules a signal obeys and no second path to the book exists. | Insights should size positions differently from signals. |
 | One system version plus one per component | Components deepen independently and need their own history; the system number still names the snapshot that holds them. | Components stop changing independently. |
 
 ## 7. Glossary
@@ -393,3 +412,7 @@ up, and the run time is stated before each run.
 | Team | An ordered list of catalogue agents that takes a hypothesis to a verdict | The people put on one job |
 | Verdict | The Evaluator's decision on one trial, with its evidence and ledger entry | Pass or fail, with the working shown |
 | Development seed | A seed of 100 or more, used to set parameters; seeds 0-19 only accept | Practice papers, kept apart from the exam |
+| Event cause | The second planted cause: in the fourth quarter after a shock on a real theme, each exposed issuer is downgraded with probability 0.3 | The storm's damage, arriving a year after the storm |
+| Decoy theme | The theme (trade) whose shocks affect nothing | A fake storm, planted to see whether the examiner is fooled |
+| Measured rate | The share of a skill's rows followed by a downgrade, where it fired and where it did not, among rows whose outcome is known | How often the rule was followed by trouble, and how often trouble came without it |
+| Skill audit | The Studio's test of the PM's skills as one family of trials | The PM's rules sitting the same exam as the signals |

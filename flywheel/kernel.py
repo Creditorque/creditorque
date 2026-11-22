@@ -97,12 +97,16 @@ def labels(view: pd.DataFrame, rows: pd.DataFrame) -> pd.DataFrame:
     )
 
 
+def panel_dates(calendar: pd.DatetimeIndex, t: pd.Timestamp) -> pd.DatetimeIndex:
+    """The decision dates on ``calendar`` whose label window closed by ``t``."""
+    return calendar[calendar.map(label_end) <= t]
+
+
 def panel(
     view: pd.DataFrame, field: str, transform: str, t: pd.Timestamp, calendar: pd.DatetimeIndex
 ) -> pd.DataFrame:
     """Labelled rows for decision dates on ``calendar`` whose label window closed by ``t``."""
-    dates = calendar[calendar.map(label_end) <= t]
-    return labels(view, feature_at(view, field, transform, dates))
+    return labels(view, feature_at(view, field, transform, panel_dates(calendar, t)))
 
 
 def fit_logit(x: np.ndarray, y: np.ndarray, iters: int = 50) -> np.ndarray:

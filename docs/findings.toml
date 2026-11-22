@@ -980,3 +980,25 @@ result = "acceptance.json and the per-seed summaries of the three worlds are byt
 outcome = "worked"
 gist = "Move responsibilities before adding ideas, and demand identical output: a refactor that must reproduce every number has only one way to be right."
 evidence = ["docs/decisions/0037-flywheel-pm-forge-studio-redesign.md", "flywheel/signals.py", "flywheel/explore.py", "flywheel/run.py", "tests/flywheel/test_skeleton.py"]
+
+[[finding]]
+id = "F89"
+date = "20261122T1648"
+area = "flywheel"
+title = "A PM skill on a market event could not pass as first designed: five formulations failed on development seeds"
+tried = "ADR-0037 step 2, before any acceptance run, on development seeds 100-119 in a quarterly simulation outside the package. (1) Theme shocks multiply the leverage odds for a year, total downgrades kept at 5% a year, every issuer in one of three themes; a skill scored as a 0/1 feature on all issuers against the rate of all issuers. (2) Scored on the theme's issuers only. (3) Scored only on rows where it fired. (4) The effect on top of the leverage cause, the reference the same issuers when the skill did not fire. (5) The same with 10 or 20 issuers a theme hit harder."
+result = "True skill approved in 0-2, 2-6, 0-2, 5-7 and 4-11 of 20 seeds (bar: 13). In (1) the skill on the decoy theme was approved in up to 9 of 20: its issuers are downgraded less than average, so flagging them beats the rate of all issuers. The contrast between fired and not-fired rows was 4 points where 8 were needed, and blocks of dates at the edge of a shock counted against a true skill. The simulation script was scratch work, changed with each formulation, and was not kept."
+outcome = "failed"
+gist = "A world of ten downgrades a year cannot carry two diffuse causes; and a rule must be compared with the same cases when it did not fire, or membership of a group passes for skill."
+evidence = ["docs/decisions/0038-flywheel-pm-skills-and-event-cause.md", "docs/design/08_flywheel_prototype.md"]
+
+[[finding]]
+id = "F90"
+date = "20261122T1648"
+area = "flywheel"
+title = "The PM's true skill is approved in 18 of 20 markets and the decoy skill in none; no insight reads ahead"
+tried = "ADR-0038. The event cause on top of the leverage cause: 10 issuers a theme, each downgraded with probability 0.3 in the fourth quarter after a shock on a real theme. A scripted PM provides three skills, ten links and three views; the Knowledge Engine digests them, fires insights with evidence paths, and the Studio judges each skill only where it fires, against the same issuers when it did not. Parameters set on development seeds 100-119 (true skill 18 / 20, decoy 0). Nine conditions fixed before the run; seeds 0-19 run twice, the second time after a review of the first found the judge could pass a skill that was reliably wrong about the direction and the forecast was corrected."
+result = "All nine conditions hold. True skill approved in 18 / 20 (needs at least 13), decoy skill in 0 (at most 2), no skill approved in the no-cause world; 16,342 insights, no record on any path published after its insight. Factor 18 / 20, no decoy spec, traces 60,194 / 60,194, active return after costs above zero in 19 / 20 (median 2.32% of NAV; costs 16% of the gross), factor suspended in 0 / 20 and in 18 / 20 where the cause stops. Live, 38% of the true skill's 7,540 graded insights were followed by a downgrade against 4% of the decoy skill's 3,590. The narrowed skill passed in 10 / 20. Downgrades are 6.9% a year, not 5%. Both runs give the same verdict in every count. A review's null simulation on 400 fresh worlds: the judge alone passed 2.4-3.3% of skills with no effect, nearly all in the wrong direction; the approval rule 0.2%. Limits: the skill alone can meet the active-return condition, and the Forge's leverage scores are biased upward by the event downgrades. One defect surfaced on development seeds: the scripted PM chose one issuer for two views and the store refused the second note."
+outcome = "worked"
+gist = "What a PM knows can go through the same examiner as a signal: file it as data, test it where it speaks, trade it only after a verdict, and grade it afterwards."
+evidence = ["docs/decisions/0038-flywheel-pm-skills-and-event-cause.md", "flywheel/know.py", "flywheel/pm.py", "flywheel/explore.py", "flywheel/world.py", "tests/flywheel/test_knowledge.py"]
