@@ -1821,3 +1821,21 @@ Next:     flywheel work only. The older modules stay at v1.1.0.
 Evidence: docs/decisions/0034-flywheel-stands-alone.md, flywheel/judge.py,
 tests/flywheel/test_judge.py, F79
 Tags:     decision, experiment, flywheel, process
+
+## 20261122T1103 — The LLM Idea agent passes acceptance under the flywheel's own judge
+Context:  step 4's first acceptance run failed under the old referee and bar: decoys were 8 of
+140 spec trials, 5.7% against 5% (F74). The judge and the bar have both changed since
+(ADR-0034), so that result no longer describes the current system.
+Tried:    `uv run python -m flywheel.run --seeds 20 --accept --agent llm`, once, on seeds
+0-19 with the ADR-0034 bar unchanged. Nothing was tuned. The agent is asked once for the run
+(9 specs per family, the same for every seed) and the reply comes from the disk cache.
+Result:   factor found in 20 / 20 seeds (needs 13); decoys 0% of passes (needs at most 10%);
+no-cause world 0 of 20 seeds with a pass (needs at most 2); traces 5,192 / 5,192 at t + 4 and
+none early. Passed, in 25 s on 8 cores.
+Learned:  a family of 9 needs less evidence per spec than a family of 22, so the smaller
+proposal passes the factor in every seed. This does not show discovery: the field name
+`net_leverage` gives the cause away to any credit prior. The scripted agent stays the default
+and the system version does not change, because no code changed.
+Next:     design Know, Signal and Invest one by one before deepening any of them.
+Evidence: flywheel/run.py, flywheel/idea.py, docs/decisions/0034-flywheel-stands-alone.md, F74
+Tags:     experiment, flywheel

@@ -26,7 +26,7 @@ condition that brings it back. Check for these, which v0.1.0 had:
 
 - Mock world only; it plants one known cause plus pure noise, stated one way.
 - Every record has `available_at`; every read goes through `as_of(t)`.
-- One referee (`p2_research_validation`, adapter if needed), one ledger, one clock.
+- One referee (`flywheel/judge.py`, ADR-0034; the flywheel imports nothing from the older modules), one ledger, one clock.
 - Scripted agents sit behind the same interface the LLM version will use.
 - English only in the repo: no Chinese version of any file is tracked; a Chinese copy, if
   wanted, goes in the ignored `private.docs/`.

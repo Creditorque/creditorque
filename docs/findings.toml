@@ -892,3 +892,14 @@ result = "Factor found in 19 / 20 seeds (needs 13); decoys 0 of 19 passes (needs
 outcome = "worked"
 gist = "The planted cause was never too weak, the world was too short: evidence is counted in time blocks, and 13 or 14 blocks support what 3 could not. A prototype that carries only what it uses is tested in seconds."
 evidence = ["docs/decisions/0034-flywheel-stands-alone.md", "flywheel/judge.py", "flywheel/run.py", "tests/flywheel/test_judge.py", "docs/design/08_flywheel_prototype.md"]
+
+[[finding]]
+id = "F81"
+date = "20261122T1103"
+area = "flywheel"
+title = "The LLM Idea agent passes acceptance under the flywheel's own judge: factor 20 / 20, no false pass"
+tried = "Step 4's acceptance run repeated once on seeds 0-19 with the ADR-0034 judge and bar, nothing tuned: the `claude -p` Idea agent proposes 9 specs once per run (cached), each seed's family is judged whole."
+result = "Factor found in 20 / 20 seeds (needs 13); decoys 0% of passes (needs at most 10%); no-cause world 0 of 20 seeds with a pass (needs at most 2); traces 5,192 / 5,192 on time. The run takes 25 s. Under the old referee and per-trial bar the same step failed at 5.7% decoys against 5% (F74)."
+outcome = "worked"
+gist = "A smaller, reasoned family passes more easily than 22 blind specs, but the field name gives the cause away: the agent has shown it can propose, not that it can discover."
+evidence = ["flywheel/run.py", "flywheel/idea.py", "docs/decisions/0034-flywheel-stands-alone.md", "docs/design/08_flywheel_prototype.md"]

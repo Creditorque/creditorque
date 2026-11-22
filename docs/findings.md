@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 31 · Did not work: 14 · Mixed: 17 · Caught before it mattered: 18
+Worked: 32 · Did not work: 14 · Mixed: 17 · Caught before it mattered: 18
 
 ## Gist: worked
 
@@ -41,6 +41,7 @@ Worked: 31 · Did not work: 14 · Mixed: 17 · Caught before it mattered: 18
 - **F75** The loop runs end to end without inflating itself; on this panel costs and turnover decide before any factor does, as in p1.
 - **F76** Growth in volume is easy to show and easy to oversell; the page puts ideas passed next to ideas judged, and a rerun that changes only provenance counts as a clean reproduction.
 - **F80** The planted cause was never too weak, the world was too short: evidence is counted in time blocks, and 13 or 14 blocks support what 3 could not. A prototype that carries only what it uses is tested in seconds.
+- **F81** A smaller, reasoned family passes more easily than 22 blind specs, but the field name gives the cause away: the agent has shown it can propose, not that it can discover.
 
 ## Gist: did not work
 
@@ -700,3 +701,11 @@ Worked: 31 · Did not work: 14 · Mixed: 17 · Caught before it mattered: 18
 - Tried: ADR-0034: the flywheel imports nothing else from the repository; its judge is a sign-flip test over time blocks plus a t-test clustered by issuer, with Benjamini-Hochberg across the closed family of 22. The run's world is 80 quarters with the first turn at quarter 68 (13 or 14 blocks). Bar fixed before the run and counted per family; seeds 0-19 run once.
 - Result: Factor found in 19 / 20 seeds (needs 13); decoys 0 of 19 passes (needs at most 10%); no-cause world 0 of 20 seeds with a pass (needs at most 2); traces 5,071 / 5,071 on time. Development seeds 200-219 gave the same picture. Acceptance takes 34 s; the flywheel's 85 tests take 20 s.
 - Evidence: `docs/decisions/0034-flywheel-stands-alone.md`, `flywheel/judge.py`, `flywheel/run.py`, `tests/flywheel/test_judge.py`, `docs/design/08_flywheel_prototype.md`
+
+### F81 · 20261122T1103 · flywheel — The LLM Idea agent passes acceptance under the flywheel's own judge: factor 20 / 20, no false pass
+
+**Outcome: Worked.** A smaller, reasoned family passes more easily than 22 blind specs, but the field name gives the cause away: the agent has shown it can propose, not that it can discover.
+
+- Tried: Step 4's acceptance run repeated once on seeds 0-19 with the ADR-0034 judge and bar, nothing tuned: the `claude -p` Idea agent proposes 9 specs once per run (cached), each seed's family is judged whole.
+- Result: Factor found in 20 / 20 seeds (needs 13); decoys 0% of passes (needs at most 10%); no-cause world 0 of 20 seeds with a pass (needs at most 2); traces 5,192 / 5,192 on time. The run takes 25 s. Under the old referee and per-trial bar the same step failed at 5.7% decoys against 5% (F74).
+- Evidence: `flywheel/run.py`, `flywheel/idea.py`, `docs/decisions/0034-flywheel-stands-alone.md`, `docs/design/08_flywheel_prototype.md`
