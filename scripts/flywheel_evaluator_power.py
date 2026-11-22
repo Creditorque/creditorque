@@ -48,6 +48,7 @@ QS = (28, 32)
 NS = (200, 400)
 BS = (2.0, 3.0, 0.0)
 ANNUAL_RATE = 0.05
+B2 = Truth(a=-4.83, b=2.0)  # the world this measurement ran on, before ADR-0029 set b = 6
 
 
 def intercept(b: float) -> float:
@@ -105,7 +106,7 @@ def choose(cells: list[dict]) -> dict | None:
     ]  # fmt: skip
 
     def cost(c: dict) -> int:
-        return (c["q"] != 28) + 2 * (c["n"] != 200) + 3 * (c["b"] != TRUTH.b)
+        return (c["q"] != 28) + 2 * (c["n"] != 200) + 3 * (c["b"] != B2.b)
 
     return min(ok, key=lambda c: (cost(c), -c["factor_pass"])) if ok else None
 
@@ -116,7 +117,7 @@ def main() -> None:
     p.add_argument("--out", type=Path, default=Path("data/flywheel/power") / stamp)
     p.add_argument("--workers", type=int, default=8)
     args = p.parse_args()
-    a = {b: (TRUTH.a if b == TRUTH.b else intercept(b)) for b in BS}
+    a = {b: (B2.a if b == B2.b else intercept(b)) for b in BS}
     jobs = [(q, n, b, a[b], s, str(args.out)) for q in QS for n in NS for b in BS for s in SEEDS]
     with ProcessPoolExecutor(args.workers) as pool:
         rows = list(pool.map(judge, jobs))

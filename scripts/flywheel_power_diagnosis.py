@@ -53,6 +53,7 @@ SEEDS = range(100, 140)
 Q = 28
 NS = (200, 400)
 BS = (2.0, 3.0)
+B2 = Truth(a=-4.83, b=2.0)  # the world this measurement ran on, before ADR-0029 set b = 6
 EVALUATE = explore.evaluate_signal  # the original, wrapped once per judgement below
 
 
@@ -136,7 +137,7 @@ def ceiling(seed: int) -> dict:
     """In-sample Brier skill of the change spec at quarter 28 (200 issuers, b = 2): a logit fit
     on every labelled row, scored on the same rows against their pooled downgrade rate. An upper
     bound on what the walk-forward test can find, set beside that test's own skill."""
-    world = generate(seed)
+    world = generate(seed, truth=B2)
     store = PITStore()
     store.append(world.records, at=world.records[AVAILABLE_AT].min())
     t = world.quarter_ends[Q]
@@ -168,7 +169,7 @@ def main() -> None:
         med = {k: float(np.median([r[k] for r in rows])) for k in ("in_sample", "walk_forward")}
         print(json.dumps({"median": med, "rows": rows}, indent=1))
         return
-    a = {b: (TRUTH.a if b == TRUTH.b else intercept(b)) for b in BS}
+    a = {b: (B2.a if b == B2.b else intercept(b)) for b in BS}
     jobs = [(n, b, a[b], s, str(args.out)) for n in NS for b in BS for s in SEEDS]
     with ProcessPoolExecutor(args.workers) as pool:
         rows = list(pool.map(judge, jobs))

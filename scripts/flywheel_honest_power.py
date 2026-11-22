@@ -19,6 +19,8 @@ from common.pit import AVAILABLE_AT, assert_no_look_ahead
 from flywheel.store import PITStore
 from flywheel.world import NOISE_FIELDS, TRUTH, Truth, generate
 
+B2 = Truth(a=-4.83, b=2.0)  # the world this measurement ran on, before ADR-0029 set b = 6
+
 
 def _fit(x: np.ndarray, y: np.ndarray, groups: np.ndarray) -> tuple[float, float, float]:
     """Slope, ordinary t and issuer-clustered (sandwich) t of y ~ logistic(a + b x)."""
@@ -58,9 +60,9 @@ def _seed(seed: int, truth: Truth, field: str) -> tuple[float, float, float]:
 
 def main(seeds: int = 20) -> None:
     rows = [
-        ("real factor", TRUTH, [TRUTH.factor]),
-        ("10 decoys", TRUTH, list(NOISE_FIELDS)),  # pooled: 10 x seeds null trials
-        ("factor, b = 0", Truth(b=0.0), [TRUTH.factor]),
+        ("real factor", B2, [TRUTH.factor]),
+        ("10 decoys", B2, list(NOISE_FIELDS)),  # pooled: 10 x seeds null trials
+        ("factor, b = 0", Truth(a=B2.a, b=0.0), [TRUTH.factor]),  # as run for F65
     ]
     for name, truth, fields in rows:
         r = np.array([_seed(s, truth, f) for s in range(seeds) for f in fields])
