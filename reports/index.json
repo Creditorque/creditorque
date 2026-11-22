@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "git_commit": "810ae5b",
+ "git_commit": "b6fdc8c",
  "modules": [
   {
    "id": "common",

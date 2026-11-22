@@ -1,6 +1,6 @@
 # 0005 — p5 hypotheses in a restricted expression language
 
-Status: proposed    Date: 20261119T2110    Decision ID: D3
+Status: accepted 20261122 by ADR-0031 (proposed 20261119T2110)    Decision ID: D3
 
 ## Context
 The research agent turns hypotheses into factors. Generated code can contain look-ahead, access

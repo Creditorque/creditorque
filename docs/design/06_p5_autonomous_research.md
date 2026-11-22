@@ -1,6 +1,6 @@
 # Design 06 — `p5_autonomous_research`: generator–judge hypothesis loop
 
-Status: draft v0.2 (20261119T2122), revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: `common`, `p1` (backtest harness), `p2`, `p4`
+Status: draft v0.2 (20261119T2122), revised after self-critique rounds 1–3 ([reviews](reviews/README.md)); minimum run built per ADR-0031 (§12a) · Depends on: `common`, `p1` (backtest harness), `p2`, `p4`
 
 ## In plain words
 
@@ -160,6 +160,24 @@ p5_autonomous_research/
 - D3: expression language (proposal) vs sandboxed Python.
 - Holdout length: 36 months (proposal).
 
+## 12a. As built (ADR-0031)
+
+The minimum run, with these differences from the sections above:
+
+| Section | Designed | Built | Why |
+|---|---|---|---|
+| §3 Loop | Generator, implementer, evaluator, critic | Generator writes the expression itself; the parser is the implementer; one critic call over the whole run | Each cut is a model call a code step does as well |
+| §4 Language | `lag` with k ≥ 0, `winsorize`, `clip` | `lag` and `delta` with 1 ≤ k ≤ 12, `rank`, `zscore_sector` (p1's small-sector pooling), `abs`, `log1p`; division by zero is missing | k = 0 is the field itself; winsorizing is implicit in the quintile sort |
+| §5 Gate | BH at q = 0.10 beside DSR | DSR (family and project N) and PBO only | One referee; BH is a backlog item |
+| §5 Periods | Holdout = last 36 months | Grid stops at the last month with returns (December 2024); discovery trades 2011-08 to 2021-12, every trial from the same date; holdout trades 2022-01 to 2024-11 | Months with no returns would count as zero return less costs; a common start keeps lags from adding empty months |
+| §5 Survivorship | — | Pre-registered to FAIL every trial (data coverage, as p1's review found), so every verdict is REJECT | The rule compares with an absolute 1 %; a relative rule needs its own record |
+| §6 Funnel | Proposed → written back | Adds crashed, and the same counts read from the ledger | So E1 compares two records, not one with itself |
+| §7 Write-back | p4 Evidence nodes | `writeback.jsonl`, labelled unconfirmed (holdout Sharpe above 0 passes about half of zero-skill strategies) | p4 import is a backlog item |
+| §11 Limits | Minimum detectable Sharpe line | Not built | Backlog |
+
+The holdout is untouched by the code, not by the generator: the model's training data likely
+covers both periods.
+
 ## Why these choices
 
 Each choice below is argued from what is fundamentally true about the problem, not from habit.
@@ -199,5 +217,7 @@ alternatives, a decision record.
 | Statistical power | Probability of detecting an effect that is truly there | Chance of not missing a real signal |
 | Trial | One registered evaluation in the p2 ledger; every hypothesis is one | One attempt, always counted |
 | Evidence (p4) | A p4 node linking a thesis to the result that supports it | The receipt filed with the idea |
+| Not contradicted (holdout) | A holdout net Sharpe above 0; passes about half of zero-skill strategies, so it can reject a sign flip but never confirms | Didn't fall apart on new data, which is not proof it works |
+| Data coverage | The share of eligible issuer-months for which every input of a score is present | How often we could compute the number at all |
 
 DSR, PBO, BH and the ledger are defined in the [Design 02 glossary](02_p2_validation_engine.md#12-glossary).
