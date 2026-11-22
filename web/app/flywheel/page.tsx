@@ -37,11 +37,41 @@ function Stage({ id, k, n, name, icon, title, job, how, takes, gives, chartTitle
   );
 }
 
+const STAGES: [string, string][] = [["knowledge", "Knowledge Engine"], ["studio", "Autonomous Agent Studio"],
+  ["signals", "Signal Forge"], ["credit", "Systematic Credit"], ["learn", "Outcomes"]];
+const spec = (c: any) => `${c.planted ? "net leverage" : c.field}, ${c.transform === "change" ? "4-quarter change" : "level"}`;
+
+// One strategy's way through the five stages: what it is at each stage, and where it stops.
+type Step = { form: string; d: string; tag?: string } | null;
+function Lane({ kind, name, note, steps }: { kind: string; name: string; note: string; steps: Step[] }) {
+  return (
+    <div className="spath">
+      <div className="spath-head"><span className="tg">{kind}</span><b>{name}</b><span className="muted">{note}</span></div>
+      <ol className="sflow" aria-label={`${name}: its way through the five stages`}>
+        {STAGES.map(([k, stage], i) => {
+          const st = steps[i];
+          return (
+            <li key={k} className={`k-${k}${st ? "" : " off"}`}>
+              <span className="ax-role">{i + 1} · {stage}</span>
+              {st ? <><b>{st.form}</b><span className="sflow-d">{st.d}</span>{st.tag && <span className="sflow-tag">{st.tag}</span>}</>
+                : <span className="sflow-d">Not reached</span>}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
 export default function HowItWorks() {
   const F = site().flywheel, D = F?.demo;
   if (!D) return <p>No walk-through yet: run <code>scripts/flywheel_demo.py</code> on an acceptance run.</p>;
   const A = F.acceptance, W = D.world, real = W.rate[W.factor], passed = D.explore.filter((c: any) => c.passed);
   const top = D.signal.bands[D.signal.bands.length - 1], low = D.signal.bands[0];
+  const won = passed.find((c: any) => c.planted), lost = D.explore.find((c: any) => !c.planted && !c.passed);
+  const sum = (a: number[]) => a.reduce((x, y) => x + y, 0), N = D.explore.length;
+  const vs = (x: number) => `${pct(Math.abs(x), 2)} ${x >= 0 ? "ahead of" : "behind"} its benchmark`;
+  const inStore = { form: "A field in the store", d: "Each issuer's published values, cut at the decision day." };
   const last = D.live.net.length - 1, P = D.params, yrs = (q: number) => (q / 4 === 1 ? "a year" : `${q / 4} years`);
   return (
     <>
@@ -78,6 +108,35 @@ export default function HowItWorks() {
         <p className="small muted">The market is simulated on purpose: one real cause of downgrades is planted in it, next to ten
           decoys. Because the answer is known, every stage can be checked against it.</p>
       </section>
+
+      {won && (
+        <section id="path" className="panel">
+          <div className="panel-head">
+            <div><span className="label">One strategy, start to finish</span><h2>What a strategy becomes at each stage</h2></div>
+          </div>
+          <p className="stage-job">A strategy starts as an idea about one field. Each stage turns it into something more concrete,
+            or stops it. Three cases from the simulated market:</p>
+          <Lane kind="Real cause" name={spec(won)} note="goes all the way round" steps={[
+            inStore,
+            { form: "A candidate, then a passed signal", d: `Registered as 1 of ${N}. Still passed after the bar was raised for ${N} tries.` },
+            { form: "A probability per issuer", d: `${D.issuers} issuers scored every quarter. Of the scores that could be checked, ${pct(D.signal.zones.underweight)} were above ${pct(D.enter)}.` },
+            { form: "Positions in the book", d: `${num(sum(D.live.decisions))} decisions over ${D.turns} turns, each with its reasons and its cost.` },
+            { form: "A track record", d: `The book ended ${vs(D.live.net[last])}, after costs. Each outcome is written back once its year is up.`, tag: "back to stage 1" },
+          ]} />
+          {lost && <Lane kind="Decoy" name={spec(lost)} note="stopped by the judge" steps={[
+            inStore,
+            { form: "A candidate, rejected", d: `Registered as 1 of ${N}. Did not clear the judge's bar, so it never reached the book.`, tag: "stopped here" },
+            null, null, null,
+          ]} />}
+          {D.stopped?.stop_turn && <Lane kind="Cause switched off" name={spec(won)} note="retired by its own results" steps={[
+            inStore,
+            { form: "A passed signal", d: "Passed on its history: the cause was real until the first turn." },
+            { form: "A probability per issuer", d: "Scored every quarter until its own track record retired it.", tag: `retired at turn ${D.stopped.stop_turn}` },
+            { form: "Positions, then none", d: `${num(sum(D.stopped.decisions))} decisions, the last of them closing the positions.` },
+            { form: "A failing track record", d: `No better than the plain rate for ${yrs(P.suspend_after * P.horizon_q)} running. The book ended ${vs(D.stopped.net[last])}.`, tag: "back to stage 1, read by stage 3" },
+          ]} />}
+        </section>
+      )}
 
       <Stage id="world" k="learn" n="The test track" name="Simulated Market" icon="database" title="A market with a known answer"
         job="Before trusting a research process, give it an exam with an answer key."
@@ -128,7 +187,7 @@ export default function HowItWorks() {
           { h: "Correct for the count", d: `The bar is tightened for all ${D.explore.length} tries together. What still passes goes on.`, tag: "to the Signal Forge" },
         ]}
         chartTitle={`${D.explore.length} candidates, ${passed.length} passed`}
-        takeaway={<>Passed: {passed.map((c: any) => `${c.planted ? "net leverage" : c.field}, ${c.transform === "change" ? "4-quarter change" : "level"}`).join("; ") || "none"}. {passed.every((c: any) => c.planted) ? "No decoy candidate passed." : "A decoy passed."}</>}>
+        takeaway={<>Passed: {passed.map(spec).join("; ") || "none"}. {passed.every((c: any) => c.planted) ? "No decoy candidate passed." : "A decoy passed."}</>}>
         <CandidateStrip rows={D.explore} pPass={D.p_pass} />
       </Stage>
 

@@ -315,6 +315,13 @@ a.fw-node:hover, a.fw-node:focus-visible { transform: translate(-50%, calc(-50% 
 .sflow-head .fw-n { flex: none; width: 22px; height: 22px; font-size: 0.72rem; }
 .sflow-d { color: var(--ink-2); font-size: 0.86rem; }
 .sflow-tag { justify-self: start; margin-top: 2px; padding: 2px 8px; border-radius: 8px; border: 1px solid var(--c, var(--line)); color: var(--ink); font-size: 0.72rem; font-weight: 600; }
+.spath { display: grid; gap: 10px; min-width: 0; padding-top: 16px; border-top: 1px solid var(--line); }
+.spath-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+.spath-head b { font-family: var(--f-display); font-size: 1.1rem; color: var(--ink); }
+.spath .sflow li { border-top: 3px solid var(--c); }
+.spath .sflow li.off { background: none; border: 1px dashed var(--line); }
+.spath .sflow li.off::before { content: none; }
+.spath .sflow li.off .ax-role, .spath .sflow li.off .sflow-d { color: var(--muted); }
 @media (max-width: 860px) {
   .stage { grid-template-columns: 1fr; }
 }
