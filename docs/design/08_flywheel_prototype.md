@@ -116,6 +116,7 @@ Reproduce: `uv run python -m flywheel.run --seeds 20` (JSON per seed);
 | 1. Mock World + PIT store | Done (system v0.2.2) | 41 tests; honest power check 18 / 20 in sample (F65) |
 | 2. Clock + walking skeleton | Done (system v0.3.0) | The loop runs every turn on 20 seeds (F67) |
 | 3. Acceptance over 20 seeds | Passed (system v1.0.0) | Seeds 0-19, b = 6 (ADR-0029): real factor 15 / 20 (needs ≥ 13); decoys 3.0% (needs ≤ 5%); b = 0 world 2.3% (needs ≤ 5%); traces at t+4 3,844 / 3,844, none at t+3 (F73). First bar of 18 at b = 2: 6 / 20 (F67), not reached in any setting measured (F68-F72) |
+| 3a. Null rate per family, checked after the release | Failed (system stays v1.0.0) | The step-3 bar counts spec trials; Benjamini-Hochberg controls the family. On 304 fresh seeds the b = 0 world passes at least one spec in 34% of seeds (needs ≤ 10%), and at b = 6 decoys are 38% of passes; the factor is found in 70% of seeds. The few-block bootstrap p-value is too small in the tail. Step 3's numbers stand; "rejects the null world" does not (F77) |
 | 4. Deepen one stage at a time | Explore's Idea agent on `claude -p` built; its acceptance run failed (system stays v1.0.0) | ADR-0030: 9 specs proposed; factor 17 / 20, decoys 8 / 140 = 5.7% (needs ≤ 5%), b = 0 world 2.8%, traces 4,247 / 4,247 (F74). The scripted agent stays the default |
 
 ## Why these choices

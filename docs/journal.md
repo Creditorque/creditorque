@@ -1676,3 +1676,47 @@ up as 71 changed files, so the log keeps the list rather than a yes/no.
 Next:     the release skill runs `make e2e` and commits a snapshot after each tag.
 Evidence: 535b542, ADR-0032, reports/capability/releases.json, reports/capability/runs.jsonl
 Tags:     tooling, site, reproducibility
+
+## 20261122T0846 — Flywheel: the null rate is not sound at the family level; F68 and F73 overstated
+Context:  an independent read-only review of the flywheel at v1.0.0 (all of `flywheel/`, its
+tests, Design 08, ADR-0029 and ADR-0030). ADR-0029 left "whether p2's few-block bootstrap
+interval is calibrated" as an open item; F68 nevertheless called the null rate "sound" and F73
+said the loop "rejects decoys and the null world".
+Tried:    ran the unchanged `Explore` judgement (quarter 28, 22 specs per seed, p2
+`evaluate_signal`) on 304 seeds never used before (200 to 503; acceptance used 0-19 and F68-F72
+used 100-139), once in the b = 0 world and once in the b = 6 world. No LLM or network call, no
+code change, nothing tuned. The check script is not committed; a committed calibration test
+comes with the referee fix.
+Result:   the per-spec rates match what acceptance saw, but the family is judged with
+Benjamini-Hochberg at q = 0.10, so the unit that matters is the seed.
+- b = 0 world: 102 of 304 seeds pass at least one spec, 34% (95% interval 28 to 39%), against
+  at most 10%. Per spec: 137 of 6,688 = 2.0%.
+- b = 0 raw p-values: 3.96% at or below 0.05 (fine), but 1.8% at or below 0.0045, the first BH
+  threshold (nominal 0.45%), and 1.3% at the floor of 0.001 (nominal 0.1%). The body is
+  calibrated and the tail is not; BH uses only the tail.
+- b = 6 world: the factor is found in 212 of 304 seeds (70%; acceptance on seeds 0-19 saw 15 of
+  20); 35% of seeds pass at least one decoy; decoys are 147 of 387 passes, 38%, against a
+  false discovery rate of 10%.
+- Mechanism, from the code: `brier_skill_bootstrap` resamples 3 or 4 blocks of 4 dates (12 or 16
+  test dates) and `bootstrap_pvalue` is a percentile share that is not re-centred. With 3
+  independent blocks an honest p-value cannot be far below 1/8; the bootstrap reports 0.001.
+- The acceptance bar's null conditions count spec trials at 5%, which this rate passes; they
+  did not test the family rate. At a 70% factor rate the chance of meeting 13 of 20 is about
+  0.76, not the 0.93 the bar was set for.
+- Also read from the code: nothing reads what Learn writes except the acceptance check
+  (`precedents` is read only in `flywheel/run.py`), and `Explore` judges once and ignores the
+  contexts it is given. "Learns each outcome when it is known" in F73 means "stores it".
+Learned:  F68's "the null rate is sound" and F73's "rejects decoys and the null world" are
+overstated: true per spec, false per family, and the family is what the referee controls. F74's
+5.7% decoy rate is the same defect with a smaller family, not the agent. The acceptance run and
+its numbers stand as measured; what changes is what they show. The flywheel is the only place
+the referee meets a known null, and that is its use for now. p3's signal verdicts go through the
+same test with about 22 blocks, which is much better placed, but their null calibration has
+never been measured.
+Next:     a referee decision record, with the rule fixed before any run: calibrate the signal
+test at few blocks. It works if b = 0 seeds with any pass fall to 10% or less on seeds not yet
+used (not 0-19, 100-139 or 200-503) while the factor is still found. Then measure p3's null
+calibration with placebo labels. No further agent work on the flywheel until then.
+Evidence: p2_research_validation/stats.py (`brier_skill_bootstrap`, `bootstrap_pvalue`),
+flywheel/explore.py, flywheel/run.py, ADR-0029, F68, F73, F74
+Tags:     failure, review, flywheel, referee

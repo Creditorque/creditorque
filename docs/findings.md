@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 30 · Did not work: 13 · Mixed: 16 · Caught before it mattered: 17
+Worked: 30 · Did not work: 13 · Mixed: 16 · Caught before it mattered: 18
 
 ## Gist: worked
 
@@ -666,3 +666,11 @@ Worked: 30 · Did not work: 13 · Mixed: 16 · Caught before it mattered: 17
 - Tried: Counted each release tag's committed files with git (modules with a reproduce command, referee trials and verdicts, test functions, findings, decisions) and logged the first end-to-end run of every reproduce command plus the tests (ADR-0032); a Progress page shows both.
 - Result: v0.1.0 to v1.0.0: modules 0 to 7, ideas judged 0 to 56 (2 passed), test functions 5 to 278, findings 0 to 75, decisions 0 to 31. The run at 535b542: all six offline commands and the site export exited 0, 352 tests passed, 5.6 minutes; 71 report files rewritten with no verdict or metric changed, only provenance fields.
 - Evidence: `site_export/capability.py`, `docs/decisions/0032-capability-history.md`, `reports/capability/releases.json`, `reports/capability/runs.jsonl`, `docs/journal.md`
+
+### F77 · 20261122T0846 · flywheel — The referee's signal test passes a no-cause world in 34% of families; F68 and F73 overstated
+
+**Outcome: Caught before it mattered.** A null rate must be counted in the unit the test controls: 2% per spec looked sound, 34% per family is not; a bootstrap over 3 blocks cannot support a p-value of 0.001.
+
+- Tried: After v1.0.0, an independent review ran the unchanged Explore judgement (quarter 28, 22 specs, Benjamini-Hochberg at q = 0.10) on 304 seeds never used before (200-503), in the b = 0 and the b = 6 world. Nothing was tuned; the check script is not committed.
+- Result: b = 0: 102 / 304 seeds pass at least one spec (34%, 95% interval 28-39%) against at most 10%; per spec 2.0%, which is why the per-spec acceptance bar passed. Raw p-values are calibrated at 0.05 (3.96%) but not in the tail (1.8% at or below 0.0045, nominal 0.45%). b = 6: factor found in 70% of seeds; decoys are 147 / 387 passes (38%). Cause: the block bootstrap resamples only 3 or 4 blocks and its percentile p-value reaches 0.001. Also, no stage reads what Learn writes.
+- Evidence: `p2_research_validation/stats.py`, `flywheel/explore.py`, `flywheel/run.py`, `docs/decisions/0029-flywheel-demo-acceptance-bar.md`, `docs/journal.md`
