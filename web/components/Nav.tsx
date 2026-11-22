@@ -3,12 +3,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 export function Nav() {
-  const path = usePathname(), inNotebook = path.startsWith("/notebook"), inDemo = path.startsWith("/flywheel");
+  // The brand link in the header goes home, so the menu holds only the two places to go from there.
+  const path = usePathname();
   return (
     <nav id="nav">
-      <Link href="/" className={inNotebook || inDemo ? "" : "on"}>Capabilities</Link>
-      <Link href="/flywheel/" className={inDemo ? "on" : ""}>How it works</Link>
-      <Link href="/notebook/" className={inNotebook ? "on" : ""}>Lab Notebook</Link>
+      <Link href="/flywheel/" className={path.startsWith("/flywheel") ? "on" : ""}>How it works</Link>
+      <Link href="/notebook/" className={path.startsWith("/notebook") ? "on" : ""}>Lab Notebook</Link>
     </nav>
   );
 }
