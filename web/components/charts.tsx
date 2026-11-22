@@ -194,3 +194,39 @@ export function CalTable({ cells }: { cells: any[] }) {
     </tbody></table></div>
   );
 }
+
+// One count across releases as a step line (it holds its value until the next release).
+// Small multiples: one panel per count, each on its own axis from zero.
+export function StepPanel({ title, labels, values, note }: { title: string; labels: string[]; values: number[]; note?: string }) {
+  const n = values.length;
+  if (!n) return null;
+  const W = 320, H = 130, L = 10, R = 34, T = 14, B = 24;
+  const hi = Math.max(...values, 1);
+  const x = (i: number) => L + (n > 1 ? i / (n - 1) : 0) * (W - L - R);
+  const y = (v: number) => T + (1 - v / hi) * (H - T - B);
+  const d = values.map((v, i) => (i ? `H${x(i).toFixed(1)}V${y(v).toFixed(1)}` : `M${x(0).toFixed(1)},${y(v).toFixed(1)}`)).join("");
+  return (
+    <div className="card chart" style={{ display: "grid", gap: 6 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+        <b className="small">{title}</b><span className="mono">{values[n - 1].toLocaleString("en-US")}</span>
+      </div>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${title} by release: ${values.join(", ")}`}>
+        <line className="grid-line" x1={L} x2={W - R} y1={y(0)} y2={y(0)} />
+        <line className="grid-line" x1={L} x2={W - R} y1={y(hi)} y2={y(hi)} strokeDasharray="2 3" />
+        <text className="axis-text" x={W - R + 4} y={y(hi) + 4}>{hi.toLocaleString("en-US")}</text>
+        <text className="axis-text" x={W - R + 4} y={y(0) + 4}>0</text>
+        <path d={d} fill="none" stroke="var(--s-net)" strokeWidth={2} />
+        {values.map((v, i) => (
+          <g key={i}>
+            <title>{`${labels[i]}: ${v.toLocaleString("en-US")}`}</title>
+            <rect x={x(i) - 12} y={T} width={24} height={H - T - B} fill="transparent" />
+            <circle cx={x(i)} cy={y(v)} r={4} fill="var(--s-net)" stroke="var(--surface)" strokeWidth={2} />
+          </g>
+        ))}
+        <text className="axis-text" x={x(0)} y={H - 6}>{labels[0]}</text>
+        <text className="axis-text" x={x(n - 1)} y={H - 6} textAnchor="end">{labels[n - 1]}</text>
+      </svg>
+      {note && <span className="small muted">{note}</span>}
+    </div>
+  );
+}

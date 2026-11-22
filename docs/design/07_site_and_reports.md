@@ -60,6 +60,8 @@ reports/
   p3/<run_id>/summary.json           calibration, deciles, regime split, label audit
   p4/issuers.json, alerts.json, replay.json, accuracy.json
   p5/<run_id>/funnel.json, hypotheses.jsonl
+  capability/releases.json           one snapshot per release tag (ADR-0032)
+  capability/runs.jsonl              one row per end-to-end run (ADR-0032)
   index.json                         latest run per module (what the site loads)
 ```
 
@@ -102,6 +104,7 @@ Deviations from §3–§5, all simplifications for the prototype:
 | Site loads JSON files | Exporter writes one script `data/site.js` | Works when opened from disk (no server needed for `fetch`) and needs no build tool; size 0.3 MB |
 | `p4/issuers.json, alerts.json, replay.json, accuracy.json` | p4 page read from the committed step summaries `reports/p4/{full,precision,replay,confound,replay_masked}/summary.json`: counts, CIKs, expectations and alert dates, no quotes | The step summaries already hold every number the page shows; per-issuer pages wait until the knowledge layer is worth browsing issuer by issuer, which the failed E3 says it is not yet |
 | `p5/<run_id>/funnel.json, hypotheses.jsonl` | p5 page read from the latest run's `funnel.json` and `hypotheses.jsonl` (plus each trial's gross Sharpe from its p2 report): the funnel as a bar per stage, one row per hypothesis with its rationale, expression, Sharpe, DSR, verdict and critic note | The run already writes every number the page shows, and the rationale beside the verdict is the point: a reader sees what was proposed and how it was judged. A bar per stage is enough for four stages |
+| (not in §4) | Progress page read from `reports/capability/{releases.json,runs.jsonl}` (ADR-0032): one step chart per count across release tags (modules with a reproduce command, referee trials, trials passed, test functions, findings, decision records), a table per release and a table of end-to-end runs with each command's outcome | Growth over time is part of the journey and nothing showed it. Snapshots are counted from each tag's committed files, so they show what existed then; one panel per count keeps each on its own axis from zero, and the passed panel sits next to the judged one so volume is not read as results |
 | `p3/<run_id>/summary.json` | p3 page read from the committed step summaries `reports/p3/{labels,audit,model,diagnostics,importance}/summary.json`: rates, skill with intervals, deciles, calibration counts, feature-group importance | Same reason as p4: the step summaries hold every number; the chart SVGs in `reports/p3/figures/` stay with the report, the page redraws the two it needs from the numbers |
 | `p1/<run_id>/summary.json` | p1 summary read from the committed `summary.csv` and `summary.md` | Avoids regenerating the judged p1 reports; a JSON summary comes with the next p1 run |
 | Findings | New: `docs/findings.toml` (worked / failed / mixed / caught + one-line gist) | The journal is a narrative; a reader wanting "what works and what does not" needs one line per idea |
@@ -151,7 +154,7 @@ flowchart BT
 | Route | View |
 |---|---|
 | `/`, `/capabilities/{studio,knowledge,signals,credit}/` | capability story (§7.1) |
-| `/notebook/` and `/notebook/{journey,trials,p1,p2,p3,p4,p5,journal,decisions}/` | technical pages, as in v0; p5 added with its first run |
+| `/notebook/` and `/notebook/{journey,progress,trials,p1,p2,p3,p4,p5,journal,decisions}/` | technical pages, as in v0; p5 added with its first run; progress added with the capability history (ADR-0032) |
 
 Interactive parts (filters, expandable trial rows, the legacy hash redirect, the active tab) are
 client components; everything else renders on the server at build time. Smoke checks: the
@@ -221,6 +224,7 @@ alternatives, a decision record.
 |---|---|---|
 | The site computes nothing | A number computed in two places can disagree, and the site's version is the one readers see. One source (committed report JSON) makes every displayed number traceable to a reproduce command. | Never. |
 | Static files, no backend (Next.js static export) | A reader needs to read, not interact with live data. A static site has no server to secure, maintain or keep running. | Interactive exploration of large data becomes a goal. |
+| Capability counted from release tags, not rerun | A tag fixes what was committed; counting its files with `git` is exact and needs no data or LLM cache from that time. Rerunning old tags would fail for reasons unrelated to the code then. End-to-end runs are logged from now on, separately. | The counts at a tag and an end-to-end run at the same commit disagree. |
 | `noindex` and link-only access | The site is for readers who were given the link; search indexing adds exposure without serving them. | The platform is meant to be public. |
 | Findings register separate from the journal | A lesson buried in a dated narrative entry is hard to compare across the build; one line per tried idea with a fixed outcome vocabulary makes "what worked, what did not" a list. The journal stays the evidence. | Findings and journal start to disagree; then generate one from the other. |
 | System fonts, no external requests | A link-only site should not send each visitor's address to a third party; system font stacks cost nothing to load. | A typeface is needed that system stacks lack; then host it with the site. |
@@ -262,4 +266,7 @@ alternatives, a decision record.
 | Skill | A written, agent-executable procedure that captures how a person performs a task, scored on past cases | The PM's method, written so an agent can follow it |
 | Choreography | A scene whose elements start at fixed delays, so the whole animation is written in the markup | The page "acts out" a result step by step |
 | Reduced motion | The operating-system setting `prefers-reduced-motion`; the site then shows every element in its final state | No animation for readers who asked for none |
+| Release snapshot | Counts read from the files committed at one release tag (`make capability`) | What the platform had at that release |
+| End-to-end run | Every module's reproduce command and the tests, run once on the working tree and logged with each exit code (`make e2e`) | Checking that everything still runs, and keeping the result |
+| Small multiples | Several small charts with the same layout, one per measure, each on its own axis | One chart per number, side by side, instead of squeezing different scales onto one |
 | Dumbbell chart | Two dots per row joined by a line (here gross and net Sharpe) | The line's length is what costs took away |

@@ -6,7 +6,8 @@ Reads:  docs/findings.toml, docs/journal.md, docs/decisions/*.md,
         reports/<module>/validation/*.json, reports/p1/summary.csv|md, reports/p2_demo/summary.json,
         reports/p4/{full,precision,replay,confound,replay_masked}/summary.json,
         reports/p3/{labels,audit,model,diagnostics,importance}/summary.json,
-        reports/p5/<run_id>/{funnel.json,hypotheses.jsonl,validation/*.json}
+        reports/p5/<run_id>/{funnel.json,hypotheses.jsonl,validation/*.json},
+        reports/capability/{releases.json,runs.jsonl} (written by site_export.capability)
 Writes: web/data/site.json     read by the Next.js site in web/ at build time
         reports/index.json      latest status and verdict counts per module
         docs/findings.md        the findings register rendered for GitHub
@@ -323,6 +324,18 @@ def load_p2_demo(root: Path) -> dict | None:
 JOURNAL_HEAD = re.compile(r"^## (\d{8}T\d{4}[a-z]?) — (.+)$")
 
 
+def load_capability(root: Path) -> dict | None:
+    """Release snapshots and end-to-end runs (ADR-0032), as site_export.capability wrote them."""
+    rel = root / "reports/capability/releases.json"
+    if not rel.exists():
+        return None
+    runs = root / "reports/capability/runs.jsonl"
+    return {
+        "releases": json.loads(rel.read_text())["releases"],
+        "runs": [json.loads(x) for x in runs.read_text().splitlines()] if runs.exists() else [],
+    }
+
+
 def load_journal(root: Path) -> list[dict]:
     entries, cur = [], None
     for line in (root / "docs/journal.md").read_text().splitlines():
@@ -508,6 +521,7 @@ def build(root: Path) -> dict:
         "p3": load_p3(root),
         "p4": load_p4(root),
         "p5": load_p5(root),
+        "capability": load_capability(root),
         "journal": load_journal(root),
         "decisions": load_decisions(root),
     }

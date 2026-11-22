@@ -1,0 +1,133 @@
+{
+ "schema_version": 1,
+ "releases": [
+  {
+   "version": "20261119T2030_v0.1.0",
+   "title": "scaffold (milestone M0)",
+   "commit": "13dab9b",
+   "committed_at": "2026-11-19T20:31:59-05:00",
+   "modules": [],
+   "trials": 0,
+   "verdicts": {},
+   "test_functions": 5,
+   "findings": {},
+   "decisions": 0
+  },
+  {
+   "version": "20261119T2301_v0.2.0",
+   "title": "design and tooling (milestone M1)",
+   "commit": "6b603a7",
+   "committed_at": "2026-11-19T23:01:56-05:00",
+   "modules": [],
+   "trials": 0,
+   "verdicts": {},
+   "test_functions": 5,
+   "findings": {},
+   "decisions": 6
+  },
+  {
+   "version": "20261120T0619_v0.3.0",
+   "title": "p2 validation engine prototype v1 (milestone M2)",
+   "commit": "f71251c",
+   "committed_at": "2026-11-20T06:19:46-05:00",
+   "modules": [
+    "p2"
+   ],
+   "trials": 0,
+   "verdicts": {},
+   "test_functions": 58,
+   "findings": {},
+   "decisions": 9
+  },
+  {
+   "version": "20261120T0725_v0.4.0",
+   "title": "common data layer (milestone M3)",
+   "commit": "733f678",
+   "committed_at": "2026-11-20T07:25:21-05:00",
+   "modules": [
+    "common",
+    "p2"
+   ],
+   "trials": 0,
+   "verdicts": {},
+   "test_functions": 75,
+   "findings": {},
+   "decisions": 11
+  },
+  {
+   "version": "20261120T0815_v0.5.0",
+   "title": "p1 systematic credit prototype v0 (milestone M4), findings and site v0",
+   "commit": "17cc999",
+   "committed_at": "2026-11-20T08:16:03-05:00",
+   "modules": [
+    "common",
+    "p2",
+    "p1"
+   ],
+   "trials": 24,
+   "verdicts": {
+    "REJECT": 24
+   },
+   "test_functions": 95,
+   "findings": {
+    "caught": 8,
+    "failed": 6,
+    "mixed": 4,
+    "worked": 6
+   },
+   "decisions": 12
+  },
+  {
+   "version": "20261120T1057_v0.6.0",
+   "title": "p4 knowledge layer prototype v0 (milestone M5)",
+   "commit": "d60b15f",
+   "committed_at": "2026-11-20T11:02:14-05:00",
+   "modules": [
+    "common",
+    "p2",
+    "p1",
+    "p4"
+   ],
+   "trials": 24,
+   "verdicts": {
+    "REJECT": 24
+   },
+   "test_functions": 123,
+   "findings": {
+    "caught": 11,
+    "failed": 8,
+    "mixed": 8,
+    "worked": 10
+   },
+   "decisions": 16
+  },
+  {
+   "version": "20261122T0717_v1.0.0",
+   "title": "every module built, site with every module page (milestone M8)",
+   "commit": "8fdd0da",
+   "committed_at": "2026-11-22T07:19:41-05:00",
+   "modules": [
+    "common",
+    "p2",
+    "p1",
+    "p4",
+    "p3",
+    "p5",
+    "flywheel"
+   ],
+   "trials": 56,
+   "verdicts": {
+    "PASS": 2,
+    "REJECT": 54
+   },
+   "test_functions": 278,
+   "findings": {
+    "caught": 17,
+    "failed": 13,
+    "mixed": 16,
+    "worked": 29
+   },
+   "decisions": 31
+  }
+ ]
+}

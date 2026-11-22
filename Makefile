@@ -1,4 +1,4 @@
-.PHONY: setup test lint fmt site site-build site-dev site-serve flywheel-version flywheel-component
+.PHONY: setup test lint fmt site site-build site-dev site-serve capability e2e flywheel-version flywheel-component
 
 setup:
 	uv sync
@@ -16,6 +16,15 @@ fmt:
 
 site:
 	uv run python -m site_export.run
+
+# Capability history (ADR-0032). capability: one snapshot per release tag, from committed files.
+# e2e: run every reproduce command and the tests, append the result to reports/capability/runs.jsonl
+# (OFFLINE=1 skips the public-data fetch).
+capability:
+	uv run python -m site_export.capability releases
+
+e2e:
+	uv run python -m site_export.capability e2e $(if $(OFFLINE),--offline)
 
 site-build: site
 	cd web && npm ci --no-audit --no-fund && npm run typecheck && npm run build

@@ -19,9 +19,14 @@ Version format: `<YYYYMMDDTHHMM>_v<MAJOR.MINOR.PATCH>`, US Eastern time (`TZ=Ame
 4. **Checks — all must pass, do not skip:**
    - `make lint` and `make test`
    - `sh tests/hooks/test_guard_bash.sh`
-   - each module's reproduce command that exists so far runs end to end
+   - `make e2e`: every module's reproduce command, the site export and the tests run end to
+     end; it exits 1 if any failed, and the run is appended to `reports/capability/runs.jsonl`
+     (ADR-0032). Then restore report files that changed only in provenance fields, run
+     `make site`, and commit `runs.jsonl` and the site data with the release.
    - run the `release-auditor` agent on the full tree; fix every blocking finding
 5. **Commit** `Release <version>`; **tag** annotated `git tag -a <version> -m "<one-line summary>"`.
+   Then `make capability && make site` and commit the new release snapshot
+   (`site: capability snapshot for <version>`).
 6. **Push** `git push origin main` then `git push origin <version>`.
 7. **Report** the tag, the CHANGELOG entry, and the audit result to the user.
 
