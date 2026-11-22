@@ -184,6 +184,34 @@
     "worked": 30
    },
    "decisions": 33
+  },
+  {
+   "version": "20261122T1249_v1.2.0",
+   "title": "the flywheel stands alone and its loop closes",
+   "commit": "c6999e2",
+   "committed_at": "2026-11-22T12:53:38-05:00",
+   "modules": [
+    "common",
+    "p2",
+    "p1",
+    "p4",
+    "p3",
+    "p5",
+    "flywheel"
+   ],
+   "trials": 56,
+   "verdicts": {
+    "PASS": 1,
+    "REJECT": 55
+   },
+   "test_functions": 321,
+   "findings": {
+    "caught": 18,
+    "failed": 15,
+    "mixed": 17,
+    "worked": 36
+   },
+   "decisions": 36
   }
  ]
 }
