@@ -8,16 +8,16 @@ import { pct } from "@/lib/format";
 
 export function PrototypeLoop({ issuers, turns }: { issuers: number; turns: number }) {
   return (
-    <Flywheel id="fw-proto" label="Prototype loop: Know, Explore, Signal, Invest, Learn, then back to Know"
+    <Flywheel id="fw-proto" label="Prototype loop: Knowledge Engine, Agent Studio, Signal Forge, Systematic Credit, Outcomes, then back to the Knowledge Engine"
       stages={[
-        { icon: "book", title: "Know", sub: "Knowledge Engine", k: "knowledge", href: "#know" },
-        { icon: "bot", title: "Explore", sub: "Agent Studio", k: "studio", href: "#explore" },
-        { icon: "activity", title: "Signal", sub: "Signal Forge", k: "signals", href: "#signal" },
-        { icon: "briefcase", title: "Invest", sub: "Systematic Credit", k: "credit", href: "#invest" },
-        { icon: "refresh", title: "Learn", sub: "Outcomes", k: "learn", href: "#learn" },
+        { icon: "book", title: "Knowledge Engine", sub: "Know", k: "knowledge", href: "#know" },
+        { icon: "bot", title: "Agent Studio", sub: "Explore", k: "studio", href: "#explore" },
+        { icon: "activity", title: "Signal Forge", sub: "Signal", k: "signals", href: "#signal" },
+        { icon: "briefcase", title: "Systematic Credit", sub: "Invest", k: "credit", href: "#invest" },
+        { icon: "refresh", title: "Outcomes", sub: "Learn", k: "learn", href: "#learn" },
       ]}
       arcs={["facts with dates", "signals that passed", "downgrade probabilities", "decisions with reasons", "outcomes, a year later"]}
-      hub={<><span className="fw-hub-ico"><Icon name="database" size={20} /></span><b>Simulated market</b>
+      hub={<><span className="fw-hub-ico"><Icon name="database" size={20} /></span><b>Simulated Market</b>
         <span>{issuers} issuers, one turn per quarter, {turns} turns</span></>} />
   );
 }
@@ -159,7 +159,7 @@ export function TradeZones({ d }: { d: any }) {
   ];
   return (
     <div className="chart">
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="What Invest does at each downgrade probability">
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="What Systematic Credit does at each downgrade probability">
         {zones.map(([a, e, fill, label, share], i) => (
           <g key={label}>
             <rect x={x(a)} y={y0} width={x(e) - x(a)} height={h} fill={fill} rx={i === 0 || i === 2 ? 6 : 0} />
@@ -218,7 +218,7 @@ export type FlowStep = { h: string; d: string; tag?: string };
 export function StageFlow({ name, steps }: { name: string; steps: FlowStep[] }) {
   return (
     <div className="stage-flow">
-      <span className="label">Inside {name}: {steps.length} steps</span>
+      <span className="label">{name}: the {steps.length} steps inside</span>
       <ol className="sflow" aria-label={`The steps inside ${name}, in order`}>
         {steps.map((s, i) => (
           <li key={s.h}>

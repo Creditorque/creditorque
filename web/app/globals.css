@@ -295,7 +295,9 @@ a.fw-node:hover, a.fw-node:focus-visible { transform: translate(-50%, calc(-50% 
 .stage { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(16px, 3vw, 36px); align-items: center; border-top: 4px solid var(--c, var(--line)); scroll-margin-top: 70px; }
 .stage-text { display: grid; gap: 12px; min-width: 0; }
 .stage-head { display: flex; gap: 12px; align-items: center; }
-.stage-head h2 { margin: 2px 0 0; font-size: 1.35rem; }
+.stage-head h2 { margin: 2px 0 0; font-size: clamp(1.6rem, 2.6vw, 2rem); line-height: 1.1; color: var(--c, var(--ink)); }
+.stage-title { margin: 0; font-family: var(--f-display); font-weight: 600; font-size: 1.15rem; color: var(--ink); }
+.fw-list .fw-verb { margin-left: 8px; padding: 1px 7px; border-radius: 6px; border: 1px solid var(--c, var(--line)); font-size: 0.72rem; font-weight: 600; color: var(--ink-2); }
 .stage-job { margin: 0; font-size: 1.05rem; color: var(--ink); }
 .stage-how { margin: 0; padding-left: 18px; display: grid; gap: 6px; color: var(--ink-2); }
 .stage-io { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; color: var(--muted); }
