@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 32 · Did not work: 14 · Mixed: 17 · Caught before it mattered: 18
+Worked: 33 · Did not work: 14 · Mixed: 17 · Caught before it mattered: 18
 
 ## Gist: worked
 
@@ -42,6 +42,7 @@ Worked: 32 · Did not work: 14 · Mixed: 17 · Caught before it mattered: 18
 - **F76** Growth in volume is easy to show and easy to oversell; the page puts ideas passed next to ideas judged, and a rerun that changes only provenance counts as a clean reproduction.
 - **F80** The planted cause was never too weak, the world was too short: evidence is counted in time blocks, and 13 or 14 blocks support what 3 could not. A prototype that carries only what it uses is tested in seconds.
 - **F81** A smaller, reasoned family passes more easily than 22 blind specs, but the field name gives the cause away: the agent has shown it can propose, not that it can discover.
+- **F82** A forecast is worth what its decision earns after the cost of the change: the ranking is real, and a one-threshold rule hands most of it back in trading.
 
 ## Gist: did not work
 
@@ -709,3 +710,11 @@ Worked: 32 · Did not work: 14 · Mixed: 17 · Caught before it mattered: 18
 - Tried: Step 4's acceptance run repeated once on seeds 0-19 with the ADR-0034 judge and bar, nothing tuned: the `claude -p` Idea agent proposes 9 specs once per run (cached), each seed's family is judged whole.
 - Result: Factor found in 20 / 20 seeds (needs 13); decoys 0% of passes (needs at most 10%); no-cause world 0 of 20 seeds with a pass (needs at most 2); traces 5,192 / 5,192 on time. The run takes 25 s. Under the old referee and per-trial bar the same step failed at 5.7% decoys against 5% (F74).
 - Evidence: `flywheel/run.py`, `flywheel/idea.py`, `docs/decisions/0034-flywheel-stands-alone.md`, `docs/design/08_flywheel_prototype.md`
+
+### F82 · 20261122T1118 · flywheel — Acting on the scores pays after costs in 17 of 20 worlds, and costs take 72% of the gross
+
+**Outcome: Worked.** A forecast is worth what its decision earns after the cost of the change: the ranking is real, and a one-threshold rule hands most of it back in trading.
+
+- Tried: ADR-0035: Learn settles a fully invested book each quarter (active return = book minus equal weight), Invest charges 25 bp on both legs of a trade. Condition fixed before the run: active return after costs above zero in at least 13 of 20 seeds. Seeds 0-19, run once, nothing tuned.
+- Result: 17 / 20 seeds above zero (passed); median gross 0.37% of NAV over the run, median net 0.09%. Costs take 72% of the gross; the turnover rail binds on every turn in 10 seeds. One seed found no factor and did not trade, two traded and lost after costs. The other four acceptance conditions are unchanged.
+- Evidence: `docs/decisions/0035-flywheel-active-return.md`, `flywheel/learn.py`, `flywheel/invest.py`, `flywheel/run.py`, `docs/design/08_flywheel_prototype.md`

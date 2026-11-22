@@ -5,7 +5,8 @@ underweights an issuer fully (active weight -1/N) when any passed spec scores it
 probability above ``THRESHOLD``, and restores it to benchmark when none does. The rails are
 pure functions applied in order: position limit (no active weight beyond [-1/N, 0]), then
 turnover limit (total traded weight per turn at most ``MAX_TURNOVER``, scaled down
-proportionally). Each trade costs ``COST`` per unit of traded weight.
+proportionally). The book stays fully invested (ADR-0035): what an underweight frees is spread
+over the other names, so each trade has two legs of equal size and costs ``COST`` on both.
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ from .contracts import Context, Decision, Score
 
 THRESHOLD = 0.10  # twice the ~5% base rate of a downgrade within 4 quarters (convention)
 MAX_TURNOVER = 0.05  # traded weight per turn: 10 full underweights at N = 200 (convention)
-COST = 0.0025  # 25 bp per unit of traded weight (convention)
+COST = 0.0025  # 25 bp per unit of traded weight, on each of a trade's two legs (convention)
 
 
 def position_limit(target: pd.Series, n: int) -> tuple[pd.Series, str]:
@@ -69,7 +70,7 @@ class Invest:
                     size=float(self.active[issuer]),
                     reasons=_reasons(by_issuer.get(issuer, []), hot=dw < 0),
                     rail_checks={"position_limit": pos_check, "turnover_limit": turn_check},
-                    cost=COST * abs(float(dw)),
+                    cost=2 * COST * abs(float(dw)),  # the trade and its funding leg
                 )
             )
         return out

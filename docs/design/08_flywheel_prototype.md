@@ -1,7 +1,8 @@
 # Design 08 — `flywheel/`: the flywheel prototype on mock data
 
-Status: system v1.1.0: the flywheel stands alone, with its own judge and an 80-quarter run
-(ADR-0034), and passes its acceptance test; design signed off (ADR-0028); build steps 1-3 done
+Status: system v1.2.0: the flywheel stands alone, with its own judge and an 80-quarter run
+(ADR-0034), measures its book's active return after costs (ADR-0035), and passes its
+acceptance test; design signed off (ADR-0028); build steps 1-3 done
 ([`flywheel/`](../../flywheel/README.md)) · Depends on: nothing else in this repository · Snapshots and per-component
 versions: [`flywheel/`](flywheel/README.md)
 
@@ -83,8 +84,8 @@ flowchart BT
 | Know | `context(issuer, as_of)`: facts known at t joined with traces resolved by t | Extraction, entity graph, theses, premise monitor, search |
 | Explore | Idea agent, scripted by default: 11 fields × 2 transforms (level, 4-quarter change) = 22 declarative specs, target `downgrade_4q`; or the `claude -p` Idea agent (step 4, ADR-0030), asked once per run through one cached model call, the same specs for every seed: 3 to 22 specs from the same menu, each a hypothesis or a negative control, at least 2 controls on undefined fields; skips spec hashes already in the ledger; waits until every new spec has 12 labelled decision dates, then registers the whole family, closes it and has the judge (`flywheel/judge.py`; p2 until system v1.0.0) judge each spec on walk-forward predictions; template Reporter | The other LLM agents, an Idea agent that reads `Context`, skills library, scheduler, sandbox |
 | Signal | One logistic fit per passed spec on data available before t; downgrade only | Call / tender, ensembles, feature store, serving |
-| Invest | One-rule Proposer (underweight if p above the policy threshold); two rails (position limit, turnover limit) as pure functions; costs on every trade (recorded per decision; charged against returns only when P&L exists) | Thesis input, liquidity rail, optimizer, P&L with costs charged, L2 / L3 judgement |
-| Learn | Acts first and last in each turn: resolves outcomes due at t (each trace appended to the PIT store, which is how Know reads it), then records the turn's decisions; realized Brier per signal | Re-evaluation flag, PM ratings, P&L attribution |
+| Invest | One-rule Proposer (underweight if p above the policy threshold); two rails (position limit, turnover limit) as pure functions; costs on both legs of every trade, the trade and its funding: the book stays fully invested (ADR-0035) | Thesis input, liquidity rail, optimizer, sizing, L2 / L3 judgement |
+| Learn | Acts first and last in each turn: resolves outcomes due at t (each trace appended to the PIT store, which is how Know reads it), then records the turn's decisions; realized Brier per signal; settles the book held since the last turn on the quarter's returns: active return = fully invested book minus equal weight, costs charged when trades are recorded (ADR-0035) | Re-evaluation flag, PM ratings, P&L attribution |
 
 Each component's version and change history: [`flywheel/README.md`](flywheel/README.md#components).
 
@@ -108,7 +109,8 @@ Each component's version and change history: [`flywheel/README.md`](flywheel/REA
    turn t+4 and none at t+3. The thresholds are conventions. Passing is system v1.0.0.
    *Since system v1.1.0 (ADR-0034) the null-side conditions are counted per family: decoys are
    at most 10% of all passes, and at most 2 of 20 seeds pass any spec in the b = 0 world; the
-   run is 80 quarters from quarter 68.*
+   run is 80 quarters from quarter 68. Since system v1.2.0 (ADR-0035) a fifth condition: the
+   active return after costs is above zero in at least 13 seeds.*
 4. Deepen one stage at a time, each step with a journal entry and a finding.
 
 Reproduce: `uv run python -m flywheel.run --seeds 20` (JSON per seed);
@@ -125,6 +127,7 @@ Reproduce: `uv run python -m flywheel.run --seeds 20` (JSON per seed);
 | 3b. The referee's new signal test (ADR-0033), on the same worlds | No false pass, and no pass at all (system stays v1.0.0) | Sign-flip test over time blocks plus an issuer-clustered test. Seeds 1000-1303, quarter 28: 0 of 304 seeds pass a spec in the b = 0 world, the b = 6 world and a b = 0 world with a persistent issuer effect. The factor is found in 0 seeds: 3 or 4 blocks cannot give a p-value below 1/8. Under a t-test on block means it was 5% of seeds, and that test missed its decoy limit (F78). The 70% of step 3a was almost all miscalibration. A 40-quarter world cannot pass a spec; the step-3 acceptance bar no longer holds under the current referee and needs a new record before any further flywheel work (F79) |
 | 3c. Standing alone: own judge, 80-quarter run, bar counted per family (ADR-0034) | Passed (system v1.1.0) | Seeds 0-19, run once, first turn at quarter 68 (13 or 14 time blocks): real factor 19 / 20 (needs ≥ 13); decoys 0 of 19 passes (needs ≤ 10%); b = 0 world 0 / 20 seeds with a pass (needs ≤ 2); traces at t+4 5,071 / 5,071, none at t+3. Before the bar was fixed, development seeds 200-219 gave 19 / 20, 0 and 0. The run takes 34 s on 8 cores (F80) |
 | 4. Deepen one stage at a time | Explore's Idea agent on `claude -p` built; its first acceptance run failed, the run under ADR-0034 passed | ADR-0030: 9 specs proposed; factor 17 / 20, decoys 8 / 140 = 5.7% (needs ≤ 5%), b = 0 world 2.8%, traces 4,247 / 4,247 (F74). The scripted agent stays the default. *Under the flywheel's own judge and the ADR-0034 bar, run once on seeds 0-19: factor 20 / 20, decoys 0% of passes, b = 0 world 0 / 20 seeds with a pass, traces 5,192 / 5,192; passed (F81). The field name gives the cause away, so this shows proposing, not discovery* |
+| 4a. Invest and Learn: active return after costs (ADR-0035) | Passed (system v1.2.0) | Condition fixed before the run: active return after costs above zero in at least 13 of 20 seeds. Seeds 0-19, run once: 17 / 20; the other four conditions as in 3c. Median gross 0.37% of NAV over the run, median net 0.09%: over the 20 seeds costs take 72% of the gross, and in 10 seeds the turnover rail binds on every turn. One seed found no factor and did not trade; two traded and lost after costs (F82) |
 
 ## Why these choices
 
@@ -148,6 +151,7 @@ Reproduce: `uv run python -m flywheel.run --seeds 20` (JSON per seed);
 | Explore judges a family whole, once | Benjamini-Hochberg across a family is only valid if every member is in it; registering specs as each gets enough history would close the family with some missing, or judge early members against a smaller N. Each spec is one trial, so a rerun or a later turn never retries it. 12 labelled dates (8 before the first test block, 4 to test) is the smallest walk-forward with one test year; the judge purges a training row whose label is not resolved strictly before the test block's first decision date, so the first fold fits on 4 dates, one quarter staler than Signal's fit: the conservative side, and the purge is the same rule the platform's referee applied. A crash after registration fails every open trial and closes the family, so it still counts. | The LLM Idea agent proposes specs over many turns; then one family per proposal batch. |
 | First turn at quarter 28, Explore judges then (until system v1.0.0; quarter 68 of 80 since ADR-0034, with 13 or 14 blocks of 4 test dates) | At quarter 28 every spec has 20 labelled decision dates (the change transform needs 5 quarters of history, the label 4 more), so walk-forward has 12 test dates; later turns still leave decisions at t ≤ 35 resolvable by quarter 39. A convention. First run (step 2, 20 seeds): the real factor passes in 6 of 20 (acceptance needs 18), decoys in 12 of 400 trials (3%), and all 632 resolved traces are in the Context at t+4, none earlier; power, not the null rate, is what step 3 must fix, as a recorded trial or world revision. | Step 3's measured power or null rate; any change is a recorded trial, not tuning. |
 | Invest: threshold 0.10, full underweight, turnover cap 5%, cost 25 bp | 0.10 is twice the ~5% 4-quarter base rate, so only names a spec ranks as clearly riskier move; a full underweight (active weight −1/N) needs no sizing model; the cap (10 full underweights at N = 200) makes the turnover rail bind sometimes, so it is exercised; 25 bp per unit traded is a plain cost on every trade. All conventions. | Invest is deepened (sizing, optimizer, liquidity). |
+| Active return of a fully invested book, both legs costed (ADR-0035) | A forecast is worth what the decision it changes earns after the cost of the change. If proceeds sat in cash, an underweight would give up 1.25% carry for certain and pay only above a 15.6% quarterly downgrade probability: that measures the funding choice. Spread over the other names, the active return is what the underweighted names earned against the rest, which is the signal's ranking. The funding leg is a real trade, so it is costed. | Invest gains sizing or an optimizer; or the rate over fresh seeds is unstable. |
 | Acceptance as rates over 20 seeds, outcome checked at t+4 | One seed's pass or fail is luck; a 4-quarter outcome is not known sooner than four turns later, so an earlier check would need look-ahead. 13 / 20 is set from the held-out pass rate 0.775 (P(≥ 13 / 20) ≈ 0.93), so a failure points at the loop, not at luck; the null-side 5% bars are what guard against false discovery and did not move (ADR-0029). All conventions. Since ADR-0034 the null side is counted per family, the unit the family test controls (F77): decoys at most 10% of passes, at most 2 of 20 no-cause seeds with a pass. | The rates are unstable across reruns with new seeds. |
 | One system version plus one per component | Components deepen independently and need their own history; the system number still names the snapshot that holds them. | Components stop changing independently. |
 
@@ -160,6 +164,7 @@ Reproduce: `uv run python -m flywheel.run --seeds 20` (JSON per seed);
 | Turn | One quarter of the clock: Learn resolves what is due, then Know, Explore, Signal, Invest, and Learn records the new decisions | One lap of the loop |
 | Contract | The fixed record type passed across one arc between stages | The plug shape between two parts |
 | Spec | A declarative feature definition, e.g. `delta(net_leverage, 4q) → downgrade_4q`, hashed for deduplication | An idea written as a recipe, not as code |
+| Active return | The fully invested book's return minus the equal-weight benchmark's, per quarter; after costs when the trading costs are subtracted | What the trades earned over doing nothing |
 | Planted factor | The cause the mock world uses to generate downgrades (Δleverage over 4 quarters) | The answer key |
 | Noise field | A generated field independent of downgrades; see Decoy | A decoy |
 | Rail | A pure function that accepts, clips or rejects a proposed trade against a fixed limit | A guardrail the agent cannot move |

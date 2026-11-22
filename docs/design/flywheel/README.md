@@ -33,8 +33,8 @@ diagrams render only where Mermaid is available (the published page), otherwise 
 | Know (stage 1) | [`VERSION.know`](VERSION.know) | 0.2.0 | 0.2.0 baseline |
 | Explore (stage 2) | [`VERSION.explore`](VERSION.explore) | 0.3.0 | 0.3.0 (system v1.1.0): judged by `judge.py` in one call per family; first judgement at quarter 68; 0.2.1 (system v0.3.0): a family is registered whole once every spec has the history, and a crash fails its open trials; 0.2.0 baseline |
 | Signal (stage 3) | [`VERSION.signal`](VERSION.signal) | 0.3.0 | 0.3.0 (system v0.3.0): `Score.fact_ids`, the facts each feature used; 0.2.0 baseline |
-| Invest (stage 4) | [`VERSION.invest`](VERSION.invest) | 0.3.0 | 0.3.0 (system v0.3.0): `Decision.cost`; reasons are the specs and facts behind the trade; N is the universe known at t; 0.2.0 baseline |
-| Learn (stage 5) | [`VERSION.learn`](VERSION.learn) | 0.3.0 | 0.3.0 (system v0.3.0): resolves at the start of the turn, before Know, and appends traces to the PIT store; 0.2.0 baseline |
+| Invest (stage 4) | [`VERSION.invest`](VERSION.invest) | 0.4.0 | 0.4.0 (system v1.2.0): the book is fully invested, so `Decision.cost` covers the trade and its funding leg (ADR-0035); 0.3.0 (system v0.3.0): `Decision.cost`; reasons are the specs and facts behind the trade; N is the universe known at t; 0.2.0 baseline |
+| Learn (stage 5) | [`VERSION.learn`](VERSION.learn) | 0.4.0 | 0.4.0 (system v1.2.0): settles the book each turn into an active return after costs (ADR-0035); 0.3.0 (system v0.3.0): resolves at the start of the turn, before Know, and appends traces to the PIT store; 0.2.0 baseline |
 
 Every component starts at 0.2.0, the system version when component versions began (system
 v0.2.1). When a component changes, add `<new version> (system v<A.B.C>): <what changed>` to the
@@ -44,7 +44,8 @@ front of its Changes cell.
 
 | Version | File | Status | Summary |
 |---|---|---|---|
-| 20261122T1038_v1.1.0 | no snapshot file: [Design 08](../08_flywheel_prototype.md) is the current text | Current; stands alone and passes acceptance | Own judge, 80-quarter run, bar counted per family (ADR-0034); acceptance on seeds 0–19: factor 19 / 20, no decoy pass, no pass in the b = 0 world |
+| 20261122T1111_v1.2.0 | no snapshot file: [Design 08](../08_flywheel_prototype.md) is the current text | Current; passes acceptance with the active-return condition | Active return of a fully invested book after costs (ADR-0035); acceptance on seeds 0–19: factor 19 / 20, no decoy pass, no-cause world 0 / 20, traces 5,071 / 5,071, active return after costs above zero in 17 / 20 (F82) |
+| 20261122T1038_v1.1.0 | no snapshot file: [Design 08](../08_flywheel_prototype.md) is the current text | Superseded by v1.2.0; stands alone and passes acceptance | Own judge, 80-quarter run, bar counted per family (ADR-0034); acceptance on seeds 0–19: factor 19 / 20, no decoy pass, no pass in the b = 0 world |
 | 20261122T0009_v1.0.0 | [en](20261122T0009_v1.0.0_flywheel_prototype_en.html) | Superseded by v1.1.0; the walking skeleton passed acceptance under the platform's first signal test | World b = 6 and a 13 / 20 bar (ADR-0029); acceptance on seeds 0–19: factor 15 / 20, decoys 3.0%, b = 0 world 2.3%, traces 3,844 / 3,844 at t+4 |
 | 20261121T2228_v0.3.0 | [en](20261121T2228_v0.3.0_flywheel_prototype_en.html) | Superseded by v1.0.0; steps 1–2 built | The walking skeleton runs: kernel clock and `panel`, five stages, `Score.fact_ids` and `Decision.cost`; Learn resolves first so the Context at t+4 holds turn t's trace |
 | 20261121T2147_v0.2.2 | [en](20261121T2147_v0.2.2_flywheel_prototype_en.html) | Superseded by v0.3.0 | Two fixes from the step 1 review (world: cause public before its effect; kernel: no back-dating) and acceptance scoring that corrects for clustering, with a `b = 0` check |

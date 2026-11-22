@@ -1,10 +1,16 @@
-"""Learn (stage 5): resolve outcomes when due, keep the traces, track realized Brier.
+"""Learn (stage 5): resolve outcomes when due, keep the traces, track realized Brier and the
+book's active return.
 
 Design 08 §4. Learn acts twice per turn: ``resolve`` first, before Know, and ``record`` last.
 A decision or score made at t resolves at the turn its label window (t, t + 4 quarters]
 closes. Each resolved decision becomes a ``Trace`` appended to the PIT store at that turn
 (field ``trace``, available then), before any stage reads the store at that time, so that
 turn's Know already sees it and no read at t ever changes later in the turn.
+
+Active return (ADR-0035): the book held since the last turn is settled on the returns of the
+quarter ending at t. Weights are the benchmark 1/N plus the active weights, rescaled to sum
+to 1 (fully invested); the active return is the book's return minus the equal-weight return,
+and each turn's trading costs are charged when the trades are recorded.
 """
 
 from __future__ import annotations
@@ -25,6 +31,16 @@ def _downgrades(view: pd.DataFrame) -> dict[str, pd.Series]:
     return {i: g[AVAILABLE_AT] for i, g in dg.groupby("issuer")}
 
 
+def active_return(book: dict[str, float], returns: pd.Series) -> float:
+    """Return of the fully invested book over one quarter, minus the equal-weight return.
+    ``returns`` is indexed by issuer; a name with no active weight holds the benchmark 1/N."""
+    if returns.empty:
+        return 0.0
+    w = 1 / len(returns) + returns.index.map(lambda i: book.get(i, 0.0)).to_numpy(float)
+    r = returns.to_numpy(float)
+    return float(w @ r / w.sum() - r.mean())
+
+
 def _hit(dg: dict[str, pd.Series], issuer: str, t0: pd.Timestamp) -> int:
     """1 if ``issuer`` was downgraded in (t0, t0 + 4 quarters], else 0."""
     times = dg.get(issuer)
@@ -37,15 +53,23 @@ class Learn:
     pending_scores: list[Score] = field(default_factory=list)
     traces: list[Trace] = field(default_factory=list)
     brier: dict[str, list[float]] = field(default_factory=dict)  # spec id -> squared errors
+    book: dict[str, float] = field(default_factory=dict)  # issuer -> active weight held
+    gross: list[float] = field(default_factory=list)  # per turn: active return before costs
+    costs: float = 0.0  # trading costs of every recorded decision
 
     def record(self, decisions: list[Decision], scores: list[Score]) -> None:
         """Queue this turn's decisions and scores (last step of the turn)."""
         self.pending += decisions
         self.pending_scores += scores
+        self.book.update({d.issuer: d.size for d in decisions})
+        self.costs += sum(d.cost for d in decisions)
 
     def resolve(self, store: PITStore, t: pd.Timestamp) -> list[Trace]:
         """Resolve what is due at t (first step of the turn): traces into the store, Brier."""
-        dg = _downgrades(store.as_of(t))
+        view = store.as_of(t)
+        ret = view[(view["field"] == "return") & (view["period_end"] == t)]
+        self.gross.append(active_return(self.book, ret.set_index("issuer")["value"]))
+        dg = _downgrades(view)
         due = [d for d in self.pending if label_end(d.as_of) <= t]
         self.pending = [d for d in self.pending if label_end(d.as_of) > t]
         new = [Trace(d.id, _hit(dg, d.issuer, d.as_of), t) for d in due]
@@ -70,6 +94,10 @@ class Learn:
             y = _hit(dg, s.issuer, s.as_of)
             self.brier.setdefault(s.spec_id, []).append((s.p - y) ** 2)
         return new
+
+    def active_return_net(self) -> float:
+        """Sum over turns of the gross active return minus the trading costs (not compounded)."""
+        return sum(self.gross) - self.costs
 
     def realized_brier(self) -> dict[str, float]:
         return {k: round(sum(v) / len(v), 5) for k, v in self.brier.items()}

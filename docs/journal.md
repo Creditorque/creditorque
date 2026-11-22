@@ -1839,3 +1839,27 @@ and the system version does not change, because no code changed.
 Next:     design Know, Signal and Invest one by one before deepening any of them.
 Evidence: flywheel/run.py, flywheel/idea.py, docs/decisions/0034-flywheel-stands-alone.md, F74
 Tags:     experiment, flywheel
+
+## 20261122T1118 — Invest and Learn: the book's active return after costs; acceptance passed (ADR-0035)
+Context:  the owner accepted three small designs for Know, Signal and Invest, this one first.
+Invest recorded a cost per trade and nothing measured what the trades earned.
+Tried:    ADR-0035, fixed before any run. Learn settles the book held since the last turn on
+the quarter's returns; the book is fully invested, so the active return is what the
+underweighted names earned against the rest, and Invest charges 25 bp on both legs of a
+trade. One acceptance condition added: active return after costs above zero in at least 13 of
+20 seeds. Cash funding was rejected by arithmetic: it pays only above a 15.6% quarterly
+downgrade probability. Run once on seeds 0-19; no development run.
+Result:   17 / 20 seeds above zero; passed. The other conditions are unchanged from the last
+run: factor 19 / 20, no decoy pass, no-cause world 0 / 20, traces 5,071 / 5,071. Median gross
+active return 0.37% of NAV over the run, median net 0.09%. Costs take 72% of the gross over
+the 20 seeds; in 10 seeds the turnover rail binds on every turn. Seed 1 found no factor and
+did not trade; seeds 9 and 11 traded and lost after costs. Costs are charged on all 12 turns
+and 11 quarters settle, so the last turn's trades count against the book; seed 11 is below
+zero by less than that turn's cost. The count stays 17.
+Learned:  the ranking is worth something and the one-rule Proposer gives most of it back in
+trading: it restores and re-enters names as scores cross one threshold. That is a result
+about the rule, recorded and not tuned.
+Next:     Know's per-spec record and Signal's suspension rule, built together.
+Evidence: docs/decisions/0035-flywheel-active-return.md, flywheel/learn.py, flywheel/invest.py,
+flywheel/run.py, tests/flywheel/test_skeleton.py
+Tags:     decision, experiment, flywheel

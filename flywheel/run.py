@@ -6,8 +6,9 @@ reads the world through the PIT store at t. Per seed the run prints what each st
 and one acceptance check on the Contexts the loop actually built: a decision made at turn k is
 in its issuer's precedents at turn k + 4 and not at k + 3.
 
-``--accept`` runs the acceptance test (ADR-0034): the same seeds on the world and on a world
-with no cause (b = 0, intercept re-solved for 5% annual downgrades), and prints the verdict.
+``--accept`` runs the acceptance test (ADR-0034, ADR-0035): the same seeds on the world and
+on a world with no cause (b = 0, intercept re-solved for 5% annual downgrades), and prints the
+verdict.
 ``--agent llm`` swaps the scripted Idea agent for the ``claude -p`` one (ADR-0030).
 
 Reproduce: ``uv run python -m flywheel.run --seeds 20`` (JSON per seed; the ledger of each
@@ -44,6 +45,7 @@ START_Q = 68
 FACTOR_MIN = 13  # of 20 seeds: a demonstration bar, kept from the first acceptance record
 DECOY_MAX = 0.10  # decoys as a share of all passes: the rate Benjamini-Hochberg controls
 NULL_SEEDS_MAX = 2  # of 20 seeds of the b = 0 world that pass any spec
+PNL_MIN = 13  # of 20 seeds whose active return after costs is above zero (ADR-0035)
 # No cause: a with 1 - (1 - expit(a))^4 = 5% annual downgrades.
 NULL_TRUTH = Truth(a=-math.log(1 / (1 - 0.95**0.25) - 1), b=0.0)
 
@@ -79,7 +81,8 @@ def run_seed(
         seen.append({p.decision_id for c in ctx.values() for p in c.precedents})
         log.append({"t": str(t.date()), "contexts": len(ctx), "passed": len(passed),
                     "scores": len(sc), "decisions": [d.id for d in dec],
-                    "cost": sum(d.cost for d in dec), "traces": len(tr)})  # fmt: skip
+                    "cost": sum(d.cost for d in dec), "traces": len(tr),
+                    "active_return": learn.gross[-1]})  # fmt: skip
     check = trace_timing(log, seen)
     for r in log:
         r["decisions"] = len(r["decisions"])
@@ -114,13 +117,16 @@ def summary(world, explore: Explore, learn: Learn, log: list) -> dict:
         "decisions": sum(r["decisions"] for r in log),
         "traces": len(learn.traces),
         "cost": round(sum(r["cost"] for r in log), 6),
+        "active_return_gross": round(sum(learn.gross), 6),
+        "active_return_net": round(learn.active_return_net(), 6),
         "realized_brier": {name[k]: v for k, v in learn.realized_brier().items()},
         "turn_log": log,
     }
 
 
 def accept(runs: list[dict], null_runs: list[dict]) -> dict:
-    """The acceptance test of ADR-0034 over the seeds in ``runs`` and ``null_runs``."""
+    """The acceptance test of ADR-0034 and ADR-0035 over the seeds in ``runs`` and
+    ``null_runs``."""
     n = len(runs)
     factor = sum(r["factor_passed"] for r in runs)
     passes = sum(len(r["passed"]) for r in runs)
@@ -130,16 +136,19 @@ def accept(runs: list[dict], null_runs: list[dict]) -> dict:
     found = sum(r["trace_in_context"]["found"] for r in runs)
     checked = sum(r["trace_in_context"]["checked"] for r in runs)
     early = sum(r["trace_in_context"]["early"] for r in runs)
+    paid = sum(r["active_return_net"] > 0 for r in runs)
     conditions = {
         f"factor >= {FACTOR_MIN} / 20": factor >= FACTOR_MIN * n / 20,
         f"decoys <= {DECOY_MAX:.0%} of passes": noise <= DECOY_MAX,
         f"b = 0 seeds with a pass <= {NULL_SEEDS_MAX} / 20": null <= NULL_SEEDS_MAX * n / 20,
         "traces at t+4, none at t+3": found == checked and early == 0,
+        f"active return after costs > 0 in >= {PNL_MIN} / 20": paid >= PNL_MIN * n / 20,
     }
     return {
         "seeds": n, "factor_passed": factor, "decoy_share_of_passes": round(noise, 4),
         "null_seeds_with_a_pass": null, "traces": {"checked": checked, "found": found,
-        "early": early}, "conditions": conditions, "passed": all(conditions.values()),
+        "early": early}, "seeds_with_positive_active_return": paid,
+        "conditions": conditions, "passed": all(conditions.values()),
     }  # fmt: skip
 
 

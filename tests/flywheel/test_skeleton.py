@@ -6,12 +6,12 @@ import pandas as pd
 import pytest
 
 from flywheel import know
-from flywheel.contracts import Score
+from flywheel.contracts import Decision, Score
 from flywheel.explore import Explore, idea_agent, predictions, spec_id
 from flywheel.invest import COST, Invest, position_limit, turnover_limit
 from flywheel.judge import Ledger, walk_forward
 from flywheel.kernel import HORIZON_Q, feature_at, fit_logit, label_end, labels, panel, turns
-from flywheel.learn import Learn
+from flywheel.learn import Learn, active_return
 from flywheel.pit import AVAILABLE_AT
 from flywheel.run import run_seed
 from flywheel.store import PITStore
@@ -188,7 +188,7 @@ def test_invest_underweights_hot_names_with_reasons_and_cost_then_restores():
     dec = inv.run(t, [_score("A", t, 0.5), _score("B", t, 0.01)], ctx)
     assert [(d.issuer, d.action, d.size) for d in dec] == [("A", "underweight", -1 / 200)]
     assert dec[0].reasons == ("spec-x", "fin:A:net_leverage")  # the spec and its facts only
-    assert dec[0].cost == pytest.approx(COST / 200)
+    assert dec[0].cost == pytest.approx(2 * COST / 200)  # the trade and its funding leg
     assert dec[0].rail_checks["position_limit"] == "pass"
     again = inv.run(t2, [_score("A", t2, 0.01)], ctx)
     assert [(d.issuer, d.action, d.size) for d in again] == [("A", "restore", 0.0)]
@@ -245,5 +245,39 @@ def test_one_seed_runs_every_turn_and_each_trace_reaches_know_at_t_plus_4(tmp_pa
     tic = out["trace_in_context"]
     assert tic["checked"] == out["traces"] > 0
     assert tic["found"] == tic["checked"] and tic["early"] == 0
+    # The book is settled before the turn's trades are recorded: the first turn trades and
+    # has nothing to settle; later turns do.
+    first, rest = out["turn_log"][0], out["turn_log"][1:]
+    assert first["decisions"] > 0 and first["active_return"] == pytest.approx(0.0, abs=1e-15)
+    assert any(abs(r["active_return"]) > 1e-9 for r in rest)
     with pytest.raises(FileExistsError):
         run_seed(200, tmp_path)
+
+
+def test_active_return_of_a_fully_invested_book_by_hand():
+    r = pd.Series({"A": -0.08, "B": 0.01, "C": 0.01, "D": 0.01})  # benchmark: -0.0125
+    assert active_return({}, r) == pytest.approx(0.0)
+    # A fully underweighted: the book is B, C, D at 1/3 each and earns 0.01.
+    assert active_return({"A": -0.25}, r) == pytest.approx(0.01 - (-0.0125))
+    # Underweighting a name that was not downgraded changes nothing when the rest earn the same.
+    flat = pd.Series({"A": 0.01, "B": 0.01})
+    assert active_return({"A": -0.5}, flat) == pytest.approx(0.0)
+    assert active_return({"A": -0.25}, pd.Series(dtype=float)) == 0.0
+
+
+def test_learn_settles_the_book_on_the_next_quarter_and_charges_costs():
+    t = Q[20]
+    store = PITStore()
+    store.append(W.records, at=W.records[AVAILABLE_AT].min())
+    learn = Learn()
+    learn.resolve(store, t)
+    assert learn.gross == pytest.approx([0.0])  # nothing held yet
+    ret = W.records[(W.records["field"] == "return") & (W.records["period_end"] == Q[21])]
+    loser = ret.sort_values("value")["issuer"].iloc[0]
+    n = ret["issuer"].nunique()
+    d = Decision(f"{t.date()}:{loser}", t, loser, "underweight", -1 / n, (), {}, 0.001)
+    learn.record([d], [])
+    learn.resolve(store, Q[21])
+    r = ret.set_index("issuer")["value"]
+    assert learn.gross[1] == pytest.approx(r.drop(loser).mean() - r.mean())
+    assert learn.active_return_net() == pytest.approx(learn.gross[1] - 0.001)

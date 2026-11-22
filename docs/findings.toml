@@ -903,3 +903,14 @@ result = "Factor found in 20 / 20 seeds (needs 13); decoys 0% of passes (needs a
 outcome = "worked"
 gist = "A smaller, reasoned family passes more easily than 22 blind specs, but the field name gives the cause away: the agent has shown it can propose, not that it can discover."
 evidence = ["flywheel/run.py", "flywheel/idea.py", "docs/decisions/0034-flywheel-stands-alone.md", "docs/design/08_flywheel_prototype.md"]
+
+[[finding]]
+id = "F82"
+date = "20261122T1118"
+area = "flywheel"
+title = "Acting on the scores pays after costs in 17 of 20 worlds, and costs take 72% of the gross"
+tried = "ADR-0035: Learn settles a fully invested book each quarter (active return = book minus equal weight), Invest charges 25 bp on both legs of a trade. Condition fixed before the run: active return after costs above zero in at least 13 of 20 seeds. Seeds 0-19, run once, nothing tuned."
+result = "17 / 20 seeds above zero (passed); median gross 0.37% of NAV over the run, median net 0.09%. Costs take 72% of the gross; the turnover rail binds on every turn in 10 seeds. One seed found no factor and did not trade, two traded and lost after costs. The other four acceptance conditions are unchanged."
+outcome = "worked"
+gist = "A forecast is worth what its decision earns after the cost of the change: the ranking is real, and a one-threshold rule hands most of it back in trading."
+evidence = ["docs/decisions/0035-flywheel-active-return.md", "flywheel/learn.py", "flywheel/invest.py", "flywheel/run.py", "docs/design/08_flywheel_prototype.md"]

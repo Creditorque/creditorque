@@ -1,15 +1,17 @@
-"""The acceptance verdict of ADR-0034 (flywheel.run.accept) on hand-built run summaries."""
+"""The acceptance verdict of ADR-0034 and ADR-0035 (flywheel.run.accept) on hand-built run
+summaries."""
 
 from scipy.special import expit
 
 from flywheel.run import NULL_TRUTH, accept
 
 
-def _run(factor: bool, noise: int, traces=(10, 10, 0)) -> dict:
+def _run(factor: bool, noise: int, traces=(10, 10, 0), net=0.01) -> dict:
     checked, found, early = traces
     passed = [{"field": "net_leverage"}] * factor + [{"field": "field_01"}] * noise
     return {
         "factor_passed": factor, "noise_passed": noise, "passed": passed,
+        "active_return_net": net,
         "trace_in_context": {"checked": checked, "found": found, "early": early},
     }  # fmt: skip
 
@@ -34,6 +36,9 @@ def test_each_condition_can_fail_alone():
     assert accept(ok, [_run(False, 5 * int(k < 2)) for k in range(20)])["passed"]
     assert not accept([_run(True, 0, (10, 9, 0))] * 20, null)["passed"]  # a trace missing
     assert not accept([_run(True, 0, (10, 10, 1))] * 20, null)["passed"]  # a trace early
+    # Active return after costs above zero in 12 seeds only; exactly zero does not count.
+    assert not accept([_run(True, 0, net=0.01 * (k < 12)) for k in range(20)], null)["passed"]
+    assert accept([_run(True, 0, net=0.01 * (k < 13)) for k in range(20)], null)["passed"]
 
 
 def test_decoys_are_a_share_of_passes_and_nothing_passed_is_zero():
