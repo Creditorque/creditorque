@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 27 · Did not work: 9 · Mixed: 16 · Caught before it mattered: 15
+Worked: 27 · Did not work: 10 · Mixed: 16 · Caught before it mattered: 16
 
 ## Gist: worked
 
@@ -49,6 +49,7 @@ Worked: 27 · Did not work: 9 · Mixed: 16 · Caught before it mattered: 15
 - **F33** Lead time on the one issuer that failed means nothing when most peers get the same alert; the pre-registered base rate caught it, and the cause was an event rule without direction.
 - **F36** Masking is a claim to be tested: names and years were hidden, but people, address and products still told the model whom it was reading.
 - **F40** A recognition probe must first recognise something: on short excerpts it named nobody even with lender and subsidiary names left in, so passing it proved nothing, and one event cannot settle memory against signal.
+- **F68** The null rate is sound but the out-of-sample judgement lacks power that a bigger world or stronger cause alone does not buy; examine the test before changing the world.
 
 ## All findings
 
@@ -587,3 +588,19 @@ Worked: 27 · Did not work: 9 · Mixed: 16 · Caught before it mattered: 15
 - Tried: Built flywheel step 2: kernel clock and one shared feature and label definition, the five stages (scripted Idea agent with 22 specs judged once by the p2 Evaluator, logistic Signal, one-rule Invest with two rails and costs, Learn appending traces to the PIT store), and a 20-seed run.
 - Result: The loop closes: all 632 resolved traces are in the Context at t+4 and none earlier. Decoys pass 12 of 400 trials (3%), but the real factor passes in only 6 of 20 seeds against the 18 needed. A unit test caught a family closed before all its specs had history; the quant review caught traces reaching Know one turn late behind a check that could not fail.
 - Evidence: `flywheel/run.py`, `flywheel/explore.py`, `flywheel/learn.py`, `tests/flywheel/test_skeleton.py`, `docs/design/flywheel/20261121T2228_v0.3.0_flywheel_prototype_en.html`
+
+### F68 · 20261121T2253 · flywheel — No judging time, world size or cause strength in the grid gives acceptance power
+
+**Outcome: Did not work.** The null rate is sound but the out-of-sample judgement lacks power that a bigger world or stronger cause alone does not buy; examine the test before changing the world.
+
+- Tried: Measured Explore's p2 judgement on 40 seeds held out from acceptance over judging quarter {28, 32}, issuers {200, 400} and b {2, 3, 0}, with a decision rule fixed before the run (factor >= 38 / 40, decoys and b = 0 specs <= 5%).
+- Result: No setting qualifies. Best: b = 3, 400 issuers, quarter 32: factor 31 / 40. At b = 2 judging later adds nothing (6 / 40 both); 400 issuers gives 23 / 40. Decoys 0.8-3.3% and b = 0 specs 0.7-3.3% in every cell.
+- Evidence: `scripts/flywheel_evaluator_power.py`, `docs/journal.md`
+
+### F69 · 20261121T2314 · flywheel — The real factor fails p2 on interval width; the pre-fixed gate rule misread ties
+
+**Outcome: Caught before it mattered.** Power is lost to a wide interval on a weak Brier signal with ~3 independent test blocks, not to BH; a diagnosis rule needs a tie-break before it decides.
+
+- Tried: Re-judged the F68 worlds (seeds 100-139, quarter 28, issuers {200, 400}, b {2, 3}) keeping both Brier skill intervals, BH and checks per factor spec, with a rule fixed first: classify each failure by the first gate the factor spec with the smaller BH p fails.
+- Result: The rule says 'score' (31 of 51 at b = 2), but 60 of 85 failures tie on BH p (59 at p = 1) and fall to the level spec, which has no skill. On the change spec (post hoc) the interval binds in 23 of 34 failures at 200 issuers, b = 2; BH in 2. In-sample ceiling BSS is 0.005; the test sees about 3 independent 4-date blocks.
+- Evidence: `scripts/flywheel_power_diagnosis.py`, `docs/journal.md`

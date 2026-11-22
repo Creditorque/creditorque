@@ -1431,3 +1431,51 @@ any change (judging later, more test dates, b) is a recorded trial or world revi
 Evidence: flywheel/, tests/flywheel/test_skeleton.py,
 docs/design/flywheel/20261121T2228_v0.3.0_flywheel_prototype_en.html, F67, commit cd53f68
 Tags:     experiment, failure, fix
+
+## 20261121T2253 — Flywheel step 3, measurement: no setting in the grid gives the power acceptance needs
+Context:  step 2 passed the real factor in 6 of 20 seeds. Before the acceptance run, measure
+how Explore's p2 judgement behaves, with the decision rule fixed in the script before any run.
+Tried:    `scripts/flywheel_evaluator_power.py`: judging quarter {28, 32} x issuers {200, 400}
+x b {2, 3, 0} (intercept re-solved for 5% annual downgrades), seeds 100-139 so the choice is
+not fitted to the acceptance seeds 0-19. 480 judgements, each 22 trials in its own p2 ledger.
+Rule: a setting qualifies at >= 38 / 40 factor passes, decoys <= 5% and the b = 0 world <= 5%;
+take the smallest change (when to look < data < cause strength); if none qualifies, stop.
+Result:   none qualifies. Factor passes out of 40: q28 n200: b2 6, b3 17; q28 n400: b2 23,
+b3 29; q32 n200: b2 6, b3 20; q32 n400: b2 23, b3 31. Decoys 0.8-3.3% in every cell; in the
+b = 0 worlds all specs 0.7-3.3%. Judging four quarters later adds almost nothing at b = 2;
+doubling issuers is the biggest single gain; even b = 3 with 400 issuers reaches 31 / 40.
+Learned:  the null side is sound everywhere, so the gap is power, and it is not cheap to buy
+with the world alone. The in-sample clustered t of step 1 (18 / 20) overstated what p2's
+out-of-sample Brier skill test, with BH over 22 specs, can detect. The next lever is the
+judgement itself (what it tests, how many test dates it sees), not a larger world.
+Next:     a new recorded measurement: find why p2 rejects the factor (BSS, CI and BH p-value per
+seed) before any change; no acceptance run until a setting qualifies under a rule fixed first.
+Evidence: scripts/flywheel_evaluator_power.py, data/flywheel/power/20261122T034852 (ledgers,
+untracked), F68
+Tags:     experiment, failure
+
+## 20261121T2314 — Flywheel step 3, diagnosis: the factor fails on interval width, and the pre-fixed rule mislabelled it
+Context:  F68 found no setting with acceptance power. Before any change, find which gate of
+p2's judgement rejects the real factor, with the classification rule fixed in the script first.
+Tried:    `scripts/flywheel_power_diagnosis.py`: the same worlds (seeds 100-139, quarter 28,
+issuers {200, 400}, b {2, 3}) through the unchanged Explore path, keeping both Brier skill
+intervals, the BH result and the checks for the level and change specs of the factor. Rule: per
+failed seed take the factor spec with the smaller BH p and name its first failing gate (check,
+score, interval, BH); the majority class at b = 2 names the next lever.
+Result:   pass counts reproduce F68 (6, 17, 23, 29 / 40). The rule returns "score" (31 of 51
+b = 2 failures), but in 60 of 85 failures both specs tie on BH p (59 at p = 1) and the tie falls to the
+level spec, which carries no skill (median BSS -0.001). Read on the change spec instead (post
+hoc, not the decision): at 200 issuers, b = 2, interval binds in 23 of 34 failures (point skill
+> 0, 95% interval reaches 0), score in 9, BH in 2; median raw p of those 34 is 0.32. Ceiling check on seeds
+100-119 (`--ceiling`): an in-sample fit on all labelled rows reaches median BSS 0.005;
+walk-forward gets 0.0024.
+Learned:  the cause is weak in Brier units (ceiling 0.005 at 5% annual downgrades), and the test
+sees 12 test dates in blocks of 4 (the label horizon): about 3 independent blocks, so the
+interval is wide. BH is rarely the binding gate. The rule itself had a defect: "smaller BH p"
+has no tie-break, and ties are the common case for failures.
+Next:     fix the rule's defect in a new pre-fixed rule (classify the spec the world's cause acts
+on), then choose one lever aimed at interval width: more independent test blocks (a longer
+world), or a statistic with more power for rare events (a p2 change, which needs an ADR).
+Evidence: scripts/flywheel_power_diagnosis.py, data/flywheel/diagnosis/20261122T041213
+(ledgers and rows.json, untracked), F69
+Tags:     experiment, failure, surprise

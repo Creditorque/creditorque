@@ -749,3 +749,25 @@ result = "The loop closes: all 632 resolved traces are in the Context at t+4 and
 outcome = "mixed"
 gist = "Out-of-sample judging at quarter 28 has far less power than the in-sample power check suggested; fix power in step 3 as a recorded trial."
 evidence = ["flywheel/run.py", "flywheel/explore.py", "flywheel/learn.py", "tests/flywheel/test_skeleton.py", "docs/design/flywheel/20261121T2228_v0.3.0_flywheel_prototype_en.html"]
+
+[[finding]]
+id = "F68"
+date = "20261121T2253"
+area = "flywheel"
+title = "No judging time, world size or cause strength in the grid gives acceptance power"
+tried = "Measured Explore's p2 judgement on 40 seeds held out from acceptance over judging quarter {28, 32}, issuers {200, 400} and b {2, 3, 0}, with a decision rule fixed before the run (factor >= 38 / 40, decoys and b = 0 specs <= 5%)."
+result = "No setting qualifies. Best: b = 3, 400 issuers, quarter 32: factor 31 / 40. At b = 2 judging later adds nothing (6 / 40 both); 400 issuers gives 23 / 40. Decoys 0.8-3.3% and b = 0 specs 0.7-3.3% in every cell."
+outcome = "failed"
+gist = "The null rate is sound but the out-of-sample judgement lacks power that a bigger world or stronger cause alone does not buy; examine the test before changing the world."
+evidence = ["scripts/flywheel_evaluator_power.py", "docs/journal.md"]
+
+[[finding]]
+id = "F69"
+date = "20261121T2314"
+area = "flywheel"
+title = "The real factor fails p2 on interval width; the pre-fixed gate rule misread ties"
+tried = "Re-judged the F68 worlds (seeds 100-139, quarter 28, issuers {200, 400}, b {2, 3}) keeping both Brier skill intervals, BH and checks per factor spec, with a rule fixed first: classify each failure by the first gate the factor spec with the smaller BH p fails."
+result = "The rule says 'score' (31 of 51 at b = 2), but 60 of 85 failures tie on BH p (59 at p = 1) and fall to the level spec, which has no skill. On the change spec (post hoc) the interval binds in 23 of 34 failures at 200 issuers, b = 2; BH in 2. In-sample ceiling BSS is 0.005; the test sees about 3 independent 4-date blocks."
+outcome = "caught"
+gist = "Power is lost to a wide interval on a weak Brier signal with ~3 independent test blocks, not to BH; a diagnosis rule needs a tie-break before it decides."
+evidence = ["scripts/flywheel_power_diagnosis.py", "docs/journal.md"]
