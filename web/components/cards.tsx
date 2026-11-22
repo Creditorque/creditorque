@@ -1,5 +1,4 @@
-import Link from "next/link";
-import type { Finding, Module } from "@/lib/data";
+import type { Finding } from "@/lib/data";
 import { Chip, when } from "@/lib/format";
 
 export function FindingCard({ f, outcomes }: { f: Finding; outcomes: Record<string, string> }) {
@@ -24,23 +23,6 @@ export function FindingCard({ f, outcomes }: { f: Finding; outcomes: Record<stri
 
 export function Findings({ list, outcomes }: { list: Finding[]; outcomes: Record<string, string> }) {
   return <div className="timeline">{list.map((f) => <FindingCard key={f.id} f={f} outcomes={outcomes} />)}</div>;
-}
-
-const PAGE: Record<string, string> = { p1: "/notebook/p1/", p2: "/notebook/p2/", p3: "/notebook/p3/", p4: "/notebook/p4/" };
-
-export function ModuleCard({ m }: { m: Module }) {
-  const v = Object.entries(m.verdicts || {});
-  const page = PAGE[m.id];
-  return (
-    <div className="card">
-      <div className="label">{m.id} · {m.milestone}</div>
-      <h3>{page ? <Link href={page}>{m.name}</Link> : m.name}</h3>
-      <div><Chip cls={m.status === "planned" ? "plain" : "caught"}>{m.status}</Chip></div>
-      <p className="small muted" style={{ margin: 0 }}>{m.summary}</p>
-      {v.length > 0 && <div className="filters">{v.map(([k, n]) => <Chip key={k} cls={k}>{n} {k}</Chip>)}</div>}
-      {m.reproduce && <code className="small">{m.reproduce}</code>}
-    </div>
-  );
 }
 
 export function Expectations({ e }: { e: Record<string, boolean> }) {

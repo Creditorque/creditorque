@@ -322,3 +322,15 @@ a.fw-node:hover, a.fw-node:focus-visible { transform: translate(-50%, calc(-50% 
   .sflow { grid-auto-flow: row; gap: 22px; }
   .sflow li + li::before { content: "\2193"; left: 50%; top: -20px; transform: translateX(-50%); }
 }
+
+/* Lab Notebook index: the whole loop, then one row per stage, then the record. */
+.nb-loop, .nb-stages li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 12px 20px; align-items: start; padding: 14px 16px; border: 1px solid var(--line); border-left: 4px solid var(--c, var(--accent)); border-radius: 10px; background: var(--surface); }
+.nb-stages { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.nb-stages li { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1.4fr); }
+.nb-stage-head { display: flex; gap: 10px; align-items: center; }
+.nb-loop h3, .nb-stages h3 { margin: 0; font-size: 1.15rem; color: var(--c, var(--ink)); }
+.nb-loop p, .nb-stages p { margin: 0; color: var(--ink-2); }
+.nb-pages { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+.nb-pages .card { padding: 10px 12px; gap: 4px; background: var(--bg); }
+@media (max-width: 900px) { .nb-loop, .nb-stages li { grid-template-columns: minmax(0, 1fr); } }
+.nb-stage-head .fw-n { flex: none; }
