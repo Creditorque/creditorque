@@ -7,6 +7,7 @@ checked; nothing is ever updated, removed or back-dated; reads return copies.
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 
 from .pit import AVAILABLE_AT, as_of
@@ -48,7 +49,9 @@ class PITStore:
         _reject(new[new[AVAILABLE_AT] < at], f"dated before the append time {at}")
         _reject(new[new[AVAILABLE_AT] < new["period_end"]], "available before its period ended")
         ids = new["source_id"]
-        _reject(new[ids.duplicated() | ids.isin(self._seen)], "source id already stored")
+        # A set lookup per new id: ``isin`` would rebuild the whole set on every append.
+        stored = np.fromiter((i in self._seen for i in ids), bool, len(ids))
+        _reject(new[ids.duplicated() | stored], "source id already stored")
         self._rows = new if self._rows.empty else pd.concat([self._rows, new], ignore_index=True)
         self._seen.update(ids)
         self._clock = at

@@ -331,3 +331,32 @@ def test_issuer_effect_persists_keeps_the_rate_and_leaves_the_fields_alone():
     assert b.mean() == pytest.approx(a.mean(), rel=0.15)  # 40 quarters x 1.27% = 0.51 each
     assert a.var() / a.mean() < 1.2  # independent quarters: close to Poisson
     assert b.var() / b.mean() > 1.5  # a persistent effect: some issuers downgrade repeatedly
+
+
+def test_a_cause_that_stops_changes_nothing_before_and_removes_the_effect_after():
+    stop = 20
+    cut = generate(seed=3).quarter_ends[stop - 1]  # the last quarter with the cause
+    a, b = generate(seed=3).records, generate(seed=3, truth=Truth(stop_q=stop)).records
+    from flywheel.world import FINANCIAL_FIELDS
+
+    fin = lambda r: r[r["field"].isin(FINANCIAL_FIELDS)].reset_index(drop=True)  # noqa: E731
+    pd.testing.assert_frame_equal(fin(a), fin(b))  # every financial value is the same
+    # Up to the stop the same issuers are downgraded in the same quarters (the day within the
+    # quarter is drawn after all downgrades, so it may differ) and the returns are the same.
+    hit_a, hit_b = _downgrade_quarters(a).to_numpy(), _downgrade_quarters(b).to_numpy()
+    assert (hit_a[:stop] == hit_b[:stop]).all() and (hit_a[stop:] != hit_b[stop:]).any()
+    ret = lambda r: r[(r["field"] == "return") & (r["period_end"] <= cut)]  # noqa: E731
+    pd.testing.assert_frame_equal(ret(a).reset_index(drop=True), ret(b).reset_index(drop=True))
+    # After it the factor no longer moves the hazard: pooled over 8 worlds the slope on the
+    # driver is within 2 standard errors of zero, and downgrades stay near 5% a year.
+    xs, ys = [], []
+    for s in range(8):
+        r = generate(seed=s, truth=Truth(stop_q=stop)).records
+        x = _wide(r, TRUTH.factor).diff(TRUTH.horizon_q).shift(1).to_numpy()[stop:]
+        y = _downgrade_quarters(r).to_numpy(dtype=float)[stop:]
+        xs.append(x.ravel())
+        ys.append(y.ravel())
+    x, y = np.concatenate(xs), np.concatenate(ys)
+    beta, se = _logit(x, y)
+    assert abs(beta[1]) < 2 * se[1]
+    assert 0.04 < 1 - (1 - y.mean()) ** 4 < 0.06

@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 35 · Did not work: 15 · Mixed: 17 · Caught before it mattered: 18
+Worked: 36 · Did not work: 15 · Mixed: 17 · Caught before it mattered: 18
 
 ## Gist: worked
 
@@ -45,6 +45,7 @@ Worked: 35 · Did not work: 15 · Mixed: 17 · Caught before it mattered: 18
 - **F82** A forecast is worth what its decision earns after the cost of the change: the ranking is real, and a one-threshold rule hands most of it back in trading.
 - **F84** A trading threshold is a statement about costs: for a position held over the forecast's horizon, compute it as base rate + round-trip cost / loss avoided, and hold until the name is no riskier than average.
 - **F85** A threshold written as a formula of the cost moves when the cost does; the higher return is the assumption's, not the rule's.
+- **F86** The rule that failed on single scores works on blocks: count live evidence in the judge's unit, and test a stop rule in two worlds, one for each kind of error.
 
 ## Gist: did not work
 
@@ -745,3 +746,11 @@ Worked: 35 · Did not work: 15 · Mixed: 17 · Caught before it mattered: 18
 - Tried: Trading cost lowered from 25 bp to 10 bp per leg by the owner's choice (a convention of the mock world). The entry follows: 0.05 + 4 x 10 bp / 8% = 0.10. Fixed before the run: the five acceptance conditions hold. Seeds 0-19, run once.
 - Result: Passed: active return after costs above zero in 19 / 20 seeds; median gross 0.42% of NAV, median net 0.33%; costs take 25% of the gross (30% with the way back of the 1,100 names still underweight); 6,243 decisions against 644; the turnover rail binds on 165 of 240 turns.
 - Evidence: `flywheel/invest.py`, `docs/design/08_flywheel_prototype.md`, `docs/journal.md`
+
+### F86 · 20261122T1229 · flywheel — Counted in blocks of one horizon, the live record stops a dead signal in 19 of 20 worlds and a live one in 1
+
+**Outcome: Worked.** The rule that failed on single scores works on blocks: count live evidence in the judge's unit, and test a stop rule in two worlds, one for each kind of error.
+
+- Tried: ADR-0036: Learn stores each resolved score's loss difference, Know gathers them into blocks of 4 decision dates, Signal suspends a spec after 3 consecutive blocks at or below zero. Run lengthened to 112 quarters (44 turns); a third world whose cause stops at the first turn. The 3 set on development seeds 100-119; bars fixed before the run: at most 2 false stops, at least 13 real stops in 20. Seeds 0-19, run once.
+- Result: Passed: the factor was suspended in 1 / 20 seeds of the world and in 19 / 20 where the cause stops (the other seed found no factor), 15 of them at turn 15, the earliest possible. The five earlier acceptance conditions hold. On development seeds a block was at or below zero 7% of the time with the cause and 87% without.
+- Evidence: `docs/decisions/0036-flywheel-live-record-suspension.md`, `flywheel/signals.py`, `flywheel/know.py`, `flywheel/learn.py`, `docs/design/08_flywheel_prototype.md`

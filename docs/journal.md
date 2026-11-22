@@ -1937,3 +1937,33 @@ evidence about the rule.
 Next:     close the loop Learn → Know → Signal on a longer run and a world whose cause stops.
 Evidence: flywheel/invest.py, docs/design/08_flywheel_prototype.md (step 4d), F85
 Tags:     decision, experiment, flywheel
+
+## 20261122T1229 — The loop closes: Signal suspends a spec on its live record (ADR-0036)
+Context:  the owner required the loop Learn → Know → Signal to run. Step 4b failed because
+one decision date is one block of evidence and a 12-turn run holds two.
+Tried:    Learn stores each resolved score's loss difference; Know gathers them per spec into
+blocks of 4 decision dates; Signal suspends a spec after 3 consecutive blocks at or below
+zero, for good. Run lengthened from 80 to 112 quarters (44 turns, 10 live blocks). A third
+world whose cause stops at quarter 68. Development seeds 100-119 first, rule off: a block was
+at or below zero in 14 of 190 (7%) in the world and 166 of 190 (87%) where the cause stops; two in a row
+in 2 of 19 seeds of the world, three in none; three in a row in 19 of 19 where it stops. So
+3, and bars of at most 2 false stops and at least 13 real ones in 20, fixed in the code
+before seeds 0-19 were run, once.
+Result:   passed, all seven conditions. The factor was suspended in 1 of 20 seeds of the
+world (seed 18, turn 35) and in 19 of 20 where the cause stops (the other seed found no
+factor): 15 at turn 15, the earliest possible, the rest by turn 31. Factor 19 / 20, no decoy
+pass, no-cause world 0 / 20, traces 49,726 / 49,726, active return after costs above zero in
+19 / 20 (median net 1.36% of NAV over 44 turns; costs 24% of the gross). Where the cause
+stops the median net is -0.19%.
+Learned:  the unit decides everything: the same idea that failed on scores works on blocks.
+A stop rule needs two worlds, one for each error. The rule is slow by construction, 15 turns
+at best, and the book pays for those turns. Found on the way: the store's duplicate check
+rebuilt its whole id set on every append, 35 of 53 seconds of a 44-turn seed; a set lookup
+made a seed 4 times faster.
+Limits: the 3 was chosen on 20 development seeds; one false stop in 20 fresh seeds is within
+the bar but the rate is not known tightly. What suspension saved against never stopping was
+not measured. Worlds of 112 quarters are different draws from worlds of 80.
+Next:     nothing owed on the loop. Open: a cause that weakens without stopping.
+Evidence: docs/decisions/0036-flywheel-live-record-suspension.md, flywheel/know.py,
+flywheel/signals.py, flywheel/learn.py, flywheel/world.py, flywheel/run.py, F86
+Tags:     decision, experiment, flywheel

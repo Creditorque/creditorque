@@ -51,3 +51,4 @@ Status: proposed | accepted | superseded by NNNN    Date: YYYYMMDDTHHMM ET
 | [0033](0033-p2-signal-test-few-blocks-and-issuers.md) | p2 signal test: a p-value valid with few time blocks and across issuers; calibration protocol fixed before any run | accepted |
 | [0034](0034-flywheel-stands-alone.md) | The flywheel stands alone: its own judge, an 80-quarter world, an acceptance bar counted per family (supersedes 0029) | accepted |
 | [0035](0035-flywheel-active-return.md) | The flywheel measures what its decisions earned: active return of a fully invested book after costs, one more acceptance condition | accepted |
+| [0036](0036-flywheel-live-record-suspension.md) | The loop closes: Learn's resolved scores reach Signal through Know as blocks of one horizon, and three blocks in a row at or below zero suspend a spec; a 112-quarter run, a world whose cause stops, two more acceptance conditions | accepted |

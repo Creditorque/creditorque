@@ -7,6 +7,9 @@ closes. Each resolved decision becomes a ``Trace`` appended to the PIT store at 
 (field ``trace``, available then), before any stage reads the store at that time, so that
 turn's Know already sees it and no read at t ever changes later in the turn.
 
+Each resolved score is appended the same way (field ``score_outcome``): its loss difference
+against the reference, which Know gathers into a record per spec.
+
 Active return (ADR-0035): the book held since the last turn is settled on the returns of the
 quarter ending at t. Weights are the benchmark 1/N plus the active weights, rescaled to sum
 to 1 (fully invested); the active return is the book's return minus the equal-weight return,
@@ -21,7 +24,7 @@ import pandas as pd
 
 from .contracts import Decision, Score, Trace
 from .kernel import label_end
-from .know import TRACE_FIELD
+from .know import OUTCOME_FIELD, TRACE_FIELD
 from .pit import AVAILABLE_AT
 from .store import PITStore
 
@@ -90,9 +93,29 @@ class Learn:
         self.traces += new
         due_s = [s for s in self.pending_scores if label_end(s.as_of) <= t]
         self.pending_scores = [s for s in self.pending_scores if label_end(s.as_of) > t]
-        for s in due_s:
-            y = _hit(dg, s.issuer, s.as_of)
+        ys = [_hit(dg, s.issuer, s.as_of) for s in due_s]
+        for s, y in zip(due_s, ys, strict=True):
             self.brier.setdefault(s.spec_id, []).append((s.p - y) ** 2)
+        if due_s:  # one record per resolved score: its loss difference, known from t
+            store.append(
+                pd.DataFrame(
+                    {
+                        "issuer": [s.issuer for s in due_s],
+                        "field": OUTCOME_FIELD,
+                        "period_end": [s.as_of for s in due_s],
+                        "value": [
+                            (s.ref - y) ** 2 - (s.p - y) ** 2
+                            for s, y in zip(due_s, ys, strict=True)
+                        ],
+                        AVAILABLE_AT: t,
+                        "source_id": [
+                            f"{OUTCOME_FIELD}:{s.spec_id}:{s.as_of.date()}:{s.issuer}"
+                            for s in due_s
+                        ],
+                    }
+                ),
+                at=t,
+            )
         return new
 
     def active_return_net(self) -> float:

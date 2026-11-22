@@ -1,14 +1,15 @@
 """Walking skeleton: the five stages on the mock world, one turn per quarter (Design 08 §6).
 
-Each turn at quarter end t: Learn resolves what is due, then Know, Explore, Signal, Invest,
+Each turn at quarter end t: Learn resolves what is due, then Know (contexts and each spec's
+live record, which Signal reads to suspend a spec), Explore, Signal, Invest,
 and Learn records the new decisions; only the clock (``kernel.turns``) moves t. Every stage
 reads the world through the PIT store at t. Per seed the run prints what each stage produced
 and one acceptance check on the Contexts the loop actually built: a decision made at turn k is
 in its issuer's precedents at turn k + 4 and not at k + 3.
 
-``--accept`` runs the acceptance test (ADR-0034, ADR-0035): the same seeds on the world and
-on a world with no cause (b = 0, intercept re-solved for 5% annual downgrades), and prints the
-verdict.
+``--accept`` runs the acceptance test (ADR-0034, ADR-0035, step 4e): the same seeds on the
+world, on a world with no cause (b = 0, intercept re-solved for 5% annual downgrades) and on a
+world whose cause stops at the first turn, and prints the verdict.
 ``--agent llm`` swaps the scripted Idea agent for the ``claude -p`` one (ADR-0030).
 
 Reproduce: ``uv run python -m flywheel.run --seeds 20`` (JSON per seed; the ledger of each
@@ -19,7 +20,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 from datetime import UTC, datetime
 from functools import partial
 from multiprocessing import Pool
@@ -34,20 +34,25 @@ from .kernel import HORIZON_Q, turns
 from .learn import Learn
 from .pit import AVAILABLE_AT
 from .signals import scores as signal_scores
+from .signals import suspended
 from .store import PITStore
-from .world import TRUTH, Truth, generate
+from .world import NO_CAUSE_A, TRUTH, Truth, generate
 
 # ADR-0034: the judge counts evidence in blocks of one label horizon and cannot pass a spec
-# with fewer than 6, so the run's world is 80 quarters and the first turn is quarter 68: 13 or
-# 14 blocks at the first judgement, and 12 turns.
-N_QUARTERS = 80
+# with fewer than 6, so the first turn is quarter 68: 13 or 14 blocks at the first judgement.
+# The world is 112 quarters (80 until step 4e): 44 turns, so the scores of 40 decision dates
+# resolve inside the run and a spec's live record reaches 10 blocks.
+N_QUARTERS = 112
 START_Q = 68
 FACTOR_MIN = 13  # of 20 seeds: a demonstration bar, kept from the first acceptance record
 DECOY_MAX = 0.10  # decoys as a share of all passes: the rate Benjamini-Hochberg controls
 NULL_SEEDS_MAX = 2  # of 20 seeds of the b = 0 world that pass any spec
 PNL_MIN = 13  # of 20 seeds whose active return after costs is above zero (ADR-0035)
-# No cause: a with 1 - (1 - expit(a))^4 = 5% annual downgrades.
-NULL_TRUTH = Truth(a=-math.log(1 / (1 - 0.95**0.25) - 1), b=0.0)
+# No cause at all, and a cause that stops at the first turn (step 4e).
+NULL_TRUTH = Truth(a=NO_CAUSE_A, b=0.0)
+STOP_TRUTH = Truth(stop_q=START_Q)
+SUSPEND_MAX = 2  # of 20 seeds of the world that suspend the factor at any turn (false stops)
+SUSPEND_MIN = 13  # of 20 seeds of the world whose cause stops that suspend the factor
 
 
 AGENTS = {"scripted": idea_agent, "llm": llm_idea_agent}
@@ -75,13 +80,16 @@ def run_seed(
         tr = learn.resolve(store, t)
         ctx = know.contexts(store, t)
         passed = explore.run(store, t, ctx)
-        sc = signal_scores(store, t, passed, calendar)
+        recs = know.spec_records(store, t)
+        off = suspended(passed, recs)
+        sc = signal_scores(store, t, passed, calendar, recs)
         dec = invest.run(t, sc, ctx)
         learn.record(dec, sc)
         seen.append({p.decision_id for c in ctx.values() for p in c.precedents})
         log.append({"t": str(t.date()), "contexts": len(ctx), "passed": len(passed),
                     "scores": len(sc), "decisions": [d.id for d in dec],
-                    "cost": sum(d.cost for d in dec), "traces": len(tr),
+                    "cost": sum(d.cost for d in dec), "traces": len(tr), "suspended": off,
+                    "live_blocks": max((len(r.blocks) for r in recs.values()), default=0),
                     "active_return": learn.gross[-1]})  # fmt: skip
     check = trace_timing(log, seen)
     for r in log:
@@ -112,6 +120,10 @@ def summary(world, explore: Explore, learn: Learn, log: list) -> dict:
         "noise_judged": sum(r["field"] != TRUTH.factor for r in rep.values()),
         "passed": passed,
         "factor_passed": any(p["field"] == TRUTH.factor for p in passed),
+        # Counted over every turn: a suspension never lifts, and one that did would still count.
+        "factor_suspended": any(
+            rep[i]["field"] == TRUTH.factor for r in log for i in r["suspended"]
+        ),
         "noise_passed": sum(p["field"] != TRUTH.factor for p in passed),
         "scores": sum(r["scores"] for r in log),
         "decisions": sum(r["decisions"] for r in log),
@@ -124,9 +136,9 @@ def summary(world, explore: Explore, learn: Learn, log: list) -> dict:
     }
 
 
-def accept(runs: list[dict], null_runs: list[dict]) -> dict:
-    """The acceptance test of ADR-0034 and ADR-0035 over the seeds in ``runs`` and
-    ``null_runs``."""
+def accept(runs: list[dict], null_runs: list[dict], stop_runs: list[dict]) -> dict:
+    """The acceptance test of ADR-0034, ADR-0035 and step 4e over the seeds in ``runs`` (the
+    world), ``null_runs`` (no cause) and ``stop_runs`` (the cause stops at the first turn)."""
     n = len(runs)
     factor = sum(r["factor_passed"] for r in runs)
     passes = sum(len(r["passed"]) for r in runs)
@@ -137,17 +149,23 @@ def accept(runs: list[dict], null_runs: list[dict]) -> dict:
     checked = sum(r["trace_in_context"]["checked"] for r in runs)
     early = sum(r["trace_in_context"]["early"] for r in runs)
     paid = sum(r["active_return_net"] > 0 for r in runs)
+    false_stops = sum(r["factor_suspended"] for r in runs)
+    stops = sum(r["factor_suspended"] for r in stop_runs)
     conditions = {
         f"factor >= {FACTOR_MIN} / 20": factor >= FACTOR_MIN * n / 20,
         f"decoys <= {DECOY_MAX:.0%} of passes": noise <= DECOY_MAX,
         f"b = 0 seeds with a pass <= {NULL_SEEDS_MAX} / 20": null <= NULL_SEEDS_MAX * n / 20,
         "traces at t+4, none at t+3": found == checked and early == 0,
         f"active return after costs > 0 in >= {PNL_MIN} / 20": paid >= PNL_MIN * n / 20,
+        f"factor suspended in <= {SUSPEND_MAX} / 20": false_stops <= SUSPEND_MAX * n / 20,
+        f"cause stops: factor suspended in >= {SUSPEND_MIN} / 20": stops >= SUSPEND_MIN * n / 20,
     }
     return {
         "seeds": n, "factor_passed": factor, "decoy_share_of_passes": round(noise, 4),
         "null_seeds_with_a_pass": null, "traces": {"checked": checked, "found": found,
         "early": early}, "seeds_with_positive_active_return": paid,
+        "seeds_with_factor_suspended": false_stops,
+        "cause_stops_seeds_with_factor_suspended": stops,
         "conditions": conditions, "passed": all(conditions.values()),
     }  # fmt: skip
 
@@ -176,13 +194,23 @@ def main() -> None:
             if args.accept
             else []
         )
+        stopped = (
+            pool.map(
+                partial(run_seed, out=args.out / "stopped", truth=STOP_TRUTH, agent=agent),
+                range(args.seeds),
+            )
+            if args.accept
+            else []
+        )
     if not args.accept:
         print(json.dumps(runs, indent=1))
         return
-    verdict = accept(runs, null)
+    verdict = accept(runs, null, stopped)
     (args.out / "acceptance.json").write_text(json.dumps(verdict, indent=1))
     # Per-seed summaries, so which specs passed can be read later without rerunning a trial.
-    (args.out / "runs.json").write_text(json.dumps({"world": runs, "b0": null}, default=str))
+    (args.out / "runs.json").write_text(
+        json.dumps({"world": runs, "b0": null, "stopped": stopped}, default=str)
+    )
     print(json.dumps(verdict, indent=1))
 
 

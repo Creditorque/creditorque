@@ -947,3 +947,14 @@ result = "Passed: active return after costs above zero in 19 / 20 seeds; median 
 outcome = "worked"
 gist = "A threshold written as a formula of the cost moves when the cost does; the higher return is the assumption's, not the rule's."
 evidence = ["flywheel/invest.py", "docs/design/08_flywheel_prototype.md", "docs/journal.md"]
+
+[[finding]]
+id = "F86"
+date = "20261122T1229"
+area = "flywheel"
+title = "Counted in blocks of one horizon, the live record stops a dead signal in 19 of 20 worlds and a live one in 1"
+tried = "ADR-0036: Learn stores each resolved score's loss difference, Know gathers them into blocks of 4 decision dates, Signal suspends a spec after 3 consecutive blocks at or below zero. Run lengthened to 112 quarters (44 turns); a third world whose cause stops at the first turn. The 3 set on development seeds 100-119; bars fixed before the run: at most 2 false stops, at least 13 real stops in 20. Seeds 0-19, run once."
+result = "Passed: the factor was suspended in 1 / 20 seeds of the world and in 19 / 20 where the cause stops (the other seed found no factor), 15 of them at turn 15, the earliest possible. The five earlier acceptance conditions hold. On development seeds a block was at or below zero 7% of the time with the cause and 87% without."
+outcome = "worked"
+gist = "The rule that failed on single scores works on blocks: count live evidence in the judge's unit, and test a stop rule in two worlds, one for each kind of error."
+evidence = ["docs/decisions/0036-flywheel-live-record-suspension.md", "flywheel/signals.py", "flywheel/know.py", "flywheel/learn.py", "docs/design/08_flywheel_prototype.md"]

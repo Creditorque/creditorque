@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 
 from flywheel import know
-from flywheel.contracts import Decision, Score
+from flywheel.contracts import Decision, PassedSpec, Score, SpecRecord
 from flywheel.explore import Explore, idea_agent, predictions, spec_id
 from flywheel.invest import COST, ENTER, EXIT, Invest, position_limit, turnover_limit
 from flywheel.judge import Ledger, walk_forward
@@ -14,6 +14,8 @@ from flywheel.kernel import HORIZON_Q, feature_at, fit_logit, label_end, labels,
 from flywheel.learn import Learn, active_return
 from flywheel.pit import AVAILABLE_AT
 from flywheel.run import run_seed
+from flywheel.signals import SUSPEND_AFTER, suspended
+from flywheel.signals import scores as signal_scores
 from flywheel.store import PITStore
 from flywheel.world import FINANCIAL_FIELDS, generate
 
@@ -178,7 +180,7 @@ def test_rails():
 
 
 def _score(issuer, t, p, spec="spec-x", facts=None):
-    return Score(issuer, t, "downgrade", p, spec, facts or (f"fin:{issuer}:net_leverage",))
+    return Score(issuer, t, "downgrade", p, 0.05, spec, facts or (f"fin:{issuer}:net_leverage",))
 
 
 def test_invest_underweights_hot_names_with_reasons_and_cost_then_restores():
@@ -262,7 +264,9 @@ def test_learn_resolves_at_the_horizon_and_know_sees_the_trace_only_then():
     assert after[hit].precedents[0] in traces
 
 
-def test_learn_realized_brier_is_the_mean_squared_error(store):
+def test_learn_realized_brier_is_the_mean_squared_error():
+    store = PITStore()  # its own: Learn appends each resolved score's outcome
+    store.append(W.records, at=W.records[AVAILABLE_AT].min())
     t0, t_end = Q[20], label_end(Q[20])
     names = sorted(set(W.records["issuer"]))
     hit = next(i for i in names if _downgraded_in(i, t0, t_end))
@@ -273,12 +277,70 @@ def test_learn_realized_brier_is_the_mean_squared_error(store):
     assert learn.realized_brier() == {}
     learn.resolve(store, t_end)
     assert learn.realized_brier()["s"] == pytest.approx(((0.2 - 1) ** 2 + 0.2**2) / 2)
+    # Each resolved score left its loss difference against ref 0.05 in the store, dated by its
+    # decision and known from the turn it resolved; one date is not a block yet.
+    out = store.as_of(t_end)
+    out = out[out["field"] == know.OUTCOME_FIELD].set_index("issuer")
+    assert out.loc[hit, "value"] == pytest.approx((0.05 - 1) ** 2 - (0.2 - 1) ** 2)
+    assert out.loc[quiet, "value"] == pytest.approx(0.05**2 - 0.2**2)
+    assert set(out["period_end"]) == {t0} and set(out[AVAILABLE_AT]) == {t_end}
+    assert know.spec_records(store, t_end)["s"].blocks == ()
+
+
+def _outcomes(spec, values_by_date, at):
+    """Outcome rows as Learn writes them: two issuers per decision date."""
+    rows = [(d, i, v) for d, vs in values_by_date.items() for i, v in zip("AB", vs, strict=True)]
+    return pd.DataFrame(
+        {
+            "issuer": [i for _, i, _ in rows],
+            "field": know.OUTCOME_FIELD,
+            "period_end": [d for d, _, _ in rows],
+            "value": [v for _, _, v in rows],
+            AVAILABLE_AT: at,
+            "source_id": [f"{know.OUTCOME_FIELD}:{spec}:{d.date()}:{i}" for d, i, _ in rows],
+        }
+    )
+
+
+def test_know_groups_resolved_scores_into_complete_blocks_of_one_horizon():
+    s = PITStore()
+    # Six decision dates: one complete block of four (mean of 8 values), two dates left over.
+    vals = {Q[k]: (0.01 * k, 0.03 * k) for k in range(6)}
+    s.append(_outcomes("s1", vals, Q[10]), at=Q[10])
+    assert know.spec_records(s, Q[9]) == {}  # not known before the turn that resolved them
+    rec = know.spec_records(s, Q[10])["s1"]
+    assert rec.blocks == pytest.approx((0.02 * (0 + 1 + 2 + 3) / 4,))
+    # Two more dates complete the second block; another spec's rows stay apart.
+    s.append(_outcomes("s1", {Q[6]: (-1.0, -1.0), Q[7]: (-1.0, -1.0)}, Q[12]), at=Q[12])
+    s.append(_outcomes("s2", {Q[k]: (1.0, 1.0) for k in range(4)}, Q[12]), at=Q[12])
+    recs = know.spec_records(s, Q[12])
+    assert recs["s1"].blocks == pytest.approx((0.03, (0.04 + 0.12 + 0.05 + 0.15 - 4) / 8))
+    assert recs["s2"].blocks == (1.0,)
+
+
+def test_signal_suspends_after_consecutive_blocks_at_or_below_zero(store):
+    assert SUSPEND_AFTER == 3
+    spec = PassedSpec("s", "net_leverage", "change", "downgrade_4q", HORIZON_Q, "v")
+    rec = lambda *b: {"s": SpecRecord("s", b)}  # noqa: E731
+    assert suspended([spec], {}) == []  # no record yet
+    assert suspended([spec], rec(-1.0, -1.0)) == []  # two blocks are not enough
+    assert suspended([spec], rec(-1.0, -1.0, 0.1, -1.0, -1.0)) == []  # not consecutive
+    assert suspended([spec], rec(0.1, -1.0, 0.0, -1.0)) == ["s"]  # zero is not above zero
+    assert suspended([spec], rec(-1.0, -1.0, -1.0, 0.5, 0.5)) == ["s"]  # and it never lifts
+    live = signal_scores(store, Q[30], [spec], Q, {})
+    assert len(live) == 200 and all(0 < s.ref < 0.2 for s in live)  # ref: the fit's event rate
+    assert len({s.ref for s in live}) == 1
+    assert signal_scores(store, Q[30], [spec], Q, rec(-1.0, -1.0, -1.0)) == []
 
 
 def test_one_seed_runs_every_turn_and_each_trace_reaches_know_at_t_plus_4(tmp_path):
     # Seed 200 is a development seed (ADR-0034); the acceptance seeds 0-19 are not run here.
-    out = run_seed(200, tmp_path)
+    out = run_seed(200, tmp_path, n_quarters=80)  # 12 turns; the acceptance run has 44
     assert out["turns"] == 12 and [r["contexts"] for r in out["turn_log"]] == [200] * 12
+    # The loop: the scores of turns 0-3 have all resolved at turn 7, and Know's record then
+    # holds its first block, not a turn earlier; no spec is suspended on one or two blocks.
+    assert [r["live_blocks"] for r in out["turn_log"]] == [0] * 7 + [1] * 4 + [2]
+    assert not out["factor_suspended"] and all(r["suspended"] == [] for r in out["turn_log"])
     tic = out["trace_in_context"]
     assert tic["checked"] == out["traces"] > 0
     assert tic["found"] == tic["checked"] and tic["early"] == 0
@@ -289,7 +351,7 @@ def test_one_seed_runs_every_turn_and_each_trace_reaches_know_at_t_plus_4(tmp_pa
     assert all(r["active_return"] == pytest.approx(0.0, abs=1e-15) for r in log[: k + 1])
     assert any(abs(r["active_return"]) > 1e-9 for r in log[k + 1 :])
     with pytest.raises(FileExistsError):
-        run_seed(200, tmp_path)
+        run_seed(200, tmp_path, n_quarters=80)
 
 
 def test_active_return_of_a_fully_invested_book_by_hand():

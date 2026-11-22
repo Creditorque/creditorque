@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -55,11 +56,18 @@ class Truth:
     # A persistent issuer effect on the hazard's log-odds, unrelated to every field: a null for
     # the referee's issuer test (ADR-0033). 0 = off, and then the world is unchanged.
     issuer_sd: float = 0.0
+    # From this quarter index on the cause is gone: the hazard no longer depends on the factor
+    # and downgrades stay at 5% a year. None = the cause never stops. Every financial value,
+    # and which issuers are downgraded in each earlier quarter, are as in the world without it
+    # (the day of a downgrade within its quarter may differ).
+    stop_q: int | None = None
     factor: str = FACTOR
     noise_fields: tuple[str, ...] = NOISE_FIELDS
 
 
 TRUTH = Truth()
+# Intercept of a hazard with no cause: 1 - (1 - expit(a))^4 = 5% annual downgrades.
+NO_CAUSE_A = -math.log(1 / (1 - 0.95**0.25) - 1)
 
 
 @dataclass(frozen=True)
@@ -105,7 +113,10 @@ def generate(
         if truth.issuer_sd > 0
         else 0.0
     )
-    downgraded = rng.random(driver.shape) < expit(truth.a + effect + truth.b * driver)
+    logit = truth.a + effect + truth.b * driver
+    if truth.stop_q is not None:
+        logit[:, truth.stop_q :] = NO_CAUSE_A + effect
+    downgraded = rng.random(driver.shape) < expit(logit)
 
     q_idx = np.arange(n_quarters)
     fin = pd.DataFrame(

@@ -112,7 +112,7 @@ Prototype status and open limits: p2 strategy verdicts are validated, signal ver
 calibrated; real bond returns cover 54 % of universe-months (2010-08 to 2025-03); p4 alerts do
 not separate the event issuer from its peers, masking did not hide the issuers, and undated
 events in 10-Q/10-K filings can fire again each quarter; the signal test has no power below 6 time
-blocks, which is why the flywheel prototype now runs an 80-quarter world with its own judge
+blocks, which is why the flywheel prototype now runs a 112-quarter world (80 until the loop was closed) with its own judge
 (ADR-0034); and p3 has no text features yet. Details and
 what makes each gap urgent: [`docs/backlog.md`](docs/backlog.md).
 

@@ -1,15 +1,16 @@
 # Design 08 — `flywheel/`: the flywheel prototype on mock data
 
-Status: system v1.3.1: the flywheel stands alone, with its own judge and an 80-quarter run
-(ADR-0034), measures its book's active return after costs (ADR-0035), trades only above the
-break-even of a round trip, and passes its acceptance test; design signed off (ADR-0028); build steps 1-3 done
+Status: system v1.4.0: the flywheel stands alone, with its own judge (ADR-0034) and a 112-quarter
+run, measures its book's active return after costs (ADR-0035), trades only above the
+break-even of a round trip, closes the loop from Learn through Know to Signal (ADR-0036), and
+passes its acceptance test; design signed off (ADR-0028); build steps 1-3 done
 ([`flywheel/`](../../flywheel/README.md)) · Depends on: nothing else in this repository · Snapshots and per-component
 versions: [`flywheel/`](flywheel/README.md)
 
 ## In plain words
 
 **What it does:** a small, self-contained version of the whole platform. A synthetic world of 200
-issuers runs for 80 quarters (40 until system v1.0.0), with turns from quarter 68. Each quarter, five stages take one turn: look up what is known, try
+issuers runs for 112 quarters (40 until system v1.0.0, 80 until v1.4.0), with turns from quarter 68. Each quarter, five stages take one turn: look up what is known, try
 ideas, score issuers, decide positions, and check old decisions against what happened.
 
 **Why:** the platform's value is the loop, not any one stage. Running the loop on a world whose
@@ -58,7 +59,8 @@ flowchart BT
     EXP -->|"PassedSpec"| SIG["3 Signal"]
     SIG -->|"Score"| INV["4 Invest"]
     INV -->|"Decision"| LRN["5 Learn"]
-    LRN -->|"Trace"| KNOW
+    LRN -->|"Trace, score outcomes"| KNOW
+    KNOW -->|"SpecRecord"| SIG
   end
   L0 --> PIT
   PIT --> L2
@@ -71,19 +73,21 @@ flowchart BT
 |---|---|---|---|
 | Know → Explore | `Context` | `as_of`, `issuer`, `facts` (each with a source id), `precedents` (resolved traces for this issuer) | know |
 | Explore → Signal | `PassedSpec` | `spec_id`, feature formula, target, horizon, `verdict_id` | explore |
-| Signal → Invest | `Score` | `issuer`, `as_of`, `event`, `p`, `spec_id`, `fact_ids` (facts the feature used) | signal |
+| Signal → Invest | `Score` | `issuer`, `as_of`, `event`, `p`, `ref` (the event rate of the fit's rows), `spec_id`, `fact_ids` (facts the feature used) | signal |
 | Invest → Learn | `Decision` | `id`, `as_of`, `issuer`, action, size, `reasons[]` (spec and fact ids), `rail_checks`, `cost` | invest |
 | Learn → Know | `Trace` | `decision_id`, outcome, `realized_at` | learn |
+| Learn → Know | score outcome (a PIT store row, field `score_outcome`) | spec, decision date, issuer, loss difference against `ref`; known from the turn the score resolved | learn |
+| Know → Signal | `SpecRecord` | `spec_id`, `blocks` (mean loss difference per complete block of 4 resolved decision dates, oldest first) | know |
 
 ## 4. Components (v0)
 
 | Component | v0 | Not yet |
 |---|---|---|
-| Mock World (L0) | 200 issuers × 80 quarters in a run (the generator's default is 40, used by unit tests). Net leverage is a random walk; ratings react to published financials: the quarter-q downgrade hazard = logistic(a + b·Δleverage over the 4 quarters to q−1), b > 0, and the downgrade falls after q−1's report and before q ends; 10 noise fields drawn independently; return = carry minus a fixed loss on downgrade; financials available 45 days after quarter end, ratings on the day. Two options, both off by default: a persistent issuer effect on the hazard that no field explains (`issuer_sd`, the null for the referee's issuer test, ADR-0033), and a longer world (`n_quarters`). | Filing text, bonds, spreads, call / tender, sectors, macro |
+| Mock World (L0) | 200 issuers × 112 quarters in a run (the generator's default is 40, used by unit tests; optionally the cause stops at a given quarter, ADR-0036). Net leverage is a random walk; ratings react to published financials: the quarter-q downgrade hazard = logistic(a + b·Δleverage over the 4 quarters to q−1), b > 0, and the downgrade falls after q−1's report and before q ends; 10 noise fields drawn independently; return = carry minus a fixed loss on downgrade; financials available 45 days after quarter end, ratings on the day. Options, all off by default: a persistent issuer effect on the hazard that no field explains (`issuer_sd`, the null for the referee's issuer test, ADR-0033), and a longer world (`n_quarters`). | Filing text, bonds, spreads, call / tender, sectors, macro |
 | Shared kernel (L1) | PIT store (one append-only table + `as_of`; each append carries the clock time and cannot back-date a record), ledger (one line per event, a trial registered before it runs), Evaluator (`judge.py`: walk-forward splits, a sign-flip test over time blocks, a t-test clustered by issuer, Benjamini-Hochberg across the closed family; ADR-0034), clock `turn(t)`, the one feature and label definition (`panel`) that Explore and Signal share | — |
-| Know | `context(issuer, as_of)`: facts known at t joined with traces resolved by t | Extraction, entity graph, theses, premise monitor, search |
+| Know | `context(issuer, as_of)`: facts known at t joined with traces resolved by t; `spec_records(as_of)`: each spec's live record, the mean loss difference of its resolved scores per block of one horizon (ADR-0036) | Extraction, entity graph, theses, premise monitor, search |
 | Explore | Idea agent, scripted by default: 11 fields × 2 transforms (level, 4-quarter change) = 22 declarative specs, target `downgrade_4q`; or the `claude -p` Idea agent (step 4, ADR-0030), asked once per run through one cached model call, the same specs for every seed: 3 to 22 specs from the same menu, each a hypothesis or a negative control, at least 2 controls on undefined fields; skips spec hashes already in the ledger; waits until every new spec has 12 labelled decision dates, then registers the whole family, closes it and has the judge (`flywheel/judge.py`; p2 until system v1.0.0) judge each spec on walk-forward predictions; template Reporter | The other LLM agents, an Idea agent that reads `Context`, skills library, scheduler, sandbox |
-| Signal | One logistic fit per passed spec on data available before t; downgrade only | Call / tender, ensembles, feature store, serving |
+| Signal | One logistic fit per passed spec on data available before t; downgrade only; a spec whose live record holds 3 consecutive blocks at or below zero is suspended for good (ADR-0036) | Call / tender, ensembles, feature store, serving |
 | Invest | One-rule Proposer with two thresholds (underweight if p is above the break-even of a round trip, 0.10 at a cost of 10 bp; restore when p is below the base rate, 0.05; no trade in between); two rails (position limit, turnover limit) as pure functions; costs on both legs of every trade, the trade and its funding: the book stays fully invested (ADR-0035) | Thesis input, liquidity rail, optimizer, sizing, L2 / L3 judgement |
 | Learn | Acts first and last in each turn: resolves outcomes due at t (each trace appended to the PIT store, which is how Know reads it), then records the turn's decisions; realized Brier per signal; settles the book held since the last turn on the quarter's returns: active return = fully invested book minus equal weight, costs charged when trades are recorded (ADR-0035) | Re-evaluation flag, PM ratings, P&L attribution |
 
@@ -110,7 +114,9 @@ Each component's version and change history: [`flywheel/README.md`](flywheel/REA
    *Since system v1.1.0 (ADR-0034) the null-side conditions are counted per family: decoys are
    at most 10% of all passes, and at most 2 of 20 seeds pass any spec in the b = 0 world; the
    run is 80 quarters from quarter 68. Since system v1.2.0 (ADR-0035) a fifth condition: the
-   active return after costs is above zero in at least 13 seeds.*
+   active return after costs is above zero in at least 13 seeds. Since system v1.4.0 (ADR-0036)
+   the run is 112 quarters and two more conditions: the factor is suspended in at most 2 seeds
+   of the world, and in at least 13 seeds of a world whose cause stops at the first turn.*
 4. Deepen one stage at a time, each step with a journal entry and a finding.
 
 Reproduce: `uv run python -m flywheel.run --seeds 20` (JSON per seed);
@@ -131,6 +137,7 @@ Reproduce: `uv run python -m flywheel.run --seeds 20` (JSON per seed);
 | 4b. Know's record per spec and Signal's suspension rule | Failed; not built in (system stays v1.2.0) | Learn stored each resolved score's loss difference against the event rate of the fit's rows, Know summed them per spec as of t, and Signal suspended a spec with at least 200 resolved scores and a mean not above zero. Fixed before the run: the planted factor suspended in at most 2 of 20 seeds. Seeds 0-19, run once: suspended at some turn in 10 of 20, in 8 of them at the first turn a record existed. One turn's scores are one time block; the judge needs 6 to conclude anything, and a 12-turn run resolves at most 2. A suspended spec also came back when earlier scores resolved, against the design. The code was withdrawn; no stage reads what Learn writes yet (F83) |
 | 4c. Invest: entry and exit thresholds from the cost of a round trip | Passed (system v1.3.0) | Step 4a showed costs taking 72% of the gross. Derived, not searched: a round trip is two trades of two legs, 4 × 25 bp = 1% of the position, and a downgrade avoided saves 8%, so an underweight pays only when the 4-quarter probability exceeds the 5% base rate by 12.5 points: enter above 0.175. Holding costs nothing and loses only on a name safer than average: restore below 0.05. Fixed before the run: acceptance still passes and the median net active return is above step 4a's 0.09%. Seeds 0-19, run once: active return after costs above zero in 19 / 20 (the other seed found no factor and did not trade); median gross 0.23% of NAV, median net 0.14%; costs take 35% of the gross; 644 decisions, 385 of them old enough to leave a trace against 5,071 before; the turnover rail never binds. Factor 19 / 20, no decoy pass, no-cause world 0 / 20, traces 385 / 385. 130 of the 387 underweights are still open at the last turn and their way back is not charged (step 4a was counted the same way): with it, costs take 41% of the gross, the median net is 0.13% and the count is 18 / 20. The base rate and the loss are the mock world's own parameters, given to Invest as assumptions |
 | 4d. Trading cost lowered from 25 bp to 10 bp per leg | Passed (system v1.3.1) | An owner's choice of assumption, not a change of method: the cost is a convention of the mock world. The entry follows from the same formula: 0.05 + 4 × 10 bp / 8% = 0.10. Fixed before the run: the five acceptance conditions hold. Seeds 0-19, run once: active return after costs above zero in 19 / 20 (the other seed found no factor); median gross 0.42% of NAV, median net 0.33%; costs take 25% of the gross; 6,243 decisions and the turnover rail binds on 165 of 240 turns. 1,100 names are still underweight at the end: charging their way back gives 30%, 0.31% and still 19 / 20. Factor 19 / 20, no decoy pass, no-cause world 0 / 20, traces 3,352 / 3,352. The gain over 4c comes from the assumption |
+| 4e. The loop closes: live record per spec, suspension in blocks (ADR-0036) | Passed (system v1.4.0) | Learn stores each resolved score's loss difference, Know gathers them into blocks of 4 decision dates, Signal suspends a spec after 3 consecutive blocks at or below zero. Run 112 quarters (44 turns); a third world whose cause stops at quarter 68. The 3 was set on development seeds 100-119 with the rule off (a block at or below zero: 7% in the world, 87% where the cause stops). Bars fixed before the run. Seeds 0-19, run once: factor suspended in 1 / 20 seeds of the world (bar at most 2; seed 18 at turn 35) and in 19 / 20 where the cause stops (bar at least 13; the other seed found no factor), 15 of them at turn 15, the earliest possible, the last at turn 31. The five earlier conditions hold: factor 19 / 20, no decoy pass, no-cause world 0 / 20, traces 49,726 / 49,726, active return after costs above zero in 19 / 20 (median net 1.36% of NAV over 44 turns, costs 24% of the gross). Where the cause stops the book loses a median 0.19% before and around the suspension; what the rule saved against never stopping was not measured |
 
 ## Why these choices
 
@@ -139,6 +146,7 @@ Reproduce: `uv run python -m flywheel.run --seeds 20` (JSON per seed);
 | Walking skeleton before any deep stage | A loop's value appears only when it closes; a deep stage with no consumer cannot show whether its output is usable. The skeleton also fixes the contracts before internals depend on them. | A stage cannot be stubbed without making the turn meaningless. |
 | Mock world with one planted cause and pure noise | On real data the right answer is unknown, so a pass cannot be told from luck or leakage. With a planted cause, finding it and rejecting noise is checkable. | The mock world becomes so simple that every method passes; then add a harder cause. |
 | Own judge, 80-quarter run (system v1.1.0, ADR-0034) | Evidence about a slow cause is counted in independent time blocks of one label horizon, and a sign-flip test cannot go below 1 / 2^B: 40 quarters gave 3 or 4 blocks, so nothing could pass. 80 quarters with the first turn at quarter 68 gives 13 or 14. A prototype is worth its speed of change, so it carries the 200 lines of judge it uses instead of the platform's referee and checks. Cost: two implementations of the same two tests. | The two implementations drift in what they pass; or the overlap of labels across neighbouring blocks (a decision at the end of one block has a label window reaching three quarters into the next) is shown to move the sign-flip test's error rate, which assumes independent blocks and has not been measured here. |
+| Live record in blocks, 3 in a row to suspend, 112-quarter run, a world whose cause stops (ADR-0036) | A stop rule makes two kinds of error and needs a world for each: one where the signal still works (false stops) and one where it has died (missed stops). Live evidence is counted in the judge's unit, blocks of one label horizon: 200 scores of one date are one block. With a block at or below zero 7% of the time when the cause holds and 87% when it has stopped (development seeds), three in a row is rare in the first case (about 8 windows × 0.07³) and near certain in the second. Counting signs needs no variance estimate from a handful of blocks. 112 quarters give 10 live blocks. The 3 and the two bars (2 and 13 of 20) are conventions set before the acceptance run. | A cause that weakens without stopping matters; a suspended spec should be able to return; false stops on fresh seeds exceed the bar. |
 | Separate package, reusing `common.pit` and p2 (until system v1.0.0) | The prototype changes daily and must not break the real-data pipelines; reusing the PIT layer and the referee keeps one invariant and one referee instead of copies that drift. | p2 cannot score an event-probability signal even with a thin adapter. |
 | Scripted agents behind the LLM interface | A script makes the skeleton deterministic and free to run, so a failure points at the loop, not at a model. The same interface lets the Idea agent swap to an LLM without touching other stages. | The scripted Idea agent hides a contract problem only an LLM would expose. |
 | Command line and JSON only | Nothing in the first turn reads a page; JSON reports are what a later page would render anyway (Design 07: the site computes nothing). | The prototype needs to be shown to readers who will not run it. |
@@ -169,6 +177,8 @@ Reproduce: `uv run python -m flywheel.run --seeds 20` (JSON per seed);
 | Spec | A declarative feature definition, e.g. `delta(net_leverage, 4q) → downgrade_4q`, hashed for deduplication | An idea written as a recipe, not as code |
 | Active return | The fully invested book's return minus the equal-weight benchmark's, per quarter; after costs when the trading costs are subtracted | What the trades earned over doing nothing |
 | Break-even entry | The probability above which an underweight is expected to save more than its round trip costs when it is held over the score's horizon: base rate + 4 × cost / loss | Do not trade what cannot pay for the trade |
+| Live record | Per spec, the mean loss difference of its resolved live scores in each complete block of 4 decision dates | The signal's report card since it went live, one grade per year |
+| Suspension | Signal stops scoring a spec whose live record holds 3 consecutive blocks at or below zero; it does not lift | Three bad years in a row and the signal is retired |
 | Round trip | Leaving the benchmark weight and returning to it: two trades, each with a funding leg | In and out again |
 | Planted factor | The cause the mock world uses to generate downgrades (Δleverage over 4 quarters) | The answer key |
 | Noise field | A generated field independent of downgrades; see Decoy | A decoy |

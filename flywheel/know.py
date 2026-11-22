@@ -2,18 +2,38 @@
 
 v0 joins the financial facts known at t with the traces of this issuer's decisions resolved
 by t. Facts keep the last HORIZON_Q + 1 known quarters per field, enough for every spec.
+``spec_records`` is the other thing known at t: how each spec's live scores turned out.
 """
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 
-from .contracts import Context, Trace
+from .contracts import Context, SpecRecord, Trace
 from .kernel import HORIZON_Q
 from .store import PITStore
 from .world import FINANCIAL_FIELDS
 
 TRACE_FIELD = "trace"  # Learn stores traces in the PIT store under this field
+# ... and one loss difference per resolved score under this one: ``period_end`` is the score's
+# decision date, ``source_id`` is "score_outcome:<spec id>:<decision date>:<issuer>".
+OUTCOME_FIELD = "score_outcome"
+
+
+def spec_records(store: PITStore, t: pd.Timestamp) -> dict[str, SpecRecord]:
+    """Per spec, the live record known at t: the mean loss difference of each complete block
+    of HORIZON_Q resolved decision dates, oldest first. One block is one label horizon, the
+    judge's unit of evidence; dates that do not fill a block yet are left out."""
+    view = store.as_of(t)
+    view = view[view["field"] == OUTCOME_FIELD]
+    out = {}
+    for spec, g in view.groupby(view["source_id"].str.split(":").str[1].to_numpy()):
+        dates = np.sort(g["period_end"].unique())
+        block = np.searchsorted(dates, g["period_end"].to_numpy()) // HORIZON_Q
+        means = g["value"].astype(float).groupby(block).mean()
+        out[spec] = SpecRecord(spec, tuple(means.iloc[: len(dates) // HORIZON_Q]))
+    return out
 
 
 def contexts(store: PITStore, t: pd.Timestamp) -> dict[str, Context]:
