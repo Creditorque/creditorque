@@ -8,9 +8,10 @@ in its issuer's precedents at turn k + 4 and not at k + 3.
 
 ``--accept`` runs the acceptance test (ADR-0029): the same seeds on the world and on a world
 with no cause (b = 0, intercept re-solved for 5% annual downgrades), and prints the verdict.
+``--agent llm`` swaps the scripted Idea agent for the ``claude -p`` one (ADR-0030).
 
 Reproduce: ``uv run python -m flywheel.run --seeds 20`` (JSON per seed; the p2 ledger of each
-seed goes under ``--out``); ``uv run python -m flywheel.run --seeds 20 --accept``.
+seed goes under ``--out``); ``uv run python -m flywheel.run --seeds 20 --accept [--agent llm]``.
 """
 
 from __future__ import annotations
@@ -25,7 +26,8 @@ from common.pit import AVAILABLE_AT
 from p2_research_validation.ledger import Ledger
 
 from . import know
-from .explore import Explore
+from .explore import Explore, idea_agent
+from .idea import llm_idea_agent
 from .invest import Invest
 from .kernel import HORIZON_Q, turns
 from .learn import Learn
@@ -40,7 +42,12 @@ NULL_MAX = 0.05  # share of noise-spec trials, and of every spec in the b = 0 wo
 NULL_TRUTH = Truth(a=-math.log(1 / (1 - 0.95**0.25) - 1), b=0.0)
 
 
-def run_seed(seed: int, out: Path, start_q: int = START_Q, truth: Truth = TRUTH) -> dict:
+AGENTS = {"scripted": idea_agent, "llm": llm_idea_agent}
+
+
+def run_seed(
+    seed: int, out: Path, start_q: int = START_Q, truth: Truth = TRUTH, agent=idea_agent
+) -> dict:
     world = generate(seed, truth=truth)
     store = PITStore()
     store.append(world.records, at=world.records[AVAILABLE_AT].min())
@@ -48,7 +55,7 @@ def run_seed(seed: int, out: Path, start_q: int = START_Q, truth: Truth = TRUTH)
     if (root / "ledger.jsonl").exists():
         raise FileExistsError(f"{root} already has a ledger; use a new --out")
     calendar = world.quarter_ends
-    explore = Explore(Ledger(root), f"flywheel.seed{seed}", calendar, seed)
+    explore = Explore(Ledger(root), f"flywheel.seed{seed}", calendar, seed, agent)
     invest, learn = Invest(), Learn()
     log, seen = [], []  # seen[k]: decision ids in the precedents Know built at turn k
     for t in turns(calendar, start_q):
@@ -88,6 +95,7 @@ def summary(world, explore: Explore, learn: Learn, log: list) -> dict:
         "seed": world.seed,
         "turns": len(log),
         "specs_judged": len(rep),
+        "noise_judged": sum(r["field"] != TRUTH.factor for r in rep.values()),
         "passed": passed,
         "factor_passed": any(p["field"] == TRUTH.factor for p in passed),
         "noise_passed": sum(p["field"] != TRUTH.factor for p in passed),
@@ -104,7 +112,9 @@ def accept(runs: list[dict], null_runs: list[dict]) -> dict:
     """The acceptance test of ADR-0029 over the seeds in ``runs`` and ``null_runs``."""
     n = len(runs)
     factor = sum(r["factor_passed"] for r in runs)
-    noise = sum(r["noise_passed"] for r in runs) / sum(r["specs_judged"] - 2 for r in runs)
+    # Over the decoy specs actually judged: 20 per seed for the scripted agent, the agent's
+    # choice (at least its 2 controls) for the LLM agent (ADR-0030).
+    noise = sum(r["noise_passed"] for r in runs) / sum(r["noise_judged"] for r in runs)
     null = sum(len(r["passed"]) for r in null_runs) / sum(r["specs_judged"] for r in null_runs)
     found = sum(r["trace_in_context"]["found"] for r in runs)
     checked = sum(r["trace_in_context"]["checked"] for r in runs)
@@ -128,16 +138,22 @@ def main() -> None:
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S")
     p.add_argument("--out", type=Path, default=Path("data/flywheel/runs") / stamp)
     p.add_argument("--accept", action="store_true", help="also run b = 0 and print the verdict")
+    p.add_argument("--agent", choices=AGENTS, default="scripted", help="the Idea agent")
     args = p.parse_args()
     if args.accept and args.seeds != 20:
         p.error("--accept is defined on seeds 0-19: use --seeds 20")
-    runs = [run_seed(s, args.out) for s in range(args.seeds)]
+    agent = AGENTS[args.agent]
+    runs = [run_seed(s, args.out, agent=agent) for s in range(args.seeds)]
     if not args.accept:
         print(json.dumps(runs, indent=1))
         return
-    null = [run_seed(s, args.out / "null", truth=NULL_TRUTH) for s in range(args.seeds)]
+    null = [
+        run_seed(s, args.out / "null", truth=NULL_TRUTH, agent=agent) for s in range(args.seeds)
+    ]
     verdict = accept(runs, null)
     (args.out / "acceptance.json").write_text(json.dumps(verdict, indent=1))
+    # Per-seed summaries, so which specs passed can be read later without rerunning a trial.
+    (args.out / "runs.json").write_text(json.dumps({"world": runs, "b0": null}, default=str))
     print(json.dumps(verdict, indent=1))
 
 

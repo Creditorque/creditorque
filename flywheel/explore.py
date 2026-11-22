@@ -1,7 +1,8 @@
-"""Explore (stage 2): a scripted Idea agent proposes specs; the p2 Evaluator judges them.
+"""Explore (stage 2): an Idea agent proposes specs; the p2 Evaluator judges them.
 
-Design 08 §4. The Idea agent proposes every financial field x transform (level, 4-quarter
-change): 22 declarative specs, target ``downgrade_4q``. A spec whose id is already in the
+Design 08 §4. The default, scripted Idea agent proposes every financial field x transform
+(level, 4-quarter change): 22 declarative specs, target ``downgrade_4q``; ``flywheel.idea``
+holds the ``claude -p`` agent (ADR-0030), asked once per Explore. A spec whose id is already in the
 ledger is skipped, so each spec is one trial. Explore waits until every new spec has enough
 labelled history, then registers them all and closes their family, so the Benjamini-Hochberg
 step of ``p2_research_validation.evaluate_signal`` judges the whole family. Each spec is
@@ -10,6 +11,7 @@ judged on expanding-window walk-forward predictions. The template Reporter keeps
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import pandas as pd
@@ -47,7 +49,9 @@ def idea_agent() -> list[dict]:
 
 
 def spec_id(spec: dict) -> str:
-    return "spec-" + config_hash(spec)[:12]
+    """The trial id of a feature: its definition only, so the same feature proposed again
+    under another role is the same trial, not a new one (``role`` is kept in the params)."""
+    return "spec-" + config_hash({k: v for k, v in spec.items() if k != "role"})[:12]
 
 
 def signal_result(rows: pd.DataFrame) -> SignalResult:
@@ -81,16 +85,20 @@ class Explore:
     family: str
     calendar: pd.DatetimeIndex
     seed: int
+    agent: Callable[[], list[dict]] = idea_agent
     passed: list[PassedSpec] = field(default_factory=list)
     report: dict[str, dict] = field(default_factory=dict)  # the template Reporter
+    _specs: list[dict] | None = field(default=None, repr=False)  # the agent is asked once
 
     def run(
         self, store: PITStore, t: pd.Timestamp, contexts: dict[str, Context]
     ) -> list[PassedSpec]:
         """Judge the specs not yet in the ledger once enough labelled history exists; return
-        every spec passed so far. ``contexts`` is unused by the scripted agent (v0)."""
+        every spec passed so far. ``contexts`` is unused by both agents (ADR-0030)."""
+        if self._specs is None:
+            self._specs = self.agent()
         done = {e["trial_id"] for e in self.ledger.events()}
-        new = [s for s in idea_agent() if spec_id(s) not in done]
+        new = [s for s in self._specs if spec_id(s) not in done]
         if not new:
             return list(self.passed)
         if self.ledger.family_closed(self.family):
@@ -127,7 +135,8 @@ class Explore:
         for sid, (s, _) in results.items():
             ev = evs[sid]
             self.report[sid] = {
-                "field": s["field"], "transform": s["transform"], "judged_at": str(t.date()),
+                "field": s["field"], "transform": s["transform"], "role": s.get("role"),
+                "judged_at": str(t.date()),
                 "verdict": ev.verdict.verdict, "bss": round(ev.metrics["bss"], 4),
                 "p_value_bh": round(ev.metrics["p_value_bh"], 4),
                 "n_trials": ev.metrics["n_trials"], "provisional": ev.metrics["provisional"],
