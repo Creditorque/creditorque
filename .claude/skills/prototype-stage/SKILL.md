@@ -31,15 +31,21 @@ condition that brings it back. Check for these, which v0.1.0 had:
 - Deepen one stage at a time, only after the skeleton runs; each step gets a journal entry
   and a finding (`journal` skill, `docs/findings.toml`, `make site`, `make test`).
 
-## Versioning (one version for the whole prototype)
+## Versioning (one system version, one version per component)
 
-1. Pick the part: major = a contract field removed or renamed (from 1.0.0 on); minor = a
-   component, a contract field or a scope change (before 1.0.0, removals too); patch = wording
-   or a fix with no contract change.
-2. `make flywheel-version PART=<part>`; it updates `docs/design/flywheel/VERSION` and prints
-   the stem `<YYYYMMDDTHHMM>_v<A.B.C>`.
-3. Write new snapshot files `<stem>_flywheel_prototype_en.html`; never edit old ones.
-   Mark the previous README row superseded and add the new row on top.
+Seven components (world, kernel, know, explore, signal, invest, learn) each have
+`docs/design/flywheel/VERSION.<component>`; the system has `docs/design/flywheel/VERSION`.
+A contract belongs to the component that produces it.
+
+1. Pick the part for each changed component: major = a contract field removed or renamed
+   (from 1.0.0 on); minor = a new part, a contract field or a scope change (before 1.0.0,
+   removals too); patch = wording or a fix with no contract change.
+2. `make flywheel-component C=<component> PART=<part>` for each changed component, then
+   `make flywheel-version PART=<largest part>` (patch if no component changed); it prints the
+   stem `<YYYYMMDDTHHMM>_v<A.B.C>`.
+3. Write new snapshot files `<stem>_flywheel_prototype_en.html` with each component's
+   version in its heading; never edit old ones. In the README, update the Components table
+   (version and a Changes entry), mark the previous snapshot row superseded, add the new row on top.
 4. Run the denylist scan (`sh .githooks/pre-commit` on staged files) before any commit.
 
 1.0.0 means the walking skeleton passes its acceptance test.

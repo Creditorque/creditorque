@@ -5,10 +5,13 @@ language per version. Snapshots are never edited: a change ships as a new file w
 timestamp and version. Naming: `<YYYYMMDDTHHMM>_v<A.B.C>_flywheel_prototype_<lang>.html`,
 US Eastern time, as in `CHANGELOG.md`.
 
-The whole flywheel prototype has one version, `A.B.C`, in [`VERSION`](VERSION); components are
-not versioned separately until one is split out as its own platform. The `flywheel/` package,
-once it exists, reads this file. It is separate from the repository release version in
-`pyproject.toml`, which covers the real-data pipelines.
+The system version `A.B.C` in [`VERSION`](VERSION) names each snapshot. Each component also has
+its own `A.B.C` in `VERSION.<component>`, because components are deepened one at a time and each
+needs its own history. A component's version moves only when that component changes; a contract
+belongs to the component that produces it. The system version moves on every snapshot, by the
+largest part any component moved, or by a patch when only text outside the components changed.
+The `flywheel/` package, once it exists, reads these files. They are separate from the repository
+release version in `pyproject.toml`, which covers the real-data pipelines.
 
 | Part | Bumps when |
 |---|---|
@@ -16,11 +19,31 @@ once it exists, reads this file. It is separate from the repository release vers
 | B minor | A component, a contract field, or a scope change (before 1.0.0, removals too) |
 | C patch | Wording or a fix, no contract change |
 
-`make flywheel-version PART=minor` increments `VERSION`, resets the lower parts and prints the
-new snapshot stem. 1.0.0 is the walking skeleton passing its acceptance test. Open a file in a browser; the Mermaid diagrams render
-only where Mermaid is available (the published page), otherwise they show as source.
+Per snapshot: `make flywheel-component C=<component> PART=<part>` for each changed component,
+then `make flywheel-version PART=<largest part>`, which prints the new snapshot stem. System 1.0.0
+is the walking skeleton passing its acceptance test. Open a file in a browser; the Mermaid
+diagrams render only where Mermaid is available (the published page), otherwise they show as source.
+
+## Components
+
+| Component | File | Version | Changes |
+|---|---|---|---|
+| Mock World (L0) | [`VERSION.world`](VERSION.world) | 0.2.0 | 0.2.0 baseline |
+| Shared kernel (L1) | [`VERSION.kernel`](VERSION.kernel) | 0.2.0 | 0.2.0 baseline |
+| Know (stage 1) | [`VERSION.know`](VERSION.know) | 0.2.0 | 0.2.0 baseline |
+| Explore (stage 2) | [`VERSION.explore`](VERSION.explore) | 0.2.0 | 0.2.0 baseline |
+| Signal (stage 3) | [`VERSION.signal`](VERSION.signal) | 0.2.0 | 0.2.0 baseline |
+| Invest (stage 4) | [`VERSION.invest`](VERSION.invest) | 0.2.0 | 0.2.0 baseline |
+| Learn (stage 5) | [`VERSION.learn`](VERSION.learn) | 0.2.0 | 0.2.0 baseline |
+
+Every component starts at 0.2.0, the system version when component versions began (system
+v0.2.1). When a component changes, add `<new version> (system v<A.B.C>): <what changed>` to the
+front of its Changes cell.
+
+## Snapshots
 
 | Version | File | Status | Summary |
 |---|---|---|---|
-| 20261121T2020_v0.2.0 | [en](20261121T2020_v0.2.0_flywheel_prototype_en.html) | Draft, awaiting sign-off | Simplicity review: Know cut to one read function, one kernel clock replaces the Invest simulator, Brier computed once (in Learn), thesis and PM rating out of the contracts, acceptance fixed (turn t+4, rates over 20 seeds), versioning section |
+| 20261121T2114_v0.2.1 | [en](20261121T2114_v0.2.1_flywheel_prototype_en.html) | Draft, awaiting sign-off | One version per component (`VERSION.<component>`, all at 0.2.0) alongside the system version; no component changed |
+| 20261121T2020_v0.2.0 | [en](20261121T2020_v0.2.0_flywheel_prototype_en.html) | Superseded by v0.2.1 | Simplicity review: Know cut to one read function, one kernel clock replaces the Invest simulator, Brier computed once (in Learn), thesis and PM rating out of the contracts, acceptance fixed (turn t+4, rates over 20 seeds), versioning section |
 | 20261121T2011_v0.1.0 | [en](20261121T2011_v0.1.0_flywheel_prototype_en.html) | Superseded by v0.2.0 | Three first principles, five contracts, per-component v0 scope, build order, four open decisions |

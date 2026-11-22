@@ -37,3 +37,18 @@ def test_bad_input_fails_and_leaves_file_unchanged(tmp_path, start, part):
     out, now = bump(tmp_path, start, part)
     assert out.returncode == 2
     assert now == start
+
+
+FLYWHEEL = SCRIPT.parents[1] / "docs" / "design" / "flywheel"
+COMPONENTS = ["world", "kernel", "know", "explore", "signal", "invest", "learn"]
+
+
+def test_flywheel_version_files_are_abc_and_listed_in_readme():
+    readme = (FLYWHEEL / "README.md").read_text()
+    files = sorted(p.name for p in FLYWHEEL.glob("VERSION*"))
+    assert files == sorted(["VERSION"] + [f"VERSION.{c}" for c in COMPONENTS])
+    for name in files:
+        ver = (FLYWHEEL / name).read_text().strip()
+        assert re.fullmatch(r"\d+\.\d+\.\d+", ver), name
+        if name != "VERSION":
+            assert f"[`{name}`]({name}) | {ver} |" in readme, name
