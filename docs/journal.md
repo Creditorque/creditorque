@@ -1567,3 +1567,31 @@ Next:     step 4, deepen one stage at a time. Parked: p2's few-block bootstrap i
 Evidence: ADR-0029, flywheel/run.py, data/flywheel/acceptance/20261122T050513 (ledgers and
 acceptance.json, untracked), snapshot 20261122T0009_v1.0.0, F73
 Tags:     milestone, decision, lesson
+
+## 20261122T0627 — Flywheel step 4: the claude -p Idea agent fails acceptance on the decoy rate
+Context:  step 4 moves the Idea agent, and only it, to `claude -p` (ADR-0028, ADR-0030). The
+agent sees the field names with one line each and the trial rule, no world data, and must name
+at least 2 negative controls; one cached call serves every seed. The ADR-0029 bar is unchanged,
+with the decoy rate now counted over the decoy specs the agent proposed.
+Tried:    one call (7 s): 9 specs, net_leverage level and change as hypotheses, field_01 and
+field_02 level and change as exploratory hypotheses, field_09 level and field_10 level and
+change as controls. Then `uv run python -m flywheel.run --seeds 20 --accept --agent llm`, once.
+Result:   failed. Factor 17 / 20 (needs 13); decoys 8 / 140 = 5.7% (needs <= 5%); b = 0
+world 5 / 180 = 2.8%; traces 4,247 / 4,247 at t+4, none early. The accept mode kept only the
+totals, so which decoy specs passed cannot be read back without rerunning trials; it now also
+writes each seed's summary (`runs.json`). A reproduction into a new folder (same cached
+proposal, same code path) gave an identical `acceptance.json` and the breakdown: 6 of the 8 decoy
+passes are the agent's exploratory hypotheses (field_01 and field_02 change, 3 each) and 2 a
+control (field_10 change). All 8 are change specs (8 / 80 change-decoy trials, 0 / 60 level); the
+b = 0 world's 5 passes are spread over both transforms. Why decoy changes pass more in the b = 6
+world is an open question, not chased here.
+Learned:  the family size moves the per-spec bar. BH over 9 specs, one of them a real cause, is
+looser for each decoy than BH over 22, so a pickier agent buys power for the cause and pays in
+false passes; 8 of 140 is within one binomial sd of 5%, but the bar was fixed first and the run
+is reported as failed. Nothing is retuned: the scripted agent stays the default and the system
+stays v1.0.0 (ADR-0030).
+Next:     M7 (p5) at minimum scope, which judges its 30 hypotheses as one family; the lesson
+here is to state the family size before the run.
+Evidence: flywheel/idea.py, ADR-0030, data/flywheel/acceptance_llm/20261122T112343 (ledgers
+and acceptance.json, untracked), reproduction 20261122T113136_repro (with runs.json), data/llm_cache/flywheel_idea.jsonl, F74
+Tags:     experiment, failure, lesson

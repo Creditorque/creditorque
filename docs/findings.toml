@@ -815,3 +815,14 @@ result = "Passed: factor 15 / 20, decoys 3.0%, b = 0 world 2.3%, traces 3,844 / 
 outcome = "worked"
 gist = "The loop closes on a world with a visible answer: finds the cause, rejects decoys and the null world, learns each outcome when it is known."
 evidence = ["flywheel/run.py", "docs/decisions/0029-flywheel-demo-acceptance-bar.md", "docs/journal.md"]
+
+[[finding]]
+id = "F74"
+date = "20261122T0627"
+area = "flywheel"
+title = "The claude -p Idea agent finds the cause but its decoys pass 5.7%, just over the bar"
+tried = "Replaced the scripted Idea agent with one claude -p call (ADR-0030: field names and one line each, no world data, at least 2 negative controls); it proposed 9 specs (net_leverage level and change, 4 exploratory decoy specs, 3 controls). Ran the unchanged ADR-0029 bar once on seeds 0-19 and the b = 0 world."
+result = "Failed on one condition: decoys 8 / 140 = 5.7% (bar 5%). Factor 17 / 20 (scripted agent: 15), b = 0 world 5 / 180 = 2.8%, traces 4,247 / 4,247 at t+4, none early. A reproduction (identical) breaks the 8 down: 6 from the agent's exploratory hypotheses (field_01 and field_02 change, 3 each) and 2 from a control (field_10 change); all on the change transform (8 / 80 change-decoy trials, 0 / 60 level)."
+outcome = "failed"
+gist = "A smaller family makes BH less strict for every member, so the decoys pass more often; 8 of 140 is within noise of 5% but the bar was fixed first, so it fails."
+evidence = ["flywheel/idea.py", "docs/decisions/0030-flywheel-llm-idea-agent.md", "docs/journal.md"]

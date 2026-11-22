@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 28 · Did not work: 12 · Mixed: 16 · Caught before it mattered: 17
+Worked: 28 · Did not work: 13 · Mixed: 16 · Caught before it mattered: 17
 
 ## Gist: worked
 
@@ -53,6 +53,7 @@ Worked: 28 · Did not work: 12 · Mixed: 16 · Caught before it mattered: 17
 - **F68** The null rate is sound but the out-of-sample judgement lacks power that a bigger world or stronger cause alone does not buy; examine the test before changing the world.
 - **F70** More history makes the judgement stricter on the null without steadily finding the cause; find why skill does not grow with history before changing p2.
 - **F72** A 40-quarter demo world cannot give 95% power through a strict 22-spec test; the bar, a convention, asks too much of a demonstration.
+- **F74** A smaller family makes BH less strict for every member, so the decoys pass more often; 8 of 140 is within noise of 5% but the bar was fixed first, so it fails.
 
 ## All findings
 
@@ -639,3 +640,11 @@ Worked: 28 · Did not work: 12 · Mixed: 16 · Caught before it mattered: 17
 - Tried: Revised the world to b = 6 and set a demonstration bar before the run (ADR-0029): factor >= 13 / 20, noise specs <= 5%, b = 0 world <= 5%, traces at t+4 and none at t+3; ran acceptance once.
 - Result: Passed: factor 15 / 20, decoys 3.0%, b = 0 world 2.3%, traces 3,844 / 3,844 at t+4, none early.
 - Evidence: `flywheel/run.py`, `docs/decisions/0029-flywheel-demo-acceptance-bar.md`, `docs/journal.md`
+
+### F74 · 20261122T0627 · flywheel — The claude -p Idea agent finds the cause but its decoys pass 5.7%, just over the bar
+
+**Outcome: Did not work.** A smaller family makes BH less strict for every member, so the decoys pass more often; 8 of 140 is within noise of 5% but the bar was fixed first, so it fails.
+
+- Tried: Replaced the scripted Idea agent with one claude -p call (ADR-0030: field names and one line each, no world data, at least 2 negative controls); it proposed 9 specs (net_leverage level and change, 4 exploratory decoy specs, 3 controls). Ran the unchanged ADR-0029 bar once on seeds 0-19 and the b = 0 world.
+- Result: Failed on one condition: decoys 8 / 140 = 5.7% (bar 5%). Factor 17 / 20 (scripted agent: 15), b = 0 world 5 / 180 = 2.8%, traces 4,247 / 4,247 at t+4, none early. A reproduction (identical) breaks the 8 down: 6 from the agent's exploratory hypotheses (field_01 and field_02 change, 3 each) and 2 from a control (field_10 change); all on the change transform (8 / 80 change-decoy trials, 0 / 60 level).
+- Evidence: `flywheel/idea.py`, `docs/decisions/0030-flywheel-llm-idea-agent.md`, `docs/journal.md`
