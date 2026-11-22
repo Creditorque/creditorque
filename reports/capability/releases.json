@@ -156,6 +156,34 @@
     "worked": 30
    },
    "decisions": 32
+  },
+  {
+   "version": "20261122T1028_v1.1.0",
+   "title": "the referee's signal test is replaced; p3 keeps one PASS",
+   "commit": "4907c25",
+   "committed_at": "2026-11-22T10:29:42-05:00",
+   "modules": [
+    "common",
+    "p2",
+    "p1",
+    "p4",
+    "p3",
+    "p5",
+    "flywheel"
+   ],
+   "trials": 56,
+   "verdicts": {
+    "PASS": 1,
+    "REJECT": 55
+   },
+   "test_functions": 298,
+   "findings": {
+    "caught": 18,
+    "failed": 14,
+    "mixed": 17,
+    "worked": 30
+   },
+   "decisions": 33
   }
  ]
 }
