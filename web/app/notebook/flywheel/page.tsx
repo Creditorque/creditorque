@@ -27,8 +27,8 @@ const ROWS: Row[] = [
 
 const STAGES: [string, string, string][] = [
   ["1 · Know", "Builds each issuer's context from what was public on the day, and each signal's live record.", "Context, live record"],
-  ["2 · Explore", "At the first turn, proposes a family of candidate signals and sends every one to the judge; the family size is fixed before judging.", "Signals that passed"],
-  ["3 · Signal", "Scores every issuer with the signals that passed; a signal whose live record turned against it is suspended.", "Downgrade probabilities"],
+  ["2 · Signal", "Makes each candidate signal's forecast history when asked, and scores every issuer with the signals the Studio has approved. It gives no verdict.", "Forecast histories, downgrade probabilities"],
+  ["3 · Explore", "At the first turn, proposes a family of candidate signals and sends every one to the judge; the family size is fixed before judging. Each later turn it withdraws a signal whose live record turned against it.", "Approved signals"],
   ["4 · Invest", "Underweights a name only when the expected loss avoided covers a round trip of trading costs.", "Decisions, with reasons"],
   ["5 · Learn", "A year later, compares each score and decision with what happened and writes the outcome back.", "Outcomes, back to stage 1"],
 ];
@@ -52,8 +52,8 @@ export default function FlywheelPrototype() {
       <section>
         <span className="label">Lab Notebook · Flywheel prototype</span>
         <h1>The whole loop runs, on a world where the answer is known</h1>
-        <p className="lede">Five stages run as one closed loop: gather what is known, look for a signal, score issuers,
-          trade, then check the outcome and feed it back. The prototype runs on a simulated credit market with one
+        <p className="lede">Five stages run as one closed loop: gather what is known, forecast with every candidate signal,
+          judge which signals to trust, trade, then check the outcome and feed it back. The prototype runs on a simulated credit market with one
           planted cause and ten decoys, so every claim it makes can be checked against the truth.
           {" "}<a href="/flywheel/">How each stage works, with charts →</a></p>
         <div className="tiles">
@@ -69,7 +69,7 @@ export default function FlywheelPrototype() {
         <p style={{ margin: 0 }}>A research process is only worth trusting if it can be wrong in public. Here it is put in
           a market we built ourselves, where we know which pattern is real and which ten are noise. Then we ask {bars.length}
           questions: does it find the real one, ignore the noise, stay quiet when there is nothing, never peek at the
-          future, earn more than it spends on trading, keep a signal that works, and retire one that stopped working.
+          future, earn more than it spends on trading, keep a signal that works, and withdraw one that stopped working.
           It passes {met} of {bars.length}. The world is a mock, so this shows that the machine is built correctly, not that a
           strategy makes money.</p>
       </section>
@@ -111,7 +111,7 @@ export default function FlywheelPrototype() {
         <div className="tiles">
           <div className="tile"><div className="n">{pct(F.median_net, 2)}</div><div className="small muted">median active return after costs, of portfolio value over {F.turns} quarters</div></div>
           <div className="tile"><div className="n">{pct(F.cost_share_of_gross)}</div><div className="small muted">of the gross active return spent on trading (10 bp per leg of a trade, assumed)</div></div>
-          <div className="tile"><div className="n">{pct(F.median_net_cause_stops, 2)}</div><div className="small muted">median when the cause stops: the loop retires the signal, but not at once</div></div>
+          <div className="tile"><div className="n">{pct(F.median_net_cause_stops, 2)}</div><div className="small muted">median when the cause stops: the loop withdraws the signal, but not at once</div></div>
         </div>
         <p className="small muted" style={{ maxWidth: "80ch" }}>These are returns in a mock world whose base rate and loss sizes
           are its own parameters. They show that the accounting is complete and that the trading rule pays for
@@ -123,7 +123,7 @@ export default function FlywheelPrototype() {
           <li>The five stages work as one loop: each stage&apos;s output is read by the next, and the last feeds the first.</li>
           <li>The judge is honest: it finds a planted cause and passes nothing in a world without one.</li>
           <li>Nothing reads the future: every record carries the moment it became known.</li>
-          <li>The loop corrects itself: a signal is retired on its own live record.</li>
+          <li>The loop corrects itself: a signal is withdrawn on its own live record.</li>
         </ul></div>
         <div className="card"><h3>What it does not show</h3><ul>
           <li>No real data: every number here comes from a simulated market.</li>

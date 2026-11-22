@@ -9,6 +9,17 @@ const LEVELS: [string, string, string, string, string][] = [
   ["3", "Agents build the book", "An agent writes a thesis per position (stance, premises, evidence, in the Knowledge Engine's format), proposes entries and exits, and proposes an exit when a premise breaks.", "Risk and cost rails check every proposal: issuer and sector limits, liquidity, trading costs, diversification", "target"],
 ];
 
+// The usual parts of a systematic investment process, and what each is in the flywheel prototype.
+const PARTS: [string, string, string, string][] = [
+  ["1", "Universe", "Which bonds may be held: benchmark membership, liquidity, mandate.", "built"],
+  ["2", "Alpha model", "One expected view per issuer, from everything the Evaluator approved.", "built"],
+  ["3", "Risk model", "The risk each active position adds and where it is concentrated; in credit usually duration times spread, limited by issuer and sector.", "designed"],
+  ["4", "Cost model", "What each trade costs, from liquidity and size.", "built"],
+  ["5", "Portfolio construction", "Views into target weights, trading expected gain against risk and cost under the limits.", "built"],
+  ["6", "Execution", "Target weights into trades the market can absorb.", "built"],
+  ["7", "Attribution", "The book's return and cost split among the ideas behind each position.", "designed"],
+];
+
 const PROOF: [IconName, string, string][] = [
   ["trend", "Paper trading from today", "The agent's book runs forward on live data with no money at risk. Slow, but nothing in it was known to the model."],
   ["clock", "After the model's cutoff", "Backtests only on dates after the model's training data ends. A short window, but clean."],
@@ -18,6 +29,23 @@ const PROOF: [IconName, string, string][] = [
 export function CreditAgents() {
   return (
     <>
+      <section className="panel k-credit">
+        <div><span className="label">Components</span>
+          <h2>The seven parts of a systematic process</h2>
+          <p className="lede">Whatever the asset class, a systematic process is built from the same parts. Naming them lets
+            each be checked on its own.</p></div>
+        <ol className="cl-levels">{PARTS.map(([n, h, d, st]) => (
+          <li key={n}>
+            <span className="kl-l">{n}</span>
+            <span><b>{h}</b> <span className={`tg ${st === "built" ? "tg-check" : "tg-led"}`}>{st}</span>
+              <span className="fw-d">{d}</span></span>
+          </li>
+        ))}</ol>
+        <p className="small muted">Status is that of the flywheel prototype, where each built part is deliberately simple: an equal-weight
+          universe, the highest approved probability as the view, a flat cost, a threshold rule in place of an optimizer, and a
+          turnover cap. The risk model (a cap on active weight per macro theme) and attribution (one account per signal and
+          skill, summing to the book) are designed and come next.</p>
+      </section>
       <section className="panel k-credit">
         <div><span className="label">Agent judgement, fixed rails</span>
           <h2>Agents do the analyst&apos;s reasoning; code keeps the discipline</h2>

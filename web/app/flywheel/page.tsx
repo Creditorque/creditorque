@@ -37,8 +37,8 @@ function Stage({ id, k, n, name, icon, title, job, how, takes, gives, chartTitle
   );
 }
 
-const STAGES: [string, string][] = [["knowledge", "Knowledge Engine"], ["studio", "Autonomous Agent Studio"],
-  ["signals", "Signal Forge"], ["credit", "Systematic Credit"], ["learn", "Outcomes"]];
+const STAGES: [string, string][] = [["knowledge", "Knowledge Engine"], ["signals", "Signal Forge"],
+  ["studio", "Autonomous Agent Studio"], ["credit", "Systematic Credit"], ["learn", "Outcomes"]];
 const spec = (c: any) => `${c.planted ? "net leverage" : c.field}, ${c.transform === "change" ? "4-quarter change" : "level"}`;
 
 // One strategy's way through the five stages: what it is at each stage, and where it stops.
@@ -72,6 +72,7 @@ export default function HowItWorks() {
   const sum = (a: number[]) => a.reduce((x, y) => x + y, 0), N = D.explore.length;
   const vs = (x: number) => `${pct(Math.abs(x), 2)} ${x >= 0 ? "ahead of" : "behind"} its benchmark`;
   const inStore = { form: "A field in the store", d: "Each issuer's published values, cut at the decision day." };
+  const recipe = { form: "A recipe with a forecast history", d: `1 of ${N} on the Forge's list. The Forge shows how it would have forecast, period by period, and does not judge it.` };
   const last = D.live.net.length - 1, P = D.params, yrs = (q: number) => (q / 4 === 1 ? "a year" : `${q / 4} years`);
   return (
     <>
@@ -97,8 +98,8 @@ export default function HowItWorks() {
           <PrototypeLoop issuers={D.issuers} turns={D.turns} />
           <ol className="fw-list">
             {([["knowledge", "Know", "Knowledge Engine", "Collects what was public on the day, and nothing later."],
-              ["studio", "Explore", "Autonomous Agent Studio", "Tests candidate signals and counts every attempt."],
-              ["signals", "Signal", "Signal Forge", "Turns a passed signal into a downgrade probability per issuer."],
+              ["signals", "Signal", "Signal Forge", "Makes a forecast history and a downgrade probability for any signal on its list. It gives no verdict."],
+              ["studio", "Explore", "Autonomous Agent Studio", "Tests candidate signals, counts every attempt, and withdraws a signal that stops working."],
               ["credit", "Invest", "Systematic Credit", "Trades only where the expected saving covers the cost."],
               ["learn", "Learn", "Outcomes", "A year later, checks what happened and writes it back."]] as [string, string, string, string][]).map(([k, h, name, d], i) => (
               <li key={h} className={`k-${k}`}><span className="fw-n">{i + 1}</span><span><span><b>{name}</b><span className="fw-verb">{h}</span></span><span className="fw-d">{d}</span></span></li>
@@ -117,21 +118,20 @@ export default function HowItWorks() {
           <p className="stage-job">A strategy starts as an idea about one field. Each stage turns it into something more concrete,
             or stops it. Three cases from the simulated market:</p>
           <Lane kind="Real cause" name={spec(won)} note="goes all the way round" steps={[
-            inStore,
-            { form: "A candidate, then a passed signal", d: `Registered as 1 of ${N}. Still passed after the bar was raised for ${N} tries.` },
-            { form: "A probability per issuer", d: `${D.issuers} issuers scored every quarter. Of the scores that could be checked, ${pct(D.signal.zones.underweight)} were above ${pct(D.enter)}.` },
-            { form: "Positions in the book", d: `${num(sum(D.live.decisions))} decisions over ${D.turns} turns, each with its reasons and its cost.` },
+            inStore, recipe,
+            { form: "A candidate, then an approved signal", d: `Registered as 1 of ${N}. Still passed after the bar was raised for ${N} tries. From then on the Forge scores ${D.issuers} issuers with it every quarter.` },
+            { form: "Positions in the book", d: `Of the scores that could be checked, ${pct(D.signal.zones.underweight)} were above ${pct(D.enter)}. ${num(sum(D.live.decisions))} decisions over ${D.turns} turns, each with its reasons and its cost.` },
             { form: "A track record", d: `The book ended ${vs(D.live.net[last])}, after costs. Each outcome is written back once its year is up.`, tag: "back to stage 1" },
           ]} />
           {lost && <Lane kind="Decoy" name={spec(lost)} note="stopped by the judge" steps={[
-            inStore,
+            inStore, recipe,
             { form: "A candidate, rejected", d: `Registered as 1 of ${N}. Did not clear the judge's bar, so it never reached the book.`, tag: "stopped here" },
-            null, null, null,
+            null, null,
           ]} />}
-          {D.stopped?.stop_turn && <Lane kind="Cause switched off" name={spec(won)} note="retired by its own results" steps={[
+          {D.stopped?.stop_turn && <Lane kind="Cause switched off" name={spec(won)} note="withdrawn on its own results" steps={[
             inStore,
-            { form: "A passed signal", d: "Passed on its history: the cause was real until the first turn." },
-            { form: "A probability per issuer", d: "Scored every quarter until its own track record retired it.", tag: `retired at turn ${D.stopped.stop_turn}` },
+            { form: "A recipe, then live scores", d: "Scored every quarter for as long as the Studio approved it." },
+            { form: "Approved, then withdrawn", d: "Passed on its history: the cause was real until the first turn. Withdrawn when its own track record said so.", tag: `withdrawn at turn ${D.stopped.stop_turn}` },
             { form: "Positions, then none", d: `${num(sum(D.stopped.decisions))} decisions, the last of them closing the positions.` },
             { form: "A failing track record", d: `No better than the plain rate for ${yrs(P.suspend_after * P.horizon_q)} running. The book ended ${vs(D.stopped.net[last])}.`, tag: "back to stage 1, read by stage 3" },
           ]} />}
@@ -165,47 +165,50 @@ export default function HowItWorks() {
         flow={[
           { h: "Keep every record", d: "The store only adds, never edits. Each record carries the moment it became public.", tag: "one store for all stages" },
           { h: "Cut at the decision day", d: "A request for day t returns the records published by day t and hides the rest." },
-          { h: "Build each issuer's file", d: `Its last ${P.horizon_q + 1} published quarters of every field, plus past decisions on it and how they turned out. In this prototype Systematic Credit reads only the list of names from it.`, tag: "handed to the Agent Studio and Systematic Credit" },
-          { h: "Build each signal's record", d: `How its past scores turned out, grouped into blocks of ${yrs(P.horizon_q)}.`, tag: "to the Signal Forge" },
+          { h: "Build each issuer's file", d: `Its last ${P.horizon_q + 1} published quarters of every field, plus past decisions on it and how they turned out. In this prototype Systematic Credit reads only the list of names from it.`, tag: "to Systematic Credit" },
+          { h: "Build each signal's record", d: `How its past scores turned out, grouped into blocks of ${yrs(P.horizon_q)}.`, tag: "to the Agent Studio" },
         ]}
         chartTitle="What a decision on day t is allowed to read"
         takeaway={<>Across {A.seeds} markets, <b>{num(A.traces.found)}</b> of {num(A.traces.checked)} outcomes arrived on time and <b>{A.traces.early}</b> were visible early.</>}>
         <KnownByT />
       </Stage>
 
-      <Stage id="explore" k="studio" n="Stage 2 · Explore" name="Autonomous Agent Studio" icon="bot" title="Test many ideas, believe few"
-        job="Finds signals worth using, and keeps itself honest about how many it tried."
-        how={[`Proposes ${D.explore.length} candidate signals and registers every one before testing.`,
-          "A judge tests each on periods it was not fitted on.",
-          "The bar rises with the number of tries, so trying more does not make luck look like skill."]}
-        takes="Facts as of the day" gives="Signals that passed"
+      <Stage id="signal" k="signals" n="Stage 2 · Signal" name="Signal Forge" icon="activity" title="A forecast for any signal on its list"
+        job="Makes signals. It does not judge them."
+        how={[`Holds a list of ${N} signal recipes: each field, as its level and as its change over ${yrs(P.horizon_q)}.`,
+          "For any recipe, shows how the signal would have forecast in the past, using only what was known then.",
+          "Each quarter, scores every issuer with the signals the Agent Studio has approved: the probability of a downgrade within a year."]}
+        takes="Facts as of the day" gives="Forecast histories, downgrade probabilities"
         flow={[
-          { h: "Propose", d: `An idea agent lists ${D.explore.length} candidates: each field, as its level and as its ${P.horizon_q}-quarter change.` },
-          { h: "Register", d: "Each candidate is written to the ledger before it is run, and the list is closed before anything is judged.", tag: "the count is final" },
-          { h: "Predict forward", d: `Fit on the past, predict the following ${P.test_dates} quarters, move on and repeat. A row whose outcome was not yet known is left out of the fit.` },
-          { h: "Judge", d: "A candidate must beat the plain downgrade rate twice: across years and across issuers." },
-          { h: "Correct for the count", d: `The bar is tightened for all ${D.explore.length} tries together. What still passes goes on.`, tag: "to the Signal Forge" },
-        ]}
-        chartTitle={`${D.explore.length} candidates, ${passed.length} passed`}
-        takeaway={<>Passed: {passed.map(spec).join("; ") || "none"}. {passed.every((c: any) => c.planted) ? "No decoy candidate passed." : "A decoy passed."}</>}>
-        <CandidateStrip rows={D.explore} pPass={D.p_pass} />
-      </Stage>
-
-      <Stage id="signal" k="signals" n="Stage 3 · Signal" name="Signal Forge" icon="activity" title="A probability for every issuer"
-        job="Turns a passed signal into a number a portfolio can act on."
-        how={["Each quarter, refits a simple model on every outcome known so far.",
-          "Scores each issuer: the probability of a downgrade within a year.",
-          "A signal that does no better than a plain average for three years running is retired."]}
-        takes="Signals that passed" gives="Downgrade probabilities"
-        flow={[
-          { h: "Check the record", d: `If the signal's scores did no better than the plain rate for ${yrs(P.suspend_after * P.horizon_q)} in a row, it is retired and scores nothing more.`, tag: "from the Knowledge Engine" },
-          { h: "Refit", d: "One simple model per signal, fitted on every row whose outcome is known by today." },
+          { h: "List the recipes", d: `${N} recipes: each field, as its level and as its ${P.horizon_q}-quarter change. It needs no approval to make any of them.` },
+          { h: "Forecast the past", d: `Fit on the past, predict the following ${P.test_dates} quarters, move on and repeat. A row whose outcome was not yet known is left out of the fit.`, tag: "to the Agent Studio" },
+          { h: "Refit", d: "For an approved signal: one simple model, fitted on every row whose outcome is known by today." },
           { h: "Score", d: `Each issuer's latest published value becomes a probability of a downgrade within ${yrs(P.horizon_q)}.` },
           { h: "Attach the evidence", d: "Each score names its signal, the plain rate it must beat and the records it used.", tag: "to Systematic Credit" },
         ]}
         chartTitle="Did high scores mean more downgrades?"
         takeaway={<>Issuers scored {`above ${pct(top.lo)}`} were downgraded <b>{pct(top.rate, 1)}</b> of the time; those scored {`below ${pct(low.hi)}`}, <b>{pct(low.rate, 1)}</b>.</>}>
         <ScoreBands s={D.signal} />
+      </Stage>
+
+      <Stage id="explore" k="studio" n="Stage 3 · Explore" name="Autonomous Agent Studio" icon="bot" title="Test many ideas, believe few"
+        job="Decides which signals may be used, and keeps itself honest about how many it tried."
+        how={[`Proposes ${N} candidate signals and registers every one before testing.`,
+          "A judge tests each on the Forge's forecasts for periods the signal was not fitted on.",
+          "The bar rises with the number of tries, so trying more does not make luck look like skill.",
+          `After approval it keeps checking: a signal that does no better than a plain average for ${yrs(P.suspend_after * P.horizon_q)} running is withdrawn.`]}
+        takes="Forecast histories, live records" gives="Approved signals"
+        flow={[
+          { h: "Propose", d: `An idea agent picks candidates from the Forge's list: here all ${N}.` },
+          { h: "Register", d: "Each candidate is written to the ledger before its forecasts are made, and the list is closed before anything is judged.", tag: "the count is final" },
+          { h: "Get the forecasts", d: "The Signal Forge returns each candidate's forecasts for periods it was not fitted on.", tag: "from the Signal Forge" },
+          { h: "Judge", d: "A candidate must beat the plain downgrade rate twice: across years and across issuers." },
+          { h: "Correct for the count", d: `The bar is tightened for all ${N} tries together. What still passes is approved.`, tag: "to Systematic Credit, scored by the Forge" },
+          { h: "Check the record", d: `Every turn: if an approved signal's scores did no better than the plain rate for ${yrs(P.suspend_after * P.horizon_q)} in a row, its approval is withdrawn for good.`, tag: "from the Knowledge Engine" },
+        ]}
+        chartTitle={`${N} candidates, ${passed.length} passed`}
+        takeaway={<>Passed: {passed.map(spec).join("; ") || "none"}. {passed.every((c: any) => c.planted) ? "No decoy candidate passed." : "A decoy passed."}</>}>
+        <CandidateStrip rows={D.explore} pPass={D.p_pass} />
       </Stage>
 
       <Stage id="invest" k="credit" n="Stage 4 · Invest" name="Systematic Credit" icon="briefcase" title="Trade only when it pays"
@@ -230,7 +233,7 @@ export default function HowItWorks() {
         job="Closes the loop: compares every score and decision with what happened a year later."
         how={["Settles the book each quarter and charges every trade its cost.",
           "Writes each outcome back to the store, where the Knowledge Engine reads it.",
-          "That record is what retires a signal once its cause is gone."]}
+          "That record is what lets the Agent Studio withdraw a signal once its cause is gone."]}
         takes="Decisions and scores" gives="Results, back to the Knowledge Engine"
         flow={[
           { h: "Settle the book", d: "The quarter's return of the book, minus the benchmark's.", tag: "start of the turn" },
@@ -239,7 +242,7 @@ export default function HowItWorks() {
           { h: "Queue the new ones", d: "This turn's decisions and scores wait for their outcome; trading costs are charged now.", tag: "end of the turn" },
         ]}
         chartTitle="Return against the benchmark, after costs, cumulative"
-        takeaway={<>With the cause in place the book ended <b>{pct(D.live.net[last], 2)}</b> ahead of its benchmark. With the cause switched off it ended at <b>{pct(D.stopped.net[last], 2)}</b>: the loop retired the signal at turn {D.stopped.stop_turn} and closed its positions. An outcome takes a year to arrive, so three bad years of results cannot exist sooner.</>}>
+        takeaway={<>With the cause in place the book ended <b>{pct(D.live.net[last], 2)}</b> ahead of its benchmark. With the cause switched off it ended at <b>{pct(D.stopped.net[last], 2)}</b>: the Studio withdrew the signal at turn {D.stopped.stop_turn} and the book closed its positions. An outcome takes a year to arrive, so three bad years of results cannot exist sooner.</>}>
         <ReturnPaths live={D.live} stopped={D.stopped} />
       </Stage>
 
@@ -247,12 +250,14 @@ export default function HowItWorks() {
         <div className="card"><h3>What this shows</h3><ul>
           <li>The five stages work as one loop: each reads what the one before produced.</li>
           <li>It finds a real cause, rejects the decoys and reads nothing from the future.</li>
-          <li>It corrects itself: a signal is retired on its own results.</li>
+          <li>It corrects itself: a signal is withdrawn on its own results.</li>
         </ul></div>
         <div className="card"><h3>What it does not show</h3><ul>
           <li>The market is simulated; no real data is used.</li>
           <li>The charts are one market of {A.seeds}, the first one, shown as an example. The tests cover all {A.seeds}.</li>
           <li>The planted cause is strong on purpose. This demonstrates the machine, not a strategy.</li>
+          <li>Designed and not yet running: a PM who provides notes, a knowledge layer of macro themes and market events,
+            signals from bond time series and text, a catalogue of agents and teams, a risk model and attribution.</li>
         </ul></div>
       </section>
 

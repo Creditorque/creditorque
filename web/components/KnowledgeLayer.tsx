@@ -1,5 +1,5 @@
 // Knowledge Engine page: its components (vendor knowledge graph, the team's knowledge layer, the
-// context graph) and what makes it active: theses with monitored premises, triggers, and alerts.
+// context graph, the PM playbook) and what makes it active: theses with monitored premises, triggers, and alerts.
 import { Icon, type IconName } from "./Icon";
 import { KnowledgeStack } from "./Platform";
 
@@ -31,10 +31,11 @@ export function KnowledgeLayer() {
     <>
       <section className="panel k-knowledge">
         <div><span className="label">Components</span>
-          <h2>Bought graph, built layer, growing context</h2>
-          <p className="lede">Three stores, read bottom-up: a knowledge graph from a vendor, a knowledge layer the
-            AI team builds on it, and a context graph that records why decisions were made. On top, the
-            services that act when the reason behind a position stops holding.</p></div>
+          <h2>A knowledge layer, with the PM&apos;s playbook on top</h2>
+          <p className="lede">Read bottom-up. Three stores: a knowledge graph from a vendor, a knowledge layer the
+            AI team builds on it (issuers, macro themes and market events, linked), and a context graph that
+            records why decisions were made. On them runs the PM&apos;s playbook: the PM&apos;s own rules, held as data.
+            On top, the services that hand the PM an insight or an alert. Each row says what the prototype has.</p></div>
         <KnowledgeStack />
       </section>
 

@@ -217,6 +217,34 @@ five alert triggers (broken premise, contradiction, peer contagion, historical a
 gap), the thesis record with monitored premises and bitemporal dates, an illustrative alert from
 thesis to decision trace, and four ways to capture judgement the PM never wrote down.
 
+### 7.4 The site in the stage order of ADR-0037 (20261122)
+
+The stages are shown everywhere in the order Knowledge Engine, Signal Forge, Autonomous Agent
+Studio, Systematic Credit, Outcomes: the capability list (`web/lib/capabilities.ts`, numbered 1
+to 4 in that order), the three rings (platform, Studio, prototype), the notebook index and `/flywheel/`. This supersedes the order
+and the "PM touches three stages lightly" wording of 7.3; the diagram in 7.3 is kept as the
+record of that version.
+
+- **Home.** A panel "The PM: one role, four touch points" (provides, receives, asks, oversees)
+  with the rule that a PM's insight is a hypothesis until tested. The Knowledge Engine stack
+  gains a PM playbook layer; the knowledge layer names macro themes, market events and links.
+  The Studio panel shows an agent catalogue and predefined teams.
+- **Capability pages.** Knowledge Engine: knowledge layer, PM skills and actionable insights
+  first. Signal Forge: bond time series and unstructured data first; independent; no verdicts.
+  Studio: catalogue, teams, hypotheses; the PM may pose a question. Systematic Credit: the
+  seven parts of a systematic process, each marked built or designed.
+- **`/flywheel/`.** Describes what runs at system v1.5.0: the Forge panel before the Studio
+  panel, the Forge's steps (list, forecast the past, refit, score, attach evidence), the
+  Studio's (propose, register, get the forecasts, judge, correct, check the record), and the
+  three strategies followed in the new order.
+
+Rule kept from 7.3: the home and capability pages show the target design and say what is
+designed and not built; `/flywheel/` and the notebook show only what runs.
+A designed part carries the word on the page: a `designed` tag on a card or row, "Designed:"
+at the start of a bullet, or the status chip of the capability. The terms this section uses
+(recipe, agent catalogue, team, skill, insight) are defined in Design 08's glossary; PM playbook
+and touch point in the glossary below.
+
 ## Why these choices
 
 Each choice below is argued from what is fundamentally true about the problem, not from habit.
@@ -243,6 +271,7 @@ alternatives, a decision record.
 | The Studio is a workbench, not a PM tool | Exploring ideas means many trials, most of them failures; putting that loop in front of the PM spends the PM's time on work that has not passed the Evaluator. The AI team runs it; the PM sees only what passed, through the engines and Systematic Credit. Revisit if the PM wants to pose ideas directly, through the team rather than a new interface. |
 | Every connector labelled with what it carries | An arrow without a label, or with a vague one, leaves the reader to guess what crosses it and what was checked; naming the payload (checked facts, passed signals only) states the contract between parts. | Never. |
 | Derived statistics only, short quotes | Raw data from some sources cannot be redistributed, and long quotations from filings are not needed to make a point. Publishing derived numbers respects both. | Never. |
+| A designed part is marked where it is described, not only in a limits paragraph (7.4) | The home and capability pages mix what runs with what is planned; a reader who stops at the first bullet must not take a design for a result. One word next to the claim costs nothing and cannot be missed. | Every part is built. |
 
 ## 8. Glossary
 
@@ -274,3 +303,5 @@ alternatives, a decision record.
 | End-to-end run | Every module's reproduce command and the tests, run once on the working tree and logged with each exit code (`make e2e`) | Checking that everything still runs, and keeping the result |
 | Small multiples | Several small charts with the same layout, one per measure, each on its own axis | One chart per number, side by side, instead of squeezing different scales onto one |
 | Dumbbell chart | Two dots per row joined by a line (here gross and net Sharpe) | The line's length is what costs took away |
+| PM playbook | The PM's skills taken together: rules held as data that run on the knowledge layer and fire insights | The PM's rules of thumb, written down in one place |
+| Touch point | One of the four places the PM meets the platform: provides, receives, asks, oversees | Where the person and the machine hand things to each other |

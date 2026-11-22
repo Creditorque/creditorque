@@ -8,15 +8,15 @@ import { pct } from "@/lib/format";
 
 export function PrototypeLoop({ issuers, turns }: { issuers: number; turns: number }) {
   return (
-    <Flywheel id="fw-proto" label="Prototype loop: Knowledge Engine, Agent Studio, Signal Forge, Systematic Credit, Outcomes, then back to the Knowledge Engine"
+    <Flywheel id="fw-proto" label="Prototype loop: Knowledge Engine, Signal Forge, Agent Studio, Systematic Credit, Outcomes, then back to the Knowledge Engine"
       stages={[
         { icon: "book", title: "Knowledge Engine", sub: "Know", k: "knowledge", href: "#know" },
-        { icon: "bot", title: "Agent Studio", sub: "Explore", k: "studio", href: "#explore" },
         { icon: "activity", title: "Signal Forge", sub: "Signal", k: "signals", href: "#signal" },
+        { icon: "bot", title: "Agent Studio", sub: "Explore", k: "studio", href: "#explore" },
         { icon: "briefcase", title: "Systematic Credit", sub: "Invest", k: "credit", href: "#invest" },
         { icon: "refresh", title: "Outcomes", sub: "Learn", k: "learn", href: "#learn" },
       ]}
-      arcs={["facts with dates", "signals that passed", "downgrade probabilities", "decisions with reasons", "outcomes, a year later"]}
+      arcs={["facts with dates", "forecasts for any signal", "approved signals, scored", "decisions with reasons", "outcomes, a year later"]}
       hub={<><span className="fw-hub-ico"><Icon name="database" size={20} /></span><b>Simulated Market</b>
         <span>{issuers} issuers, one turn per quarter, {turns} turns</span></>} />
   );
@@ -203,7 +203,7 @@ export function ReturnPaths({ live, stopped }: { live: any; stopped: any }) {
         <text className="axis-text" x={x(n - 1) + 8} y={y(stopped.net[n - 1]) + 18}>cause stops</text>
         {k !== null && (
           <g><circle cx={x(k)} cy={y(stopped.net[k])} r={5} fill="var(--surface)" stroke="var(--bad)" strokeWidth={2.5} />
-            <text x={x(k) + 2} y={y(stopped.net[k]) + 20} fill="var(--ink)" fontSize={12} fontWeight={600}>signal retired, turn {stopped.stop_turn}</text></g>
+            <text x={x(k) + 2} y={y(stopped.net[k]) + 20} fill="var(--ink)" fontSize={12} fontWeight={600}>signal withdrawn, turn {stopped.stop_turn}</text></g>
         )}
         <text className="axis-text" x={L} y={H - 6}>{live.dates[0].slice(0, 4)}</text>
         <text className="axis-text" x={x(n - 1)} y={H - 6} textAnchor="end">{live.dates[n - 1].slice(0, 4)}</text>
