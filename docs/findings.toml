@@ -837,3 +837,14 @@ result = "E1 held: 30 proposed = 0 not parsed + 0 crashed + 30 evaluated, equal 
 outcome = "worked"
 gist = "The loop runs end to end without inflating itself; on this panel costs and turnover decide before any factor does, as in p1."
 evidence = ["p5_autonomous_research/run.py", "docs/decisions/0031-p5-minimum-run.md", "reports/p5/p5_5f2ba578fb/funnel.json", "docs/journal.md"]
+
+[[finding]]
+id = "F76"
+date = "20261122T0757"
+area = "site"
+title = "Capability history: release snapshots from tags and a logged end-to-end run"
+tried = "Counted each release tag's committed files with git (modules with a reproduce command, referee trials and verdicts, test functions, findings, decisions) and logged the first end-to-end run of every reproduce command plus the tests (ADR-0032); a Progress page shows both."
+result = "v0.1.0 to v1.0.0: modules 0 to 7, ideas judged 0 to 56 (2 passed), test functions 5 to 278, findings 0 to 75, decisions 0 to 31. The run at 535b542: all six offline commands and the site export exited 0, 352 tests passed, 5.6 minutes; 71 report files rewritten with no verdict or metric changed, only provenance fields."
+outcome = "worked"
+gist = "Growth in volume is easy to show and easy to oversell; the page puts ideas passed next to ideas judged, and a rerun that changes only provenance counts as a clean reproduction."
+evidence = ["site_export/capability.py", "docs/decisions/0032-capability-history.md", "reports/capability/releases.json", "reports/capability/runs.jsonl", "docs/journal.md"]

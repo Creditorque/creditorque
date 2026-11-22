@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 29 · Did not work: 13 · Mixed: 16 · Caught before it mattered: 17
+Worked: 30 · Did not work: 13 · Mixed: 16 · Caught before it mattered: 17
 
 ## Gist: worked
 
@@ -39,6 +39,7 @@ Worked: 29 · Did not work: 13 · Mixed: 16 · Caught before it mattered: 17
 - **F66** Key the review to the exact staged diff, so a fix made after the review cannot slip through unreviewed.
 - **F73** The loop closes on a world with a visible answer: finds the cause, rejects decoys and the null world, learns each outcome when it is known.
 - **F75** The loop runs end to end without inflating itself; on this panel costs and turnover decide before any factor does, as in p1.
+- **F76** Growth in volume is easy to show and easy to oversell; the page puts ideas passed next to ideas judged, and a rerun that changes only provenance counts as a clean reproduction.
 
 ## Gist: did not work
 
@@ -657,3 +658,11 @@ Worked: 29 · Did not work: 13 · Mixed: 16 · Caught before it mattered: 17
 - Tried: One claude -p call proposed 30 credit-factor expressions over p1's bond-plan fields; all registered in one closed p2 family before parsing; p1 Q5 - Q1 backtest at 30 bp on real bond excess returns, discovery 2011-08 to 2021-12; one critic call without rationales (ADR-0031, pre-registered in d4a7256).
 - Result: E1 held: 30 proposed = 0 not parsed + 0 crashed + 30 evaluated, equal to the ledger. E2 held: 30 REJECT, survivorship among the reasons in all 30; DSR at most 1e-9, family PBO 0.53; 11 of 30 had a positive gross Sharpe (best 0.46, -delta(leverage, 6)) but only 1 a positive net Sharpe (0.07, 95% interval -0.54 to 0.67). E3 held: a warm rerun gave identical outputs and no new ledger entries. No hypothesis reached the holdout.
 - Evidence: `p5_autonomous_research/run.py`, `docs/decisions/0031-p5-minimum-run.md`, `reports/p5/p5_5f2ba578fb/funnel.json`, `docs/journal.md`
+
+### F76 · 20261122T0757 · site — Capability history: release snapshots from tags and a logged end-to-end run
+
+**Outcome: Worked.** Growth in volume is easy to show and easy to oversell; the page puts ideas passed next to ideas judged, and a rerun that changes only provenance counts as a clean reproduction.
+
+- Tried: Counted each release tag's committed files with git (modules with a reproduce command, referee trials and verdicts, test functions, findings, decisions) and logged the first end-to-end run of every reproduce command plus the tests (ADR-0032); a Progress page shows both.
+- Result: v0.1.0 to v1.0.0: modules 0 to 7, ideas judged 0 to 56 (2 passed), test functions 5 to 278, findings 0 to 75, decisions 0 to 31. The run at 535b542: all six offline commands and the site export exited 0, 352 tests passed, 5.6 minutes; 71 report files rewritten with no verdict or metric changed, only provenance fields.
+- Evidence: `site_export/capability.py`, `docs/decisions/0032-capability-history.md`, `reports/capability/releases.json`, `reports/capability/runs.jsonl`, `docs/journal.md`

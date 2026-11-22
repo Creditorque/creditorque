@@ -1653,3 +1653,26 @@ churn (timestamps, commit stamps); only the real changes are worth committing.
 Next:     publish only after the owner picks a host; backlog items in the changelog.
 Evidence: 8fdd0da, tag 20261122T0717_v1.0.0, CHANGELOG.md
 Tags:     release, decision
+
+## 20261122T0757 — Capability history: what each release had, and a log of end-to-end runs
+Context:  the site showed only the current state; the end-to-end runs done at each release were
+printed and lost. ADR-0032: count each release tag's committed files with git (nothing rerun),
+and log every end-to-end run from now on.
+Tried:    `make capability` over the 7 release tags, then the first logged `make e2e OFFLINE=1`
+at 535b542 (`common.run` skipped: it fetches from SEC and FRED).
+Result:   from v0.1.0 to v1.0.0: modules with a reproduce command 0 → 7; ideas judged by the
+referee 0 → 56, of which 2 passed; test functions 5 → 278; findings 0 → 75; decisions 0 → 31.
+The run: p2, p1, p4, p3, p5, flywheel and the site export all exited 0; 352 tests passed; 5.6
+minutes in total (flywheel 105 s, p2 56 s, p1 56 s). It rewrote 71 tracked files, and none
+changed a verdict or a metric: the differences were `reported_at` (61), `registered_at`,
+`git_commit` and `git_dirty` (5 each) and one `runtime_s`. Those files were restored.
+Reviews before the commit caught five defects: the page crashed with no release tags; the
+staleness test failed at every release commit and in shallow CI tag checkouts; short hashes grow
+with the repository; `make e2e` exited 0 on failure; and the tests inside e2e always saw stale
+site data because the reproduce commands rewrite report provenance.
+Learned:  counts grow much faster than results (56 ideas judged, 2 passed); the page shows both
+side by side. A rerun that changes only provenance is a clean reproduction, but it still shows
+up as 71 changed files, so the log keeps the list rather than a yes/no.
+Next:     the release skill runs `make e2e` and commits a snapshot after each tag.
+Evidence: 535b542, ADR-0032, reports/capability/releases.json, reports/capability/runs.jsonl
+Tags:     tooling, site, reproducibility
