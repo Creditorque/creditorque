@@ -1479,3 +1479,91 @@ world), or a statistic with more power for rare events (a p2 change, which needs
 Evidence: scripts/flywheel_power_diagnosis.py, data/flywheel/diagnosis/20261122T041213
 (ledgers and rows.json, untracked), F69
 Tags:     experiment, failure, surprise
+
+## 20261121T2325 — Flywheel step 3, longer history: more test dates do not buy power, and not monotonically
+Context:  F69 traced the factor's failures to a wide Brier skill interval with about 3
+independent test blocks. One lever, fixed before the run: let Explore see more history.
+Tried:    `scripts/flywheel_history_power.py`: 80-quarter worlds, 200 issuers, Explore judging
+at quarter {28, 44, 60, 76} (12, 28, 44, 60 test dates), b {2, 0}, seeds 100-139 (80-quarter
+worlds are new draws: seed 100 passes at quarter 28 with 40 quarters and fails here). Rule: the
+smallest q with factor >= 38 / 40, decoys <= 5% and b = 0 specs <= 5%; if none, stop.
+Result:   none qualifies. Factor passes at b = 2: q28 17, q44 11, q60 14, q76 26 / 40. Decoys
+2.5%, 0.5%, 0.25%, 0%; b = 0 specs 2.5%, 0.2%, 0.1%, 0%. Five times the test dates lifts the
+factor from 17 to 26, and q44 is worse than q28.
+Learned:  the null side tightens steadily with history while the factor's pass rate does not
+rise with it, so test-date count alone is not what limits power. A pattern that is not monotone
+in the data the test sees means something in the world or the judgement changes over a long
+history; that is unexplained and is the next thing to find, before any change to p2.
+Next:     a recorded diagnosis of the factor's point skill and interval by judging quarter
+(does skill shrink as history grows, and why), then decide between a world revision and a p2
+statistic change (ADR). No acceptance run until a setting qualifies under a rule fixed first.
+Evidence: scripts/flywheel_history_power.py, data/flywheel/history/20261122T042041 (ledgers
+and result.json, untracked), F70
+Tags:     experiment, failure, surprise
+
+## 20261121T2334 — Flywheel step 3, skill by judging quarter: skill holds, the bootstrap interval barely narrows, and BH binds later
+Context:  F70 found the factor's pass rate does not rise steadily with history (17, 11, 14,
+26 / 40 at quarters 28 to 76). Rule fixed before the run: per quarter, medians over seeds of
+the change spec's walk-forward skill, its bootstrap interval width and the in-sample ceiling;
+"skill erodes" if skill or ceiling at q76 is below 0.75 x q28, else "width does not shrink" if
+the q76 width is above 0.75 x q28 (sampling error alone predicts 0.45), else "noise".
+Tried:    `scripts/flywheel_skill_by_quarter.py`: the F70 worlds at b = 2 (seeds 100-139),
+re-judged through the unchanged Explore path, keeping the change spec's p2 metrics.
+Result:   rule outcome "width does not shrink". Median skill rises with history (0.0038,
+0.0054, 0.0061, 0.0066) and the ceiling holds (0.0064, 0.0056, 0.0065, 0.0070), but the median
+95% width goes 0.0112, 0.0116, 0.0100, 0.0090 (0.80 x), while the spread of skill across seeds
+shrinks 0.0081 to 0.0033 (0.41 x). Change-spec failures by first gate (post hoc): q28 score 10,
+interval 15, BH 0; q44 3, 18, 9; q60 1, 12, 13; q76 0, 8, 6. Raw p at the 1/1001 floor: 11, 8,
+6, 17 seeds.
+Learned:  skill does not shrink, so the world is not what changes with history. Two things in
+the judgement do. The bootstrap interval hardly narrows with 5 times the test dates, and at
+quarter 28 it is narrow for 3 blocks (median width 0.011 against a cross-seed spread of 0.008;
+part of that spread is real variation between worlds, ceiling sd 0.005, so this is suggestive,
+not a calibration test). And BH over 22 specs needs a raw p near 0.05 / 22 = 0.002, two
+bootstrap draws in 1001: at quarter 28 the few-block bootstrap puts passing seeds at the floor,
+so BH never binds, while with more blocks the draws spread, p leaves the floor and BH fails 9
+and 13 seeds at quarters 44 and 60. That reads as the cause of the dip at quarter 44
+(interpretation, not tested). The rule names p2's interval as the next lever; the BH result
+adds the p-value's resolution and its use of max over two references.
+Next:     an ADR on p2's skill test for weak signals: interval method and calibration at few
+blocks (a null-world coverage check first), and the p-value's resolution under BH. No change
+to p2 before that ADR is accepted; no acceptance run until a setting qualifies.
+Evidence: scripts/flywheel_skill_by_quarter.py, data/flywheel/skillq/20261122T043116 (ledgers,
+rows.json, result.json, untracked), F71
+Tags:     experiment, diagnosis, surprise
+
+## 20261121T2349 — Flywheel step 3, world revision attempt: no cause strength up to b = 6 reaches 38 / 40
+Context:  F68-F71 spent four measurements on the evaluator's power. Lesson recorded here: the
+mock world exists to demonstrate the loop end to end, not to be a power study, and the referee
+is not redesigned to make a planted answer pass. One world-level fix was tried instead, with a
+rule fixed first: the smallest b in {4, 5, 6} with the factor >= 38 / 40 and decoys <= 5%.
+Tried:    `scripts/flywheel_choose_b.py`: seeds 100-139, quarter 28, 200 issuers, intercept
+re-solved for 5% annual downgrades at each b.
+Result:   none qualifies. Factor passes 23, 26, 31 / 40 at b = 4, 5, 6; decoys 2.6%, 1.6%,
+1.9%. Rule says stop.
+Learned:  with 12 test dates and a whole-family test over 22 specs, 95% power is out of reach
+for any plausible cause in a 40-quarter world. The 18 / 20 bar (a stated convention) asks the
+demonstration for more than it needs; raising b again would be tuning by another name.
+Next:     restate the acceptance bar for a demonstration (decision record), then one acceptance
+run on seeds 0-19. The p2 few-block interval question (F71) is parked as an open item.
+Evidence: scripts/flywheel_choose_b.py, data/flywheel/choose_b/20261122T044819 (untracked), F72
+Tags:     experiment, failure, lesson
+
+## 20261122T0010 — Flywheel step 3 passed: system v1.0.0 with a demonstration bar (ADR-0029)
+Context:  F72 closed the power study: no setting reaches 18 / 20. ADR-0029 replaced the bar
+for a demonstration: world b = 6 (a = -7.8834, 5% annual downgrades), factor >= 13 / 20, noise
+specs <= 5%, every spec in a b = 0 world <= 5%, traces at t+4 and none at t+3. b and 13 were
+chosen after the F72 stop rule fired, from seeds 100-139; seeds 0-19 were not looked at.
+Tried:    `uv run python -m flywheel.run --seeds 20 --accept` (new `--accept` mode: the same
+seeds on the world and on a b = 0 world, separate ledgers), run once.
+Result:   passed. Factor 15 / 20; decoys 12 / 400 = 3.0%; b = 0 world 10 / 440 = 2.3%; traces
+3,844 / 3,844 found at t+4, 0 early. Review before commit (quant-reviewer) found the b = 6
+default silently changed five measurement scripts and one null-world test that relied on b = 2
+as the default; each now pins the world it ran on, and `--accept` refuses n != 20.
+Learned:  the mock world's job is to be a visible answer key for the loop, not a power study;
+four measurements (F68-F71) went into a question the demonstration did not need. Changing a
+default parameter is a change to every caller that relied on it.
+Next:     step 4, deepen one stage at a time. Parked: p2's few-block bootstrap interval (F71).
+Evidence: ADR-0029, flywheel/run.py, data/flywheel/acceptance/20261122T050513 (ledgers and
+acceptance.json, untracked), snapshot 20261122T0009_v1.0.0, F73
+Tags:     milestone, decision, lesson

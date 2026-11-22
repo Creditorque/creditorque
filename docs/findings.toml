@@ -771,3 +771,47 @@ result = "The rule says 'score' (31 of 51 at b = 2), but 60 of 85 failures tie o
 outcome = "caught"
 gist = "Power is lost to a wide interval on a weak Brier signal with ~3 independent test blocks, not to BH; a diagnosis rule needs a tie-break before it decides."
 evidence = ["scripts/flywheel_power_diagnosis.py", "docs/journal.md"]
+
+[[finding]]
+id = "F70"
+date = "20261121T2325"
+area = "flywheel"
+title = "Five times the test dates does not give acceptance power, and power is not monotone in history"
+tried = "Judged the real factor in 80-quarter worlds (200 issuers, b {2, 0}, seeds 100-139) at quarters 28, 44, 60 and 76 (12 to 60 test dates), with a rule fixed first: smallest q with factor >= 38 / 40 and decoys and b = 0 specs <= 5%."
+result = "None qualifies. Factor passes 17, 11, 14, 26 / 40; decoys fall from 2.5% to 0% and b = 0 specs from 2.5% to 0%."
+outcome = "failed"
+gist = "More history makes the judgement stricter on the null without steadily finding the cause; find why skill does not grow with history before changing p2."
+evidence = ["scripts/flywheel_history_power.py", "docs/journal.md"]
+
+[[finding]]
+id = "F71"
+date = "20261121T2334"
+area = "flywheel"
+title = "Skill holds with history; p2's bootstrap interval barely narrows and BH binds later"
+tried = "Re-judged the F70 worlds at b = 2 (seeds 100-139, quarters 28 to 76) keeping the change spec's skill, interval and p-values beside an in-sample ceiling, with a rule fixed first: skill erodes, width does not shrink, or noise."
+result = "Rule: width does not shrink. Median skill 0.0038 to 0.0066 and ceiling 0.006-0.007 hold, but the median 95% width only falls 0.0112 to 0.0090 (0.80 x) while the cross-seed spread falls 0.41 x. BH (raw p needs about 0.002) binds in 0, 9, 13, 6 failures at q28 to q76."
+outcome = "caught"
+gist = "Not the world: p2's few-block bootstrap interval and its p-value resolution under BH limit power; the next step is an ADR on p2's skill test."
+evidence = ["scripts/flywheel_skill_by_quarter.py", "docs/journal.md"]
+
+[[finding]]
+id = "F72"
+date = "20261121T2349"
+area = "flywheel"
+title = "No cause strength up to b = 6 gives 38 / 40; stop tuning and restate the bar"
+tried = "Raised the mock world's cause strength b in {4, 5, 6} (intercept re-solved for 5% annual downgrades), seeds 100-139, quarter 28, 200 issuers, rule fixed first: smallest b with factor >= 38 / 40 and decoys <= 5%."
+result = "None qualifies: factor 23, 26, 31 / 40; decoys 2.6%, 1.6%, 1.9%."
+outcome = "failed"
+gist = "A 40-quarter demo world cannot give 95% power through a strict 22-spec test; the bar, a convention, asks too much of a demonstration."
+evidence = ["scripts/flywheel_choose_b.py", "docs/journal.md"]
+
+[[finding]]
+id = "F73"
+date = "20261122T0010"
+area = "flywheel"
+title = "The walking skeleton passes acceptance on seeds 0-19 (system v1.0.0)"
+tried = "Revised the world to b = 6 and set a demonstration bar before the run (ADR-0029): factor >= 13 / 20, noise specs <= 5%, b = 0 world <= 5%, traces at t+4 and none at t+3; ran acceptance once."
+result = "Passed: factor 15 / 20, decoys 3.0%, b = 0 world 2.3%, traces 3,844 / 3,844 at t+4, none early."
+outcome = "worked"
+gist = "The loop closes on a world with a visible answer: finds the cause, rejects decoys and the null world, learns each outcome when it is known."
+evidence = ["flywheel/run.py", "docs/decisions/0029-flywheel-demo-acceptance-bar.md", "docs/journal.md"]

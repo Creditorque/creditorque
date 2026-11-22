@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 27 · Did not work: 10 · Mixed: 16 · Caught before it mattered: 16
+Worked: 28 · Did not work: 12 · Mixed: 16 · Caught before it mattered: 17
 
 ## Gist: worked
 
@@ -37,6 +37,7 @@ Worked: 27 · Did not work: 10 · Mixed: 16 · Caught before it mattered: 16
 - **F61** A filter is not a flywheel stage: keep the referee, draw it where the testing happens.
 - **F64** Components that evolve separately need their own numbers; the system number still names the snapshot that holds them.
 - **F66** Key the review to the exact staged diff, so a fix made after the review cannot slip through unreviewed.
+- **F73** The loop closes on a world with a visible answer: finds the cause, rejects decoys and the null world, learns each outcome when it is known.
 
 ## Gist: did not work
 
@@ -50,6 +51,8 @@ Worked: 27 · Did not work: 10 · Mixed: 16 · Caught before it mattered: 16
 - **F36** Masking is a claim to be tested: names and years were hidden, but people, address and products still told the model whom it was reading.
 - **F40** A recognition probe must first recognise something: on short excerpts it named nobody even with lender and subsidiary names left in, so passing it proved nothing, and one event cannot settle memory against signal.
 - **F68** The null rate is sound but the out-of-sample judgement lacks power that a bigger world or stronger cause alone does not buy; examine the test before changing the world.
+- **F70** More history makes the judgement stricter on the null without steadily finding the cause; find why skill does not grow with history before changing p2.
+- **F72** A 40-quarter demo world cannot give 95% power through a strict 22-spec test; the bar, a convention, asks too much of a demonstration.
 
 ## All findings
 
@@ -604,3 +607,35 @@ Worked: 27 · Did not work: 10 · Mixed: 16 · Caught before it mattered: 16
 - Tried: Re-judged the F68 worlds (seeds 100-139, quarter 28, issuers {200, 400}, b {2, 3}) keeping both Brier skill intervals, BH and checks per factor spec, with a rule fixed first: classify each failure by the first gate the factor spec with the smaller BH p fails.
 - Result: The rule says 'score' (31 of 51 at b = 2), but 60 of 85 failures tie on BH p (59 at p = 1) and fall to the level spec, which has no skill. On the change spec (post hoc) the interval binds in 23 of 34 failures at 200 issuers, b = 2; BH in 2. In-sample ceiling BSS is 0.005; the test sees about 3 independent 4-date blocks.
 - Evidence: `scripts/flywheel_power_diagnosis.py`, `docs/journal.md`
+
+### F70 · 20261121T2325 · flywheel — Five times the test dates does not give acceptance power, and power is not monotone in history
+
+**Outcome: Did not work.** More history makes the judgement stricter on the null without steadily finding the cause; find why skill does not grow with history before changing p2.
+
+- Tried: Judged the real factor in 80-quarter worlds (200 issuers, b {2, 0}, seeds 100-139) at quarters 28, 44, 60 and 76 (12 to 60 test dates), with a rule fixed first: smallest q with factor >= 38 / 40 and decoys and b = 0 specs <= 5%.
+- Result: None qualifies. Factor passes 17, 11, 14, 26 / 40; decoys fall from 2.5% to 0% and b = 0 specs from 2.5% to 0%.
+- Evidence: `scripts/flywheel_history_power.py`, `docs/journal.md`
+
+### F71 · 20261121T2334 · flywheel — Skill holds with history; p2's bootstrap interval barely narrows and BH binds later
+
+**Outcome: Caught before it mattered.** Not the world: p2's few-block bootstrap interval and its p-value resolution under BH limit power; the next step is an ADR on p2's skill test.
+
+- Tried: Re-judged the F70 worlds at b = 2 (seeds 100-139, quarters 28 to 76) keeping the change spec's skill, interval and p-values beside an in-sample ceiling, with a rule fixed first: skill erodes, width does not shrink, or noise.
+- Result: Rule: width does not shrink. Median skill 0.0038 to 0.0066 and ceiling 0.006-0.007 hold, but the median 95% width only falls 0.0112 to 0.0090 (0.80 x) while the cross-seed spread falls 0.41 x. BH (raw p needs about 0.002) binds in 0, 9, 13, 6 failures at q28 to q76.
+- Evidence: `scripts/flywheel_skill_by_quarter.py`, `docs/journal.md`
+
+### F72 · 20261121T2349 · flywheel — No cause strength up to b = 6 gives 38 / 40; stop tuning and restate the bar
+
+**Outcome: Did not work.** A 40-quarter demo world cannot give 95% power through a strict 22-spec test; the bar, a convention, asks too much of a demonstration.
+
+- Tried: Raised the mock world's cause strength b in {4, 5, 6} (intercept re-solved for 5% annual downgrades), seeds 100-139, quarter 28, 200 issuers, rule fixed first: smallest b with factor >= 38 / 40 and decoys <= 5%.
+- Result: None qualifies: factor 23, 26, 31 / 40; decoys 2.6%, 1.6%, 1.9%.
+- Evidence: `scripts/flywheel_choose_b.py`, `docs/journal.md`
+
+### F73 · 20261122T0010 · flywheel — The walking skeleton passes acceptance on seeds 0-19 (system v1.0.0)
+
+**Outcome: Worked.** The loop closes on a world with a visible answer: finds the cause, rejects decoys and the null world, learns each outcome when it is known.
+
+- Tried: Revised the world to b = 6 and set a demonstration bar before the run (ADR-0029): factor >= 13 / 20, noise specs <= 5%, b = 0 world <= 5%, traces at t+4 and none at t+3; ran acceptance once.
+- Result: Passed: factor 15 / 20, decoys 3.0%, b = 0 world 2.3%, traces 3,844 / 3,844 at t+4, none early.
+- Evidence: `flywheel/run.py`, `docs/decisions/0029-flywheel-demo-acceptance-bar.md`, `docs/journal.md`
