@@ -29,6 +29,7 @@ module has its own design document:
 | [05_p4_knowledge_layer.md](05_p4_knowledge_layer.md) | `p4_knowledge_layer` | Bitemporal facts, theses, alerts |
 | [06_p5_autonomous_research.md](06_p5_autonomous_research.md) | `p5_autonomous_research` | Generator–judge hypothesis loop |
 | [07_site_and_reports.md](07_site_and_reports.md) | `site/`, `reports/` | Static site and report exports |
+| [08_flywheel_prototype.md](08_flywheel_prototype.md) | `flywheel/` | Flywheel prototype on mock data: five stages, one turn per quarter |
 
 Every module document uses the same sections: purpose, scope (minimum / stretch), inputs and
 outputs, data model, components and API, method, validation, limitations, open decisions, and a

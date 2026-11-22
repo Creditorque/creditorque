@@ -44,6 +44,6 @@ front of its Changes cell.
 
 | Version | File | Status | Summary |
 |---|---|---|---|
-| 20261121T2114_v0.2.1 | [en](20261121T2114_v0.2.1_flywheel_prototype_en.html) | Draft, awaiting sign-off | One version per component (`VERSION.<component>`, all at 0.2.0) alongside the system version; no component changed |
+| 20261121T2114_v0.2.1 | [en](20261121T2114_v0.2.1_flywheel_prototype_en.html) | Signed off (ADR-0028, Design 08) | One version per component (`VERSION.<component>`, all at 0.2.0) alongside the system version; no component changed |
 | 20261121T2020_v0.2.0 | [en](20261121T2020_v0.2.0_flywheel_prototype_en.html) | Superseded by v0.2.1 | Simplicity review: Know cut to one read function, one kernel clock replaces the Invest simulator, Brier computed once (in Learn), thesis and PM rating out of the contracts, acceptance fixed (turn t+4, rates over 20 seeds), versioning section |
 | 20261121T2011_v0.1.0 | [en](20261121T2011_v0.1.0_flywheel_prototype_en.html) | Superseded by v0.2.0 | Three first principles, five contracts, per-component v0 scope, build order, four open decisions |
