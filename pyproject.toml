@@ -27,6 +27,7 @@ build-backend = "setuptools.build_meta"
 [tool.setuptools]
 packages = [
     "common",
+    "flywheel",
     "p1_systematic_credit",
     "p2_research_validation",
     "p3_predictive_signals",

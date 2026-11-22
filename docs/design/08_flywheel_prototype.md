@@ -1,6 +1,7 @@
 # Design 08 — `flywheel/`: the flywheel prototype on mock data
 
-Status: design signed off (system v0.2.1, 20261121; ADR-0028) · no code yet · Depends on:
+Status: design signed off (ADR-0028); system v0.2.2 · build step 1 done (mock world,
+PIT store; [`flywheel/`](../../flywheel/README.md)) · Depends on:
 `common.pit` (Design 01), `p2_research_validation` (Design 02) · Snapshots and per-component
 versions: [`flywheel/`](flywheel/README.md)
 
@@ -76,8 +77,8 @@ flowchart BT
 
 | Component | v0 | Not yet |
 |---|---|---|
-| Mock World (L0) | 200 issuers × 40 quarters. Net leverage is a random walk; quarterly downgrade hazard = logistic(a + b·Δleverage over 4 quarters), b > 0; 10 noise fields drawn independently; return = carry minus a fixed loss on downgrade; financials available 45 days after quarter end, ratings on the day. | Filing text, bonds, spreads, call / tender, sectors, macro |
-| Shared kernel (L1) | PIT store (one append-only table + `as_of`), ledger (one row per trial), Evaluator (p2, thin adapter if needed), clock `turn(t)` | — |
+| Mock World (L0) | 200 issuers × 40 quarters. Net leverage is a random walk; ratings react to published financials: the quarter-q downgrade hazard = logistic(a + b·Δleverage over the 4 quarters to q−1), b > 0, and the downgrade falls after q−1's report and before q ends; 10 noise fields drawn independently; return = carry minus a fixed loss on downgrade; financials available 45 days after quarter end, ratings on the day. | Filing text, bonds, spreads, call / tender, sectors, macro |
+| Shared kernel (L1) | PIT store (one append-only table + `as_of`; each append carries the clock time and cannot back-date a record), ledger (one row per trial), Evaluator (p2, thin adapter if needed), clock `turn(t)` | — |
 | Know | `context(issuer, as_of)`: facts known at t joined with traces resolved by t | Extraction, entity graph, theses, premise monitor, search |
 | Explore | Scripted Idea agent: 11 fields × 2 transforms (level, 4-quarter change) = 22 declarative specs, target `downgrade_4q`; skips spec hashes already in the ledger; template Reporter | LLM agents (Idea agent first), skills library, scheduler, sandbox |
 | Signal | One logistic fit per passed spec on data available before t; downgrade only | Call / tender, ensembles, feature store, serving |
@@ -101,7 +102,9 @@ Each component's version and change history: [`flywheel/README.md`](flywheel/REA
 2. Clock + walking skeleton: the thinnest version of all five stages, one full turn.
 3. Acceptance over 20 seeds: the real factor passes in at least 18; noise specs pass in at most 5%
    of their trials; the `Context` at turn t+4 contains turn t's resolved trace. The thresholds
-   are conventions. Passing is system v1.0.0.
+   are conventions. Scoring corrects for issuer clustering and the overlapping 4-quarter labels,
+   and the same specs on a world with b = 0 must pass at about the nominal rate. Passing is
+   system v1.0.0.
 4. Deepen one stage at a time, each step with a journal entry and a finding.
 
 Reproduce command (once built): `uv run python -m flywheel.run --seeds 20`.
@@ -117,6 +120,11 @@ Reproduce command (once built): `uv run python -m flywheel.run --seeds 20`.
 | Command line and JSON only | Nothing in the first turn reads a page; JSON reports are what a later page would render anyway (Design 07: the site computes nothing). | The prototype needs to be shown to readers who will not run it. |
 | Downgrade only | One event type is enough to close the loop; a second adds a target and a label pipeline without testing anything new about the loop. | The skeleton passes; call / tender then tests a second target. |
 | 200 issuers × 40 quarters, 5% annual downgrades | About 100 downgrades: enough events for a logistic fit to separate a strong factor from noise, small enough to run 20 seeds in minutes. A convention. | Power is too low to pass the real factor in 18 of 20 seeds. |
+| Mock world parameters: b = 2.0, a = −4.83, step sd 0.25, start level N(3, 1) | With a quarterly step sd of 0.25 the 4-quarter change has sd 0.5, so b = 2.0 multiplies the downgrade odds by e ≈ 2.7 per sd: a strong but not certain cause. a is solved numerically so the mean hazard gives 5% a year at that b (a test checks the implied rate). Decoys use the same walk and scale, so a spec cannot tell them apart by their distribution, only by their link to downgrades. All are conventions. | The real factor fails acceptance (raise b) or passes trivially in every seed with every method (lower b). |
+| Neutral decoy names (`field_01` to `field_10`) | A name like `noise_03` would tell the later LLM Idea agent which fields to skip, so a pass would test the name, not the loop. | The LLM Idea agent needs plausible names to propose anything; then use invented names with no real-world meaning. |
+| Store rejects a reused source id or a back-dated record; a correction is a new record | An update in place, or a record added later with an earlier `available_at`, would let a later read show a value that was not known at the earlier time; append-only at a clock time keeps every past `as_of(t)` reproducible. | A stage needs revised financials; then add a revision record type with its own `available_at`. |
+| The cause is public before its effect (quarter-q downgrades driven by the change to q−1, dated after its report) | A rating action can only react to financials already published. If the cause were published after the downgrade, only a model with look-ahead could learn it well, and acceptance would reward the leak. Measured after the fix (`scripts/flywheel_honest_power.py`, 20 seeds, one in-sample fit per seed on point-in-time features, decision at each quarter end): median clustered t = 3.5, real factor passes 18 / 20 at \|t\| > 1.96, exactly the acceptance bar. At a true pass rate of 0.90, P(≥ 18 / 20) is only 0.68, and a correction for 22 specs would lower it further. b = 2.0 is fixed before step 3 runs; any later change is a world revision with its own journal entry and finding, never tuning until the method passes. | Step 3's evaluator gives a pass rate below 0.90 for the real factor: raise b as a recorded world revision before the acceptance run, not after a failure. |
+| Scoring corrects for clustering and overlapping labels; a b = 0 world is checked | Random-walk fields barely move between quarters and 4-quarter labels overlap, so ordinary standard errors are far too small: in the same simulation the ten decoys pooled (200 null trials) passed 22% with ordinary errors and 4% with issuer-clustered ones; the b = 0 world's 25% vs 15% is only 20 trials each and within noise of the decoys. A noise rate is only meaningful if the null world gives about the nominal rate. | The b = 0 world passes at about 5% with the real evaluator; then the check can run less often. |
 | Acceptance as rates over 20 seeds, outcome checked at t+4 | One seed's pass or fail is luck; a 4-quarter outcome is not known sooner than four turns later, so an earlier check would need look-ahead. 18 / 20 and 5% are conventions. | The rates are unstable across reruns with new seeds. |
 | One system version plus one per component | Components deepen independently and need their own history; the system number still names the snapshot that holds them. | Components stop changing independently. |
 
@@ -135,3 +143,6 @@ Reproduce command (once built): `uv run python -m flywheel.run --seeds 20`.
 | Trace | A decision joined with its realized outcome | How a choice turned out |
 | Brier score | Mean squared error between predicted probabilities and 0/1 outcomes | How far the forecasts were from what happened |
 | `available_at` | First moment a record could have been known | When you could have known it |
+| Clustered standard error | A standard error that treats all rows of one issuer as one correlated group instead of independent draws | Not counting the same issuer's evidence many times over |
+| Overlapping labels | Targets such as `downgrade_4q` at consecutive quarters that share 3 of their 4 quarters, so neighbouring rows are not independent | One event counted in four rows |
+| Back-dating | Adding a record later with an `available_at` earlier than the time it was added | Rewriting what you "knew" in the past |
