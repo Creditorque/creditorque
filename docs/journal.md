@@ -1629,3 +1629,27 @@ page and release audit; publishing waits for a host choice (owner: not yet).
 Evidence: d4a7256, ADR-0031, reports/p5/p5_5f2ba578fb/ (funnel.json, hypotheses.jsonl, p2
 reports), ledger family p5_5f2ba578fb.discovery, data/llm_cache/p5_generator.jsonl, F75
 Tags:     experiment, milestone, result, pre-registration
+
+## 20261122T0720 — v1.0.0 released locally (M8); the release audit and two owner decisions
+Context:  M7 done (F75); the site has every module page, p5 included. Release `20261122T0717_v1.0.0`
+(8fdd0da) is tagged on main and not pushed; the site is built locally and not deployed, because
+the owner has not chosen a host yet.
+Tried:    the release checks (lint, 345 tests, guard test, reproduce commands for p1 to p5 and the
+flywheel; `common.run`, which fetches from the network, was not rerun) and the release-auditor on
+the full tree.
+Result:   the audit was NO-GO on four items.
+- Stale site data after the p1 regeneration: fixed with `make site`.
+- An unstamped changelog heading: fixed.
+- Team and user framing in tracked text: the owner decided to keep the wording as it is.
+- An old commit, already pushed and since cleaned, still holds terms the pre-commit scan now
+  blocks. History is not rewritten; the owner decided that the repository will be shared only as
+  a history-free snapshot of a release tag, which also leaves the commit author metadata out.
+- The p5 trials record a dirty tree: that is the one root `.gitignore` line that is never
+  staged; the code is pinned at d4a7256.
+- The p1 reports regenerated with project-wide N 26 → 61; all 24 verdicts and every per-trial
+  number are unchanged.
+Learned:  regenerating reports for a release mixes real changes (project-wide N) with provenance
+churn (timestamps, commit stamps); only the real changes are worth committing.
+Next:     publish only after the owner picks a host; backlog items in the changelog.
+Evidence: 8fdd0da, tag 20261122T0717_v1.0.0, CHANGELOG.md
+Tags:     release, decision
