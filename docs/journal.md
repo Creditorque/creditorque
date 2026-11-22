@@ -1967,3 +1967,19 @@ Next:     nothing owed on the loop. Open: a cause that weakens without stopping.
 Evidence: docs/decisions/0036-flywheel-live-record-suspension.md, flywheel/know.py,
 flywheel/signals.py, flywheel/learn.py, flywheel/world.py, flywheel/run.py, F86
 Tags:     decision, experiment, flywheel
+
+## 20261122T1249 — Release 20261122T1249_v1.2.0: the flywheel stands alone and its loop closes
+
+Context:  eight commits since 20261122T1028_v1.1.0: seven in the flywheel (ADR-0034 to 0036,
+F80 to F86) and the site's capability snapshot of v1.1.0. The repository release is 1.2.0; the flywheel's own system version is 1.4.0.
+Did:      version and changelog; lint, the guard-hook test and the full suite (388 passed);
+release audit on the tracked tree. The acceptance run was not repeated: the code is the code
+of the run recorded in the entry above.
+Result:   audit found no confidentiality, secret, language or data finding. Its notes fixed
+here: stale timings in flywheel/README.md (tests about 25 s, acceptance about 90 s).
+Correction: the entry of 20261122T1140 cites F82 as evidence for the withdrawn suspension
+rule; the finding is F83. The entry of 20261122T1103 cites F74; its finding is F81.
+Learned:  two version tracks need saying which is which wherever a number appears alone.
+Next:     open: a cause that weakens without stopping; what suspension saves.
+Evidence: CHANGELOG.md, tag 20261122T1249_v1.2.0
+Tags:     release, flywheel

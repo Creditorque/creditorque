@@ -6,6 +6,51 @@ Version format: `<compact timestamp>_v<semver>` (US Eastern).
 
 (nothing yet)
 
+## 20261122T1249_v1.2.0 — the flywheel stands alone and its loop closes
+
+The flywheel prototype (system v1.4.0) no longer uses the older modules, trades on a rule
+derived from its costs, and suspends a spec whose live record turns against it. The older
+modules are unchanged since v1.1.0. Two version numbers are in use: 1.2.0 is the repository's
+release, and 1.4.0 is the flywheel's own system version (`docs/design/flywheel/VERSION`), which
+moved five times since the last release.
+
+- **flywheel** stands alone (ADR-0034, F80): its own judge (`flywheel/judge.py`: sign-flip
+  over time blocks, t-test clustered by issuer, Benjamini-Hochberg at 0.10), ledger and
+  point-in-time helper; it imports none of the older packages. This answers the limitation
+  v1.1.0 announced: the judge needs 6 time blocks, so the run is longer and the first
+  judgement is at quarter 68. The acceptance bar is counted per family.
+- **flywheel** Idea agent (F81): the `claude -p` agent passes the acceptance test of ADR-0034, as
+  the scripted one does; it was not rerun on the later conditions. Limit: the planted field's name gives the cause away, so this shows the agent
+  can propose, not that it can discover.
+- **flywheel** active return after costs (ADR-0035, F82): a fully invested book against an
+  equal-weight benchmark, with costs charged per leg; a fifth acceptance condition.
+- **flywheel** Invest (F84, F85): a name is underweighted only above the break-even of a
+  round trip, base rate + 4 x cost / loss, and restored below the base rate; nothing trades in
+  between. The cost assumption is 10 bp per leg (was 25 bp), which moves the entry level from
+  0.175 to 0.10 by the same formula; the higher return after that change belongs to the
+  assumption, not to the rule.
+- **flywheel** the loop closes (ADR-0036, F86): Learn writes each resolved score's loss
+  difference to the store, Know groups them per spec into blocks of one label horizon, and
+  Signal suspends a spec after 3 consecutive blocks at or below zero. The run is 112 quarters
+  (44 turns), and acceptance adds a world whose cause stops at the first turn. On seeds 0-19,
+  run once: factor found in 19 of 20, no decoy pass, no pass in the no-cause world, every
+  trace in context at t+4 and none at t+3, active return after costs above zero in 19 of 20,
+  the factor wrongly suspended in 1 of 20 (limit 2) and suspended in 19 of 20 when the cause
+  stops (minimum 13).
+- **flywheel** a suspension rule on single scores failed its pre-set bar and was withdrawn
+  (F83); the block rule above replaces it.
+- **kernel**: the store checks new source ids by set lookup; an append was rebuilding the
+  whole set, most of a seed's run time.
+
+Known limitations: every flywheel number comes from a mock world, and the base rate and loss
+in the entry formula are that world's own parameters. The suspension rule counts signs and
+cannot act before turn 15; a cause that weakens but stays positive is kept; a suspension never
+lifts; what suspension saved against never stopping was not measured, and where the cause
+stops the median active return after costs is still below zero. The exit cost of positions
+open at the end of a run is not charged. The 3-block rule was chosen on 20 development
+seeds. There is no HTML design snapshot after flywheel v1.0.0: Design 08 is the current text.
+The older modules' open items from v1.1.0 stand.
+
 ## 20261122T1028_v1.1.0 — the referee's signal test is replaced; p3 keeps one PASS
 
 A fix to the referee, announced as needed in v1.0.1, and what it changes downstream.
