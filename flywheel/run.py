@@ -1,18 +1,21 @@
-"""Walking skeleton: the five stages on the mock world, one turn per quarter (Design 08 §6).
+"""The loop on the mock world, one turn per quarter (Design 08 §6, order of ADR-0037).
 
-Each turn at quarter end t: Learn resolves what is due, then Know (contexts and each spec's
-live record, which Signal reads to suspend a spec), Explore, Signal, Invest,
-and Learn records the new decisions; only the clock (``kernel.turns``) moves t. Every stage
-reads the world through the PIT store at t. Per seed the run prints what each stage produced
-and one acceptance check on the Contexts the loop actually built: a decision made at turn k is
-in its issuer's precedents at turn k + 4 and not at k + 3.
+Each turn at quarter end t: Outcomes (``learn``) resolves what is due; the Knowledge Engine
+(``know``) builds the contexts and each spec's live record; the Autonomous Agent Studio
+(``explore``) judges new specs on the forecast history the Signal Forge (``signals``) makes
+for them and withdraws a spec whose live record says stop; the Forge scores the approved
+recipes; Systematic Credit (``invest``) decides; Outcomes records the new decisions. Only the
+clock (``kernel.turns``) moves t, and every stage reads the world through the PIT store at t.
+Per seed the run prints what each stage produced and one acceptance check on the Contexts the
+loop actually built: a decision made at turn k is in its issuer's precedents at turn k + 4
+and not at k + 3.
 
 ``--accept`` runs the acceptance test (ADR-0034, ADR-0035, step 4e): the same seeds on the
 world, on a world with no cause (b = 0, intercept re-solved for 5% annual downgrades) and on a
 world whose cause stops at the first turn, and prints the verdict.
 ``--agent llm`` swaps the scripted Idea agent for the ``claude -p`` one (ADR-0030).
 ``--stopped`` runs only the world whose cause stops and ``--no-suspend`` switches the
-suspension off: together they are the control arm that measures what suspending saves.
+withdrawal off: together they are the control arm that measures what withdrawing saves.
 
 Reproduce: ``uv run python -m flywheel.run --seeds 20`` (JSON per seed; the ledger of each
 seed goes under ``--out``); ``uv run python -m flywheel.run --seeds 20 --accept [--agent llm]``.
@@ -28,6 +31,7 @@ from multiprocessing import Pool
 from pathlib import Path
 
 from . import know
+from . import signals as forge
 from .explore import Explore, idea_agent
 from .idea import llm_idea_agent
 from .invest import Invest
@@ -35,8 +39,6 @@ from .judge import Ledger
 from .kernel import HORIZON_Q, turns
 from .learn import Learn
 from .pit import AVAILABLE_AT
-from .signals import scores as signal_scores
-from .signals import suspended
 from .store import PITStore
 from .world import NO_CAUSE_A, TRUTH, Truth, generate
 
@@ -69,8 +71,8 @@ def run_seed(
     n_quarters: int = N_QUARTERS,
     suspend: bool = True,
 ) -> dict:
-    """``suspend=False`` is the control arm: Signal never sees the live record, so no spec is
-    suspended (the record is still built and logged)."""
+    """``suspend=False`` is the control arm: the Studio never sees the live record, so no
+    spec is withdrawn (the record is still built and logged)."""
     world = generate(seed, n_quarters=n_quarters, truth=truth)
     store = PITStore()
     store.append(world.records, at=world.records[AVAILABLE_AT].min())
@@ -84,17 +86,16 @@ def run_seed(
     for t in turns(calendar, start_q):
         tr = learn.resolve(store, t)
         ctx = know.contexts(store, t)
-        passed = explore.run(store, t, ctx)
         recs = know.spec_records(store, t)
-        live = recs if suspend else {}
-        off = suspended(passed, live)
-        sc = signal_scores(store, t, passed, calendar, live)
+        approved = explore.run(store, t, ctx, recs if suspend else {})
+        sc = [s for p in approved for s in forge.score(store, p.recipe, t, calendar)]
         dec = invest.run(t, sc, ctx)
         learn.record(dec, sc)
         seen.append({p.decision_id for c in ctx.values() for p in c.precedents})
-        log.append({"t": str(t.date()), "contexts": len(ctx), "passed": len(passed),
+        log.append({"t": str(t.date()), "contexts": len(ctx), "passed": len(explore.passed),
                     "scores": len(sc), "decisions": [d.id for d in dec],
-                    "cost": sum(d.cost for d in dec), "traces": len(tr), "suspended": off,
+                    "cost": sum(d.cost for d in dec), "traces": len(tr),
+                    "suspended": explore.withdrawn,
                     "live_blocks": max((len(r.blocks) for r in recs.values()), default=0),
                     "active_return": learn.gross[-1]})  # fmt: skip
     check = trace_timing(log, seen)
@@ -126,7 +127,7 @@ def summary(world, explore: Explore, learn: Learn, log: list) -> dict:
         "noise_judged": sum(r["field"] != TRUTH.factor for r in rep.values()),
         "passed": passed,
         "factor_passed": any(p["field"] == TRUTH.factor for p in passed),
-        # Counted over every turn: a suspension never lifts, and one that did would still count.
+        # Counted over every turn: a withdrawal never lifts, and one that did would still count.
         "factor_suspended": any(
             rep[i]["field"] == TRUTH.factor for r in log for i in r["suspended"]
         ),

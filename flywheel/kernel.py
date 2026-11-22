@@ -1,7 +1,8 @@
 """L1 shared kernel: the clock, the one feature and label definition, and the logistic fit.
 
-Design 08 §3-4. Only ``turns`` advances time. Explore and Signal both build their rows with
-``panel``, so a feature is computed one way, from records available at each decision date.
+Design 08 §3-4. Only ``turns`` advances time. The Signal Forge builds the rows of both its
+calls (history and score) with ``panel``, so a feature is computed one way, from records
+available at each decision date.
 """
 
 from __future__ import annotations

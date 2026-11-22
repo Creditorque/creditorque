@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 37 · Did not work: 15 · Mixed: 17 · Caught before it mattered: 18
+Worked: 38 · Did not work: 15 · Mixed: 17 · Caught before it mattered: 18
 
 ## Gist: worked
 
@@ -47,6 +47,7 @@ Worked: 37 · Did not work: 15 · Mixed: 17 · Caught before it mattered: 18
 - **F85** A threshold written as a formula of the cost moves when the cost does; the higher return is the assumption's, not the rule's.
 - **F86** The rule that failed on single scores works on blocks: count live evidence in the judge's unit, and test a stop rule in two worlds, one for each kind of error.
 - **F87** A model refitted on a dead cause keeps trading: its scores still cross the entry line. A stop rule earns its place by the costs it ends, so measure it against the same world with the rule off.
+- **F88** Move responsibilities before adding ideas, and demand identical output: a refactor that must reproduce every number has only one way to be right.
 
 ## Gist: did not work
 
@@ -763,3 +764,11 @@ Worked: 37 · Did not work: 15 · Mixed: 17 · Caught before it mattered: 18
 - Tried: The world whose cause stops at the first turn, run with the suspension rule and with it switched off (--no-suspend), seeds 0-19, paired. Fixed before the run: the rule saves money if the net active return is higher with it in at least 13 of 20 seeds. Run once, nothing tuned.
 - Result: Higher with the rule in 18 / 20 seeds (one seed found no factor and is equal; one is lower by 0.01% of NAV by chance). Median net -0.19% with the rule, -0.41% without; median costs 0.17% against 0.34%; median gross -0.02% against -0.05%; median decisions 652 against 987.
 - Evidence: `flywheel/run.py`, `docs/design/08_flywheel_prototype.md`, `docs/journal.md`
+
+### F88 · 20261122T1605 · flywheel — Reordering the stages (Forge before Studio) reproduces v1.4.0 in every output
+
+**Outcome: Worked.** Move responsibilities before adding ideas, and demand identical output: a refactor that must reproduce every number has only one way to be right.
+
+- Tried: ADR-0037 step 1. The Signal Forge became independent (recipes, history, score for any recipe, no verdict); the Studio calls it for each spec's forecast history and took over the live check that withdraws a spec after 3 blocks at or below zero. No method changed. Fixed before the run: the seven acceptance conditions give the same numbers as v1.4.0. Seeds 0-19, three worlds, run once on the code before the change and once after.
+- Result: acceptance.json and the per-seed summaries of the three worlds are byte-identical; the 60 ledgers are identical apart from timestamps. Factor 19 / 20, no decoy pass, no-cause world 0 / 20, traces 49,726 / 49,726, active return after costs above zero in 19 / 20, factor suspended in 1 / 20 and in 19 / 20 where the cause stops. A test caught one defect on the way: an empty live record was read as no record.
+- Evidence: `docs/decisions/0037-flywheel-pm-forge-studio-redesign.md`, `flywheel/signals.py`, `flywheel/explore.py`, `flywheel/run.py`, `tests/flywheel/test_skeleton.py`

@@ -1,4 +1,4 @@
-"""Know (stage 1): what is known about each issuer at t (Design 08 §4).
+"""Knowledge Engine (stage 1): what is known about each issuer at t (Design 08 §4).
 
 v0 joins the financial facts known at t with the traces of this issuer's decisions resolved
 by t. Facts keep the last HORIZON_Q + 1 known quarters per field, enough for every spec.

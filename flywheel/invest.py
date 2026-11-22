@@ -1,4 +1,4 @@
-"""Invest (stage 4): a one-rule Proposer, two rails, costs on every trade (Design 08 §4).
+"""Systematic Credit (stage 4): a one-rule Proposer, two rails, costs on every trade (Design 08 §4).
 
 The book holds the benchmark (equal weight 1/N) plus active weights. The Proposer
 underweights an issuer fully (active weight -1/N) when any passed spec scores its downgrade

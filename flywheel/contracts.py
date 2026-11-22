@@ -1,5 +1,7 @@
-"""The five arcs between stages (Design 08 §3). Each contract belongs to the stage that
-produces it; a field change bumps that stage's version (``prototype-stage`` skill)."""
+"""The arcs between stages (Design 08 §3; stage order since ADR-0037: Knowledge Engine,
+Signal Forge, Autonomous Agent Studio, Systematic Credit, Outcomes). Each contract belongs to
+the stage that produces it; a field change bumps that stage's version (``prototype-stage``
+skill)."""
 
 from __future__ import annotations
 
@@ -10,8 +12,9 @@ import pandas as pd
 
 @dataclass(frozen=True)
 class Trace:
-    """Learn -> Know: how one decision turned out. ``outcome`` is 1 if the issuer was downgraded
-    within the horizon after the decision, else 0; known at ``realized_at``."""
+    """Outcomes -> Knowledge Engine: how one decision turned out. ``outcome`` is 1 if the
+    issuer was downgraded within the horizon after the decision, else 0; known at
+    ``realized_at``."""
 
     decision_id: str
     outcome: int
@@ -20,9 +23,9 @@ class Trace:
 
 @dataclass(frozen=True)
 class Context:
-    """Know -> Explore: what is known about one issuer at ``as_of``. ``facts`` maps a financial
-    field to its known values, oldest first, as (period_end, value, source_id); ``precedents``
-    are the traces of this issuer's decisions resolved by ``as_of``."""
+    """Knowledge Engine -> Studio: what is known about one issuer at ``as_of``. ``facts`` maps
+    a financial field to its known values, oldest first, as (period_end, value, source_id);
+    ``precedents`` are the traces of this issuer's decisions resolved by ``as_of``."""
 
     as_of: pd.Timestamp
     issuer: str
@@ -32,10 +35,10 @@ class Context:
 
 @dataclass(frozen=True)
 class SpecRecord:
-    """Know -> Signal: how one spec's live scores turned out by ``as_of``. ``blocks`` holds,
-    oldest first, the mean loss difference (reference squared error minus score squared error,
-    positive when the scores beat the reference) of each complete block of one label horizon
-    of decision dates whose scores have all resolved."""
+    """Knowledge Engine -> Studio: how one spec's live scores turned out by ``as_of``.
+    ``blocks`` holds, oldest first, the mean loss difference (reference squared error minus
+    score squared error, positive when the scores beat the reference) of each complete block
+    of one label horizon of decision dates whose scores have all resolved."""
 
     spec_id: str
     blocks: tuple[float, ...]
@@ -43,8 +46,9 @@ class SpecRecord:
 
 @dataclass(frozen=True)
 class PassedSpec:
-    """Explore -> Signal: a declarative spec the Evaluator passed. The feature formula is
-    (``field``, ``transform``); ``verdict_id`` is the ledger trial that judged it."""
+    """Studio -> Systematic Credit, by way of the Forge's score: a recipe the Evaluator
+    passed. The feature formula is (``field``, ``transform``); ``verdict_id`` is the ledger
+    trial that judged it."""
 
     spec_id: str
     field: str
@@ -53,12 +57,19 @@ class PassedSpec:
     horizon_q: int
     verdict_id: str
 
+    @property
+    def recipe(self) -> dict:
+        """The Signal Forge recipe this spec approved."""
+        return {"field": self.field, "transform": self.transform, "target": self.target,
+                "horizon_q": self.horizon_q}  # fmt: skip
+
 
 @dataclass(frozen=True)
 class Score:
-    """Signal -> Invest: probability of ``event`` within the spec's horizon after ``as_of``;
-    ``ref`` is the event rate in the rows the fit used, the forecast of someone with no
-    signal; ``fact_ids`` are the source ids of the facts the feature was computed from."""
+    """Signal Forge -> Systematic Credit: probability of ``event`` within the spec's horizon
+    after ``as_of``; ``ref`` is the event rate in the rows the fit used, the forecast of
+    someone with no signal; ``fact_ids`` are the source ids of the facts the feature was
+    computed from."""
 
     issuer: str
     as_of: pd.Timestamp
@@ -71,8 +82,8 @@ class Score:
 
 @dataclass(frozen=True)
 class Decision:
-    """Invest -> Learn: one trade. ``size`` is the issuer's active weight after the trade
-    (0 = benchmark, -1/N = fully underweight); ``cost`` is the trading cost of both
+    """Systematic Credit -> Outcomes: one trade. ``size`` is the issuer's active weight after
+    the trade (0 = benchmark, -1/N = fully underweight); ``cost`` is the trading cost of both
     legs as a fraction of NAV; ``reasons`` are the spec ids and fact source ids behind it (for
     a restore: the specs now below the exit level)."""
 

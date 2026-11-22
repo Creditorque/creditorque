@@ -1,8 +1,10 @@
 # Design 08 — `flywheel/`: the flywheel prototype on mock data
 
-Status: system v1.4.0: the flywheel stands alone, with its own judge (ADR-0034) and a 112-quarter
+Status: system v1.5.0: the stages run in the order Knowledge Engine, Signal Forge, Autonomous
+Agent Studio, Systematic Credit, Outcomes (ADR-0037, step 1 of 5; the later steps are designed
+below and not built); the flywheel stands alone, with its own judge (ADR-0034) and a 112-quarter
 run, measures its book's active return after costs (ADR-0035), trades only above the
-break-even of a round trip, closes the loop from Learn through Know to Signal (ADR-0036), and
+break-even of a round trip, closes the loop from Outcomes through the Knowledge Engine to the Studio (ADR-0036), and
 passes its acceptance test; design signed off (ADR-0028); build steps 1-3 done
 ([`flywheel/`](../../flywheel/README.md)) · Depends on: nothing else in this repository · Snapshots and per-component
 versions: [`flywheel/`](flywheel/README.md)
@@ -55,12 +57,12 @@ flowchart BT
     CLK["Clock: turn(t), one per quarter"]
   end
   subgraph L2["L2 Five stages"]
-    KNOW["1 Know"] -->|"Context"| EXP["2 Explore"]
-    EXP -->|"PassedSpec"| SIG["3 Signal"]
-    SIG -->|"Score"| INV["4 Invest"]
-    INV -->|"Decision"| LRN["5 Learn"]
+    KNOW["1 Knowledge Engine (know)"] -->|"Context, SpecRecord"| EXP["3 Autonomous Agent Studio (explore)"]
+    SIG["2 Signal Forge (signals)"] -->|"forecast history of a recipe"| EXP
+    EXP -->|"PassedSpec: the approved recipes"| SIG
+    SIG -->|"Score of each approved recipe"| INV["4 Systematic Credit (invest)"]
+    INV -->|"Decision"| LRN["5 Outcomes (learn)"]
     LRN -->|"Trace, score outcomes"| KNOW
-    KNOW -->|"SpecRecord"| SIG
   end
   L0 --> PIT
   PIT --> L2
@@ -71,25 +73,26 @@ flowchart BT
 
 | Arc | Contract | Minimum v0 fields | Owner (bumps on change) |
 |---|---|---|---|
-| Know → Explore | `Context` | `as_of`, `issuer`, `facts` (each with a source id), `precedents` (resolved traces for this issuer) | know |
-| Explore → Signal | `PassedSpec` | `spec_id`, feature formula, target, horizon, `verdict_id` | explore |
-| Signal → Invest | `Score` | `issuer`, `as_of`, `event`, `p`, `ref` (the event rate of the fit's rows), `spec_id`, `fact_ids` (facts the feature used) | signal |
-| Invest → Learn | `Decision` | `id`, `as_of`, `issuer`, action, size, `reasons[]` (spec and fact ids), `rail_checks`, `cost` | invest |
-| Learn → Know | `Trace` | `decision_id`, outcome, `realized_at` | learn |
-| Learn → Know | score outcome (a PIT store row, field `score_outcome`) | spec, decision date, issuer, loss difference against `ref`; known from the turn the score resolved | learn |
-| Know → Signal | `SpecRecord` | `spec_id`, `blocks` (mean loss difference per complete block of 4 resolved decision dates, oldest first) | know |
+| Knowledge Engine → Studio | `Context` | `as_of`, `issuer`, `facts` (each with a source id), `precedents` (resolved traces for this issuer) | know |
+| Forge → Studio | a recipe's forecast history (a table, not a contract class) | per test row: decision date, issuer, label, walk-forward score, reference, fold | signal |
+| Studio → Forge → Systematic Credit | `PassedSpec` | `spec_id`, feature formula, target, horizon, `verdict_id`; the run asks the Forge for the `Score` of each approved recipe | explore |
+| Forge → Systematic Credit | `Score` | `issuer`, `as_of`, `event`, `p`, `ref` (the event rate of the fit's rows), `spec_id`, `fact_ids` (facts the feature used) | signal |
+| Systematic Credit → Outcomes | `Decision` | `id`, `as_of`, `issuer`, action, size, `reasons[]` (spec and fact ids), `rail_checks`, `cost` | invest |
+| Outcomes → Knowledge Engine | `Trace` | `decision_id`, outcome, `realized_at` | learn |
+| Outcomes → Knowledge Engine | score outcome (a PIT store row, field `score_outcome`) | spec, decision date, issuer, loss difference against `ref`; known from the turn the score resolved | learn |
+| Knowledge Engine → Studio | `SpecRecord` | `spec_id`, `blocks` (mean loss difference per complete block of 4 resolved decision dates, oldest first) | know |
 
 ## 4. Components (v0)
 
 | Component | v0 | Not yet |
 |---|---|---|
 | Mock World (L0) | 200 issuers × 112 quarters in a run (the generator's default is 40, used by unit tests; optionally the cause stops at a given quarter, ADR-0036). Net leverage is a random walk; ratings react to published financials: the quarter-q downgrade hazard = logistic(a + b·Δleverage over the 4 quarters to q−1), b > 0, and the downgrade falls after q−1's report and before q ends; 10 noise fields drawn independently; return = carry minus a fixed loss on downgrade; financials available 45 days after quarter end, ratings on the day. Options, all off by default: a persistent issuer effect on the hazard that no field explains (`issuer_sd`, the null for the referee's issuer test, ADR-0033), and a longer world (`n_quarters`). | Filing text, bonds, spreads, call / tender, sectors, macro |
-| Shared kernel (L1) | PIT store (one append-only table + `as_of`; each append carries the clock time and cannot back-date a record), ledger (one line per event, a trial registered before it runs), Evaluator (`judge.py`: walk-forward splits, a sign-flip test over time blocks, a t-test clustered by issuer, Benjamini-Hochberg across the closed family; ADR-0034), clock `turn(t)`, the one feature and label definition (`panel`) that Explore and Signal share | — |
-| Know | `context(issuer, as_of)`: facts known at t joined with traces resolved by t; `spec_records(as_of)`: each spec's live record, the mean loss difference of its resolved scores per block of one horizon (ADR-0036) | Extraction, entity graph, theses, premise monitor, search |
-| Explore | Idea agent, scripted by default: 11 fields × 2 transforms (level, 4-quarter change) = 22 declarative specs, target `downgrade_4q`; or the `claude -p` Idea agent (step 4, ADR-0030), asked once per run through one cached model call, the same specs for every seed: 3 to 22 specs from the same menu, each a hypothesis or a negative control, at least 2 controls on undefined fields; skips spec hashes already in the ledger; waits until every new spec has 12 labelled decision dates, then registers the whole family, closes it and has the judge (`flywheel/judge.py`; p2 until system v1.0.0) judge each spec on walk-forward predictions; template Reporter | The other LLM agents, an Idea agent that reads `Context`, skills library, scheduler, sandbox |
-| Signal | One logistic fit per passed spec on data available before t; downgrade only; a spec whose live record holds 3 consecutive blocks at or below zero is suspended for good (ADR-0036) | Call / tender, ensembles, feature store, serving |
-| Invest | One-rule Proposer with two thresholds (underweight if p is above the break-even of a round trip, 0.10 at a cost of 10 bp; restore when p is below the base rate, 0.05; no trade in between); two rails (position limit, turnover limit) as pure functions; costs on both legs of every trade, the trade and its funding: the book stays fully invested (ADR-0035) | Thesis input, liquidity rail, optimizer, sizing, L2 / L3 judgement |
-| Learn | Acts first and last in each turn: resolves outcomes due at t (each trace appended to the PIT store, which is how Know reads it), then records the turn's decisions; realized Brier per signal; settles the book held since the last turn on the quarter's returns: active return = fully invested book minus equal weight, costs charged when trades are recorded (ADR-0035) | Re-evaluation flag, PM ratings, P&L attribution |
+| Shared kernel (L1) | PIT store (one append-only table + `as_of`; each append carries the clock time and cannot back-date a record), ledger (one line per event, a trial registered before it runs), Evaluator (`judge.py`: walk-forward splits, a sign-flip test over time blocks, a t-test clustered by issuer, Benjamini-Hochberg across the closed family; ADR-0034), clock `turn(t)`, the one feature and label definition (`panel`) that the Forge's history and score share | — |
+| Knowledge Engine (`know`) | `context(issuer, as_of)`: facts known at t joined with traces resolved by t; `spec_records(as_of)`: each spec's live record, the mean loss difference of its resolved scores per block of one horizon (ADR-0036) | Extraction, entity graph, theses, premise monitor, search |
+| Signal Forge (`signals`, stage 2 since ADR-0037) | Independent of the Studio and without verdicts. `recipes()`: 11 fields × 2 transforms (level, 4-quarter change) = 22 declarative recipes, target `downgrade_4q`. `history(recipe, t)`: the recipe's walk-forward forecasts known at t, each block of 4 decision dates predicted by a logistic fit on earlier resolved rows (12 labelled dates needed). `score(recipe, t)`: one logistic fit on data available before t, a probability per issuer; downgrade only | Bond time series and text recipes (step 3), call / tender, ensembles, feature store, serving |
+| Autonomous Agent Studio (`explore`, stage 3 since ADR-0037) | Idea agent, scripted by default: every recipe of the Forge, 22 specs; or the `claude -p` Idea agent (step 4, ADR-0030), asked once per run through one cached model call, the same specs for every seed: 3 to 22 specs from the same menu, each a hypothesis or a negative control, at least 2 controls on undefined fields; skips spec hashes already in the ledger; waits until every new spec has 12 labelled decision dates, then registers the whole family, closes it and has the judge (`flywheel/judge.py`; p2 until system v1.0.0) judge each spec on the forecast history the Forge makes for it; template Reporter; after go-live, a spec whose live record holds 3 consecutive blocks at or below zero loses its approval for good (ADR-0036; in the Forge until system v1.5.0) | Hypotheses, the agent catalogue and teams (step 4), the other LLM agents, an Idea agent that reads `Context`, skills library, scheduler, sandbox |
+| Systematic Credit (`invest`) | One-rule Proposer with two thresholds (underweight if p is above the break-even of a round trip, 0.10 at a cost of 10 bp; restore when p is below the base rate, 0.05; no trade in between); two rails (position limit, turnover limit) as pure functions; costs on both legs of every trade, the trade and its funding: the book stays fully invested (ADR-0035) | Thesis input, liquidity rail, optimizer, sizing, L2 / L3 judgement |
+| Outcomes (`learn`) | Acts first and last in each turn: resolves outcomes due at t (each trace appended to the PIT store, which is how Know reads it), then records the turn's decisions; realized Brier per signal; settles the book held since the last turn on the quarter's returns: active return = fully invested book minus equal weight, costs charged when trades are recorded (ADR-0035) | Re-evaluation flag, PM ratings, P&L attribution |
 
 Each component's version and change history: [`flywheel/README.md`](flywheel/README.md#components).
 
@@ -139,6 +142,7 @@ Reproduce: `uv run python -m flywheel.run --seeds 20` (JSON per seed);
 | 4d. Trading cost lowered from 25 bp to 10 bp per leg | Passed (system v1.3.1) | An owner's choice of assumption, not a change of method: the cost is a convention of the mock world. The entry follows from the same formula: 0.05 + 4 × 10 bp / 8% = 0.10. Fixed before the run: the five acceptance conditions hold. Seeds 0-19, run once: active return after costs above zero in 19 / 20 (the other seed found no factor); median gross 0.42% of NAV, median net 0.33%; costs take 25% of the gross; 6,243 decisions and the turnover rail binds on 165 of 240 turns. 1,100 names are still underweight at the end: charging their way back gives 30%, 0.31% and still 19 / 20. Factor 19 / 20, no decoy pass, no-cause world 0 / 20, traces 3,352 / 3,352. The gain over 4c comes from the assumption |
 | 4e. The loop closes: live record per spec, suspension in blocks (ADR-0036) | Passed (system v1.4.0) | Learn stores each resolved score's loss difference, Know gathers them into blocks of 4 decision dates, Signal suspends a spec after 3 consecutive blocks at or below zero. Run 112 quarters (44 turns); a third world whose cause stops at quarter 68. The 3 was set on development seeds 100-119 with the rule off (a block at or below zero: 7% in the world, 87% where the cause stops). Bars fixed before the run. Seeds 0-19, run once: factor suspended in 1 / 20 seeds of the world (bar at most 2; seed 18 at turn 35) and in 19 / 20 where the cause stops (bar at least 13; the other seed found no factor), 15 of them at turn 15, the earliest possible, the last at turn 31. The five earlier conditions hold: factor 19 / 20, no decoy pass, no-cause world 0 / 20, traces 49,726 / 49,726, active return after costs above zero in 19 / 20 (median net 1.36% of NAV over 44 turns, costs 24% of the gross). Where the cause stops the book loses a median 0.19% before and around the suspension; what the rule saved against never stopping was not measured |
 | 4f. Control: what suspending saves where the cause stops | Measured (system v1.4.0, no rule changed) | Step 4e left this open. The world whose cause stops, run twice on seeds 0-19: as accepted, and with `--no-suspend` (Signal never sees the live record). Fixed before the run: suspending saves money if the net active return is higher with it in at least 13 of 20 seeds. Run once: higher in 18 / 20 (seed 1 found no factor and is equal in both arms; seed 12 is lower by 0.01% of NAV, its unsuspended scores having earned 0.26% gross by chance). Median net −0.19% of NAV with the rule, −0.41% without; median paired difference 0.19%. The saving is cost: median costs 0.17% against 0.34%, median gross −0.02% against −0.05%. Without the rule the refitted model keeps trading, in 17 of 19 seeds to the last turn (median 987 decisions against 652). Of the median 0.19% still lost, about 0.15% is lost in the 15 turns before the earliest possible stop (turn 15 counted from 0, as in step 4e); the rest comes from the four seeds that stop later and from the cost of restoring the book after the stop. The arm with the rule pays for that way back and the positions still open at the end of the other arm are not charged theirs, so the comparison leans against the rule |
+| 5. ADR-0037 step 1: the stages reordered | Passed (system v1.5.0) | The Signal Forge (`signals`) no longer waits for the Studio and gives no verdict: `recipes`, `history`, `score`. The Studio (`explore`) calls it and owns the live check. Fixed before the run: the seven conditions give the same numbers as v1.4.0. Seeds 0-19, run once before the change and once after: `acceptance.json`, the per-seed summaries of all three worlds and the 60 ledgers (timestamps aside) are identical (F88) |
 
 ## Design for v1.5 to v1.9 (ADR-0037)
 
@@ -323,13 +327,13 @@ up, and the run time is stated before each run.
 |---|---|---|
 | Flywheel | The five stages connected so each turn's outcomes feed the next turn's knowledge | A loop that gets better each time it turns |
 | Walking skeleton | The thinnest end-to-end version of every stage, run once | Every part working badly, but connected |
-| Turn | One quarter of the clock: Learn resolves what is due, then Know, Explore, Signal, Invest, and Learn records the new decisions | One lap of the loop |
+| Turn | One quarter of the clock: Outcomes resolves what is due, then the Knowledge Engine, the Studio (which calls the Forge), the Forge's scores, Systematic Credit, and Outcomes records the new decisions | One lap of the loop |
 | Contract | The fixed record type passed across one arc between stages | The plug shape between two parts |
 | Spec | A declarative feature definition, e.g. `delta(net_leverage, 4q) → downgrade_4q`, hashed for deduplication | An idea written as a recipe, not as code |
 | Active return | The fully invested book's return minus the equal-weight benchmark's, per quarter; after costs when the trading costs are subtracted | What the trades earned over doing nothing |
 | Break-even entry | The probability above which an underweight is expected to save more than its round trip costs when it is held over the score's horizon: base rate + 4 × cost / loss | Do not trade what cannot pay for the trade |
 | Live record | Per spec, the mean loss difference of its resolved live scores in each complete block of 4 decision dates | The signal's report card since it went live, one grade per year |
-| Suspension | Signal stops scoring a spec whose live record holds 3 consecutive blocks at or below zero; it does not lift | Three bad years in a row and the signal is retired |
+| Suspension (withdrawal) | The Studio stops handing on a spec whose live record holds 3 consecutive blocks at or below zero, so the Forge is no longer asked to score it; it does not lift (the rule sat in Signal until system v1.5.0) | Three bad years in a row and the signal is retired |
 | Round trip | Leaving the benchmark weight and returning to it: two trades, each with a funding leg | In and out again |
 | Planted factor | The cause the mock world uses to generate downgrades (Δleverage over 4 quarters) | The answer key |
 | Noise field | A generated field independent of downgrades; see Decoy | A decoy |
@@ -363,7 +367,7 @@ up, and the run time is stated before each run.
 | Turnover | Total absolute change in weights in one turn, as a fraction of the portfolio | How much we traded |
 | Basis point (bp) | One hundredth of a percent (0.01%) | A tiny slice of a percent |
 | Mutation test | Deliberately breaking the code to confirm that a test fails | Checking the smoke alarm with smoke |
-| Idea agent | The part of Explore that proposes which specs to test; scripted (every spec) or an LLM behind `claude -p` | The one who suggests what to try |
+| Idea agent | The part of the Studio that proposes which specs to test; scripted (every spec) or an LLM behind `claude -p` | The one who suggests what to try |
 | Negative control | A spec the agent itself expects to fail, tested alongside its hypotheses; the referee must reject it | A test you know should come out empty, to check the test |
 | Hypothesis (role) | A spec the agent proposes because it expects it to pass | A real guess |
 | Knowledge layer | Typed nodes (issuer, macro theme, market event) and typed links between them, each with `available_at` | A map of who is tied to what |

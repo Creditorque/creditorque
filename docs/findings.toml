@@ -969,3 +969,14 @@ result = "Higher with the rule in 18 / 20 seeds (one seed found no factor and is
 outcome = "worked"
 gist = "A model refitted on a dead cause keeps trading: its scores still cross the entry line. A stop rule earns its place by the costs it ends, so measure it against the same world with the rule off."
 evidence = ["flywheel/run.py", "docs/design/08_flywheel_prototype.md", "docs/journal.md"]
+
+[[finding]]
+id = "F88"
+date = "20261122T1605"
+area = "flywheel"
+title = "Reordering the stages (Forge before Studio) reproduces v1.4.0 in every output"
+tried = "ADR-0037 step 1. The Signal Forge became independent (recipes, history, score for any recipe, no verdict); the Studio calls it for each spec's forecast history and took over the live check that withdraws a spec after 3 blocks at or below zero. No method changed. Fixed before the run: the seven acceptance conditions give the same numbers as v1.4.0. Seeds 0-19, three worlds, run once on the code before the change and once after."
+result = "acceptance.json and the per-seed summaries of the three worlds are byte-identical; the 60 ledgers are identical apart from timestamps. Factor 19 / 20, no decoy pass, no-cause world 0 / 20, traces 49,726 / 49,726, active return after costs above zero in 19 / 20, factor suspended in 1 / 20 and in 19 / 20 where the cause stops. A test caught one defect on the way: an empty live record was read as no record."
+outcome = "worked"
+gist = "Move responsibilities before adding ideas, and demand identical output: a refactor that must reproduce every number has only one way to be right."
+evidence = ["docs/decisions/0037-flywheel-pm-forge-studio-redesign.md", "flywheel/signals.py", "flywheel/explore.py", "flywheel/run.py", "tests/flywheel/test_skeleton.py"]

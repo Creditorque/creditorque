@@ -1,4 +1,4 @@
-"""Learn (stage 5): resolve outcomes when due, keep the traces, track realized Brier and the
+"""Outcomes (stage 5): resolve outcomes when due, keep the traces, track realized Brier and the
 book's active return.
 
 Design 08 §4. Learn acts twice per turn: ``resolve`` first, before Know, and ``record`` last.

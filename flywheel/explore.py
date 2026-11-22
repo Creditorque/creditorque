@@ -1,12 +1,18 @@
-"""Explore (stage 2): an Idea agent proposes specs; the flywheel's judge decides.
+"""Autonomous Agent Studio (stage 3): agents propose, the Signal Forge makes, the judge decides.
 
-Design 08 §4. The default, scripted Idea agent proposes every financial field x transform
-(level, 4-quarter change): 22 declarative specs, target ``downgrade_4q``; ``flywheel.idea``
-holds the ``claude -p`` agent (ADR-0030), asked once per Explore. A spec whose id is already in the
-ledger is skipped, so each spec is one trial. Explore waits until every new spec has enough
-labelled history, then registers them all and closes their family, so the Benjamini-Hochberg
-step of ``flywheel.judge.judge_family`` sees the whole family. Each spec is judged on
-expanding-window walk-forward predictions. The template Reporter keeps one line per spec.
+Design 08, ADR-0037. The Idea agent proposes specs, each a recipe of the Signal Forge put on
+trial: the scripted agent proposes every recipe (22), ``flywheel.idea`` holds the ``claude -p``
+agent (ADR-0030), asked once per Studio. A spec whose id is already in the ledger is skipped,
+so each spec is one trial. The Studio waits until every new spec has enough labelled history,
+then registers them all and closes their family, so the Benjamini-Hochberg step of
+``flywheel.judge.judge_family`` sees the whole family. Each spec is judged on the forecast
+history the Forge returns for it. The template Reporter keeps one line per spec.
+
+The Studio owns every verdict, after go-live too (ADR-0036): approval is withdrawn, and the
+spec is never handed on again, when its live record from the Knowledge Engine holds
+``SUSPEND_AFTER`` consecutive blocks whose mean loss difference is not above zero: for that
+many label horizons in a row its scores did no better than the event rate. The record only
+grows and a withdrawn spec adds nothing to it, so a withdrawal never lifts.
 """
 
 from __future__ import annotations
@@ -16,53 +22,31 @@ from dataclasses import dataclass, field
 
 import pandas as pd
 
-from .contracts import Context, PassedSpec
-from .judge import PASS, TERMINAL, Ledger, config_hash, judge_family, walk_forward
-from .kernel import HORIZON_Q, TARGET, TRANSFORMS, fit_logit, panel, predict
+from . import signals as forge
+from .contracts import Context, PassedSpec, SpecRecord
+from .judge import PASS, TERMINAL, Ledger, judge_family
+from .kernel import HORIZON_Q, TARGET
 from .store import PITStore
-from .world import FINANCIAL_FIELDS
 
-# 8 decision dates before the first test block. A training row whose label window is still
-# open at the block's first decision is purged, so the first fold fits on the 4 oldest of them
-# (one year): one quarter staler than Signal's fit, the conservative side (Design 08 "Why").
-MIN_TRAIN_DATES = 8
-TEST_DATES = 4  # decision dates per walk-forward test block (one year)
-REFERENCE = "training-fold downgrade rate (no features)"
+SUSPEND_AFTER = 3  # consecutive blocks at or below zero (set on development seeds, step 4e)
 
 
 def idea_agent() -> list[dict]:
-    """The scripted Idea agent: every field x transform. Same interface an LLM agent will fill."""
-    return [
-        {"field": f, "transform": tr, "target": TARGET, "horizon_q": HORIZON_Q}
-        for f in FINANCIAL_FIELDS
-        for tr in TRANSFORMS
-    ]
+    """The scripted Idea agent: every recipe of the Forge. Same interface an LLM agent fills."""
+    return forge.recipes()
 
 
-def spec_id(spec: dict) -> str:
-    """The trial id of a feature: its definition only, so the same feature proposed again
-    under another role is the same trial, not a new one (``role`` is kept in the params)."""
-    return "spec-" + config_hash({k: v for k, v in spec.items() if k != "role"})[:12]
-
-
-def predictions(rows: pd.DataFrame) -> pd.DataFrame:
-    """Walk-forward out-of-fold predictions for one spec's labelled rows: ``decision_at``,
-    ``entity_id``, ``label``, ``score``, ``ref`` (the training-fold downgrade rate), ``fold``.
-    Every feature was public at its decision, checked here on the rows the fit uses."""
-    d = rows.sort_values(["decision_at", "issuer"]).reset_index(drop=True)
-    d = d.rename(columns={"issuer": "entity_id"})
-    if (d["feature_available_at"] > d["decision_at"]).any():
-        raise ValueError("a feature was not yet available at its decision date")
-    preds = []
-    for k, (tr, te) in enumerate(walk_forward(d, MIN_TRAIN_DATES, TEST_DATES)):
-        train, test = d.iloc[tr], d.iloc[te]
-        beta = fit_logit(train["x"].to_numpy(), train["label"].to_numpy(float))
-        preds.append(
-            test[["decision_at", "entity_id", "label"]].assign(
-                score=predict(beta, test["x"]), ref=train["label"].mean(), fold=k
-            )
-        )
-    return pd.concat(preds, ignore_index=True)
+def suspended(passed: list[PassedSpec], records: dict[str, SpecRecord]) -> list[str]:
+    """Ids of the passed specs whose live record says stop."""
+    out = []
+    for spec in passed:
+        run = 0
+        for x in records[spec.spec_id].blocks if spec.spec_id in records else ():
+            run = run + 1 if x <= 0 else 0
+            if run >= SUSPEND_AFTER:
+                out.append(spec.spec_id)
+                break
+    return out
 
 
 @dataclass
@@ -72,39 +56,51 @@ class Explore:
     calendar: pd.DatetimeIndex
     seed: int
     agent: Callable[[], list[dict]] = idea_agent
-    passed: list[PassedSpec] = field(default_factory=list)
+    passed: list[PassedSpec] = field(default_factory=list)  # every spec ever passed
+    withdrawn: list[str] = field(default_factory=list)  # ids the live check stops, this turn
     report: dict[str, dict] = field(default_factory=dict)  # the template Reporter
     _specs: list[dict] | None = field(default=None, repr=False)  # the agent is asked once
 
     def run(
-        self, store: PITStore, t: pd.Timestamp, contexts: dict[str, Context]
+        self,
+        store: PITStore,
+        t: pd.Timestamp,
+        contexts: dict[str, Context],
+        records: dict[str, SpecRecord] | None = None,
     ) -> list[PassedSpec]:
-        """Judge the specs not yet in the ledger once enough labelled history exists; return
-        every spec passed so far. ``contexts`` is unused by both agents (ADR-0030)."""
+        """The specs approved at t: judge the new ones once, then drop every passed spec
+        whose live record in ``records`` says stop. ``contexts`` is unused by both Idea
+        agents (ADR-0030)."""
+        self._judge(store, t)
+        self.withdrawn = suspended(self.passed, {} if records is None else records)
+        return [p for p in self.passed if p.spec_id not in self.withdrawn]
+
+    def _judge(self, store: PITStore, t: pd.Timestamp) -> None:
+        """Judge the specs not yet in the ledger once enough labelled history exists."""
         if self._specs is None:
             self._specs = self.agent()
         done = {e["trial_id"] for e in self.ledger.events() if "trial_id" in e}
-        new = [s for s in self._specs if spec_id(s) not in done]
+        new = [s for s in self._specs if forge.recipe_id(s) not in done]
         if not new:
-            return list(self.passed)
+            return
         if self.ledger.family_closed(self.family):
             raise RuntimeError(f"family {self.family} is closed; new specs need a new family")
-        view = store.as_of(t)
-        rows = {spec_id(s): panel(view, s["field"], s["transform"], t, self.calendar) for s in new}
-        if min(r["decision_at"].nunique() for r in rows.values()) < MIN_TRAIN_DATES + TEST_DATES:
-            return list(self.passed)  # wait until every spec has the history: one whole family
+        rows = {forge.recipe_id(s): forge.labelled(store, s, t, self.calendar) for s in new}
+        need = forge.MIN_TRAIN_DATES + forge.TEST_DATES
+        if min(r["decision_at"].nunique() for r in rows.values()) < need:
+            return  # wait until every spec has the history: one whole family
         registered: list[str] = []
         try:
             preds = {}
             for s in new:
-                sid = spec_id(s)
+                sid = forge.recipe_id(s)
                 self.ledger.register(
                     self.family, sid, f"{s['transform']} of {s['field']} predicts {TARGET}",
-                    {**s, "min_train_dates": MIN_TRAIN_DATES, "test_dates": TEST_DATES,
-                     "seed": self.seed},
+                    {**s, "min_train_dates": forge.MIN_TRAIN_DATES,
+                     "test_dates": forge.TEST_DATES, "seed": self.seed},
                 )  # fmt: skip
                 registered.append(sid)
-                preds[sid] = predictions(rows[sid])
+                preds[sid] = forge.predictions(rows[sid])
             self.ledger.close(self.family)
             # One block per label horizon. Labels of neighbouring blocks still overlap at the
             # boundary; the sign-flip test treats blocks as independent (Design 08 "Why").
@@ -117,7 +113,8 @@ class Explore:
                 self.ledger.close(self.family)
             raise
         for s in new:
-            sid, j = spec_id(s), judged[spec_id(s)]
+            sid = forge.recipe_id(s)
+            j = judged[sid]
             self.report[sid] = {
                 "field": s["field"], "transform": s["transform"], "role": s.get("role"),
                 "judged_at": str(t.date()), "verdict": j.verdict, "bss": round(j.bss, 4),
@@ -125,7 +122,9 @@ class Explore:
                 "n_trials": j.n_trials, "n_blocks": j.n_blocks,
             }  # fmt: skip
             if j.verdict == PASS:
-                self.passed.append(
-                    PassedSpec(sid, s["field"], s["transform"], TARGET, HORIZON_Q, sid)
-                )
-        return list(self.passed)
+                spec = PassedSpec(sid, s["field"], s["transform"], TARGET, HORIZON_Q, sid)
+                # The Forge names each score by its recipe: the approved recipe must be the
+                # one judged, or the live record would never find the spec's scores.
+                if forge.recipe_id(spec.recipe) != sid:
+                    raise ValueError(f"spec {sid} is not the recipe {spec.recipe}")
+                self.passed.append(spec)

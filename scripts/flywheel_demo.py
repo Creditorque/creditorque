@@ -18,15 +18,14 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from flywheel.contracts import PassedSpec
-from flywheel.explore import TEST_DATES
+from flywheel import signals as forge
+from flywheel.explore import SUSPEND_AFTER
 from flywheel.invest import COST, ENTER, EXIT, MAX_TURNOVER
 from flywheel.judge import P_PASS, benjamini_hochberg
 from flywheel.kernel import HORIZON_Q, TARGET, labels, panel, turns
 from flywheel.pit import AVAILABLE_AT
 from flywheel.run import N_QUARTERS, START_Q
-from flywheel.signals import SUSPEND_AFTER
-from flywheel.signals import scores as signal_scores
+from flywheel.signals import TEST_DATES
 from flywheel.store import PITStore
 from flywheel.world import TRUTH, generate
 
@@ -128,12 +127,13 @@ def build(run_dir: Path, seed: int, commit: str) -> dict:
     end = store.as_of(cal[-1])
     decoy = TRUTH.noise_fields[0]
     cause = {f: rate_by_group(panel(end, f, "change", cal[-1], cal)) for f in (TRUTH.factor, decoy)}
-    # The planted factor's scores at every turn, as Signal makes them, joined to what followed.
-    spec = PassedSpec("demo", TRUTH.factor, "change", TARGET, HORIZON_Q, "demo")
+    # The planted factor's scores at every turn, as the Forge makes them, joined to what followed.
+    recipe = {"field": TRUTH.factor, "transform": "change", "target": TARGET,
+              "horizon_q": HORIZON_Q}  # fmt: skip
     rows = [
         {"decision_at": s.as_of, "issuer": s.issuer, "p": s.p}
         for t in turns(cal, START_Q)
-        for s in signal_scores(store, t, [spec], cal, {})
+        for s in forge.score(store, recipe, t, cal)
     ]
     scored = pd.DataFrame(rows)
     closed = scored[scored["decision_at"] + pd.offsets.QuarterEnd(HORIZON_Q) <= cal[-1]]

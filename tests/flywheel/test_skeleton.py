@@ -6,16 +6,17 @@ import pandas as pd
 import pytest
 
 from flywheel import know
+from flywheel import signals as forge
 from flywheel.contracts import Decision, PassedSpec, Score, SpecRecord
-from flywheel.explore import Explore, idea_agent, predictions, spec_id
+from flywheel.explore import SUSPEND_AFTER, Explore, idea_agent, suspended
 from flywheel.invest import COST, ENTER, EXIT, Invest, position_limit, turnover_limit
 from flywheel.judge import Ledger, walk_forward
 from flywheel.kernel import HORIZON_Q, feature_at, fit_logit, label_end, labels, panel, turns
 from flywheel.learn import Learn, active_return
 from flywheel.pit import AVAILABLE_AT
 from flywheel.run import run_seed
-from flywheel.signals import SUSPEND_AFTER, suspended
-from flywheel.signals import scores as signal_scores
+from flywheel.signals import predictions
+from flywheel.signals import recipe_id as spec_id
 from flywheel.store import PITStore
 from flywheel.world import FINANCIAL_FIELDS, generate
 
@@ -152,7 +153,7 @@ def test_explore_judges_each_spec_once_in_one_whole_family(store, tmp_path):
 def test_a_crash_after_registering_still_counts_every_trial(store, tmp_path, monkeypatch):
     import flywheel.explore as E
 
-    real, calls = E.predictions, []
+    real, calls = E.forge.predictions, []
 
     def third_fails(rows):
         calls.append(1)
@@ -160,7 +161,7 @@ def test_a_crash_after_registering_still_counts_every_trial(store, tmp_path, mon
             raise RuntimeError("fit failed")
         return real(rows)
 
-    monkeypatch.setattr(E, "predictions", third_fails)
+    monkeypatch.setattr(E.forge, "predictions", third_fails)
     ex = Explore(Ledger(tmp_path), "fam", Q, 0)
     with pytest.raises(RuntimeError, match="fit failed"):
         ex.run(store, Q[28], {})
@@ -318,7 +319,7 @@ def test_know_groups_resolved_scores_into_complete_blocks_of_one_horizon():
     assert recs["s2"].blocks == (1.0,)
 
 
-def test_signal_suspends_after_consecutive_blocks_at_or_below_zero(store):
+def test_studio_withdraws_after_consecutive_blocks_at_or_below_zero(store):
     assert SUSPEND_AFTER == 3
     spec = PassedSpec("s", "net_leverage", "change", "downgrade_4q", HORIZON_Q, "v")
     rec = lambda *b: {"s": SpecRecord("s", b)}  # noqa: E731
@@ -327,10 +328,47 @@ def test_signal_suspends_after_consecutive_blocks_at_or_below_zero(store):
     assert suspended([spec], rec(-1.0, -1.0, 0.1, -1.0, -1.0)) == []  # not consecutive
     assert suspended([spec], rec(0.1, -1.0, 0.0, -1.0)) == ["s"]  # zero is not above zero
     assert suspended([spec], rec(-1.0, -1.0, -1.0, 0.5, 0.5)) == ["s"]  # and it never lifts
-    live = signal_scores(store, Q[30], [spec], Q, {})
+    live = forge.score(store, spec.recipe, Q[30], Q)
     assert len(live) == 200 and all(0 < s.ref < 0.2 for s in live)  # ref: the fit's event rate
     assert len({s.ref for s in live}) == 1
-    assert signal_scores(store, Q[30], [spec], Q, rec(-1.0, -1.0, -1.0)) == []
+
+
+def test_the_forge_runs_without_the_studio_and_gives_no_verdict(store):
+    import ast
+    import inspect
+
+    # Independent: the module imports neither the Studio nor the stages after it, in any
+    # form of import, and takes nothing from the judge that could give a verdict.
+    names = set()
+    for n in ast.walk(ast.parse(inspect.getsource(forge))):
+        if isinstance(n, ast.Import):
+            names |= {part for a in n.names for part in a.name.split(".")}
+        elif isinstance(n, ast.ImportFrom):
+            names |= set((n.module or "").split(".")) | {a.name for a in n.names}
+    assert not names & {"explore", "idea", "invest", "learn", "run", "know"}
+    assert not names & {"PASS", "judge_family", "Judgement", "Ledger", "benjamini_hochberg"}
+    assert not hasattr(forge, "suspended") and not hasattr(forge, "SUSPEND_AFTER")
+    # Any recipe on its list can be made, approved or not; a spec's id is its recipe's id.
+    rs = forge.recipes()
+    assert len(rs) == 22 and rs == idea_agent()
+    decoy = next(r for r in rs if r["field"] != "net_leverage")
+    hist = forge.history(store, decoy, Q[30], Q)
+    assert hist["decision_at"].max() < Q[30] and hist["score"].between(0, 1).all()
+    assert hist.equals(predictions(forge.labelled(store, decoy, Q[30], Q)))
+    sc = forge.score(store, decoy, Q[30], Q)
+    assert len(sc) == 200 and {s.spec_id for s in sc} == {forge.recipe_id(decoy)}
+    assert forge.recipe_id(decoy | {"role": "control"}) == forge.recipe_id(decoy)
+
+
+def test_the_studio_hands_on_only_specs_whose_live_record_holds(store, tmp_path):
+    ex = Explore(Ledger(tmp_path), "fam", Q, 0, agent=list)  # nothing new to judge
+    passed = [PassedSpec(i, "net_leverage", "change", "downgrade_4q", HORIZON_Q, i) for i in "ab"]
+    ex.passed = list(passed)
+    assert ex.run(store, Q[28], {}) == passed and ex.withdrawn == []
+    bad = {"a": SpecRecord("a", (-1.0,) * SUSPEND_AFTER), "b": SpecRecord("b", (0.1,))}
+    assert ex.run(store, Q[29], {}, bad) == passed[1:] and ex.withdrawn == ["a"]
+    assert ex.passed == passed  # the verdict stays on record; only the approval is withdrawn
+    assert ex.run(store, Q[30], {}, {}) == passed  # the Studio keeps no memory of its own
 
 
 def test_one_seed_runs_every_turn_and_each_trace_reaches_know_at_t_plus_4(tmp_path):

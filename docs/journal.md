@@ -2101,3 +2101,34 @@ Next:     step 0 (site), then step 1 (reorder).
 Evidence: docs/decisions/0037-flywheel-pm-forge-studio-redesign.md,
 docs/design/08_flywheel_prototype.md
 Tags:     decision, flywheel
+
+## 20261122T1605 — Flywheel v1.5.0: the stages reordered, every output identical (ADR-0037 step 1)
+
+Context:  the accepted design puts the Signal Forge second and the Studio third. Step 1 moves
+responsibilities only, so its bar was fixed in advance: the seven conditions give the same
+numbers as v1.4.0.
+Tried:    `flywheel/signals.py` is now the Forge: `recipes` (the 22 field-by-transform
+definitions the scripted Idea agent used to hold), `history` (a recipe's walk-forward
+forecasts known at t) and `score`; it imports nothing from the Studio and gives no verdict.
+`flywheel/explore.py` is the Studio: it asks the Forge for each spec's rows and forecasts,
+has the judge decide, and each turn withdraws a spec whose live record holds 3 consecutive
+blocks at or below zero (the rule of ADR-0036, moved unchanged). The run asks the Forge to
+score only what the Studio approved. Acceptance on seeds 0-19 was run once on the old code
+and once on the new (about 90 s each).
+Result:   `acceptance.json` and the per-seed summaries of all three worlds are
+byte-identical; the 60 ledgers differ only in timestamps. 96 flywheel tests pass (2 new: the
+Forge runs any recipe without the Studio; the Studio hands on only specs whose record holds).
+Caught:   the Studio first read an empty live record as "no record given"; the control-arm
+test, which passes a record object that is empty yet answers for every spec, failed until the
+check asked for None. A fresh review of the diff then found that the new independence
+test saw only one of five ways to write an import, and that nothing tied the id on a Forge
+score to the id of the approved spec; the test now reads every form, and the Studio refuses
+to approve a spec whose recipe id differs from its trial id. Acceptance was rerun after the
+fixes: still identical.
+Limits:   the Forge makes forecasts only when asked; nothing yet asks for a recipe the Studio
+did not propose. Module and version-file names keep the old stage names.
+Next:     the site in the new order (step 0), then the scripted PM and the knowledge layer
+(step 2).
+Evidence: F88, flywheel/signals.py, flywheel/explore.py, flywheel/run.py,
+tests/flywheel/test_skeleton.py
+Tags:     experiment, flywheel
