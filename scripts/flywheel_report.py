@@ -15,12 +15,23 @@ import json
 from pathlib import Path
 from statistics import median
 
+from flywheel.run import DECOY_SKILL, TRUE_SKILL
+
 OUT = Path("reports/flywheel/summary.json")
 
 
 def _stop_turn(run: dict) -> int | None:
     """The first turn (0-based) at which the run suspended any spec, or None."""
     return next((k for k, t in enumerate(run["turn_log"]) if t["suspended"]), None)
+
+
+def _withdrawn_turn(run: dict, skill: str) -> int | None:
+    """The first turn (0-based) at which a skill the run approved was no longer approved."""
+    if skill not in run["skills_passed"]:
+        return None
+    log = run["turn_log"]
+    first = next(k for k, t in enumerate(log) if skill in t["skills_approved"])
+    return next((k for k in range(first, len(log)) if skill not in log[k]["skills_approved"]), None)
 
 
 def summarize(acceptance: dict, runs: dict, commit: str) -> dict:
@@ -41,6 +52,12 @@ def summarize(acceptance: dict, runs: dict, commit: str) -> dict:
                 "net_positive": w["active_return_net"] > 0,
                 "kept": not w["factor_suspended"] if w["factor_passed"] else None,
                 "stopped": s["factor_suspended"],
+                "true_skill": TRUE_SKILL in w["skills_passed"],
+                "no_decoy_skill": DECOY_SKILL not in w["skills_passed"],
+                # None: no insight fired, so no path was checked.
+                "no_look_ahead": w["insight_paths"]["late"] == 0
+                if w["insight_paths"]["insights"]
+                else None,
                 "net": w["active_return_net"],
                 "gross": w["active_return_gross"],
                 "cost": w["cost"],
@@ -60,6 +77,22 @@ def summarize(acceptance: dict, runs: dict, commit: str) -> dict:
         "cost_share_of_gross": sum(w["cost"] for w in world) / gross if gross else None,
         "median_net_cause_stops": median(s["active_return_net"] for s in stopped),
         "decisions": sum(w["decisions"] for w in world),
+        # The PM's skills over all seeds: insights graded a year later and how many of them
+        # were followed by a downgrade, for every skill whether approved or not.
+        "skills": {
+            k: {
+                "approved": sum(k in w["skills_passed"] for w in world),
+                # Approved, then dropped by the live check at some later turn.
+                "withdrawn": sum(_withdrawn_turn(w, k) is not None for w in world),
+                "insights": sum(w["skill_records"].get(k, {}).get("insights", 0) for w in world),
+                "hits": sum(w["skill_records"].get(k, {}).get("hits", 0) for w in world),
+            }
+            for k in world[0]["skills"]
+        },
+        "views": {
+            "graded": sum(len(w["views"]) for w in world),
+            "hits": sum(sum(w["views"].values()) for w in world),
+        },
         # 1-based: the earliest turn at which any seed of the stopping world suspended.
         "earliest_stop": min(
             (k + 1 for s in stopped if (k := _stop_turn(s)) is not None), default=None

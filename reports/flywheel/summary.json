@@ -1,20 +1,27 @@
 {
- "commit": "709e0ce",
+ "commit": "f9674c7",
  "turns": 44,
  "specs_per_family": 22,
  "acceptance": {
   "seeds": 20,
-  "factor_passed": 19,
+  "factor_passed": 18,
   "decoy_share_of_passes": 0.0,
   "null_seeds_with_a_pass": 0,
   "traces": {
-   "checked": 49726,
-   "found": 49726,
+   "checked": 60194,
+   "found": 60194,
    "early": 0
   },
   "seeds_with_positive_active_return": 19,
-  "seeds_with_factor_suspended": 1,
-  "cause_stops_seeds_with_factor_suspended": 19,
+  "seeds_with_factor_suspended": 0,
+  "cause_stops_seeds_with_factor_suspended": 18,
+  "seeds_with_true_skill_approved": 18,
+  "seeds_with_decoy_skill_approved": 0,
+  "null_seeds_with_a_skill_approved": 0,
+  "insights": {
+   "fired": 16342,
+   "late_records": 0
+  },
   "conditions": {
    "factor >= 13 / 20": true,
    "decoys <= 10% of passes": true,
@@ -22,32 +29,61 @@
    "traces at t+4, none at t+3": true,
    "active return after costs > 0 in >= 13 / 20": true,
    "factor suspended in <= 2 / 20": true,
-   "cause stops: factor suspended in >= 13 / 20": true
+   "cause stops: factor suspended in >= 13 / 20": true,
+   "PM's true skill approved in >= 13 / 20, decoy skill in <= 2": true,
+   "no insight reads ahead": true
   },
   "passed": true
  },
- "median_net": 0.013638,
- "median_gross": 0.017832,
- "cost_share_of_gross": 0.23722066035993516,
- "median_net_cause_stops": -0.0019445,
- "decisions": 56343,
+ "median_net": 0.023245000000000002,
+ "median_gross": 0.027269,
+ "cost_share_of_gross": 0.15510736806335895,
+ "median_net_cause_stops": 0.0096565,
+ "decisions": 68097,
+ "skills": {
+  "skill-shock": {
+   "approved": 18,
+   "withdrawn": 1,
+   "insights": 7540,
+   "hits": 2843
+  },
+  "skill-shock-decoy": {
+   "approved": 0,
+   "withdrawn": 0,
+   "insights": 3590,
+   "hits": 149
+  },
+  "skill-shock-leverage": {
+   "approved": 10,
+   "withdrawn": 3,
+   "insights": 3717,
+   "hits": 1428
+  }
+ },
+ "views": {
+  "graded": 60,
+  "hits": 10
+ },
  "earliest_stop": 16,
  "seeds": [
   {
    "seed": 0,
-   "factor_found": true,
+   "factor_found": false,
    "no_decoy": true,
    "null_clean": true,
    "traces_on_time": true,
    "net_positive": true,
-   "kept": true,
-   "stopped": true,
-   "net": 0.010468,
-   "gross": 0.014579,
-   "cost": 0.004111,
+   "kept": null,
+   "stopped": false,
+   "true_skill": true,
+   "no_decoy_skill": true,
+   "no_look_ahead": true,
+   "net": 0.023345,
+   "gross": 0.024945,
+   "cost": 0.0016,
    "false_stop_turn": null,
-   "stop_turn": 15,
-   "stop_net": -0.001976
+   "stop_turn": null,
+   "stop_net": 0.024725
   },
   {
    "seed": 1,
@@ -58,6 +94,9 @@
    "net_positive": false,
    "kept": null,
    "stopped": false,
+   "true_skill": false,
+   "no_decoy_skill": true,
+   "no_look_ahead": true,
    "net": 0.0,
    "gross": 0.0,
    "cost": 0,
@@ -74,12 +113,15 @@
    "net_positive": true,
    "kept": true,
    "stopped": true,
-   "net": 0.013325,
-   "gross": 0.017725,
+   "true_skill": true,
+   "no_decoy_skill": true,
+   "no_look_ahead": true,
+   "net": 0.019442,
+   "gross": 0.023842,
    "cost": 0.0044,
    "false_stop_turn": null,
    "stop_turn": 15,
-   "stop_net": -0.002125
+   "stop_net": 0.008588
   },
   {
    "seed": 3,
@@ -90,12 +132,15 @@
    "net_positive": true,
    "kept": true,
    "stopped": true,
-   "net": 0.019243,
-   "gross": 0.023553,
-   "cost": 0.00431,
+   "true_skill": true,
+   "no_decoy_skill": true,
+   "no_look_ahead": true,
+   "net": 0.024294,
+   "gross": 0.028694,
+   "cost": 0.0044,
    "false_stop_turn": null,
    "stop_turn": 15,
-   "stop_net": -0.001544
+   "stop_net": 0.005644
   },
   {
    "seed": 4,
@@ -106,12 +151,15 @@
    "net_positive": true,
    "kept": true,
    "stopped": true,
-   "net": 0.019795,
-   "gross": 0.024175,
-   "cost": 0.00438,
+   "true_skill": true,
+   "no_decoy_skill": true,
+   "no_look_ahead": true,
+   "net": 0.023993,
+   "gross": 0.028393,
+   "cost": 0.0044,
    "false_stop_turn": null,
-   "stop_turn": 31,
-   "stop_net": -0.003197
+   "stop_turn": 15,
+   "stop_net": 0.009612
   },
   {
    "seed": 5,
@@ -122,12 +170,15 @@
    "net_positive": true,
    "kept": true,
    "stopped": true,
-   "net": 0.013933,
-   "gross": 0.018263,
-   "cost": 0.00433,
+   "true_skill": true,
+   "no_decoy_skill": true,
+   "no_look_ahead": true,
+   "net": 0.023145,
+   "gross": 0.027545,
+   "cost": 0.0044,
    "false_stop_turn": null,
    "stop_turn": 15,
-   "stop_net": -0.001949
+   "stop_net": 0.011348
   },
   {
    "seed": 6,
@@ -138,12 +189,15 @@
    "net_positive": true,
    "kept": true,
    "stopped": true,
-   "net": 0.012727,
-   "gross": 0.017127,
+   "true_skill": true,
+   "no_decoy_skill": true,
+   "no_look_ahead": true,
+   "net": 0.019264,
+   "gross": 0.023664,
    "cost": 0.0044,
    "false_stop_turn": null,
    "stop_turn": 15,
-   "stop_net": -0.001821
+   "stop_net": 0.010201
   },
   {
    "seed": 7,
@@ -154,12 +208,15 @@
    "net_positive": true,
    "kept": true,
    "stopped": true,
-   "net": 0.014381,
-   "gross": 0.017939,
-   "cost": 0.003559,
+   "true_skill": true,
+   "no_decoy_skill": true,
+   "no_look_ahead": true,
+   "net": 0.025984,
+   "gross": 0.02992,
+   "cost": 0.003936,
    "false_stop_turn": null,
    "stop_turn": 15,
-   "stop_net": -0.001821
+   "stop_net": 0.007111
   },
   {
    "seed": 8,
@@ -170,12 +227,15 @@
    "net_positive": true,
    "kept": true,
    "stopped": true,
-   "net": 0.010843,
-   "gross": 0.015191,
-   "cost": 0.004348,
+   "true_skill": true,
+   "no_decoy_skill": true,
+   "no_look_ahead": true,
+   "net": 0.009363,
+   "gross": 0.013763,
+   "cost": 0.0044,
    "false_stop_turn": null,
    "stop_turn": 15,
-   "stop_net": -0.002088
+   "stop_net": 0.007638
   },
   {
    "seed": 9,
@@ -186,12 +246,15 @@
    "net_positive": true,
    "kept": true,
    "stopped": true,
-   "net": 0.007696,
-   "gross": 0.012096,
+   "true_skill": true,
+   "no_decoy_skill": true,
+   "no_look_ahead": true,
+   "net": 0.035961,
+   "gross": 0.040361,
    "cost": 0.0044,
    "false_stop_turn": null,
    "stop_turn": 15,
-   "stop_net": -0.001021
+   "stop_net": 0.025853
   },
   {
    "seed": 10,
@@ -202,12 +265,15 @@
    "net_positive": true,
    "kept": true,
    "stopped": true,
-   "net": 0.014827,
-   "gross": 0.019162,
-   "cost": 0.004334,
+   "true_skill": true,
+   "no_decoy_skill": true,
+   "no_look_ahead": true,
+   "net": 0.02524,
+   "gross": 0.02964,
+   "cost": 0.0044,
    "false_stop_turn": null,
-   "stop_turn": 19,
-   "stop_net": -0.002124
+   "stop_turn": 15,
+   "stop_net": 0.011917
   },
   {
    "seed": 11,
@@ -218,12 +284,15 @@
    "net_positive": true,
    "kept": true,
    "stopped": true,
-   "net": 0.017161,
-   "gross": 0.021518,
-   "cost": 0.004357,
+   "true_skill": true,
+   "no_decoy_skill": true,
+   "no_look_ahead": true,
+   "net": 0.04018,
+   "gross": 0.04458,
+   "cost": 0.0044,
    "false_stop_turn": null,
-   "stop_turn": 15,
-   "stop_net": -0.001614
+   "stop_turn": 23,
+   "stop_net": 0.022615
   },
   {
    "seed": 12,
@@ -234,12 +303,15 @@
    "net_positive": true,
    "kept": true,
    "stopped": true,
-   "net": 0.017891,
-   "gross": 0.022291,
+   "true_skill": true,
+   "no_decoy_skill": true,
+   "no_look_ahead": true,
+   "net": 0.022593,
+   "gross": 0.026993,
    "cost": 0.0044,
    "false_stop_turn": null,
    "stop_turn": 19,
-   "stop_net": -0.00194
+   "stop_net": 0.006209
   },
   {
    "seed": 13,
@@ -250,12 +322,15 @@
    "net_positive": true,
    "kept": true,
    "stopped": true,
-   "net": 0.015354,
-   "gross": 0.019674,
-   "cost": 0.00432,
+   "true_skill": true,
+   "no_decoy_skill": true,
+   "no_look_ahead": true,
+   "net": 0.028662,
+   "gross": 0.033062,
+   "cost": 0.0044,
    "false_stop_turn": null,
    "stop_turn": 15,
-   "stop_net": -0.002226
+   "stop_net": 0.012239
   },
   {
    "seed": 14,
@@ -266,12 +341,15 @@
    "net_positive": true,
    "kept": true,
    "stopped": true,
-   "net": 0.01591,
-   "gross": 0.020234,
-   "cost": 0.004324,
+   "true_skill": true,
+   "no_decoy_skill": true,
+   "no_look_ahead": true,
+   "net": 0.025003,
+   "gross": 0.029403,
+   "cost": 0.0044,
    "false_stop_turn": null,
    "stop_turn": 15,
-   "stop_net": -0.001846
+   "stop_net": 0.009701
   },
   {
    "seed": 15,
@@ -282,12 +360,15 @@
    "net_positive": true,
    "kept": true,
    "stopped": true,
-   "net": 0.011132,
-   "gross": 0.015532,
+   "true_skill": true,
+   "no_decoy_skill": true,
+   "no_look_ahead": true,
+   "net": 0.016121,
+   "gross": 0.020521,
    "cost": 0.0044,
    "false_stop_turn": null,
    "stop_turn": 15,
-   "stop_net": -0.001955
+   "stop_net": 0.005912
   },
   {
    "seed": 16,
@@ -298,12 +379,15 @@
    "net_positive": true,
    "kept": true,
    "stopped": true,
-   "net": 0.010721,
-   "gross": 0.015106,
-   "cost": 0.004385,
+   "true_skill": false,
+   "no_decoy_skill": true,
+   "no_look_ahead": true,
+   "net": 0.008193,
+   "gross": 0.012593,
+   "cost": 0.0044,
    "false_stop_turn": null,
    "stop_turn": 15,
-   "stop_net": -0.002776
+   "stop_net": -0.00341
   },
   {
    "seed": 17,
@@ -314,12 +398,15 @@
    "net_positive": true,
    "kept": true,
    "stopped": true,
-   "net": 0.013343,
-   "gross": 0.017639,
-   "cost": 0.004296,
+   "true_skill": true,
+   "no_decoy_skill": true,
+   "no_look_ahead": true,
+   "net": 0.020395,
+   "gross": 0.024795,
+   "cost": 0.0044,
    "false_stop_turn": null,
    "stop_turn": 15,
-   "stop_net": -0.001645
+   "stop_net": 0.007472
   },
   {
    "seed": 18,
@@ -328,14 +415,17 @@
    "null_clean": true,
    "traces_on_time": true,
    "net_positive": true,
-   "kept": false,
+   "kept": true,
    "stopped": true,
-   "net": 0.006887,
-   "gross": 0.010428,
-   "cost": 0.003541,
-   "false_stop_turn": 35,
+   "true_skill": true,
+   "no_decoy_skill": true,
+   "no_look_ahead": true,
+   "net": 0.022166,
+   "gross": 0.026566,
+   "cost": 0.0044,
+   "false_stop_turn": null,
    "stop_turn": 23,
-   "stop_net": -0.003038
+   "stop_net": 0.013135
   },
   {
    "seed": 19,
@@ -346,12 +436,15 @@
    "net_positive": true,
    "kept": true,
    "stopped": true,
-   "net": 0.01456,
-   "gross": 0.018885,
-   "cost": 0.004325,
+   "true_skill": true,
+   "no_decoy_skill": true,
+   "no_look_ahead": true,
+   "net": 0.024258,
+   "gross": 0.028658,
+   "cost": 0.0044,
    "false_stop_turn": null,
    "stop_turn": 15,
-   "stop_net": -0.001535
+   "stop_net": 0.010075
   }
  ]
 }

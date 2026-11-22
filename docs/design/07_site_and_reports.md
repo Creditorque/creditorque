@@ -238,6 +238,16 @@ record of that version.
   Studio's (propose, register, get the forecasts, judge, correct, check the record), and the
   three strategies followed in the new order.
 
+Since system v1.6.0 of the flywheel (ADR-0038) the site also shows the PM's part of the run.
+`reports/flywheel/summary.json` carries, per seed, whether the true skill was approved, the
+decoy skill turned down and no insight read ahead, and over all seeds each skill's graded
+insights; `reports/flywheel/demo.json` carries a `pm` block for one market (the skills with
+their verdicts and measured rates, one insight with its evidence path, the views with their
+grades). `/flywheel/` gains a panel "What the PM said, and what became of it" and follows two
+PM rules through the stages; `/notebook/flywheel/` has nine questions. The market shown is
+the first of the run in which the factor was found and the true skill approved (market 2),
+chosen by that rule in `scripts/flywheel_demo.py`, not by its result.
+
 Rule kept from 7.3: the home and capability pages show the target design and say what is
 designed and not built; `/flywheel/` and the notebook show only what runs.
 A designed part carries the word on the page: a `designed` tag on a card or row, "Designed:"

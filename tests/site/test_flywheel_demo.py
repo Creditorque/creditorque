@@ -58,6 +58,18 @@ def test_committed_demo_agrees_with_the_committed_summary():
     z = d["signal"]["zones"]
     assert z["restore"] + z["hold"] + z["underweight"] == pytest.approx(1.0, abs=1e-3)
     assert sum(b["n"] for b in d["signal"]["bands"]) == d["signal"]["scores"]
+    # The PM's part of the walk-through: the market shown is one where both the factor and
+    # the true skill went through, and its skills are those the summary counts.
+    assert row["factor_found"] and row["true_skill"]
+    skills = {k["id"]: k for k in d["pm"]["skills"]}
+    assert set(skills) == set(s["skills"]) and skills["skill-shock"]["approved"]
+    assert skills["skill-shock"]["true"] and not skills["skill-shock-decoy"]["true"]
+    assert skills["skill-shock-decoy"]["approved"] is not row["no_decoy_skill"]
+    for k in skills.values():
+        assert 0 <= k["hits"] <= k["insights"] and 0 <= k["rate_fired"] <= 1
+    path = d["pm"]["insight"]["path"]
+    assert all(step["public"] <= d["pm"]["insight"]["day"] for step in path) and len(path) >= 2
+    assert d["pm"]["notes"] == {"skill": 3, "link": d["params"]["theme_size"], "view": 3}
 
 
 def test_committed_demo_quotes_the_flywheel_constants():

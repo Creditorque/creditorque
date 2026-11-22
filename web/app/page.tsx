@@ -18,8 +18,8 @@ export default function Overview() {
     ["approve", "The PM signs off every strategy", "Agents and the team propose; nothing reaches a portfolio without the PM's approval."],
   ];
   const pmTouch: [IconName, string, string, string][] = [
-    ["pen", "Provides", "States a rule of thumb, a link or a view on a name. The Knowledge Engine digests each note into a skill, a link or a view, and keeps the note as its source.", "designed"],
-    ["bulb", "Receives", "Reads insights as they fire: the issuer, the reason, the evidence path and a suggested action.", "designed"],
+    ["pen", "Provides", "States a rule of thumb, a link or a view on a name. The Knowledge Engine digests each note into a skill, a link or a view, and keeps the note as its source.", "built"],
+    ["bulb", "Receives", "Reads insights as they fire: the issuer, the reason, the evidence path and a suggested action.", "built"],
     ["search", "Asks", "Poses a question in the Agent Studio and picks a team. The team returns a verdict with its evidence.", "designed"],
     ["approve", "Oversees", "Reads every decision with its reasons, limit checks and cost. Nothing trades without a recorded reason.", "built"],
   ];
@@ -47,10 +47,13 @@ export default function Overview() {
             <div><span className="label">Built and tested · prototype on a mock world</span><h2>A first version of the flywheel already turns, end to end</h2></div>
             <Link href="/flywheel/" className="cap-more">See how it works <Icon name="arrow" size={14} /></Link>
           </div>
-          <p>All five stages run as one closed loop on a simulated credit market with one planted cause and ten
-            decoys, so each claim can be checked against the truth. It finds the cause, ignores the decoys, never
+          <p>All five stages run as one closed loop on a simulated credit market with two planted causes, ten decoy
+            fields and a decoy theme, so each claim can be checked against the truth. A scripted PM states three rules of
+            thumb, two true and one false; the loop approves the main true one in {A.seeds_with_true_skill_approved} of {A.seeds} markets and the
+            false one in {A.seeds_with_decoy_skill_approved}. It finds the cause, ignores the decoys, never
             reads the future, pays for its trading, and withdraws a signal once its cause stops. It is a thinner
-            machine than the target design below: signals from financial fields only, no PM, no macro themes or events.</p>
+            machine than the target design below: signals from financial fields only, a scripted PM, links that are given
+            rather than extracted, no agent catalogue yet.</p>
           <div className="tiles">
             <div className="tile"><div className="n">{Object.values(A.conditions).filter(Boolean).length} of {Object.keys(A.conditions).length}</div><div className="small muted">acceptance conditions met, bars set before the run</div></div>
             <div className="tile"><div className="n">{A.factor_passed} / {A.seeds}</div><div className="small muted">simulated markets in which it found the real cause</div></div>
@@ -85,7 +88,7 @@ export default function Overview() {
         ))}</div>
         <p className="small muted"><b>One rule:</b> a PM&apos;s insight is a hypothesis until it is tested. The platform stores it and
           shows it at once; it moves the book only after the Evaluator has approved it, and it keeps a track record afterwards
-          like any signal. Status is that of the flywheel prototype.</p>
+          like any signal. Status is that of the flywheel prototype, where the PM is a script.</p>
       </section>
 
       <section className="panel k-knowledge">

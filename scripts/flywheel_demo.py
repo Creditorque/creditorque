@@ -3,10 +3,12 @@
     uv run python scripts/flywheel_demo.py data/flywheel/runs/<run> --commit <hash> [--seed 0]
 
 One simulated market, stage by stage: what the world plants, what Explore judged, how the
-passed signal's scores turned out, and the book's active return with and without the cause
-stopping. Explore and the per-turn numbers are read from the run's own output; the world and
-the scores are regenerated from the same seed with the flywheel's own functions. The site
-shows this file (``reports/flywheel/demo.json``) and recomputes nothing.
+passed signal's scores turned out, what the PM's skills did, and the book's active return
+with and without the leverage cause stopping. Without ``--seed`` the market is the first of
+the run in which the factor was found and the PM's true skill approved. Explore and the
+per-turn numbers are read from the run's own output; the world and the scores are regenerated
+from the same seed with the flywheel's own functions. The site shows this file
+(``reports/flywheel/demo.json``) and recomputes nothing.
 """
 
 from __future__ import annotations
@@ -18,16 +20,17 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from flywheel import know, pm
 from flywheel import signals as forge
 from flywheel.explore import SUSPEND_AFTER
 from flywheel.invest import COST, ENTER, EXIT, MAX_TURNOVER
 from flywheel.judge import P_PASS, benjamini_hochberg
 from flywheel.kernel import HORIZON_Q, TARGET, labels, panel, turns
 from flywheel.pit import AVAILABLE_AT
-from flywheel.run import N_QUARTERS, START_Q
+from flywheel.run import N_QUARTERS, START_Q, TRUE_SKILL
 from flywheel.signals import TEST_DATES
 from flywheel.store import PITStore
-from flywheel.world import TRUTH, generate
+from flywheel.world import EVENT, TRUTH, generate
 
 OUT = Path("reports/flywheel/demo.json")
 BANDS = (0.0, EXIT, ENTER, 0.20, 1.0)  # score bands: the two thresholds of Invest, then 20%
@@ -65,7 +68,11 @@ def candidates(ledger: Path) -> list[dict]:
     """Every trial of the run's family as the judge left it, with Benjamini-Hochberg applied
     across the family again (the ledger keeps the raw p-value)."""
     events = [json.loads(x) for x in ledger.read_text().splitlines() if x.strip()]
-    reg = {e["trial_id"]: e["params"] for e in events if e["event"] == "register"}
+    reg = {  # the spec family only: the PM's skills are a family of their own
+        e["trial_id"]: e["params"]
+        for e in events
+        if e["event"] == "register" and not e["family"].endswith(".skills")
+    }
     met = {e["trial_id"]: e["metrics"] for e in events if e["event"] == "complete"}
     ids = list(reg)
     rejected, adjusted = benjamini_hochberg([met[i]["p_value"] if i in met else 1.0 for i in ids])
@@ -113,7 +120,80 @@ def params() -> dict:
         "suspend_after": SUSPEND_AFTER,
         "max_turnover": MAX_TURNOVER,
         "cost": COST,
+        "themes": list(TRUTH.themes),
+        "real_themes": list(TRUTH.real_themes),
+        "pm_theme": TRUTH.pm_theme,
+        "theme_size": TRUTH.theme_size,
+        "shock_p": TRUTH.shock_p,
+        "shock_lag_q": TRUTH.shock_lag_q,
+        "shock_hazard": TRUTH.shock_hazard,
     }
+
+
+def _withdrawn_turn(run: dict, skill: str) -> int | None:
+    """The first turn (0-based) at which a skill the run approved was no longer approved
+    (the same rule as in ``flywheel_report.py``)."""
+    if skill not in run["skills_passed"]:
+        return None
+    log = run["turn_log"]
+    first = next(k for k, t in enumerate(log) if skill in t["skills_approved"])
+    return next((k for k in range(first, len(log)) if skill not in log[k]["skills_approved"]), None)
+
+
+def _next(k: int | None) -> int | None:
+    return None if k is None else k + 1
+
+
+def pm_block(world, store: PITStore, live: dict) -> dict:
+    """What the scripted PM provided and what became of it in this market: each skill with
+    its verdict, measured rates and graded insights; the first insight of the run with its
+    evidence path; the views with their grades."""
+    cal = world.quarter_ends
+    notes = [json.loads(v) for v in pm.notes(world)["value"]]
+    text = {n["id"]: n["text"] for n in notes if n["kind"] == "skill"}
+    skills, _, views = know.digest(store.as_of(cal[-1]))
+    true = [s for s in skills if s.skill_id == TRUE_SKILL]
+    first = next(i for t in turns(cal, START_Q) for i in know.insights(store, t, true))
+    at = store.as_of(first.as_of)
+    path = at[at["source_id"].isin(first.path)].set_index("source_id").loc[list(first.path)]
+    return {
+        "notes": {k: sum(n["kind"] == k for n in notes) for k in ("skill", "link", "view")},
+        "shocks": {
+            th: int(((world.records["field"] == EVENT) & (world.records["issuer"] == th)).sum())
+            for th in TRUTH.themes
+        },
+        "skills": [
+            {
+                "id": s.skill_id,
+                "text": text[s.skill_id],
+                "true": set(s.themes) <= set(TRUTH.real_themes),
+                "approved": s.skill_id in live["skills_passed"],
+                # 1-based turn at which the live check withdrew the approval, if it did.
+                "withdrawn_turn": _next(_withdrawn_turn(live, s.skill_id)),
+                **{k: live["skills"][s.skill_id][k] for k in
+                   ("verdict", "p_value", "rate_fired", "rate_not_fired", "fired_rows")},
+                **live["skill_records"].get(s.skill_id, {"insights": 0, "hits": 0}),
+            }
+            for s in skills
+        ],  # fmt: skip
+        "insight": {
+            "issuer": first.issuer,
+            "day": str(first.as_of.date()),
+            "skill": first.skill_id,
+            "action": first.action,
+            "path": [
+                {"record": sid, "public": str(row[AVAILABLE_AT].date()),
+                 "what": "market event" if row["field"] == EVENT else "link, from the PM"
+                 if row["field"] == pm.NOTE else "link, published"}
+                for sid, row in path.iterrows()
+            ],
+        },
+        "views": [
+            {"issuer": v.issuer, "day": str(v.as_of.date()), "reason": v.reason,
+             "decoy": not v.reason.startswith(TRUTH.factor), "hit": live["views"].get(v.view_id)}
+            for v in views
+        ],
+    }  # fmt: skip
 
 
 def build(run_dir: Path, seed: int, commit: str) -> dict:
@@ -122,7 +202,8 @@ def build(run_dir: Path, seed: int, commit: str) -> dict:
     assert live["seed"] == seed == stopped["seed"]
     world = generate(seed, n_quarters=N_QUARTERS)
     store = PITStore()
-    store.append(world.records, at=world.records[AVAILABLE_AT].min())
+    everything = pd.concat([world.records, pm.notes(world)], ignore_index=True)
+    store.append(everything, at=everything[AVAILABLE_AT].min())
     cal = world.quarter_ends
     end = store.as_of(cal[-1])
     decoy = TRUTH.noise_fields[0]
@@ -141,7 +222,7 @@ def build(run_dir: Path, seed: int, commit: str) -> dict:
     return {
         "commit": commit,
         "seed": seed,
-        "issuers": int(world.records["issuer"].nunique()),
+        "issuers": int(world.records.loc[world.records["field"] == "return", "issuer"].nunique()),
         "quarters": N_QUARTERS,
         "turns": live["turns"],
         "enter": ENTER,
@@ -163,17 +244,26 @@ def build(run_dir: Path, seed: int, commit: str) -> dict:
         },
         "live": path(live),
         "stopped": path(stopped),
+        "pm": pm_block(world, store, live),
     }
+
+
+def first_complete(run_dir: Path) -> int:
+    """The first market of the run in which the factor was found and the true skill approved:
+    the walk-through needs both to have something to follow."""
+    runs = json.loads((run_dir / "runs.json").read_text())["world"]
+    return next(r["seed"] for r in runs if r["factor_passed"] and TRUE_SKILL in r["skills_passed"])
 
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("run", type=Path)
     p.add_argument("--commit", required=True, help="commit of the code that made the run")
-    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--seed", type=int, default=None)
     args = p.parse_args()
+    seed = first_complete(args.run) if args.seed is None else args.seed
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(build(args.run, args.seed, args.commit), indent=1) + "\n")
+    OUT.write_text(json.dumps(build(args.run, seed, args.commit), indent=1) + "\n")
     print(f"wrote {OUT}")
 
 
