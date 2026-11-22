@@ -63,7 +63,7 @@ export default function P3() {
             );
           })}
         </tbody></table></div>
-        <p className="prose" style={{ margin: 0 }}>Gradient boosting keeps {D.matched.gbm.toFixed(4)} of its {g.bss.toFixed(4)} when only ranking counts, so its gain is ranking issuers. The logistic regression keeps {D.matched.logit.toFixed(4)} of {lg.bss.toFixed(4)}: most of its gain is the per-block event rate. Its PASS is fragile: the interval&apos;s lower end is {lows[0].toFixed(4)} with p2&apos;s bootstrap seed and {Math.min(...lows.slice(1)).toFixed(4)} to {Math.max(...lows.slice(1)).toFixed(4)} with {lows.length - 1} others. The reference&apos;s own estimation noise is worth about {D.reference_noise.toFixed(4)} of free skill to any model.</p>
+        <p className="prose" style={{ margin: 0 }}>Gradient boosting keeps {D.matched.gbm.toFixed(4)} of its {g.bss.toFixed(4)} when only ranking counts, so its gain is ranking issuers. The logistic regression keeps {D.matched.logit.toFixed(4)} of {lg.bss.toFixed(4)}: most of its gain is the per-block event rate. Under the first signal test its PASS was fragile: the bootstrap interval&apos;s lower end is {lows[0].toFixed(4)} with p2&apos;s bootstrap seed and {Math.min(...lows.slice(1)).toFixed(4)} to {Math.max(...lows.slice(1)).toFixed(4)} with {lows.length - 1} others. The current test rejects it, both over time blocks and across issuers (see the verdicts above). The reference&apos;s own estimation noise is worth about {D.reference_noise.toFixed(4)} of free skill to any model.</p>
       </section>
       <section>
         <h2>Event rate by score decile</h2>
