@@ -19,11 +19,13 @@ import numpy as np
 import pandas as pd
 
 from flywheel.contracts import PassedSpec
-from flywheel.invest import ENTER, EXIT
+from flywheel.explore import TEST_DATES
+from flywheel.invest import COST, ENTER, EXIT, MAX_TURNOVER
 from flywheel.judge import P_PASS, benjamini_hochberg
 from flywheel.kernel import HORIZON_Q, TARGET, labels, panel, turns
 from flywheel.pit import AVAILABLE_AT
 from flywheel.run import N_QUARTERS, START_Q
+from flywheel.signals import SUSPEND_AFTER
 from flywheel.signals import scores as signal_scores
 from flywheel.store import PITStore
 from flywheel.world import TRUTH, generate
@@ -99,6 +101,22 @@ def path(run: dict) -> dict:
     }
 
 
+def params() -> dict:
+    """The constants the stage workflows on the page quote, read from the flywheel itself."""
+    return {
+        "horizon_q": HORIZON_Q,
+        "cause_q": TRUTH.horizon_q,
+        "report_lag_days": TRUTH.report_lag_days,
+        "decoys": len(TRUTH.noise_fields),
+        "carry_q": TRUTH.carry_q,
+        "downgrade_loss": TRUTH.downgrade_loss,
+        "test_dates": TEST_DATES,
+        "suspend_after": SUSPEND_AFTER,
+        "max_turnover": MAX_TURNOVER,
+        "cost": COST,
+    }
+
+
 def build(run_dir: Path, seed: int, commit: str) -> dict:
     runs = json.loads((run_dir / "runs.json").read_text())
     live, stopped = runs["world"][seed], runs["stopped"][seed]
@@ -129,6 +147,7 @@ def build(run_dir: Path, seed: int, commit: str) -> dict:
         "enter": ENTER,
         "exit": EXIT,
         "p_pass": P_PASS,
+        "params": params(),
         "world": {"factor": TRUTH.factor, "decoy": decoy, "groups": GROUPS, "rate": cause},
         "explore": candidates(run_dir / f"seed_{seed:02d}" / "ledger.jsonl"),
         "signal": {

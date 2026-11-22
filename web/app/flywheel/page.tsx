@@ -3,13 +3,13 @@ import Link from "next/link";
 import { site } from "@/lib/data";
 import { num, pct } from "@/lib/format";
 import { Icon, type IconName } from "@/components/Icon";
-import { PrototypeLoop, CauseBars, KnownByT, CandidateStrip, ScoreBands, TradeZones, ReturnPaths } from "@/components/FlywheelDemo";
+import { PrototypeLoop, CauseBars, KnownByT, CandidateStrip, ScoreBands, TradeZones, ReturnPaths, StageFlow, type FlowStep } from "@/components/FlywheelDemo";
 
 export const metadata = { title: "How the flywheel works" };
 
-function Stage({ id, k, n, icon, title, job, how, takes, gives, chartTitle, takeaway, children }: {
+function Stage({ id, k, n, icon, title, job, how, takes, gives, chartTitle, takeaway, flow, children }: {
   id: string; k: string; n: string; icon: IconName; title: string; job: string; how: string[];
-  takes: string; gives: string; chartTitle: string; takeaway: React.ReactNode; children: React.ReactNode;
+  takes: string; gives: string; chartTitle: string; takeaway: React.ReactNode; flow: FlowStep[]; children: React.ReactNode;
 }) {
   return (
     <section id={id} className={`panel stage k-${k}`}>
@@ -31,6 +31,7 @@ function Stage({ id, k, n, icon, title, job, how, takes, gives, chartTitle, take
         {children}
         <p className="stage-take">{takeaway}</p>
       </figure>
+      <StageFlow name={n.split(" · ").pop()!.replace("The test track", "the test track")} steps={flow} />
     </section>
   );
 }
@@ -40,15 +41,15 @@ export default function HowItWorks() {
   if (!D) return <p>No walk-through yet: run <code>scripts/flywheel_demo.py</code> on an acceptance run.</p>;
   const A = F.acceptance, W = D.world, real = W.rate[W.factor], passed = D.explore.filter((c: any) => c.passed);
   const top = D.signal.bands[D.signal.bands.length - 1], low = D.signal.bands[0];
-  const last = D.live.net.length - 1;
+  const last = D.live.net.length - 1, P = D.params, yrs = (q: number) => (q / 4 === 1 ? "a year" : `${q / 4} years`);
   return (
     <>
       <section className="brief-head">
         <span className="label">Prototype · how it works</span>
         <h1>Five stages, one loop, shown on one simulated market</h1>
         <p className="lede">The flywheel turns once per quarter. Each stage does one job and hands one thing to the next;
-          the last stage feeds the first. Below is the whole loop, then each stage with one chart from a single
-          simulated market, so you can see what it actually does.</p>
+          the last stage feeds the first. Below is the whole loop, then each stage: one chart from a single
+          simulated market, and the steps it runs inside.</p>
         <div className="pills">
           <span className="tg tg-led"><Icon name="database" size={13} />{D.issuers} issuers, {D.quarters} quarters</span>
           <span className="tg tg-sign"><Icon name="refresh" size={13} />{D.turns} turns of the loop</span>
@@ -83,6 +84,13 @@ export default function HowItWorks() {
           "Ten other fields look statistically the same but cause nothing. They are the decoys.",
           "A second version of the market has no cause at all; in a third the cause is switched off at the first turn."]}
         takes="A random seed" gives="Financials, ratings, returns"
+        flow={[
+          { h: "Draw the financials", d: `Each quarter every issuer's net leverage and ${P.decoys} decoy fields each take their own random step, drawn the same way for all of them.` },
+          { h: "Publish with a delay", d: `A quarter's financials become public ${P.report_lag_days} days after it ends.`, tag: "stamped with the date" },
+          { h: "Set the downgrade chance", d: `From the rise in net leverage over the last ${P.cause_q} published quarters. The decoys do not enter.`, tag: "the answer key" },
+          { h: "Draw downgrades and returns", d: `A downgrade is public the day it happens. Each quarter returns ${pct(P.carry_q, 2)} carry; a downgrade that quarter takes ${pct(P.downgrade_loss)} off.` },
+          { h: "Hand over the records", d: "Only what an observer could see goes to the store. The answer key stays outside.", tag: "to Know" },
+        ]}
         chartTitle="Downgraded within a year, by how fast the field rose"
         takeaway={<>Issuers whose leverage rose fastest were downgraded <b>{pct(real[real.length - 1], 1)}</b> of the time, against <b>{pct(real[0], 1)}</b> for the slowest. The decoy shows no pattern.</>}>
         <CauseBars w={W} />
@@ -94,6 +102,12 @@ export default function HowItWorks() {
           "A stage asking about day t gets only records published by day t.",
           "Past decisions and their outcomes are stored the same way, so the loop remembers."]}
         takes="Every record, with its publication time" gives="Facts as of the day"
+        flow={[
+          { h: "Keep every record", d: "The store only adds, never edits. Each record carries the moment it became public.", tag: "one store for all stages" },
+          { h: "Cut at the decision day", d: "A request for day t returns the records published by day t and hides the rest." },
+          { h: "Build each issuer's file", d: `Its last ${P.horizon_q + 1} published quarters of every field, plus past decisions on it and how they turned out. In this prototype Invest reads only the list of names from it.`, tag: "handed to Explore and Invest" },
+          { h: "Build each signal's record", d: `How its past scores turned out, grouped into blocks of ${yrs(P.horizon_q)}.`, tag: "to Signal" },
+        ]}
         chartTitle="What a decision on day t is allowed to read"
         takeaway={<>Across {A.seeds} markets, <b>{num(A.traces.found)}</b> of {num(A.traces.checked)} outcomes arrived on time and <b>{A.traces.early}</b> were visible early.</>}>
         <KnownByT />
@@ -105,6 +119,13 @@ export default function HowItWorks() {
           "A judge tests each on periods it was not fitted on.",
           "The bar rises with the number of tries, so trying more does not make luck look like skill."]}
         takes="Facts as of the day" gives="Signals that passed"
+        flow={[
+          { h: "Propose", d: `An idea agent lists ${D.explore.length} candidates: each field, as its level and as its ${P.horizon_q}-quarter change.` },
+          { h: "Register", d: "Each candidate is written to the ledger before it is run, and the list is closed before anything is judged.", tag: "the count is final" },
+          { h: "Predict forward", d: `Fit on the past, predict the following ${P.test_dates} quarters, move on and repeat. A row whose outcome was not yet known is left out of the fit.` },
+          { h: "Judge", d: "A candidate must beat the plain downgrade rate twice: across years and across issuers." },
+          { h: "Correct for the count", d: `The bar is tightened for all ${D.explore.length} tries together. What still passes goes on.`, tag: "to Signal" },
+        ]}
         chartTitle={`${D.explore.length} candidates, ${passed.length} passed`}
         takeaway={<>Passed: {passed.map((c: any) => `${c.planted ? "net leverage" : c.field}, ${c.transform === "change" ? "4-quarter change" : "level"}`).join("; ") || "none"}. {passed.every((c: any) => c.planted) ? "No decoy candidate passed." : "A decoy passed."}</>}>
         <CandidateStrip rows={D.explore} pPass={D.p_pass} />
@@ -116,6 +137,12 @@ export default function HowItWorks() {
           "Scores each issuer: the probability of a downgrade within a year.",
           "A signal that does no better than a plain average for three years running is retired."]}
         takes="Signals that passed" gives="Downgrade probabilities"
+        flow={[
+          { h: "Check the record", d: `If the signal's scores did no better than the plain rate for ${yrs(P.suspend_after * P.horizon_q)} in a row, it is retired and scores nothing more.`, tag: "from Know" },
+          { h: "Refit", d: "One simple model per signal, fitted on every row whose outcome is known by today." },
+          { h: "Score", d: `Each issuer's latest published value becomes a probability of a downgrade within ${yrs(P.horizon_q)}.` },
+          { h: "Attach the evidence", d: "Each score names its signal, the plain rate it must beat and the records it used.", tag: "to Invest" },
+        ]}
         chartTitle="Did high scores mean more downgrades?"
         takeaway={<>Issuers scored {`above ${pct(top.lo)}`} were downgraded <b>{pct(top.rate, 1)}</b> of the time; those scored {`below ${pct(low.hi)}`}, <b>{pct(low.rate, 1)}</b>.</>}>
         <ScoreBands s={D.signal} />
@@ -127,6 +154,13 @@ export default function HowItWorks() {
           `Returns a name to benchmark when its probability falls below ${pct(D.exit)}, the assumed average rate. In between it does not trade.`,
           "Fixed limits on position size and turnover apply to every trade, and every decision records its reasons."]}
         takes="Downgrade probabilities" gives="Decisions with reasons and costs"
+        flow={[
+          { h: "Take the highest score", d: "Per issuer, across all live signals." },
+          { h: "Propose", d: `Above ${pct(D.enter)}: sell the whole position. Below ${pct(D.exit)}: back to benchmark weight. Between: no change.` },
+          { h: "Limit positions", d: "A name can go from benchmark weight down to zero, never below. The freed weight is spread evenly over the rest.", tag: "rail 1" },
+          { h: "Limit turnover", d: `If the trades add up to more than ${pct(P.max_turnover)} of the book, all are scaled down together.`, tag: "rail 2" },
+          { h: "Record the decision", d: `With its reasons, both rail checks and its cost: ${(P.cost * 1e4).toFixed(0)} basis points on each of its two legs.`, tag: "to Learn" },
+        ]}
         chartTitle="What the book does at each probability"
         takeaway={<>Only <b>{pct(D.signal.zones.underweight)}</b> of scores were high enough to open a position. A cap on turnover spreads each trade over several quarters.</>}>
         <TradeZones d={D} />
@@ -138,6 +172,12 @@ export default function HowItWorks() {
           "Writes each outcome back to the store, where stage 1 reads it.",
           "That record is what retires a signal once its cause is gone."]}
         takes="Decisions and scores" gives="Outcomes, back to stage 1"
+        flow={[
+          { h: "Settle the book", d: "The quarter's return of the book, minus the benchmark's.", tag: "start of the turn" },
+          { h: "Resolve what is due", d: `Each decision and score made ${yrs(P.horizon_q)} ago gets its outcome: downgraded or not.`, tag: "start of the turn" },
+          { h: "Write it back", d: "Outcomes go into the store stamped today, before any stage reads it this turn.", tag: "to Know" },
+          { h: "Queue the new ones", d: "This turn's decisions and scores wait for their outcome; trading costs are charged now.", tag: "end of the turn" },
+        ]}
         chartTitle="Return against the benchmark, after costs, cumulative"
         takeaway={<>With the cause in place the book ended <b>{pct(D.live.net[last], 2)}</b> ahead of its benchmark. With the cause switched off it ended at <b>{pct(D.stopped.net[last], 2)}</b>: the loop retired the signal at turn {D.stopped.stop_turn} and closed its positions. An outcome takes a year to arrive, so three bad years of results cannot exist sooner.</>}>
         <ReturnPaths live={D.live} stopped={D.stopped} />

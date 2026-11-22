@@ -58,3 +58,10 @@ def test_committed_demo_agrees_with_the_committed_summary():
     z = d["signal"]["zones"]
     assert z["restore"] + z["hold"] + z["underweight"] == pytest.approx(1.0, abs=1e-3)
     assert sum(b["n"] for b in d["signal"]["bands"]) == d["signal"]["scores"]
+
+
+def test_committed_demo_quotes_the_flywheel_constants():
+    # The stage workflows on the page quote these; a changed constant must fail here until
+    # the walk-through is exported again.
+    d = json.loads((ROOT / "reports/flywheel/demo.json").read_text())
+    assert d["params"] == demo.params()

@@ -2057,3 +2057,24 @@ market is simulated and the cause strong on purpose.
 Evidence: scripts/flywheel_demo.py, reports/flywheel/demo.json, web/app/flywheel/page.tsx,
 web/components/FlywheelDemo.tsx, tests/site/test_flywheel_demo.py
 Tags:     site, flywheel
+
+## 20261122T1453 — Site: each stage of the walk-through shows the steps it runs inside
+
+Context:  the walk-through gave each stage a job, an input, an output and one chart. The
+owner asked for the next level down: each stage's own internal workflow.
+Did:      under every stage panel of `/flywheel/`, a row of four or five numbered steps in
+the order the code runs them, each with one sentence and, where it applies, a tag saying
+when the step runs or which stage receives its result. The test track: draw, publish, set
+the hazard, draw the events, hand over. Know: keep, cut at the decision day, issuer files,
+signal records. Explore: propose, register, predict forward, judge, correct for the count.
+Signal: check the record, refit, score, attach the evidence. Invest: highest score, propose,
+position limit, turnover limit, record. Learn: settle, resolve, write back, queue. The
+constants the steps quote (report lag, horizon, thresholds, turnover cap, cost, years to a
+retirement) are exported from the flywheel's own modules into `reports/flywheel/demo.json`
+(`params`), and a test fails if the committed file and the code disagree.
+Result:   no flywheel code changed; the page states what each stage already does.
+Limits:   the steps are a description written by hand, checked against the code by review,
+not generated from it; only the numbers in them are tied to the code by a test.
+Evidence: web/app/flywheel/page.tsx, web/components/FlywheelDemo.tsx (`StageFlow`),
+scripts/flywheel_demo.py (`params`), tests/site/test_flywheel_demo.py
+Tags:     site, flywheel

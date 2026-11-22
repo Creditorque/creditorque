@@ -305,4 +305,18 @@ a.fw-node:hover, a.fw-node:focus-visible { transform: translate(-50%, calc(-50% 
 .stage-fig figcaption { font-family: var(--f-display); font-weight: 600; }
 .stage-take { margin: 0; padding: 10px 14px; border-radius: 9px; background: var(--sunk); color: var(--ink-2); }
 .stage-take b { color: var(--ink); }
-@media (max-width: 860px) { .stage { grid-template-columns: 1fr; } }
+.stage-flow { grid-column: 1 / -1; display: grid; gap: 10px; padding-top: 16px; border-top: 1px solid var(--line); min-width: 0; }
+.sflow { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 26px; }
+.sflow li { position: relative; display: grid; gap: 6px; align-content: start; padding: 12px; border-radius: 10px; background: var(--sunk); min-width: 0; }
+.sflow li + li::before { content: "\2192"; position: absolute; left: -20px; top: 50%; transform: translateY(-50%); color: var(--c, var(--muted)); font-weight: 700; }
+.sflow-head { display: flex; gap: 8px; align-items: center; color: var(--ink); line-height: 1.2; }
+.sflow-head .fw-n { flex: none; width: 22px; height: 22px; font-size: 0.72rem; }
+.sflow-d { color: var(--ink-2); font-size: 0.86rem; }
+.sflow-tag { justify-self: start; margin-top: 2px; padding: 2px 8px; border-radius: 8px; border: 1px solid var(--c, var(--line)); color: var(--ink); font-size: 0.72rem; font-weight: 600; }
+@media (max-width: 860px) {
+  .stage { grid-template-columns: 1fr; }
+}
+@media (max-width: 1000px) {
+  .sflow { grid-auto-flow: row; gap: 22px; }
+  .sflow li + li::before { content: "\2193"; left: 50%; top: -20px; transform: translateX(-50%); }
+}

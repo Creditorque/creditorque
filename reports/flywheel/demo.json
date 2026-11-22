@@ -7,6 +7,18 @@
  "enter": 0.1,
  "exit": 0.05,
  "p_pass": 0.025,
+ "params": {
+  "horizon_q": 4,
+  "cause_q": 4,
+  "report_lag_days": 45,
+  "decoys": 10,
+  "carry_q": 0.0125,
+  "downgrade_loss": 0.08,
+  "test_dates": 4,
+  "suspend_after": 3,
+  "max_turnover": 0.05,
+  "cost": 0.001
+ },
  "world": {
   "factor": "net_leverage",
   "decoy": "field_01",

@@ -211,3 +211,23 @@ export function ReturnPaths({ live, stopped }: { live: any; stopped: any }) {
     </div>
   );
 }
+
+// The workflow inside one stage: its steps in order, left to right (top to bottom on a phone).
+// A diagram, not data: `tag` says when a step runs or where its result goes.
+export type FlowStep = { h: string; d: string; tag?: string };
+export function StageFlow({ name, steps }: { name: string; steps: FlowStep[] }) {
+  return (
+    <div className="stage-flow">
+      <span className="label">Inside {name}: {steps.length} steps</span>
+      <ol className="sflow" aria-label={`The steps inside ${name}, in order`}>
+        {steps.map((s, i) => (
+          <li key={s.h}>
+            <span className="sflow-head"><span className="fw-n">{i + 1}</span><b>{s.h}</b></span>
+            <span className="sflow-d">{s.d}</span>
+            {s.tag && <span className="sflow-tag">{s.tag}</span>}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
