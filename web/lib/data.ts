@@ -26,7 +26,7 @@ export type Site = {
   modules: Module[]; findings: Finding[]; trials: Trial[]; journal: Entry[]; decisions: Decision[];
   outcomes: Record<string, string>; finding_counts: Record<string, number>;
   verdict_counts: Record<string, number>;
-  p1: any; p2_demo: any; p3: any; p4: any; p5: any; capability: any;
+  p1: any; p2_demo: any; p3: any; p4: any; p5: any; capability: any; flywheel: any;
 };
 
 let cache: Site | null = null;

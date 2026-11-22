@@ -6,9 +6,10 @@ import { Icon, CAP_ICON, type IconName } from "@/components/Icon";
 
 // Home page: the target architecture only. A flywheel the AI team runs for the PM, the
 // Studio's inner flywheel, the Knowledge Engine's components, the four capabilities and the rules.
-// Build status and results live on the capability pages and in the Lab Notebook.
+// Build status and results live on the capability pages and in the Lab Notebook; the one
+// exception is the band under the head, which says that the flywheel has been run end to end.
 export default function Overview() {
-  const C = capabilities(site());
+  const S = site(), C = capabilities(S), F = S.flywheel, A = F?.acceptance;
   const rules: [IconName, string, string][] = [
     ["link", "Every output sourced", "A fact without a quote from its filing is dropped, not shown."],
     ["shield", "Every result evaluated", "One referee for every idea, with every trial counted, failures included."],
@@ -32,6 +33,25 @@ export default function Overview() {
           <span className="tg tg-sign"><Icon name="ledger" size={13} />Every trial counted</span>
         </div>
       </section>
+
+      {A && (
+        <section className="panel">
+          <div className="panel-head">
+            <div><span className="label">Built and tested · prototype on a mock world</span><h2>The flywheel below already turns, end to end</h2></div>
+            <Link href="/notebook/flywheel/" className="cap-more">See the test <Icon name="arrow" size={14} /></Link>
+          </div>
+          <p>All five stages run as one closed loop on a simulated credit market with one planted cause and ten
+            decoys, so each claim can be checked against the truth. It finds the cause, ignores the decoys, never
+            reads the future, pays for its trading, and retires a signal once its cause stops.</p>
+          <div className="tiles">
+            <div className="tile"><div className="n">{Object.values(A.conditions).filter(Boolean).length} of {Object.keys(A.conditions).length}</div><div className="small muted">acceptance conditions met, bars set before the run</div></div>
+            <div className="tile"><div className="n">{A.factor_passed} / {A.seeds}</div><div className="small muted">simulated markets in which it found the real cause</div></div>
+            <div className="tile"><div className="n">{A.null_seeds_with_a_pass} / {A.seeds}</div><div className="small muted">false discoveries in markets with no cause</div></div>
+            <div className="tile"><div className="n">{A.cause_stops_seeds_with_factor_suspended} / {A.seeds}</div><div className="small muted">retired the signal after its cause stopped</div></div>
+          </div>
+          <p className="small muted">A mock world shows that the machine is built correctly, not that a strategy makes money; it does not use real data yet.</p>
+        </section>
+      )}
 
       <section className="panel">
         <div className="panel-head">

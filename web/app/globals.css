@@ -283,3 +283,10 @@ a.fw-node:hover, a.fw-node:focus-visible { transform: translate(-50%, calc(-50% 
 .cl-levels li.target { border: 1.5px solid var(--c-credit); background: color-mix(in srgb, var(--c-credit) 7%, var(--surface)); }
 .cl-levels .kl-l { color: var(--c-credit); }
 .cl-fixed { display: inline-flex; gap: 6px; align-items: flex-start; font-size: 0.8rem; color: var(--good); } .cl-fixed .ico { margin-top: 2px; }
+
+/* Flywheel prototype page: one square per simulated market, crossed when the outcome is not the one wanted. */
+.seedstrip { display: inline-grid; grid-template-columns: repeat(10, 12px); gap: 2px; vertical-align: middle; }
+.seedstrip i { width: 12px; height: 12px; border-radius: 2px; font-style: normal; font-size: 9px; line-height: 12px; text-align: center; font-weight: 700; }
+.seedstrip .ok { background: var(--good); }
+.seedstrip .na { box-shadow: inset 0 0 0 1px var(--line); }
+.seedstrip .no { background: var(--bad-bg); color: var(--bad); box-shadow: inset 0 0 0 1px var(--bad); }

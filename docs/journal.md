@@ -1983,3 +1983,22 @@ Learned:  two version tracks need saying which is which wherever a number appear
 Next:     open: a cause that weakens without stopping; what suspension saves.
 Evidence: CHANGELOG.md, tag 20261122T1249_v1.2.0
 Tags:     release, flywheel
+
+## 20261122T1304 — Site: the flywheel prototype gets a page and a band on the home page
+
+Context:  the home page drew the target flywheel and nothing said that a prototype of it runs
+end to end; the acceptance results lived only in the journal and in untracked run output.
+Did:      `scripts/flywheel_report.py` turns one acceptance run into the committed
+`reports/flywheel/summary.json`: the verdict as written, one row per seed, the medians the
+records quote. A new page, `/notebook/flywheel/`, asks the seven conditions as seven questions
+with the bar, the result and one square per simulated market, then says what the run shows
+and what it does not. The home page gets one band with four counts and a link.
+Result:   the summary reproduces the recorded numbers of the run of commit 709e0ce (median
+net 1.36%, costs 24% of the gross, median net -0.19% where the cause stops). The site
+recomputes nothing. Milestone tag `flywheel-v1.4.0` placed on 709e0ce.
+Learned:  a result a visitor cannot find does not count as shown; the limits (mock world,
+strong planted cause, slow suspension) are on the same page as the result.
+Next:     open as before: what suspension saves; a cause that weakens without stopping.
+Evidence: reports/flywheel/summary.json, scripts/flywheel_report.py,
+web/app/notebook/flywheel/page.tsx, tests/site/test_flywheel_report.py
+Tags:     site, flywheel

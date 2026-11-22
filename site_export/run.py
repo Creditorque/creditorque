@@ -8,6 +8,7 @@ Reads:  docs/findings.toml, docs/journal.md, docs/decisions/*.md,
         reports/p3/{labels,audit,model,diagnostics,importance}/summary.json,
         reports/p5/<run_id>/{funnel.json,hypotheses.jsonl,validation/*.json},
         reports/capability/{releases.json,runs.jsonl} (written by site_export.capability)
+        reports/flywheel/summary.json (written by scripts/flywheel_report.py)
 Writes: web/data/site.json     read by the Next.js site in web/ at build time
         reports/index.json      latest status and verdict counts per module
         docs/findings.md        the findings register rendered for GitHub
@@ -321,6 +322,12 @@ def load_p2_demo(root: Path) -> dict | None:
     return {k: d[k] for k in ("seeds", "cases", "all_match", "calibration", "family_calibration")}
 
 
+def load_flywheel(root: Path) -> dict | None:
+    """The flywheel prototype's acceptance run, as scripts/flywheel_report.py summarized it."""
+    p = root / "reports/flywheel/summary.json"
+    return json.loads(p.read_text()) | {"source": str(p.relative_to(root))} if p.exists() else None
+
+
 JOURNAL_HEAD = re.compile(r"^## (\d{8}T\d{4}[a-z]?) — (.+)$")
 
 
@@ -522,6 +529,7 @@ def build(root: Path) -> dict:
         "p4": load_p4(root),
         "p5": load_p5(root),
         "capability": load_capability(root),
+        "flywheel": load_flywheel(root),
         "journal": load_journal(root),
         "decisions": load_decisions(root),
     }

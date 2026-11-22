@@ -154,7 +154,7 @@ flowchart BT
 | Route | View |
 |---|---|
 | `/`, `/capabilities/{studio,knowledge,signals,credit}/` | capability story (§7.1) |
-| `/notebook/` and `/notebook/{journey,progress,trials,p1,p2,p3,p4,p5,journal,decisions}/` | technical pages, as in v0; p5 added with its first run; progress added with the capability history (ADR-0032) |
+| `/notebook/` and `/notebook/{journey,progress,flywheel,trials,p1,p2,p3,p4,p5,journal,decisions}/` | technical pages, as in v0; p5 added with its first run; progress added with the capability history (ADR-0032); flywheel added when the prototype's loop closed: its acceptance run from `reports/flywheel/summary.json`, one row per condition and one square per seed. The home page carries one band with four of its counts, the only build result shown there, because a reader of the target architecture should learn at once that the loop has been run |
 
 Interactive parts (filters, expandable trial rows, the legacy hash redirect, the active tab) are
 client components; everything else renders on the server at build time. Smoke checks: the

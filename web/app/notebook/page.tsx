@@ -5,6 +5,7 @@ import { FindingCard, ModuleCard } from "@/components/cards";
 
 const PAGES: [string, string, string][] = [
   ["/notebook/journey/", "Journey", "What worked and what did not, idea by idea."],
+  ["/notebook/flywheel/", "Flywheel prototype", "The five stages as one closed loop on a mock world, and its acceptance test."],
   ["/notebook/progress/", "Progress", "What the platform could do at each release, and every end-to-end run."],
   ["/notebook/trials/", "Trials", "Every idea judged by the Evaluator, with its verdict."],
   ["/notebook/p1/", "Systematic Credit", "Factor strategies, gross and net of trading costs."],

@@ -12,6 +12,7 @@ and `public/robots.txt`).
 | `/notebook/` | module list in `site_export/run.py`, verdict counts from `reports/*/validation/*.json` |
 | `/notebook/journey/` | `docs/findings.toml` |
 | `/notebook/trials/` | `reports/*/validation/*.json` |
+| `/notebook/flywheel/` and the band on `/` | `reports/flywheel/summary.json`, written by `scripts/flywheel_report.py` from one acceptance run |
 | `/notebook/p1/`, `/notebook/p2/` | `reports/p1/summary.csv|md`, `reports/p2_demo/summary.json` |
 | `/notebook/p3/` | `reports/p3/{labels,audit,model,diagnostics,importance}/summary.json` |
 | `/notebook/p4/` | `reports/p4/{full,precision,replay,confound,replay_masked}/summary.json` |
