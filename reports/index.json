@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "git_commit": "8ef5f21",
+ "git_commit": "2611aa9",
  "modules": [
   {
    "id": "common",
@@ -42,7 +42,8 @@
    "milestone": "M6",
    "status": "done (prototype v0): GBM Brier skill 0.028 over the naive history, AUC 0.737, mostly from ranking issuers; logit 0.014, PASS by a hair; text features not built",
    "verdicts": {
-    "PASS": 2
+    "PASS": 1,
+    "REJECT": 1
    },
    "reproduce": "uv run python -m p3_predictive_signals.run --step model"
   },
@@ -61,7 +62,7 @@
   "worked": 30,
   "caught": 18,
   "failed": 14,
-  "mixed": 16
+  "mixed": 17
  },
  "reports": [
   "reports/p1",

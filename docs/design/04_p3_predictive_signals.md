@@ -1,6 +1,8 @@
 # Design 04 — `p3_predictive_signals`: call and refinancing event prediction
 
-Status: v0.8: structured model run once: GBM Brier skill 0.028 [0.016, 0.042] over the naive
+Status: v1.1: both trials re-judged once on the same predictions under p2's new signal test
+(ADR-0033): GBM PASS (p = 0.0001), logit REJECT (p = 0.042; the old p-values stay in the ledger
+and the reports). v0.8: structured model run once: GBM Brier skill 0.028 [0.016, 0.042] over the naive
 history, AUC 0.737, p2 PASS; logit 0.014, PASS; M1–M5 hold (`reports/p3/model/summary.json`).
 v0.7 (20261120T2157): features, models and splits fixed before any fit
 ([ADR-0024](../decisions/0024-p3-features-models-and-expectations.md), §4–§6; the equity return

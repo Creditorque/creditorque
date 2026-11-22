@@ -71,9 +71,9 @@
  },
  "p2": {
   "logit": {
-   "verdict": "PASS",
+   "verdict": "REJECT",
    "reasons": [
-    "Brier skill interval excludes zero (lower end 0.000)",
+    "Brier skill p-value 0.0416 > 0.025",
     "PBO not assessed"
    ],
    "bss": 0.013628152338268862,
@@ -86,13 +86,13 @@
     0.06866320729110816,
     0.10242142851481016
    ],
-   "p_value_bh": 0.024975024975024976,
+   "p_value_bh": 0.041619599784267415,
    "auc": 0.7285081409816754
   },
   "gbm": {
    "verdict": "PASS",
    "reasons": [
-    "Brier skill interval excludes zero (lower end 0.016)",
+    "Brier skill p-value 0.0001 <= 0.025",
     "PBO not assessed"
    ],
    "bss": 0.028352771767284568,
@@ -105,7 +105,7 @@
     0.08144545761188798,
     0.11690967183449864
    ],
-   "p_value_bh": 0.001998001998001998,
+   "p_value_bh": 0.0002288818359375,
    "auc": 0.7373030890690417
   }
  },

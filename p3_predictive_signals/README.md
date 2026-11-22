@@ -12,7 +12,9 @@ amended by [ADR-0022](../docs/decisions/0022-p3-one-notice-document-and-llm-pref
 call for the rest, an agent audit before any model. Labels built (event rate 12.9 %) and audited
 (gate 0.933, holds). Structured model (ADR-0024, amended by ADR-0025): GBM Brier skill 0.028
 [0.016, 0.042] over the naive history, AUC 0.737, p2 PASS; logit 0.014, PASS by a hair (lower
-bound below 0 with other bootstrap seeds). Most of the GBM's gain is ranking issuers (0.025 of
+bound below 0 with other bootstrap seeds). Re-judged once on the same predictions under the
+v1.1 signal test (ADR-0033): GBM stays PASS (p = 0.0001, 20 time blocks, 870 issuers); the
+logit is REJECT (p = 0.042, from the issuer-clustered test against the naive history). Most of the GBM's gain is ranking issuers (0.025 of
 0.028 survives a reference matched to its mean); most of the logit's is the event rate per block.
 The logit's skill sits mostly in 2022–2023. Quant review done (F50). Text features: not built.
 

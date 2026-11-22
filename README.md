@@ -104,15 +104,15 @@ each finished one is a tagged release (see `CHANGELOG.md`) and a closed GitHub m
 | M3 common data layer | Universe of the 500 largest debt issuers per month (2010-08 on), fundamentals, prices, real bond returns | done (prototype v0.3) | `20261120T0725_v0.4.0` |
 | M4 p1 systematic credit | Four factor groups, quintile backtest on modelled and real bond returns, p2 report | done (prototype v0): all 24 trials REJECT (no significant gross edge; costs make it negative) | `20261120T0815_v0.5.0` |
 | M5 p4 knowledge layer | 30 issuers with sourced facts, thesis objects, one replayed alert | done (prototype v0, quant-reviewed; v2 thesis and stronger masking in the backlog): issuer and replay rule fixed (ADR-0013), extraction done for 30 issuers (4,143 facts, agent-labelled precision 0.94); unmasked replay done, alerts do not separate the event issuer from its peers (ADR-0015 E3 failed); masked replay: alerts survive but the issuers were still recognised (ADR-0016 M4 failed) | `20261120T1057_v0.6.0` |
-| M6 p3 predictive signals | Event labels, GBM, calibration, decile hit rate | done (prototype v0, quant-reviewed; text features in the backlog): labels audited (event rate 12.9 %, gate 0.933); GBM Brier skill 0.028 [0.016, 0.042] over the naive history, AUC 0.737, PASS, mostly from ranking issuers; logit 0.014, PASS by a hair, mostly the per-block event rate and 2022–23 | — |
+| M6 p3 predictive signals | Event labels, GBM, calibration, decile hit rate | done (prototype v0, quant-reviewed; text features in the backlog): labels audited (event rate 12.9 %, gate 0.933); GBM Brier skill 0.028 [0.016, 0.042] over the naive history, AUC 0.737, PASS, mostly from ranking issuers; logit 0.014, PASS by a hair under the first signal test and REJECT since the v1.1 test (p = 0.042, ADR-0033), mostly the per-block event rate and 2022–23 | — |
 | M7 p5 autonomous research | One run of 30 hypotheses, funnel, run log | done (minimum run, ADR-0031): 30 proposed, 30 parsed, 30 evaluated, 0 passed (all REJECT, survivorship pre-registered as data coverage; best net Sharpe 0.07, DSR ≈ 0); warm rerun identical | — |
 | M8 Site and v1.0.0 | Overview and module pages from report JSON; release audit | done: Next.js static site with every module page (p1 to p5, journey, trials, journal, decisions), built locally; release audit run; not deployed (host undecided) | `20261122T0717_v1.0.0` |
 
 Prototype status and open limits: p2 strategy verdicts are validated, signal verdicts are not yet
 calibrated; real bond returns cover 54 % of universe-months (2010-08 to 2025-03); p4 alerts do
 not separate the event issuer from its peers, masking did not hide the issuers, and undated
-events in 10-Q/10-K filings can fire again each quarter; the p3 logit's PASS does not hold across
-bootstrap seeds, and p3 has no text features yet. Details and
+events in 10-Q/10-K filings can fire again each quarter; the signal test has no power below 6 time
+blocks, so the 40-quarter flywheel world can no longer pass any spec; and p3 has no text features yet. Details and
 what makes each gap urgent: [`docs/backlog.md`](docs/backlog.md).
 
 ## Principles

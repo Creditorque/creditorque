@@ -1770,3 +1770,31 @@ Evidence: reports/p2_calibration/option3_t_test_development.json,
 reports/p2_calibration/signflip_stage1_development.json,
 reports/p2_calibration/signflip_stage2_development.json, ADR-0033, F77
 Tags:     experiment, failure, referee, flywheel
+
+## 20261122T1016 — ADR-0033 confirmed on unused seeds; p3 re-judged: GBM stays PASS, logit is REJECT
+Context:  the sign-flip and issuer tests were committed in 2611aa9 with their bench. ADR-0033
+asks for one confirmation run per stage on seeds 1000-1303, then one re-judgement of p3.
+Tried:    `scripts/flywheel_referee_null.py --seeds 1000 1304`, stage 1 (time test alone) and
+stage 2 (both tests, three worlds), once each. Then `p3_predictive_signals.run --step model`
+once: the same predictions (p2 checks their hash), a `rejudge` event per trial.
+Result:   stage 1 and stage 2: 0 of 304 seeds pass any spec in the b = 0 world, the b = 6 world
+and the b = 0 world with an issuer effect; all conditions met. The time test never goes below
+0.05 (3 or 4 blocks). The issuer test alone is at or below 0.05 in 0.24% of specs at b = 0 and
+0.36% with the issuer effect, and in 3.4% at b = 6. Power for the planted factor: 0.
+p3, 20 time blocks, 870 issuers. GBM: p = 0.0001 (time test against the naive history binds),
+PASS; was 0.001. Logit: p = 0.042 (issuer test against the naive history; time test 0.026),
+REJECT; was 0.025, PASS. Both as expected before the run. M1-M5 unchanged.
+Learned:  the confirmation was close to a formality: with 3 or 4 blocks the outcome follows
+from 1 / 2^B, and seven sweeps of 304 worlds cost about 45 minutes that unit property tests
+did not need. The useful evidence is the unit tests and the p3 re-judgement. p3 now has one
+PASS, and it holds across issuers as well as time. The flywheel cannot pass a spec in 40
+quarters under this referee, so its step-3 bar no longer holds. Correction to ADR-0033, which
+says a family of 22 needs 8 blocks before any member can pass: that is for a spec passing
+alone; Benjamini-Hochberg is step-up, so several specs can pass together from 6 blocks.
+Next:     release v1.1.0. A separate record for the strategy path (survivorship threshold,
+Deflated Sharpe variance). The flywheel bar needs its own record before any flywheel work.
+Evidence: 2611aa9, reports/p2_calibration/signflip_stage1_confirmation.json,
+reports/p2_calibration/signflip_stage2_confirmation.json,
+reports/p3/validation/p3_events_v1.gbm.json, reports/p3/validation/p3_events_v1.logit.json,
+ADR-0033, F78
+Tags:     experiment, referee, p3, flywheel, process

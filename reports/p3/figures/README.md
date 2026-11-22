@@ -13,8 +13,9 @@ The reference ("naive history") is grey. The logit is blue and the GBM orange.
 
 Both trials beat the naive history. The logit only just does: the lower bound of its interval is
 0.000 with p2's bootstrap seed, and slightly below 0 (−0.001) with seeds 1 to 4
-(`bss_lower_by_seed_block2`). Its PASS stands
-as registered but is fragile. The GBM's lower bound stays between 0.016 and 0.023 across
+(`bss_lower_by_seed_block2`). Its PASS was
+fragile, and under the v1.1 signal test (ADR-0033) it is REJECT: p = 0.042 when rows are
+clustered by issuer, 0.026 over 20 time blocks, against a limit of 0.025. The GBM's lower bound stays between 0.016 and 0.023 across
 bootstrap blocks of 1 to 8 decisions (`../diagnostics/summary.json`). The skill against the past
 base rate is larger mainly because the reference already beats the base rate (reference vs
 overall rate: 0.072).

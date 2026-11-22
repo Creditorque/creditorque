@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 30 · Did not work: 14 · Mixed: 16 · Caught before it mattered: 18
+Worked: 30 · Did not work: 14 · Mixed: 17 · Caught before it mattered: 18
 
 ## Gist: worked
 
@@ -683,3 +683,11 @@ Worked: 30 · Did not work: 14 · Mixed: 16 · Caught before it mattered: 18
 - Tried: ADR-0033 option 3: Student's t on per-block mean loss differences (B - 1 degrees of freedom), time test alone, on development seeds 200-503 with the unchanged flywheel Explore at quarter 28 (3 or 4 blocks). Conditions fixed before the run: at most 10% of b = 0 seeds with any pass, decoys at most 10% of passes at b = 6.
 - Result: b = 0: 2 / 304 seeds pass a spec (0.7%), met. b = 6: 19 passes, 2 decoys = 10.5%, not met; the factor's change spec passes in 5.3% of seeds, against 68% under the old bootstrap. By the fixed rule the fallback, a sign-flip test, replaces it: on the same seeds nothing passes in any world, because 3 or 4 blocks cannot give a p-value below 1/8.
 - Evidence: `reports/p2_calibration/option3_t_test_development.json`, `reports/p2_calibration/signflip_stage1_development.json`, `p2_research_validation/stats.py`, `scripts/flywheel_referee_null.py`, `docs/decisions/0033-p2-signal-test-few-blocks-and-issuers.md`
+
+### F79 · 20261122T1016 · p2 — The sign-flip and issuer tests hold on unused seeds; p3 keeps one PASS and the flywheel can pass nothing
+
+**Outcome: Mixed.** An exact test is honest by construction and needs no simulation sweep to show it: below 6 time blocks nothing can pass, so a 40-quarter mock world cannot make a discovery and p3's one PASS is the result that counts.
+
+- Tried: ADR-0033 confirmation, once per stage, on seeds 1000-1303: the sign-flip test over time blocks alone, then with the issuer-clustered t-test, in a no-cause world, the planted-cause world and a no-cause world with a persistent issuer effect. Then p3's two trials judged again once on the same predictions.
+- Result: 0 of 304 seeds pass any spec in every world; the issuer test alone is at or below 0.05 in 0.36% of specs under the issuer effect. Power for the planted factor is 0: 3 or 4 blocks cannot give p below 1/8. p3 (20 blocks, 870 issuers): gradient boosting stays PASS (p 0.0001, was 0.001); the logistic model becomes REJECT (p 0.042 clustered by issuer, was 0.025). The seven sweeps cost about 45 minutes and mostly confirmed arithmetic.
+- Evidence: `reports/p2_calibration/signflip_stage1_confirmation.json`, `reports/p2_calibration/signflip_stage2_confirmation.json`, `reports/p3/validation/p3_events_v1.logit.json`, `reports/p3/validation/p3_events_v1.gbm.json`, `scripts/flywheel_referee_null.py`, `docs/decisions/0033-p2-signal-test-few-blocks-and-issuers.md`
