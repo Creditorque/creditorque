@@ -1,4 +1,4 @@
-# Credit Research Lab
+# Crediverse
 
 A point-in-time research platform for corporate credit, built on public data only.
 Five modules share one data layer and one statistical referee: every backtest and every

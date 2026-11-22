@@ -1,4 +1,4 @@
-# CLAUDE.md — Credit Research Lab
+# CLAUDE.md — Crediverse
 
 Point-in-time credit research platform on public data. Read `README.md` for the architecture.
 This file holds the rules that are easy to break and expensive to get wrong.

@@ -248,7 +248,7 @@ wheels = [
 ]
 
 [[package]]
-name = "credit-research-lab"
+name = "crediverse"
 version = "0.6.0"
 source = { editable = "." }
 dependencies = [
