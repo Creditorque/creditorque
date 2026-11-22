@@ -43,7 +43,7 @@ Module: `p1_systematic_credit` · family `p1_bonds_composite` · commit `214cc92
 | family_closed | True |
 | provisional | False |
 | zero_cost | False |
-| n_trials_project | 26 |
+| n_trials_project | 61 |
 | var_sr | 0.008 |
 | var_sr_source | family |
 | pbo | 0.131 |

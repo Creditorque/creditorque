@@ -38,12 +38,12 @@ Module: `p1_systematic_credit` · family `p1_bonds_groups` · commit `214cc92`
 | psr0 | 0.282 |
 | sr0 | 0.108 |
 | dsr | 0.048 |
-| dsr_project | 0.004 |
+| dsr_project | 0.001 |
 | n_trials | 4 |
 | family_closed | True |
 | provisional | False |
 | zero_cost | False |
-| n_trials_project | 26 |
+| n_trials_project | 61 |
 | var_sr | 0.011 |
 | var_sr_source | null |
 | pbo | 0.532 |
