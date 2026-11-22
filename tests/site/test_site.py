@@ -86,3 +86,16 @@ def test_signal_trials_export_skill_not_returns():
     for t in run.load_trials(ROOT):
         if t["module"] == "p1":
             assert t["equity_curve"]["dates"]
+
+
+def test_p5_page_reads_the_run_as_written():
+    """The p5 export copies the latest run's funnel and rows; its trials join the trial list."""
+    from site_export import run
+
+    p5 = run.load_p5(ROOT)
+    assert p5 is not None
+    f = p5["funnel"]
+    assert f["proposed"] == len(p5["rows"]) == f["ledger"]["registered"]
+    assert all(r["gross_sharpe_ann"] is not None for r in p5["rows"] if r["verdict"])
+    ids = {t["trial_id"] for t in run.load_trials(ROOT) if t["module"] == "p5"}
+    assert {r["id"] for r in p5["rows"] if r["verdict"]} <= ids

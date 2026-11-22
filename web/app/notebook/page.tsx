@@ -10,6 +10,7 @@ const PAGES: [string, string, string][] = [
   ["/notebook/p2/", "Evaluator", "The Evaluator catching planted flaws."],
   ["/notebook/p3/", "Signal Forge", "Skill, calibration and diagnostics of the first signal family."],
   ["/notebook/p4/", "Knowledge Engine", "Extraction counts, precision and a replay of the alerts."],
+  ["/notebook/p5/", "Research Agent", "Thirty LLM hypotheses, every one counted and judged."],
   ["/notebook/journal/", "Journal", "How the build evolved, step by step."],
   ["/notebook/decisions/", "Decisions", "Choices with real alternatives, and why."],
 ];

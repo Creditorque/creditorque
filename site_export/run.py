@@ -5,7 +5,8 @@
 Reads:  docs/findings.toml, docs/journal.md, docs/decisions/*.md,
         reports/<module>/validation/*.json, reports/p1/summary.csv|md, reports/p2_demo/summary.json,
         reports/p4/{full,precision,replay,confound,replay_masked}/summary.json,
-        reports/p3/{labels,audit,model,diagnostics,importance}/summary.json
+        reports/p3/{labels,audit,model,diagnostics,importance}/summary.json,
+        reports/p5/<run_id>/{funnel.json,hypotheses.jsonl,validation/*.json}
 Writes: web/data/site.json     read by the Next.js site in web/ at build time
         reports/index.json      latest status and verdict counts per module
         docs/findings.md        the findings register rendered for GitHub
@@ -89,10 +90,11 @@ MODULES = [
         "id": "p5",
         "name": "Autonomous research",
         "milestone": "M7",
-        "status": "planned",
+        "status": "done (minimum run, ADR-0031): 30 LLM hypotheses, 30 parsed, 0 passed; "
+        "every verdict REJECT, survivorship pre-registered as data coverage",
         "summary": "An agent that proposes hypotheses; every one is counted and judged by p2.",
         "design": "docs/design/06_p5_autonomous_research.md",
-        "reproduce": None,
+        "reproduce": "uv run python -m p5_autonomous_research.run --n 30",
     },
 ]
 MODULE_PREFIX = {
@@ -133,7 +135,12 @@ def load_findings(root: Path) -> list[dict]:
 def load_trials(root: Path) -> list[dict]:
     """Research trials: every p2 report under reports/<module>/validation (demo excluded)."""
     rows = []
-    for p in sorted(root.glob("reports/*/validation/*.json")):
+    paths = [
+        *root.glob("reports/*/validation/*.json"),
+        *root.glob("reports/p5/*/validation/*.json"),
+        *root.glob("reports/p5/*/holdout/*.json"),
+    ]
+    for p in sorted(paths):
         d = json.loads(p.read_text())
         rows.append(
             {
@@ -276,6 +283,33 @@ def load_p3(root: Path) -> dict | None:
         "sources": [f"reports/p3/{n}/summary.json" for n in P3_REPORTS]
         + ["reports/p3/figures/README.md"],
     }  # fmt: skip
+
+
+P5_ROW = ("id", "name", "rationale", "expression", "expected_sign", "stage", "stop_reason",
+          "verdict", "sharpe_sqrt12", "ci95", "p_le_0", "dsr", "pbo", "critic_note")  # fmt: skip
+
+
+def load_p5(root: Path) -> dict | None:
+    """The p5 page: the run's funnel and one row per hypothesis, as written by the run. Run ids
+    are content hashes, so they have no order: a second run needs an explicit choice here."""
+    runs = sorted((root / "reports/p5").glob("*/funnel.json"))
+    if not runs:
+        return None
+    if len(runs) > 1:
+        raise ValueError(f"{len(runs)} p5 runs in reports/p5; choose which one the page shows")
+    d = runs[0].parent
+    rows = [json.loads(x) for x in (d / "hypotheses.jsonl").read_text().splitlines()]
+    gross = {}
+    for p in (d / "validation").glob("*.json"):
+        r = json.loads(p.read_text())
+        gross[r["trial_id"]] = r["metrics"]["gross_sharpe_ann"]
+    return {
+        "funnel": json.loads((d / "funnel.json").read_text()),
+        "rows": [
+            {k: r.get(k) for k in P5_ROW} | {"gross_sharpe_ann": gross.get(r["id"])} for r in rows
+        ],  # fmt: skip
+        "sources": [str((d / n).relative_to(root)) for n in ("funnel.json", "hypotheses.jsonl")],
+    }
 
 
 def load_p2_demo(root: Path) -> dict | None:
@@ -473,6 +507,7 @@ def build(root: Path) -> dict:
         "p2_demo": load_p2_demo(root),
         "p3": load_p3(root),
         "p4": load_p4(root),
+        "p5": load_p5(root),
         "journal": load_journal(root),
         "decisions": load_decisions(root),
     }

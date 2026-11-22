@@ -101,6 +101,7 @@ Deviations from §3–§5, all simplifications for the prototype:
 | Five sections per module page | Overview, **Journey**, Trials, p1, p2, p3, p4, Journal, Decisions views in one page | A reader needs one central place for all results and for the journey of what was tried; the p5 page comes with its report |
 | Site loads JSON files | Exporter writes one script `data/site.js` | Works when opened from disk (no server needed for `fetch`) and needs no build tool; size 0.3 MB |
 | `p4/issuers.json, alerts.json, replay.json, accuracy.json` | p4 page read from the committed step summaries `reports/p4/{full,precision,replay,confound,replay_masked}/summary.json`: counts, CIKs, expectations and alert dates, no quotes | The step summaries already hold every number the page shows; per-issuer pages wait until the knowledge layer is worth browsing issuer by issuer, which the failed E3 says it is not yet |
+| `p5/<run_id>/funnel.json, hypotheses.jsonl` | p5 page read from the latest run's `funnel.json` and `hypotheses.jsonl` (plus each trial's gross Sharpe from its p2 report): the funnel as a bar per stage, one row per hypothesis with its rationale, expression, Sharpe, DSR, verdict and critic note | The run already writes every number the page shows, and the rationale beside the verdict is the point: a reader sees what was proposed and how it was judged. A bar per stage is enough for four stages |
 | `p3/<run_id>/summary.json` | p3 page read from the committed step summaries `reports/p3/{labels,audit,model,diagnostics,importance}/summary.json`: rates, skill with intervals, deciles, calibration counts, feature-group importance | Same reason as p4: the step summaries hold every number; the chart SVGs in `reports/p3/figures/` stay with the report, the page redraws the two it needs from the numbers |
 | `p1/<run_id>/summary.json` | p1 summary read from the committed `summary.csv` and `summary.md` | Avoids regenerating the judged p1 reports; a JSON summary comes with the next p1 run |
 | Findings | New: `docs/findings.toml` (worked / failed / mixed / caught + one-line gist) | The journal is a narrative; a reader wanting "what works and what does not" needs one line per idea |
@@ -119,7 +120,7 @@ results that pass the Evaluator go to Systematic Credit, and a person approves.
 flowchart BT
     IN["Inputs, not capabilities<br/>vendor data (public stand-in) · filings and news · PM know-how"] --> KE["Knowledge Engine<br/>p4 · facts with sources, skills, alerts"]
     IN --> SF["Signal Forge<br/>p3 · predictive signals"]
-    KE --> AS["Autonomous Agent Studio<br/>AI team's workbench · p5 planned · Evaluator = p2"]
+    KE --> AS["Autonomous Agent Studio<br/>AI team's workbench · p5 minimum run · Evaluator = p2"]
     SF --> AS
     AS -->|passed signals| SC["Systematic Credit<br/>p1 · portfolios and costs"]
     AS --> CAI["AI team<br/>explores ideas, not a user"]
@@ -150,7 +151,7 @@ flowchart BT
 | Route | View |
 |---|---|
 | `/`, `/capabilities/{studio,knowledge,signals,credit}/` | capability story (§7.1) |
-| `/notebook/` and `/notebook/{journey,trials,p1,p2,p3,p4,journal,decisions}/` | technical pages, as in v0 |
+| `/notebook/` and `/notebook/{journey,trials,p1,p2,p3,p4,p5,journal,decisions}/` | technical pages, as in v0; p5 added with its first run |
 
 Interactive parts (filters, expandable trial rows, the legacy hash redirect, the active tab) are
 client components; everything else renders on the server at build time. Smoke checks: the

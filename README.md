@@ -76,7 +76,7 @@ Python ≥ 3.11. Dependencies are managed with [uv](https://docs.astral.sh/uv/).
 | `p2_research_validation/` | Experiment ledger, time-series CV, DSR / PBO, bias checks | prototype v1 |
 | `p3_predictive_signals/` | Call / refinancing event prediction from structured + text features | prototype v0 (structured features; text features not built) |
 | `p4_knowledge_layer/` | Bitemporal issuer / theme / event graph, thesis objects, proactive alerts | prototype v0 |
-| `p5_autonomous_research/` | Generator–judge separated hypothesis loop on top of p1–p4 | planned |
+| `p5_autonomous_research/` | Generator–judge separated hypothesis loop on top of p1–p4 | minimum run done (ADR-0031) |
 | `web/`, `site_export/` | Results site (Next.js, static export) built from committed reports (`make site`, `make site-dev`) | v1 |
 | `reports/` | Per-module analysis reports (`p2_demo/`, `p1/`, `p4/pilot/`, `p4/full/`, `p4/precision/`, `p4/replay/`, `p4/confound/`, `p4/replay_masked/`, `p3/`) | — |
 | `data/` | Raw and processed data — **not committed** (see `data/README.md`) | — |

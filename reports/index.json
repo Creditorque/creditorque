@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "git_commit": "d4a7256",
+ "git_commit": "952dabc",
  "modules": [
   {
    "id": "common",
@@ -50,9 +50,11 @@
    "id": "p5",
    "name": "Autonomous research",
    "milestone": "M7",
-   "status": "planned",
-   "verdicts": {},
-   "reproduce": null
+   "status": "done (minimum run, ADR-0031): 30 LLM hypotheses, 30 parsed, 0 passed; every verdict REJECT, survivorship pre-registered as data coverage",
+   "verdicts": {
+    "REJECT": 30
+   },
+   "reproduce": "uv run python -m p5_autonomous_research.run --n 30"
   }
  ],
  "findings": {
@@ -63,6 +65,7 @@
  },
  "reports": [
   "reports/p1",
-  "reports/p3"
+  "reports/p3",
+  "reports/p5/p5_5f2ba578fb"
  ]
 }
