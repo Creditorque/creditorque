@@ -183,6 +183,21 @@ returns a `StrategyResult`, so a p5 hypothesis is evaluated by the same code pat
 - Duration neutrality: v0 uses excess returns over duration-matched Treasuries instead of
   duration terciles (§12).
 
+## 11a. Target: agent judgement, fixed rails (ADR-0027)
+
+Beyond v0, agents take over the judgement and fixed code keeps the discipline.
+
+| Level | Agents do | Fixed code does | Status |
+|---|---|---|---|
+| 1 | Propose, build, run and report strategies through the engine | Everything that touches money | next |
+| 2 | Score issuers from filings, calls and news (covenants, management credibility, refinancing); scores enter as factors | Sizing, costs, limits | planned |
+| 3 | Write a thesis per position, propose entries and exits; a broken premise proposes an exit | Risk and cost rails check every proposal | target |
+
+Every agent trial goes to the ledger. Agent books are judged against the rules-based book over the
+same dates, after costs: by paper trading forward and on dates after the model's training cutoff.
+Masked backtests are a weak check only. Why: a model asked about 2019 already knows 2020, so an
+in-sample backtest of its judgement measures memory, not skill.
+
 ## 12. Prototype v0: as built, deviations, pre-registered expectations
 
 Built: `data.py` (decision grid, sectors, TTM fundamentals), `factors.py`, `panel.py` (two plans,
@@ -263,6 +278,8 @@ alternatives, a decision record.
 
 | Term | Definition | Plain language |
 |---|---|---|
+| Hindsight contamination | A language model's judgement on a past date is informed by training text written after that date | The model has read the ending |
+| Paper trading | Running a strategy forward on live data, recording trades and results, with no money at risk | A rehearsal with real prices and fake money |
 | Systematic credit | Rule-based selection of credit instruments using quantitative factors | Picking bonds by a fixed recipe, not by gut |
 | Factor | A characteristic expected to explain or predict returns across instruments | A trait like "low debt" that tends to pay off |
 | Value factor | Spread relative to similar peers | Paid more than similar borrowers for the same risk |
