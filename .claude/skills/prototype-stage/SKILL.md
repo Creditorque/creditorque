@@ -28,6 +28,8 @@ condition that brings it back. Check for these, which v0.1.0 had:
 - Every record has `available_at`; every read goes through `as_of(t)`.
 - One referee (`p2_research_validation`, adapter if needed), one ledger, one clock.
 - Scripted agents sit behind the same interface the LLM version will use.
+- English only in the repo: no Chinese version of any file is tracked; a Chinese copy, if
+  wanted, goes in the ignored `private.docs/`.
 - Deepen one stage at a time, only after the skeleton runs; each step gets a journal entry
   and a finding (`journal` skill, `docs/findings.toml`, `make site`, `make test`).
 
