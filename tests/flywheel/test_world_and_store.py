@@ -6,6 +6,7 @@ import pandas as pd
 import pytest
 
 from common.pit import AVAILABLE_AT
+from flywheel.run import NULL_TRUTH
 from flywheel.store import PITStore
 from flywheel.world import COLUMNS, FIELDS, NOISE_FIELDS, TRUTH, Truth, generate
 
@@ -117,7 +118,7 @@ def test_decoys_do_not_drive_downgrades(field):
 
 
 def test_a_world_with_no_cause_has_no_slope():
-    (_, b), (_, se_b) = _pooled_fit(TRUTH.factor, shift=0, truth=Truth(b=0.0))
+    (_, b), (_, se_b) = _pooled_fit(TRUTH.factor, shift=0, truth=NULL_TRUTH)
     assert abs(b) < 4 * se_b
 
 

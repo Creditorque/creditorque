@@ -6,14 +6,18 @@ reads the world through the PIT store at t. Per seed the run prints what each st
 and one acceptance check on the Contexts the loop actually built: a decision made at turn k is
 in its issuer's precedents at turn k + 4 and not at k + 3.
 
+``--accept`` runs the acceptance test (ADR-0029): the same seeds on the world and on a world
+with no cause (b = 0, intercept re-solved for 5% annual downgrades), and prints the verdict.
+
 Reproduce: ``uv run python -m flywheel.run --seeds 20`` (JSON per seed; the p2 ledger of each
-seed goes under ``--out``).
+seed goes under ``--out``); ``uv run python -m flywheel.run --seeds 20 --accept``.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import math
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -27,13 +31,17 @@ from .kernel import HORIZON_Q, turns
 from .learn import Learn
 from .signals import scores as signal_scores
 from .store import PITStore
-from .world import TRUTH, generate
+from .world import TRUTH, Truth, generate
 
 START_Q = 28  # first turn: 7 years in, so Explore has 20 labelled decision dates (convention)
+FACTOR_MIN = 13  # of 20 seeds (ADR-0029): held-out pass rate 0.775 gives P(>= 13) ~ 0.93
+NULL_MAX = 0.05  # share of noise-spec trials, and of every spec in the b = 0 world
+# No cause: a with 1 - (1 - expit(a))^4 = 5% annual downgrades.
+NULL_TRUTH = Truth(a=-math.log(1 / (1 - 0.95**0.25) - 1), b=0.0)
 
 
-def run_seed(seed: int, out: Path, start_q: int = START_Q) -> dict:
-    world = generate(seed)
+def run_seed(seed: int, out: Path, start_q: int = START_Q, truth: Truth = TRUTH) -> dict:
+    world = generate(seed, truth=truth)
     store = PITStore()
     store.append(world.records, at=world.records[AVAILABLE_AT].min())
     root = out / f"seed_{seed:02d}"
@@ -92,13 +100,45 @@ def summary(world, explore: Explore, learn: Learn, log: list) -> dict:
     }
 
 
+def accept(runs: list[dict], null_runs: list[dict]) -> dict:
+    """The acceptance test of ADR-0029 over the seeds in ``runs`` and ``null_runs``."""
+    n = len(runs)
+    factor = sum(r["factor_passed"] for r in runs)
+    noise = sum(r["noise_passed"] for r in runs) / sum(r["specs_judged"] - 2 for r in runs)
+    null = sum(len(r["passed"]) for r in null_runs) / sum(r["specs_judged"] for r in null_runs)
+    found = sum(r["trace_in_context"]["found"] for r in runs)
+    checked = sum(r["trace_in_context"]["checked"] for r in runs)
+    early = sum(r["trace_in_context"]["early"] for r in runs)
+    conditions = {
+        f"factor >= {FACTOR_MIN} / 20": factor >= FACTOR_MIN * n / 20,
+        f"noise <= {NULL_MAX:.0%}": noise <= NULL_MAX,
+        f"b = 0 world <= {NULL_MAX:.0%}": null <= NULL_MAX,
+        "traces at t+4, none at t+3": found == checked and early == 0,
+    }
+    return {
+        "seeds": n, "factor_passed": factor, "noise_rate": round(noise, 4),
+        "null_rate": round(null, 4), "traces": {"checked": checked, "found": found,
+        "early": early}, "conditions": conditions, "passed": all(conditions.values()),
+    }  # fmt: skip
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--seeds", type=int, default=1)
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S")
     p.add_argument("--out", type=Path, default=Path("data/flywheel/runs") / stamp)
+    p.add_argument("--accept", action="store_true", help="also run b = 0 and print the verdict")
     args = p.parse_args()
-    print(json.dumps([run_seed(s, args.out) for s in range(args.seeds)], indent=1))
+    if args.accept and args.seeds != 20:
+        p.error("--accept is defined on seeds 0-19: use --seeds 20")
+    runs = [run_seed(s, args.out) for s in range(args.seeds)]
+    if not args.accept:
+        print(json.dumps(runs, indent=1))
+        return
+    null = [run_seed(s, args.out / "null", truth=NULL_TRUTH) for s in range(args.seeds)]
+    verdict = accept(runs, null)
+    (args.out / "acceptance.json").write_text(json.dumps(verdict, indent=1))
+    print(json.dumps(verdict, indent=1))
 
 
 if __name__ == "__main__":

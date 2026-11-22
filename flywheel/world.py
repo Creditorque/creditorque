@@ -44,8 +44,8 @@ COLUMNS = ("issuer", "field", "period_end", "value", AVAILABLE_AT, "source_id")
 class Truth:
     """The answer key. Parameters are conventions; Design 08 'Why these choices' argues each."""
 
-    a: float = -4.83  # intercept: 5% annual downgrades when b = 2.0 and step sd = 0.25
-    b: float = 2.0  # one sd of the 4-quarter change (0.5) multiplies the odds by e ≈ 2.7
+    a: float = -7.8834  # intercept: 5% annual downgrades when b = 6.0 and step sd = 0.25
+    b: float = 6.0  # one sd of the 4-quarter change (0.5) x odds by e^3 ≈ 20 (ADR-0029)
     horizon_q: int = 4  # the cause is the change over 4 quarters
     step_sd: float = 0.25  # quarterly random-walk step, same for the factor and every decoy
     report_lag_days: int = 45  # financials are known 45 days after the quarter ends
