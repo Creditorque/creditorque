@@ -1,95 +1,95 @@
 import Link from "next/link";
 import { site } from "@/lib/data";
-import { capabilities, evidence, type Capability } from "@/lib/capabilities";
-import { Chip } from "@/lib/format";
+import { capabilities } from "@/lib/capabilities";
+import { PlatformFlywheel, StudioLoop, KnowledgeStack } from "@/components/Platform";
+import { Icon, CAP_ICON, type IconName } from "@/components/Icon";
 
-function CapLink({ c, cls = "node" }: { c: Capability; cls?: string }) {
-  return (
-    <Link className={cls} href={`/capabilities/${c.id}/`}>
-      <span className="no">{c.n}</span><b>{c.name}</b><span>{c.sub} · {c.gets}</span>
-    </Link>
-  );
-}
-
-function Rules() {
-  return (
-    <div className="rules">
-      <span className="label">Design rules</span>
-      <b>Every output sourced.</b><b>Every capability evaluated.</b>
-      <b>Every risk named with its control.</b><b>Every action approved by a person.</b>
-    </div>
-  );
-}
-
+// Home page: the target architecture only. A flywheel the AI team runs for the PM, the
+// Studio's inner flywheel, the Knowledge Engine's components, the four capabilities and the rules.
+// Build status and results live on the capability pages and in the Lab Notebook.
 export default function Overview() {
-  const S = site();
-  const C = capabilities(S);
-  const by = Object.fromEntries(C.map((c) => [c.id, c]));
+  const C = capabilities(site());
+  const rules: [IconName, string, string][] = [
+    ["link", "Every output sourced", "A fact without a quote from its filing is dropped, not shown."],
+    ["shield", "Every result evaluated", "One referee for every idea, with every trial counted, failures included."],
+    ["alert", "Every risk has a control", "Each capability names its main risks and the control for each."],
+    ["approve", "The PM signs off every strategy", "Agents and the team propose; nothing reaches a portfolio without the PM's approval."],
+  ];
   return (
     <>
-      <section className="hero">
-        <span className="label">Credit Research Lab</span>
-        <h1>Agents do the reading and the testing. People make the calls.</h1>
+      <section className="brief-head">
+        <span className="label">Architecture · AI-native credit research</span>
+        <h1>A research flywheel, run by the AI team, for the PM</h1>
         <p className="lede">
-          Four capabilities for credit research. Agents read filings, forge signals and test ideas; by
-          design, nothing reaches a portfolio until it passes evaluation and a person approves. What
-          runs today are prototypes on public data that prove each piece; each page says what is built
-          and what is planned.
+          The AI team operates the platform; the PM touches it lightly, reading alerts, seeing
+          issuer signals and signing off strategies. Every turn leaves more knowledge and a longer trial
+          record, so the next turn starts further ahead.
         </p>
-        <Rules />
-      </section>
-
-      <section>
-        <span className="label">How the capabilities fit</span>
-        <h2>One entry point, two engines, one outlet</h2>
-        <div className="map">
-          <div className="pm"><b>Portfolio manager</b><span>asks questions, approves what ships</span></div>
-          <div className="arrow">▼ tasks &nbsp;·&nbsp; ▲ results that passed, with sources</div>
-          <div className="row2">
-            <CapLink c={by.studio} cls="wall" />
-            <div className="arrow side">passed<br />signals →</div>
-            <CapLink c={by.credit} />
-          </div>
-          <div className="arrow">▲ agents call the engines as tools</div>
-          <div className="row3"><CapLink c={by.knowledge} /><CapLink c={by.signals} /></div>
-          <div className="arrow">▲</div>
-          <div className="base">
-            <b>Inputs, not capabilities</b>
-            <span>Vendor data (bought; public data stands in here) · filings and news · the PM&apos;s know-how</span>
-          </div>
+        <div className="pills">
+          <span className="tg tg-led"><Icon name="users" size={13} />Run by the AI team</span>
+          <span className="tg tg-pm"><Icon name="user" size={13} />Value for the PM</span>
+          <span className="tg tg-check"><Icon name="link" size={13} />Every fact sourced</span>
+          <span className="tg tg-sign"><Icon name="ledger" size={13} />Every trial counted</span>
         </div>
       </section>
 
-      <section>
-        <span className="label">Capabilities</span>
-        <h2>What each one delivers, how we check it, what could go wrong</h2>
-        <div className="caps">
-          {C.map((c) => (
-            <Link key={c.id} className="caprow" href={`/capabilities/${c.id}/`}>
-              <span className="no">{c.n}</span>
-              <div className="cn"><b>{c.name}</b><span>{c.role} · {c.sub}</span></div>
-              <div className="cv">
-                <span className="tag">{c.tagline}</span>
-                <span className="er"><i>Evaluated by</i> {c.evalTag} <i>Key risk</i> {c.riskTag}</span>
-              </div>
-              <div className="cp"><span className="proof">{c.proof}</span><Chip cls={c.status[0]}>{c.status[1]}</Chip></div>
-            </Link>
-          ))}
+      <section className="panel">
+        <div className="panel-head">
+          <div><span className="label">The platform</span><h2>One flywheel, five stages</h2></div>
+          <div className="key" aria-label="Legend">{C.map((c) => (
+            <span key={c.id} className={`key-i k-${c.id}`}><i />{c.name}</span>
+          ))}<span className="key-i k-gate"><i />Evaluator</span><span className="key-i k-learn"><i />Outcomes</span></div>
         </div>
+        <PlatformFlywheel />
+        <p className="small muted"><b>Why it speeds up:</b> each turn adds decision traces and outcomes to the
+          context graph and trials to the ledger, so the next idea starts from more context and is judged
+          against a longer record. The Evaluator referees every stage: it decides what leaves the Studio, and each capability below names how it is checked.</p>
+      </section>
+
+      <section className="panel k-studio">
+        <div className="panel-head">
+          <div><span className="label">Inside stage 2 · Autonomous Agent Studio</span><h2>A smaller flywheel inside the big one</h2></div>
+        </div>
+        <StudioLoop />
+        <p className="small muted">The AI team&apos;s workbench; the PM never operates it. Each failed trial
+          goes to the ledger, so the next proposal knows what was already tried.</p>
+      </section>
+
+      <section className="panel k-knowledge">
+        <div className="panel-head">
+          <div><span className="label">Inside stage 1 · Knowledge Engine</span><h2>Bought graph, built layer, growing context</h2></div>
+        </div>
+        <KnowledgeStack />
+        <p className="small muted">Read from the bottom up. The vendor graph says who is connected to whom; the
+          team&apos;s layer says what is true and what the PM believes; the context graph says why past decisions were made.</p>
+      </section>
+
+      <section id="capabilities">
+        <span className="label">The four capabilities</span>
+        <h2>What each one gives the PM, and how it is checked</h2>
+        <div className="caps">{C.map((c) => (
+          <Link key={c.id} href={`/capabilities/${c.id}/`} className={`cap k-${c.id}`}>
+            <span className="cap-top">
+              <span className="ax-ico"><Icon name={CAP_ICON[c.id]} size={20} /></span>
+              <span className="cap-id"><span className="ax-role">{c.n} · {c.role} · {c.sub}</span><h3>{c.name}</h3></span>
+            </span>
+            <p className="tag">{c.tagline}</p>
+            <span className="ax-pm"><Icon name="user" size={14} /><span><b>For the PM:</b> {c.forPM}</span></span>
+            <span className="cap-tags">
+              <span className="tg tg-check"><Icon name="shield" size={13} />Checked by {c.evalTag}</span>
+              <span className="tg tg-risk"><Icon name="alert" size={13} />{c.riskTag}</span>
+            </span>
+            <span className="cap-more">Open <Icon name="arrow" size={14} /></span>
+          </Link>
+        ))}</div>
       </section>
 
       <section>
-        <span className="label">Roadmap</span>
-        <h2>From prototype to the PM&apos;s desk</h2>
-        <div className="road">
-          <div className="stage on"><span className="label">Stage 1 · now</span><b>Prototype</b>
-            <span>Both engines, the Evaluator and the portfolio machinery run end to end on public data. {evidence(S).trials} ideas judged, failures published.</span></div>
-          <div className="stage"><span className="label">Stage 2</span><b>Pilot</b>
-            <span>Vendor data and the team&apos;s coverage list. Holdings monitoring and issuer briefs from the Knowledge Engine; one PM workflow distilled into a skill; first agents in the Studio. Measure review time and alert precision.</span></div>
-          <div className="stage"><span className="label">Stage 3</span><b>Production</b>
-            <span>The Studio as the team&apos;s daily entry point: agents on request and overnight, every result evaluated, every deployment approved.</span></div>
-        </div>
-        <p className="small muted">Want the details? The <Link href="/notebook/">Lab Notebook</Link> holds every trial, result, decision and lesson.</p>
+        <span className="label">Design rules</span>
+        <h2>Four rules the architecture enforces</h2>
+        <ol className="rules3">{rules.map(([i, h, d]) => (
+          <li key={h}><span className="st-ico"><Icon name={i} size={18} /></span><b>{h}</b><span>{d}</span></li>
+        ))}</ol>
       </section>
     </>
   );

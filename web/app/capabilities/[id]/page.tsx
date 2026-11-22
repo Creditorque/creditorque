@@ -4,6 +4,10 @@ import type { Metadata } from "next";
 import { site } from "@/lib/data";
 import { capabilities } from "@/lib/capabilities";
 import { Chip } from "@/lib/format";
+import { Icon } from "@/components/Icon";
+import { KnowledgeLayer } from "@/components/KnowledgeLayer";
+import { StudioLoop } from "@/components/Platform";
+import { CreditAgents } from "@/components/CreditAgents";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -14,7 +18,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const c = capabilities(site()).find((x) => x.id === id);
-  return { title: c ? `${c.name} · Credit Research Lab` : "Credit Research Lab" };
+  return { title: c ? c.name : undefined };
 }
 
 export default async function CapabilityPage({ params }: Props) {
@@ -36,6 +40,18 @@ export default async function CapabilityPage({ params }: Props) {
         <div className="card"><span className="label">The problem</span><p>{c.problem}</p></div>
         <div className="card"><span className="label">What it does</span><ul>{c.delivers.map((d) => <li key={d}>{d}</li>)}</ul></div>
       </section>
+      <section>
+        <span className="label">What the PM gets</span>
+        <p className={`ax-pm k-${c.id}`}><Icon name="user" size={14} /><span>{c.forPM}</span></p>
+      </section>
+      {c.id === "studio" && (
+        <section className="panel k-studio">
+          <div><span className="label">Components</span><h2>A smaller flywheel</h2></div>
+          <StudioLoop />
+        </section>
+      )}
+      {c.id === "knowledge" && <KnowledgeLayer />}
+      {c.id === "credit" && <CreditAgents />}
       <section>
         <span className="label">How it works</span>
         <ol className="flow">{c.how.map((h) => <li key={h}>{h}</li>)}</ol>

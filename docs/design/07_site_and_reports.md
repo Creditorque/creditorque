@@ -119,14 +119,15 @@ results that pass the Evaluator go to Systematic Credit, and a person approves.
 flowchart BT
     IN["Inputs, not capabilities<br/>vendor data (public stand-in) · filings and news · PM know-how"] --> KE["Knowledge Engine<br/>p4 · facts with sources, skills, alerts"]
     IN --> SF["Signal Forge<br/>p3 · predictive signals"]
-    KE --> AS["Agent Studio<br/>p5 planned · Evaluator = p2"]
+    KE --> AS["Autonomous Agent Studio<br/>AI team's workbench · p5 planned · Evaluator = p2"]
     SF --> AS
     AS -->|passed signals| SC["Systematic Credit<br/>p1 · portfolios and costs"]
-    AS --> PM["Portfolio manager<br/>asks, approves"]
+    AS --> CAI["AI team<br/>explores ideas, not a user"]
+    KE --> PM["Portfolio manager<br/>gets alerts and signals, approves"]
     SC --> PM
 ```
 
-Every capability page has the same sections: problem, what it does, how it works, how we
+Every capability page has the same sections: problem, what it does, what the PM gets (the `forPM` field; the portfolio manager is the platform's one user), how it works, how we
 evaluate it (measure and prototype value, or "next"), risks and controls, prototype evidence,
 honest limit, next. Technical pages (p1 to p4, trials, journal, decisions) sit under the Lab
 Notebook. Routes of the earlier draft (`#cap-data`, `#cap-radar`, `#cap-forge`,
@@ -156,6 +157,58 @@ client components; everything else renders on the server at build time. Smoke ch
 committed `site.json` equals a fresh export, the root layout sets `robots` to noindex, no page
 reads a report file directly. CI type-checks and builds the app.
 
+### 7.3 Product name and the home page as the architecture (20261121)
+
+The site is named Crediverse (`web/lib/brand.ts`). The home page shows the target architecture
+only: a header, the architecture diagram, one card per capability (what it does for the PM, how
+it is checked, its key risk and control), how a request flows from the PM's question to a
+portfolio, and the four design rules. Build status, results and plans are left to
+the capability pages and the Lab Notebook. Two earlier versions were replaced: a product landing
+page (hero scene, auto-advancing tabs) and a briefing that mixed the design with progress and
+asks; both made the reader sort the design from the state of the build.
+
+Motion rules: CSS owns every frame and animates only opacity, transform, clip-path and stroke
+offset; reduced motion shows the final state; technical pages stay static. The home page no
+longer plays a scene.
+
+The home page draws the target design as three diagrams (`web/components/Flywheel.tsx`,
+`web/components/Platform.tsx`), superseding the layered CSS-grid diagram. The platform is a
+flywheel the AI team runs; the PM touches three stages lightly and gets the value. The
+Evaluator is not a stage of this wheel (it is step 3 of the Studio's inner flywheel, and the
+hub carries an "Evaluator referees" tag), because a filter adds no output of its own and drawing
+it twice described the same step twice:
+
+```mermaid
+flowchart LR
+    K["1 Know<br/>Knowledge Engine"] -->|context: graph, facts, precedent| E["2 Explore<br/>Autonomous Agent Studio"]
+    E -->|passed signals only, every trial counted| S["3 Signal<br/>Signal Forge"]
+    S -->|issuer probabilities| I["4 Invest<br/>Systematic Credit"]
+    I -->|trades, P&L, PM decisions| L["5 Learn<br/>Outcomes"]
+    L -->|decision traces, alert ratings| K
+```
+
+Inside stage 2, the Studio is a smaller flywheel: Propose (Idea agent), Build (Builder agent),
+Test (Evaluator), Report (Reporter agent), Remember (experiment ledger and skills library), with
+its components marked built or planned (roster, tools, ledger, skills, budget and scheduler, exit
+gate). Inside stage 1, the Knowledge Engine is a stack read bottom-up: sources, a knowledge
+graph bought from a vendor (a public-data stand-in in the prototype), the knowledge layer the
+AI team builds (sourced facts, definitions, theses and premises, skills), the context
+graph of decision traces, and the services on top (search, premise alerts, briefs). Stages and
+arcs are placed on a ring by computed percentages, so text stays HTML and scales; on phones the
+ring is dropped and the stages stack in order with each arc label between them. Each capability
+keeps one colour and one icon; tags carry meaning by colour.
+
+The diagram once carried six roles as badges with a role picker. It was cut to one user, the
+portfolio manager: the platform has one goal, value for the PM. Research teams that build
+signals are peers, not users, and the team that builds the platform is its maker, not its user.
+
+The Knowledge Engine page carries the knowledge-layer design (`web/components/KnowledgeLayer.tsx`):
+the four kinds of knowledge it combines (documents, a knowledge graph, definitions, decision
+traces), the maturity ladder from a document pile (L0) to an active layer (L4, the target), the
+five alert triggers (broken premise, contradiction, peer contagion, historical analogy, coverage
+gap), the thesis record with monitored premises and bitemporal dates, an illustrative alert from
+thesis to decision trace, and four ways to capture judgement the PM never wrote down.
+
 ## Why these choices
 
 Each choice below is argued from what is fundamentally true about the problem, not from habit.
@@ -171,8 +224,15 @@ alternatives, a decision record.
 | Findings register separate from the journal | A lesson buried in a dated narrative entry is hard to compare across the build; one line per tried idea with a fixed outcome vocabulary makes "what worked, what did not" a list. The journal stays the evidence. | Findings and journal start to disagree; then generate one from the other. |
 | System fonts, no external requests | A link-only site should not send each visitor's address to a third party; system font stacks cost nothing to load. | A typeface is needed that system stacks lack; then host it with the site. |
 | No chart library | The v0 charts are a dot plot, a bar-in-cell table and a line; a library adds a dependency and a version to pin for no gain. | A chart needs zoom, brushing or many series. |
+| Home page shows the architecture only | A reader judging the design needs the parts, their links, who uses each and the controls on one page; build progress mixed in makes them separate the design from its current state. Progress and evidence stay one click away on each capability page and in the Lab Notebook. | Readers need the build state first, for example a progress review. |
 | Four capabilities, each with an evaluation and a risk table | A capability is kept only if removing it loses value the others cannot cover: bought data is an input, and validation is a step inside autonomous research (generate, test, evaluate), not a separate product. A capability without a stated measure and its failure modes cannot be trusted with decisions. | A reader needs a capability the four cannot express, or the Evaluator becomes a service used outside the Studio. |
 | Next.js with static export, not a hand-written page | Pages rendered to HTML at build time keep the no-server property, while components, escaping by default and type checks against the data shape remove the failure modes of string templates (ADR-0026). | The build step costs more than it saves, or the site needs live data. |
+| Motion only in CSS, one scene per page | Animations run by the compositor stay smooth while scripts run, and a scene written as per-element delays can be read in the markup and switched off with one rule for readers who prefer reduced motion. A scene that performs a real result (from the reports) explains it; motion on every block would only distract. | A chart needs interaction a CSS timeline cannot express. |
+| The Evaluator is not a stage of the main flywheel | Testing stays mandatory: a loop that runs hundreds of trials amplifies false discoveries unless one referee counts them. But a flywheel stage should produce something the next stage uses, and the Evaluator only filters; it already runs as step 3 of the Studio's inner loop, whose exit gate releases only passed work. As its own stage it was drawn twice and looked like a check on one handoff, when every capability is checked. It is shown as an independent step in the Studio loop and as a referee tag at the hub. Revisit if it becomes one shared gate in front of everything the PM sees. |
+| A flywheel run by the AI team | The work is a loop, not a request pipeline: outcomes and decisions feed the context graph, failed trials feed the ledger, and both make the next idea cheaper to judge. Drawing a loop shows where that compounding comes from. The PM's time is scarce, so the PM touches three stages (alerts, sign-off, feedback) and the team operates the rest. Revisit if the PM starts posing ideas directly. |
+| One user, the PM | The platform has one goal: better decisions for the portfolio manager. Listing every team that touches a capability turns the design into an org chart and blurs whom each part must serve; peer research teams and the builders are not users. | A second desk with its own decisions adopts the platform. |
+| The Studio is a workbench, not a PM tool | Exploring ideas means many trials, most of them failures; putting that loop in front of the PM spends the PM's time on work that has not passed the Evaluator. The AI team runs it; the PM sees only what passed, through the engines and Systematic Credit. Revisit if the PM wants to pose ideas directly, through the team rather than a new interface. |
+| Every connector labelled with what it carries | An arrow without a label, or with a vague one, leaves the reader to guess what crosses it and what was checked; naming the payload (checked facts, passed signals only) states the contract between parts. | Never. |
 | Derived statistics only, short quotes | Raw data from some sources cannot be redistributed, and long quotations from filings are not needed to make a point. Publishing derived numbers respects both. | Never. |
 
 ## 8. Glossary
@@ -180,6 +240,13 @@ alternatives, a decision record.
 | Term | Definition | Plain language |
 |---|---|---|
 | Static site | Pages served as files with no server-side code | Just files; nothing to break or hack on the server |
+| Evidence pack | What the Autonomous Agent Studio returns to the AI team for an idea: the answer, the source quote for every fact, the Evaluator's verdict and the number of trials run | The answer with its receipts |
+| Thesis premise | A condition a position rests on, stated so it can be measured (for example net leverage below 3.0x) and watched | "This only holds if..." written down so a machine can check it |
+| Decision trace | A stored decision with its reason, who made it, the rule it followed and, later, its outcome | A decision diary you can search |
+| Active knowledge layer | A knowledge store that checks new information against stored premises and alerts the owner when one breaks (level 4 of the maturity ladder) | A notebook that reads the news and taps you on the shoulder |
+| Flywheel | A loop in which each stage's output feeds the next and the last feeds the first, so every turn starts from more than the previous one | A wheel that gets easier to push the longer it spins |
+| Knowledge graph (vendor) | Entities (issuers, parents, subsidiaries, bonds) and their links (ownership, guarantees, ratings), bought and maintained by a data vendor | Who is connected to whom, bought rather than built |
+| Context graph | A graph of decision traces linking each decision to the facts, thesis, people, rule and outcome behind it | Why we decided what we decided, searchable |
 | Build-time rendering | Pages and charts turned into HTML when the site is built, from the exported data (since §7.2; v0 drew them in the browser) | The pages are drawn once, before anyone opens them |
 | JSON | Text format for structured data | The data files the pages read |
 | `noindex` / `robots.txt` | Instructions telling search engines not to index or crawl | "Search engines, please ignore this" |
@@ -192,4 +259,6 @@ alternatives, a decision record.
 | Capability | A deliverable the platform offers a portfolio manager, kept only if no other capability covers its value | One thing the team can do for the PM |
 | Evaluator | The fixed validation step (purged tests, Deflated Sharpe, PBO, trial count, bias checks) every agent or human result passes before delivery; implemented by p2 | The judge no idea can skip |
 | Skill | A written, agent-executable procedure that captures how a person performs a task, scored on past cases | The PM's method, written so an agent can follow it |
+| Choreography | A scene whose elements start at fixed delays, so the whole animation is written in the markup | The page "acts out" a result step by step |
+| Reduced motion | The operating-system setting `prefers-reduced-motion`; the site then shows every element in its final state | No animation for readers who asked for none |
 | Dumbbell chart | Two dots per row joined by a line (here gross and net Sharpe) | The line's length is what costs took away |
