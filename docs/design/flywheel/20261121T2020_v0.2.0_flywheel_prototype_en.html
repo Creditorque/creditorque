@@ -1,0 +1,350 @@
+<title>Crediverse Flywheel Prototype</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column; each flywheel component is a section keyed to its stage colour. */
+:root {
+  --bg: #f6f7f9; --surface: #ffffff; --fg: #18202b; --muted: #5b6675; --line: #dde2e8;
+  --accent: #2f5fa7;
+  --c-world: #6b5a8e; --c-kernel: #3d6b5e; --c-knowledge: #2f5fa7; --c-studio: #8a5a1f;
+  --c-signals: #1f7a8a; --c-credit: #8e3b46; --c-learn: #55657a;
+  --plain-bg: #eef3fa;
+  --f-display: "Space Grotesk", system-ui, sans-serif;
+  --f-body: "Inter", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12161c; --surface: #1a2028; --fg: #e6eaf0; --muted: #9aa5b3; --line: #2c3440;
+  --accent: #8fb3ec;
+  --c-world: #b9a6dc; --c-kernel: #8cc7b4; --c-knowledge: #8fb3ec; --c-studio: #e0b06d;
+  --c-signals: #7fcbd8; --c-credit: #e39aa4; --c-learn: #a9b8c9;
+  --plain-bg: #1d2633; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #12161c; --surface: #1a2028; --fg: #e6eaf0; --muted: #9aa5b3; --line: #2c3440;
+  --accent: #8fb3ec;
+  --c-world: #b9a6dc; --c-kernel: #8cc7b4; --c-knowledge: #8fb3ec; --c-studio: #e0b06d;
+  --c-signals: #7fcbd8; --c-credit: #e39aa4; --c-learn: #a9b8c9;
+  --plain-bg: #1d2633; color-scheme: dark; }
+
+body { background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 15px; line-height: 1.7; }
+.wrap { max-width: 880px; margin: 0 auto; padding-block: 40px 72px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 40px; }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; line-height: 1.3; margin: 0; }
+h1 { font-size: 2rem; }
+h2 { font-size: 1.35rem; }
+h3 { font-size: 1.05rem; }
+p { margin: 0; }
+code, .mono { font-family: var(--f-mono); font-size: 0.86em; }
+code { background: var(--plain-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+.eyebrow { font-family: var(--f-mono); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.lede { color: var(--muted); max-width: 65ch; }
+header { display: flex; flex-direction: column; gap: 12px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-size: 0.8rem; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); background: var(--surface); }
+.chip b { color: var(--fg); font-weight: 500; }
+
+section { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.principles { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.pr { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.pr .n { font-family: var(--f-mono); color: var(--accent); font-size: 0.8rem; }
+.plain { background: var(--plain-bg); border-radius: 6px; padding: 6px 10px; font-size: 0.88rem; }
+.plain::before { content: "In plain words: "; font-weight: 700; color: var(--accent); }
+
+.diagram { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px; overflow-x: auto; }
+.diagram pre.mermaid { margin: 0; text-align: center; background: transparent; }
+.invariant { border-left: 3px solid var(--accent); padding: 4px 0 4px 14px; }
+
+.tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 0.88rem; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--f-display); font-weight: 500; color: var(--muted); font-size: 0.8rem; letter-spacing: 0.03em; }
+tr:last-child td { border-bottom: 0; }
+td:first-child { white-space: nowrap; }
+
+.comp { border-top: 3px solid var(--c); padding-top: 16px; }
+.comp-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; }
+.comp-head .tag { font-family: var(--f-mono); font-size: 0.75rem; color: var(--c); border: 1px solid var(--c); border-radius: 4px; padding: 0 6px; }
+.facts { display: grid; grid-template-columns: 8.5em 1fr; gap: 8px 16px; margin: 0; }
+.facts dt { color: var(--muted); font-size: 0.85rem; padding-top: 1px; }
+.facts dd { margin: 0; min-width: 0; }
+.facts dd ul { margin: 0; padding-left: 1.1em; }
+.no { color: var(--muted); }
+.k-world { --c: var(--c-world); } .k-kernel { --c: var(--c-kernel); } .k-knowledge { --c: var(--c-knowledge); }
+.k-studio { --c: var(--c-studio); } .k-signals { --c: var(--c-signals); } .k-credit { --c: var(--c-credit); } .k-learn { --c: var(--c-learn); }
+
+ol.order { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+.q { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.q .pr b { font-family: var(--f-display); }
+.rec { font-size: 0.85rem; color: var(--muted); }
+.rec::before { content: "Recommended: "; color: var(--accent); font-weight: 700; }
+footer { color: var(--muted); font-size: 0.82rem; }
+
+@media (max-width: 560px) {
+  h1 { font-size: 1.6rem; }
+  .facts { grid-template-columns: 1fr; gap: 2px; }
+  .facts dd { margin-bottom: 8px; }
+}
+</style>
+
+<div class="wrap">
+  <header>
+    <span class="eyebrow">Crediverse · Flywheel prototype · system v0.2.0 · all data mocked</span>
+    <h1>The flywheel prototype: a minimal design for each component</h1>
+    <p class="lede">Five stages, one shared kernel, one synthetic world. Close the thinnest possible loop first, then deepen one stage at a time. Each component can later grow into a platform the AI team uses, provided the contracts between stages are fixed first.</p>
+    <div class="chips">
+      <span class="chip"><b>5</b> stages</span>
+      <span class="chip"><b>5</b> contracts</span>
+      <span class="chip"><b>1</b> clock</span>
+      <span class="chip"><b>1</b> invariant: <span class="mono">available_at</span></span>
+      <span class="chip"><b>200</b> issuers × <b>40</b> quarters</span>
+      <span class="chip">Status: v0.2.0, simplified after review, awaiting sign-off, no code yet</span>
+    </div>
+  </header>
+
+  <section>
+    <span class="eyebrow">0 · First principles</span>
+    <h2>Three first principles</h2>
+    <div class="principles">
+      <div class="pr"><span class="n">P1</span><b>A flywheel's value is in the closed loop</b>
+        <p>However deep one stage is, the wheel does not turn until the loop closes. Build a walking skeleton first: the thinnest version of all five stages, running one full turn.</p>
+        <p class="plain">Get the wheel turning, then make it bigger.</p></div>
+      <div class="pr"><span class="n">P2</span><b>Interfaces matter more than internals</b>
+        <p>Each arc is a data contract. With stable contracts, each stage's internals can be swapped on their own: mock data for real data, scripted agents for LLMs.</p>
+        <p class="plain">Fix the plug and the socket; the appliances can change later.</p></div>
+      <div class="pr"><span class="n">P3</span><b>Mock data must contain a known truth</b>
+        <p>The synthetic world plants one real cause (rising leverage raises downgrade risk) and a set of pure-noise fields. The Evaluator should pass the real factor and reject the noise.</p>
+        <p class="plain">Write the exam with an answer key, so you can tell whether the system got it right.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <span class="eyebrow">1 · Architecture</span>
+    <h2>Overall architecture (read bottom-up)</h2>
+    <div class="diagram"><pre class="mermaid">
+flowchart BT
+  subgraph L0["L0 Mock World"]
+    GEN["generator seed<br/>issuers, quarterly leverage, ratings, returns"]
+    TRUTH["hidden truth<br/>real factor + noise factors"]
+    GEN --- TRUTH
+  end
+  subgraph L1["L1 Shared kernel · not a stage"]
+    PIT["PIT Event Store<br/>append-only, available_at"]
+    LED["Experiment Ledger<br/>every trial logged first"]
+    EVAL["Evaluator<br/>the one referee"]
+    CLK["Clock<br/>turn(t), one per quarter"]
+  end
+  subgraph L2["L2 Five stages"]
+    KNOW["1 Know"] -->|"Context"| EXP["2 Explore"]
+    EXP -->|"PassedSpec"| SIG["3 Signal"]
+    SIG -->|"Score"| INV["4 Invest"]
+    INV -->|"Decision"| LRN["5 Learn"]
+    LRN -->|"Trace"| KNOW
+  end
+  L0 --> PIT
+  PIT --> L2
+  CLK --> L2
+  LED --- EXP
+  EVAL --- EXP
+</pre></div>
+    <p class="invariant">The one invariant: <b>every record carries <code>available_at</code>, and every read goes through <code>as_of(t)</code>.</b> The mock world is no exception: an outcome becomes visible only at t+h.</p>
+  </section>
+
+  <section>
+    <span class="eyebrow">2 · Contracts</span>
+    <h2>Five arcs, five contracts</h2>
+    <div class="tbl"><table>
+      <thead><tr><th>Arc</th><th>Contract</th><th>Minimum v0 fields</th></tr></thead>
+      <tbody>
+        <tr><td>Know → Explore</td><td><code>Context</code></td><td><code>as_of</code>, <code>issuer</code>, facts (each with a source id), precedents (resolved traces for this issuer)</td></tr>
+        <tr><td>Explore → Signal</td><td><code>PassedSpec</code></td><td><code>spec_id</code>, feature formula, target, horizon, <code>verdict_id</code></td></tr>
+        <tr><td>Signal → Invest</td><td><code>Score</code></td><td><code>issuer</code>, <code>as_of</code>, <code>event</code>, <code>p</code>, <code>spec_id</code></td></tr>
+        <tr><td>Invest → Learn</td><td><code>Decision</code></td><td><code>id</code>, <code>as_of</code>, <code>issuer</code>, action, size, <code>reasons[]</code> (spec and fact ids), <code>rail_checks</code></td></tr>
+        <tr><td>Learn → Know</td><td><code>Trace</code></td><td><code>decision_id</code>, outcome, <code>realized_at</code></td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <span class="eyebrow">3 · Components</span>
+    <h2>Each component</h2>
+  </section>
+
+  <section class="comp k-world">
+    <div class="comp-head"><span class="tag">L0</span><h3>Mock World</h3></div>
+    <dl class="facts">
+      <dt>Core problem</dt><dd>We need a reproducible world whose answers are known.</dd>
+      <dt>v0 size</dt><dd>200 issuers × 40 quarters = 8,000 issuer-quarters. At a 5% annual downgrade rate that gives about 100 downgrades, enough for the Evaluator to tell a strong signal from noise. The numbers are a convention and can be tuned.</dd>
+      <dt>Mechanism</dt><dd>Each issuer's net leverage follows a random walk. The quarterly downgrade hazard is <code>logistic(a + b·Δleverage over 4 quarters)</code> with <code>b &gt; 0</code>: the planted truth, stated once. 10 noise fields are drawn independently of leverage. Each issuer-quarter return is carry minus a fixed loss if downgraded. Financials become available 45 days after quarter end (a convention), ratings on the day.</dd>
+      <dt>Not yet</dt><dd class="no">Filing text, bonds and parents, spreads, call / tender events, sectors, macro factors.</dd>
+    </dl>
+    <p class="plain">A machine that writes the exam.</p>
+  </section>
+
+  <section class="comp k-kernel">
+    <div class="comp-head"><span class="tag">L1</span><h3>Shared kernel</h3></div>
+    <div class="tbl"><table>
+      <thead><tr><th>Part</th><th>v0</th><th>Why it is the minimum</th></tr></thead>
+      <tbody>
+        <tr><td>PIT Event Store</td><td>One append-only table + <code>as_of(t)</code>, on parquet or SQLite</td><td>Blocks look-ahead, the one rule that cannot bend</td></tr>
+        <tr><td>Ledger</td><td>One row per trial: spec hash, time, result, failures included. It is also the list of what was tried.</td><td>Undercount trials and DSR / PBO are wrong</td></tr>
+        <tr><td>Evaluator</td><td>Reuse <code>p2_research_validation</code>. First task: check it accepts an event-probability signal; if not, a thin adapter, never a second referee.</td><td>One referee the proposer cannot overrule</td></tr>
+        <tr><td>Clock</td><td><code>turn(t)</code> runs Know → Learn in order, once per quarter. The only place time advances.</td><td>Two clocks can disagree, and a stage that runs ahead sees the future</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="comp k-knowledge">
+    <div class="comp-head"><span class="tag">Stage 1</span><h3>Know · Knowledge Engine</h3></div>
+    <div class="diagram"><pre class="mermaid">
+flowchart BT
+  PIT[("PIT store<br/>facts, each with a source id")] --> CTX["context(issuer, as_of)"]
+  TR[("Trace table<br/>written by Learn")] --> CTX
+</pre></div>
+    <dl class="facts">
+      <dt>Core problem</dt><dd>A decision at time t needs sourced facts, and a record of what happened the last times we acted.</dd>
+      <dt>v0</dt><dd>No extractor and no graph: the mock world writes facts straight into the PIT store with a source id. Know is one read function that joins the facts known at t with the traces resolved by t.</dd>
+      <dt>Not yet</dt><dd class="no">Filing text and extraction (regex, then LLM), entity graph, theses and the premise monitor, search / Q&amp;A.</dd>
+      <dt>Evolves into</dt><dd>LLM extraction; the fact store becomes a knowledge platform; the trace table becomes a searchable precedent library.</dd>
+    </dl>
+    <p class="plain">One lookup: what was known about this issuer at t, and how it went the last times we acted on it.</p>
+  </section>
+
+  <section class="comp k-studio">
+    <div class="comp-head"><span class="tag">Stage 2</span><h3>Explore · Autonomous Agent Studio (inner loop)</h3></div>
+    <div class="diagram"><pre class="mermaid">
+flowchart LR
+  GOAL["team: goal + trial cap"] --> P["Propose<br/>Idea agent"]
+  P -->|"spec logged first"| LED[("Ledger")]
+  P --> B["Build<br/>spec → feature column"]
+  B --> T["Test<br/>Evaluator"]
+  T --> R["Report"]
+  R --> M["Remember<br/>ledger"]
+  M --> P
+  T -->|"pass"| GATE["Exit gate → Signal registry"]
+</pre></div>
+    <dl class="facts">
+      <dt>Core problem</dt><dd>Agents make proposing ideas nearly free, so the bottleneck becomes false discoveries. The loop's core job is counting and deduplicating; generating ideas is secondary.</dd>
+      <dt>Key choice</dt><dd>The Builder emits a <b>declarative spec</b>, e.g. <code>delta(net_leverage, 4q) → downgrade_4q</code>, not arbitrary code:
+        <ul><li>hashable, so duplicates are caught</li><li>point-in-time checks run automatically</li><li>safe to execute</li></ul></dd>
+      <dt>v0 agents</dt><dd>The Idea agent enumerates 11 fields × 2 transforms (level, 4-quarter change) = 22 specs, all with one target (a downgrade in the next 4 quarters), and skips any spec hash already in the ledger; same interface as a future LLM version. The Reporter is a template.</dd>
+      <dt>Not yet</dt><dd class="no">Real LLM agents, skills library, scheduler, code sandbox, more horizons.</dd>
+      <dt>Flywheel metric</dt><dd>Trials needed to find the planted factor, with and without ledger memory.</dd>
+    </dl>
+    <p class="plain">A machine for trying ideas that logs every attempt and allows no quiet retries.</p>
+  </section>
+
+  <section class="comp k-signals">
+    <div class="comp-head"><span class="tag">Stage 3</span><h3>Signal · Signal Forge</h3></div>
+    <div class="diagram"><pre class="mermaid">
+flowchart BT
+  REG["Signal registry<br/>PassedSpec only"] --> SC["Scorer<br/>runs at as_of t"]
+  PIT[("PIT store")] --> SC
+  SC --> OUT["Score table<br/>issuer × quarter → p downgrade"]
+</pre></div>
+    <dl class="facts">
+      <dt>Core problem</dt><dd>A signal is a function f(issuer, t) → probability using only data known before t; only a calibrated probability can be bet on.</dd>
+      <dt>v0</dt><dd>One logistic fit per spec, on data available before t; one event type only: downgrade. Calibration is measured once, in Learn.</dd>
+      <dt>Not yet</dt><dd class="no">Call / tender, model ensembles, feature store service, online serving.</dd>
+      <dt>Evolves into</dt><dd>A shared signal platform for the team, with registration, scoring and monitoring kept separate.</dd>
+    </dl>
+    <p class="plain">Turns approved ideas into a quarterly table of who is likely to be downgraded.</p>
+  </section>
+
+  <section class="comp k-credit">
+    <div class="comp-head"><span class="tag">Stage 4</span><h3>Invest · Systematic Credit (ADR-0027)</h3></div>
+    <div class="diagram"><pre class="mermaid">
+flowchart LR
+  SCORE["Score"] --> PROP["Proposer<br/>v0: one rule"]
+  PROP --> PR["Proposal<br/>action, size, reasons"]
+  POL["Policy config<br/>PM signs once"] --> RAIL
+  PR --> RAIL["Rails, fixed code<br/>position limit, turnover limit"]
+  RAIL -->|"accept / clip / reject"| BOOK["Book<br/>costs charged, on by default"]
+  BOOK --> DEC["Decision record"]
+</pre></div>
+    <dl class="facts">
+      <dt>Core problem</dt><dd>Judgement can go to an agent; discipline must be deterministic code. The agent proposes, the rails decide, and every decision is recorded.</dd>
+      <dt>v0</dt><dd>The Proposer is one rule: underweight an issuer whose p is above the threshold in the policy config. The rails are 2 pure functions. The book charges transaction costs on every trade.</dd>
+      <dt>Not yet</dt><dd class="no">Thesis input, liquidity rail (the mock world has no liquidity field), optimizer, L2 / L3 LLM judgement, paper trading.</dd>
+      <dt>Evolves into</dt><dd>The Proposer moves from L1 to L3; the rails become a standalone risk service.</dd>
+    </dl>
+    <p class="plain">The agent suggests, the guardrail code decides, and the PM sets the rules once.</p>
+  </section>
+
+  <section class="comp k-learn">
+    <div class="comp-head"><span class="tag">Stage 5</span><h3>Learn · Outcomes</h3></div>
+    <div class="diagram"><pre class="mermaid">
+flowchart BT
+  DEC["Decision"] --> RES["Outcome resolver<br/>reads result from PIT at t+h"]
+  PIT[("PIT store<br/>outcome visible only when due")] --> RES
+  RES --> TR["Trace<br/>decision + outcome"]
+  TR --> KN["→ Know: precedents"]
+  TR --> BR["Brier per signal<br/>the one calibration number"]
+</pre></div>
+    <dl class="facts">
+      <dt>Core problem</dt><dd>Without linking outcomes back to the decision and its reasons, skill cannot be told from luck, and the loop never closes.</dd>
+      <dt>v0</dt><dd>One resolver, one trace table, one number: realized Brier score per signal.</dd>
+      <dt>Not yet</dt><dd class="no">A re-evaluation flag back to Explore, PM ratings and monitor tuning, P&amp;L attribution.</dd>
+    </dl>
+    <p class="plain">Check the answers when they come due, and store how each choice turned out.</p>
+  </section>
+
+  <section>
+    <span class="eyebrow">4 · Build order</span>
+    <h2>Build order</h2>
+    <ol class="order">
+      <li>Mock World + PIT store, with look-ahead tests.</li>
+      <li>Clock + walking skeleton: the thinnest version of all five stages, one full turn.</li>
+      <li>Acceptance over 20 seeds: the real factor passes in at least 18; noise specs pass in at most 5% of their trials; the Context at turn t+4 contains turn t's resolved trace. The thresholds are conventions.</li>
+      <li>Then deepen one stage at a time, each with a journal entry and a finding.</li>
+    </ol>
+  </section>
+
+  <section>
+    <span class="eyebrow">5 · Review</span>
+    <h2>What v0.2.0 cut from v0.1.0, and why</h2>
+    <p class="lede">Test applied to every part: does a stage of the first full turn read it, or does the acceptance test need it? If not, it waits.</p>
+    <div class="tbl"><table>
+      <thead><tr><th>Change</th><th>Why</th><th>Comes back when</th></tr></thead>
+      <tbody>
+        <tr><td>Know: extractor, entity graph, premise monitor, alerts</td><td>The mock world would write the text and a regex read it back, a round trip that tests nothing; no stage of the turn reads the graph or the alerts</td><td>Real text, or an LLM extractor to test</td></tr>
+        <tr><td>Signal's calibration monitor</td><td>The same Brier score was also computed in Learn</td><td>Merged into Learn</td></tr>
+        <tr><td>Invest's Simulator</td><td>A second place that advances time; replaced by the kernel clock</td><td>Merged into the clock</td></tr>
+        <tr><td>Thesis input, PM rating</td><td>No v0 stage produces them; removed from <code>Decision</code> and <code>Trace</code></td><td>Know has theses</td></tr>
+        <tr><td>Mock world: latent quality, spreads, bonds, text</td><td>One planted cause, stated one way; nothing reads spreads or bonds</td><td>A stage reads them</td></tr>
+        <tr><td>Liquidity rail</td><td>The mock world has no liquidity field to check</td><td>The mock world gets one</td></tr>
+        <tr><td>Acceptance: "turn two sees turn one's trace"</td><td>A 4-quarter outcome is not known one quarter later; passing that test would need look-ahead</td><td>Fixed: turn t+4</td></tr>
+        <tr><td>Acceptance: "rejects all 10 noise factors"</td><td>On one seed, pass or fail is luck; the test now states rates over 20 seeds</td><td>Fixed</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <span class="eyebrow">6 · Versioning</span>
+    <h2>One version for the whole system</h2>
+    <p>The flywheel prototype has one version, <code>A.B.C</code>, kept in <code>docs/design/flywheel/VERSION</code>. Components do not get their own versions until one is split out as its own platform.</p>
+    <div class="tbl"><table>
+      <thead><tr><th>Part</th><th>Bumps when</th><th>Example</th></tr></thead>
+      <tbody>
+        <tr><td>A major</td><td>A contract field is removed or renamed (from 1.0.0 on)</td><td><code>Score.p</code> renamed</td></tr>
+        <tr><td>B minor</td><td>A component, a contract field, or a scope change (before 1.0.0, removals too)</td><td>This review: 0.1.0 → 0.2.0</td></tr>
+        <tr><td>C patch</td><td>Wording or a fix, no contract change</td><td>A typo in a diagram</td></tr>
+      </tbody>
+    </table></div>
+    <p><code>make flywheel-version PART=minor</code> increments the number, resets the lower parts, and prints the new snapshot name. 1.0.0 is the walking skeleton passing its acceptance test. Old snapshots are never edited.</p>
+    <p class="plain">A big break moves A, an addition moves B, a small fix moves C; the script does the counting, a person only picks which part.</p>
+  </section>
+
+  <section>
+    <span class="eyebrow">7 · Open decisions</span>
+    <h2>Four decisions to make</h2>
+    <div class="q">
+      <div class="pr"><b>Where the code lives</b><p class="rec">A new standalone package <code>flywheel/</code>, reusing <code>common.pit</code> and p2, leaving the p1–p5 real-data pipelines untouched.</p></div>
+      <div class="pr"><b>Agents: real LLM or scripts</b><p class="rec">Scripts for all of v0, with the same interface as the LLM version; once the skeleton runs, swap only the Idea agent to <code>claude -p</code>.</p></div>
+      <div class="pr"><b>How it is shown</b><p class="rec">v0 is CLI + JSON output only; whether to add a Prototype page to Crediverse is open.</p></div>
+      <div class="pr"><b>Event types</b><p class="rec">Downgrade only in v0; add call / tender after the skeleton runs.</p></div>
+    </div>
+  </section>
+
+  <footer>After sign-off: write <code>docs/design/08_flywheel_prototype.md</code> (Mermaid + glossary), add an ADR and a journal entry, then start the code.</footer>
+</div>
