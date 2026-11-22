@@ -1595,3 +1595,37 @@ here is to state the family size before the run.
 Evidence: flywheel/idea.py, ADR-0030, data/flywheel/acceptance_llm/20261122T112343 (ledgers
 and acceptance.json, untracked), reproduction 20261122T113136_repro (with runs.json), data/llm_cache/flywheel_idea.jsonl, F74
 Tags:     experiment, failure, lesson
+
+## 20261122T0656 — p5 minimum run (M7): 30 LLM hypotheses, 30 parsed, 0 passed, as pre-registered
+Context:  ADR-0031, committed before the run (d4a7256). A quant review before the run found
+that p2's survivorship check would FAIL every trial on this panel (it measures data coverage, as
+p1's review found) and that the last three feature months had no returns. The owner chose to
+pre-register the FAIL instead of changing p2; the grid was cut to the months with returns. Two
+further fresh reviews ran on the final diff.
+Tried:    `uv run python -m p5_autonomous_research.run --n 30`, once: one generator call (15 s),
+30 expressions, one family `p5_5f2ba578fb.discovery`, judged on 2011-08 to 2021-12 at 30 bp,
+then one critic call.
+Result:   E1, E2 and E3 all held.
+- E1: 30 proposed, 0 not parsed, 0 crashed, 30 evaluated; the ledger agrees (30 registered, 30
+  completed).
+- E2: 30 REJECT, survivorship among the reasons in all 30 (for example 29.6% of exited
+  issuer-months missing). DSR is at most 1e-9 and the family PBO is 0.53. 11 of 30 have a
+  positive gross Sharpe, the best 0.46 for `-delta(leverage, 6)`, but only one has a positive net
+  Sharpe: 0.07 for `ig_share*rel_spread`, interval -0.54 to 0.67. The median net Sharpe is -0.49.
+- E3: a warm rerun into a scratch folder gave identical funnel and rows, with no new ledger
+  entries. Nothing reached the holdout, so the holdout path stays tested on synthetic data only.
+- The worst trial, `ig_share*(1-ig_share)` with sign "-", has net Sharpe -7.30 and gross -0.28.
+  34% of its scores are exactly 0 and the tied group is larger than a quintile. Where the
+  quintile cut falls inside the ties moves as the universe changes, so the book turns over
+  16.7 times a year: about 10% a year in costs. This is the tie-ordering limit the review
+  flagged (ADR-0031); it changes no verdict.
+Learned:  the generator stayed inside the language (30 of 30 parsed), so the language is not
+too narrow for what the model proposes. As in p1, costs and turnover decide before any factor
+does: a monthly quintile sort on a noisy score trades its book every few months. A tie in the
+score is a hidden choice, and ties should go to a neutral bucket.
+Next:     backlog: survivorship rule relative to surviving issuers (its own ADR); ties to a
+neutral quintile; p4 import of write-backs; BH and minimum detectable Sharpe lines. M8: site p5
+page and release audit; publishing waits for a host choice (owner: not yet).
+Evidence: d4a7256, ADR-0031, reports/p5/p5_5f2ba578fb/ (funnel.json, hypotheses.jsonl, p2
+reports), ledger family p5_5f2ba578fb.discovery, data/llm_cache/p5_generator.jsonl, F75
+Tags:     experiment, milestone, result, pre-registration

@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 28 · Did not work: 13 · Mixed: 16 · Caught before it mattered: 17
+Worked: 29 · Did not work: 13 · Mixed: 16 · Caught before it mattered: 17
 
 ## Gist: worked
 
@@ -38,6 +38,7 @@ Worked: 28 · Did not work: 13 · Mixed: 16 · Caught before it mattered: 17
 - **F64** Components that evolve separately need their own numbers; the system number still names the snapshot that holds them.
 - **F66** Key the review to the exact staged diff, so a fix made after the review cannot slip through unreviewed.
 - **F73** The loop closes on a world with a visible answer: finds the cause, rejects decoys and the null world, learns each outcome when it is known.
+- **F75** The loop runs end to end without inflating itself; on this panel costs and turnover decide before any factor does, as in p1.
 
 ## Gist: did not work
 
@@ -648,3 +649,11 @@ Worked: 28 · Did not work: 13 · Mixed: 16 · Caught before it mattered: 17
 - Tried: Replaced the scripted Idea agent with one claude -p call (ADR-0030: field names and one line each, no world data, at least 2 negative controls); it proposed 9 specs (net_leverage level and change, 4 exploratory decoy specs, 3 controls). Ran the unchanged ADR-0029 bar once on seeds 0-19 and the b = 0 world.
 - Result: Failed on one condition: decoys 8 / 140 = 5.7% (bar 5%). Factor 17 / 20 (scripted agent: 15), b = 0 world 5 / 180 = 2.8%, traces 4,247 / 4,247 at t+4, none early. A reproduction (identical) breaks the 8 down: 6 from the agent's exploratory hypotheses (field_01 and field_02 change, 3 each) and 2 from a control (field_10 change); all on the change transform (8 / 80 change-decoy trials, 0 / 60 level).
 - Evidence: `flywheel/idea.py`, `docs/decisions/0030-flywheel-llm-idea-agent.md`, `docs/journal.md`
+
+### F75 · 20261122T0656 · p5 — p5 minimum run: 30 LLM hypotheses, all parsed, all REJECT, as pre-registered
+
+**Outcome: Worked.** The loop runs end to end without inflating itself; on this panel costs and turnover decide before any factor does, as in p1.
+
+- Tried: One claude -p call proposed 30 credit-factor expressions over p1's bond-plan fields; all registered in one closed p2 family before parsing; p1 Q5 - Q1 backtest at 30 bp on real bond excess returns, discovery 2011-08 to 2021-12; one critic call without rationales (ADR-0031, pre-registered in d4a7256).
+- Result: E1 held: 30 proposed = 0 not parsed + 0 crashed + 30 evaluated, equal to the ledger. E2 held: 30 REJECT, survivorship among the reasons in all 30; DSR at most 1e-9, family PBO 0.53; 11 of 30 had a positive gross Sharpe (best 0.46, -delta(leverage, 6)) but only 1 a positive net Sharpe (0.07, 95% interval -0.54 to 0.67). E3 held: a warm rerun gave identical outputs and no new ledger entries. No hypothesis reached the holdout.
+- Evidence: `p5_autonomous_research/run.py`, `docs/decisions/0031-p5-minimum-run.md`, `reports/p5/p5_5f2ba578fb/funnel.json`, `docs/journal.md`

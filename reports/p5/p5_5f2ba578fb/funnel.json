@@ -1,0 +1,23 @@
+{
+ "run_id": "p5_5f2ba578fb",
+ "discovery": [
+  "2011-08-31",
+  "2021-12-31"
+ ],
+ "holdout": [
+  "2022-01-31",
+  "2024-11-29"
+ ],
+ "proposed": 30,
+ "not_parsed": 0,
+ "crashed": 0,
+ "evaluated": 30,
+ "passed_discovery": 0,
+ "holdout_not_contradicted": 0,
+ "ledger": {
+  "registered": 30,
+  "failed": 0,
+  "completed": 30
+ },
+ "e1_counts_agree": true
+}

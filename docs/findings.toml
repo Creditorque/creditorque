@@ -826,3 +826,14 @@ result = "Failed on one condition: decoys 8 / 140 = 5.7% (bar 5%). Factor 17 / 2
 outcome = "failed"
 gist = "A smaller family makes BH less strict for every member, so the decoys pass more often; 8 of 140 is within noise of 5% but the bar was fixed first, so it fails."
 evidence = ["flywheel/idea.py", "docs/decisions/0030-flywheel-llm-idea-agent.md", "docs/journal.md"]
+
+[[finding]]
+id = "F75"
+date = "20261122T0656"
+area = "p5"
+title = "p5 minimum run: 30 LLM hypotheses, all parsed, all REJECT, as pre-registered"
+tried = "One claude -p call proposed 30 credit-factor expressions over p1's bond-plan fields; all registered in one closed p2 family before parsing; p1 Q5 - Q1 backtest at 30 bp on real bond excess returns, discovery 2011-08 to 2021-12; one critic call without rationales (ADR-0031, pre-registered in d4a7256)."
+result = "E1 held: 30 proposed = 0 not parsed + 0 crashed + 30 evaluated, equal to the ledger. E2 held: 30 REJECT, survivorship among the reasons in all 30; DSR at most 1e-9, family PBO 0.53; 11 of 30 had a positive gross Sharpe (best 0.46, -delta(leverage, 6)) but only 1 a positive net Sharpe (0.07, 95% interval -0.54 to 0.67). E3 held: a warm rerun gave identical outputs and no new ledger entries. No hypothesis reached the holdout."
+outcome = "worked"
+gist = "The loop runs end to end without inflating itself; on this panel costs and turnover decide before any factor does, as in p1."
+evidence = ["p5_autonomous_research/run.py", "docs/decisions/0031-p5-minimum-run.md", "reports/p5/p5_5f2ba578fb/funnel.json", "docs/journal.md"]
