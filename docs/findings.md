@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 33 · Did not work: 15 · Mixed: 17 · Caught before it mattered: 18
+Worked: 34 · Did not work: 15 · Mixed: 17 · Caught before it mattered: 18
 
 ## Gist: worked
 
@@ -43,6 +43,7 @@ Worked: 33 · Did not work: 15 · Mixed: 17 · Caught before it mattered: 18
 - **F80** The planted cause was never too weak, the world was too short: evidence is counted in time blocks, and 13 or 14 blocks support what 3 could not. A prototype that carries only what it uses is tested in seconds.
 - **F81** A smaller, reasoned family passes more easily than 22 blind specs, but the field name gives the cause away: the agent has shown it can propose, not that it can discover.
 - **F82** A forecast is worth what its decision earns after the cost of the change: the ranking is real, and a one-threshold rule hands most of it back in trading.
+- **F84** A trading threshold is a statement about costs: for a position held over the forecast's horizon, compute it as base rate + round-trip cost / loss avoided, and hold until the name is no riskier than average.
 
 ## Gist: did not work
 
@@ -727,3 +728,11 @@ Worked: 33 · Did not work: 15 · Mixed: 17 · Caught before it mattered: 18
 - Tried: Learn stored each resolved score's loss difference against the event rate, Know summed them per spec as of t, Signal suspended a spec with at least 200 resolved scores and a mean not above zero. Bar fixed before the run: the planted factor suspended in at most 2 of 20 seeds. Seeds 0-19, run once.
 - Result: The factor was suspended at some turn in 10 of 20 seeds, 8 of them at the first turn a record existed. Suspended specs came back as earlier scores resolved, against the design, so a counter reading only the last turn said 2. Acceptance still passed, with the active return above zero in 15 seeds against 17 without the rule. The code was withdrawn.
 - Evidence: `docs/design/08_flywheel_prototype.md`, `docs/journal.md`, `flywheel/judge.py`
+
+### F84 · 20261122T1158 · flywheel — Entering only above the break-even of a round trip halves the share of return lost to costs
+
+**Outcome: Worked.** A trading threshold is a statement about costs: for a position held over the forecast's horizon, compute it as base rate + round-trip cost / loss avoided, and hold until the name is no riskier than average.
+
+- Tried: Invest's single threshold (0.10, a convention) replaced by two derived from costs: a round trip costs 4 x 25 bp = 1% of the position and a downgrade avoided saves 8%, so enter above base rate + 12.5 points = 0.175; holding is free, so restore only below the 5% base rate. Fixed before the run: acceptance passes and the median net active return exceeds 0.09%. Seeds 0-19, run once, no search.
+- Result: Active return after costs above zero in 19 / 20 seeds (17 before); median net 0.14% of NAV (0.09%), median gross 0.23% (0.37%); costs take 35% of the gross (72%); 644 decisions, 385 of them old enough to leave a trace against 5,071 before; the turnover rail never binds. The other four acceptance conditions hold. 130 of 387 underweights are still open at the end and their way back is not charged: with it, costs take 41%, the median net is 0.13% and the count is 18 / 20. The base rate and the loss are the mock world's parameters, given to Invest as assumptions.
+- Evidence: `flywheel/invest.py`, `tests/flywheel/test_skeleton.py`, `docs/design/08_flywheel_prototype.md`, `docs/journal.md`

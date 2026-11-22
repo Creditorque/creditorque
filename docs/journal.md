@@ -1888,3 +1888,33 @@ loop stays open at Learn → Know → Signal. Closing it needs either a longer r
 holds several blocks, or a world whose cause stops, so there is something to detect.
 Evidence: docs/design/08_flywheel_prototype.md (step 4b), F82
 Tags:     experiment, failure, flywheel
+
+## 20261122T1158 — Invest trades only what can pay for its round trip: costs fall from 72% to 35% of the gross
+Context:  step 4a measured the book: the ranking earns, and the one-threshold rule (0.10,
+a convention) gave 72% of the gross back in trading costs.
+Tried:    two thresholds derived from the costs, with no search. A round trip is two trades
+of two legs, 4 x 25 bp = 1% of the position; a downgrade avoided saves 8%; so an underweight
+pays only when the 4-quarter probability exceeds the 5% base rate by 12.5 points: enter above
+0.175. Holding an underweight costs nothing and loses only on a name safer than average:
+restore below 0.05. Between the two, no trade. Fixed before the run: acceptance still passes
+and the median net active return is above 0.09%. Seeds 0-19, run once.
+Result:   passed. Active return after costs above zero in 19 / 20 seeds (17 before); the
+other seed found no factor and did not trade. Median gross 0.23% of NAV over the run (0.37%
+before), median net 0.14% (0.09%). Costs take 35% of the gross. 644 decisions, 385 of them old enough to leave a trace against 5,071 before.
+The turnover rail never binds on these seeds (it bound on every turn in 10 before), so only
+its unit test exercises it now. Factor 19 / 20, no decoy pass, no-cause world 0 / 20, traces
+385 / 385.
+Learned:  the threshold of a trading rule is a statement about costs, and it can be computed
+from them. The rule gives up gross (median 0.37% to 0.23%) and keeps more of it. Two seeds
+are above zero by 1 to 2 bp, so 19 is not far from 17 in evidence; the median is the result.
+Limits: 130 of the 387 underweights are still open at the last turn, so their way back is
+not charged: charging it makes the cost share 41%, the median net 0.13% and the count 18 / 20
+(one seed moves from +1.2 bp to -0.3 bp). Step 4a was counted the same way. The break-even
+assumes the underweight is held for the score's 4 quarters; 257 of the 387 were restored
+within the run, some sooner. The 5% base rate and the 8% loss are the mock world's own
+parameters, handed to Invest as assumptions; on real data both are estimates. The problem was seen on these same
+seeds, but the two numbers come from arithmetic and the run was made once.
+Next:     the loop Learn → Know → Signal is still open (step 4b).
+Evidence: flywheel/invest.py, tests/flywheel/test_skeleton.py,
+docs/design/08_flywheel_prototype.md (step 4c), F84
+Tags:     experiment, flywheel

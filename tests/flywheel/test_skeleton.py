@@ -8,7 +8,7 @@ import pytest
 from flywheel import know
 from flywheel.contracts import Decision, Score
 from flywheel.explore import Explore, idea_agent, predictions, spec_id
-from flywheel.invest import COST, Invest, position_limit, turnover_limit
+from flywheel.invest import COST, ENTER, EXIT, Invest, position_limit, turnover_limit
 from flywheel.judge import Ledger, walk_forward
 from flywheel.kernel import HORIZON_Q, feature_at, fit_logit, label_end, labels, panel, turns
 from flywheel.learn import Learn, active_return
@@ -195,6 +195,41 @@ def test_invest_underweights_hot_names_with_reasons_and_cost_then_restores():
     assert again[0].reasons == ("spec-x", "fin:A:net_leverage")  # the spec now below it
 
 
+def test_invest_enters_above_break_even_and_holds_until_the_base_rate():
+    # Break-even: a round trip costs 4 * COST per unit of weight, a downgrade avoided saves 8%.
+    assert ENTER == pytest.approx(0.05 + 4 * COST / 0.08) and EXIT == 0.05
+    inv = Invest()
+    ctx = {i: None for i in ["A", "B", *(f"Z{k:03d}" for k in range(198))]}
+    held = lambda: {i: w for i, w in inv.active.items() if w}  # noqa: E731
+    assert inv.run(Q[16], [_score("A", Q[16], 0.17), _score("B", Q[16], 0.18)], ctx)
+    assert held() == {"B": -1 / 200}  # 0.17 would not pay for its round trip
+    # In the band nothing trades: B stays underweight, A stays at benchmark.
+    assert inv.run(Q[17], [_score("A", Q[17], 0.17), _score("B", Q[17], 0.06)], ctx) == []
+    assert held() == {"B": -1 / 200}
+    # One spec below the base rate does not restore a name another spec keeps in the band.
+    both = [_score("B", Q[18], 0.01, "s1"), _score("B", Q[18], 0.06, "s2")]
+    assert inv.run(Q[18], both, ctx) == []
+    out = inv.run(Q[19], [_score("B", Q[19], 0.04)], ctx)
+    assert [(d.issuer, d.action, d.size) for d in out] == [("B", "restore", 0.0)]
+    assert out[0].reasons == ("spec-x", "fin:B:net_leverage")
+    # A name no spec scores any more goes back to benchmark.
+    inv.run(Q[20], [_score("A", Q[20], 0.5)], ctx)
+    out = inv.run(Q[21], [], ctx)
+    assert [(d.issuer, d.action, d.reasons) for d in out] == [("A", "restore", ())]
+
+
+def test_invest_holds_a_part_filled_underweight_while_the_score_is_in_the_band():
+    inv = Invest()
+    names = [f"H{k:02d}" for k in range(20)]
+    ctx = {i: None for i in [*names, *(f"Z{k:03d}" for k in range(180))]}  # N = 200
+    # 20 full underweights want 0.10 of turnover: the rail fills half of each.
+    dec = inv.run(Q[16], [_score(i, Q[16], 0.5) for i in names], ctx)
+    assert [d.size for d in dec] == pytest.approx([-0.5 / 200] * 20)
+    assert dec[0].rail_checks["turnover_limit"] == "scaled 0.500"
+    assert inv.run(Q[17], [_score(i, Q[17], 0.10) for i in names], ctx) == []
+    assert inv.active[names].tolist() == pytest.approx([-0.5 / 200] * 20)
+
+
 def _downgraded_in(issuer, a, b):
     dg = W.records[(W.records["field"] == "downgrade") & (W.records["issuer"] == issuer)]
     return ((dg[AVAILABLE_AT] > a) & (dg[AVAILABLE_AT] <= b)).any()
@@ -245,11 +280,12 @@ def test_one_seed_runs_every_turn_and_each_trace_reaches_know_at_t_plus_4(tmp_pa
     tic = out["trace_in_context"]
     assert tic["checked"] == out["traces"] > 0
     assert tic["found"] == tic["checked"] and tic["early"] == 0
-    # The book is settled before the turn's trades are recorded: the first turn trades and
-    # has nothing to settle; later turns do.
-    first, rest = out["turn_log"][0], out["turn_log"][1:]
-    assert first["decisions"] > 0 and first["active_return"] == pytest.approx(0.0, abs=1e-15)
-    assert any(abs(r["active_return"]) > 1e-9 for r in rest)
+    # The book is settled before the turn's trades are recorded: up to and including the first
+    # turn that trades there is nothing to settle; later turns do.
+    log = out["turn_log"]
+    k = next(i for i, r in enumerate(log) if r["decisions"])
+    assert all(r["active_return"] == pytest.approx(0.0, abs=1e-15) for r in log[: k + 1])
+    assert any(abs(r["active_return"]) > 1e-9 for r in log[k + 1 :])
     with pytest.raises(FileExistsError):
         run_seed(200, tmp_path)
 

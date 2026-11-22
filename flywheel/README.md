@@ -23,7 +23,7 @@ resolved trace reached Know. Each seed's ledger goes under `--out` (default
 | `know.py` | Stage 1: facts known at t plus traces resolved by t, per issuer | step 2 |
 | `explore.py` | Stage 2: scripted Idea agent (22 specs), judged once by `judge.py` | step 2 |
 | `signals.py` | Stage 3: one logistic fit per passed spec, scored at t | step 2 |
-| `invest.py` | Stage 4: one-rule Proposer, position and turnover rails, costs on both legs of a trade | step 2; ADR-0035 |
+| `invest.py` | Stage 4: one-rule Proposer (enter above the break-even of a round trip, restore below the base rate), position and turnover rails, costs on both legs of a trade | step 2; ADR-0035; step 4c |
 | `learn.py` | Stage 5: resolves outcomes at t + 4 quarters, appends traces, realized Brier, the book's active return after costs | step 2; ADR-0035 |
 | `run.py` | The loop: Know → Explore → Signal → Invest → Learn each turn | step 2 |
 

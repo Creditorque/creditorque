@@ -925,3 +925,14 @@ result = "The factor was suspended at some turn in 10 of 20 seeds, 8 of them at 
 outcome = "failed"
 gist = "One decision date is one time block whatever the number of issuers: a rule that acts on it is a coin toss, and a 12-turn run never holds more than two. Count a rule's errors over every turn it acts in, not at the end."
 evidence = ["docs/design/08_flywheel_prototype.md", "docs/journal.md", "flywheel/judge.py"]
+
+[[finding]]
+id = "F84"
+date = "20261122T1158"
+area = "flywheel"
+title = "Entering only above the break-even of a round trip halves the share of return lost to costs"
+tried = "Invest's single threshold (0.10, a convention) replaced by two derived from costs: a round trip costs 4 x 25 bp = 1% of the position and a downgrade avoided saves 8%, so enter above base rate + 12.5 points = 0.175; holding is free, so restore only below the 5% base rate. Fixed before the run: acceptance passes and the median net active return exceeds 0.09%. Seeds 0-19, run once, no search."
+result = "Active return after costs above zero in 19 / 20 seeds (17 before); median net 0.14% of NAV (0.09%), median gross 0.23% (0.37%); costs take 35% of the gross (72%); 644 decisions, 385 of them old enough to leave a trace against 5,071 before; the turnover rail never binds. The other four acceptance conditions hold. 130 of 387 underweights are still open at the end and their way back is not charged: with it, costs take 41%, the median net is 0.13% and the count is 18 / 20. The base rate and the loss are the mock world's parameters, given to Invest as assumptions."
+outcome = "worked"
+gist = "A trading threshold is a statement about costs: for a position held over the forecast's horizon, compute it as base rate + round-trip cost / loss avoided, and hold until the name is no riskier than average."
+evidence = ["flywheel/invest.py", "tests/flywheel/test_skeleton.py", "docs/design/08_flywheel_prototype.md", "docs/journal.md"]
