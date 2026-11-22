@@ -914,3 +914,14 @@ result = "17 / 20 seeds above zero (passed); median gross 0.37% of NAV over the 
 outcome = "worked"
 gist = "A forecast is worth what its decision earns after the cost of the change: the ranking is real, and a one-threshold rule hands most of it back in trading."
 evidence = ["docs/decisions/0035-flywheel-active-return.md", "flywheel/learn.py", "flywheel/invest.py", "flywheel/run.py", "docs/design/08_flywheel_prototype.md"]
+
+[[finding]]
+id = "F83"
+date = "20261122T1140"
+area = "flywheel"
+title = "A stop rule on one turn's live scores suspends the true factor in 10 of 20 worlds"
+tried = "Learn stored each resolved score's loss difference against the event rate, Know summed them per spec as of t, Signal suspended a spec with at least 200 resolved scores and a mean not above zero. Bar fixed before the run: the planted factor suspended in at most 2 of 20 seeds. Seeds 0-19, run once."
+result = "The factor was suspended at some turn in 10 of 20 seeds, 8 of them at the first turn a record existed. Suspended specs came back as earlier scores resolved, against the design, so a counter reading only the last turn said 2. Acceptance still passed, with the active return above zero in 15 seeds against 17 without the rule. The code was withdrawn."
+outcome = "failed"
+gist = "One decision date is one time block whatever the number of issuers: a rule that acts on it is a coin toss, and a 12-turn run never holds more than two. Count a rule's errors over every turn it acts in, not at the end."
+evidence = ["docs/design/08_flywheel_prototype.md", "docs/journal.md", "flywheel/judge.py"]

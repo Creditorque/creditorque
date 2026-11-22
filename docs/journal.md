@@ -1863,3 +1863,28 @@ Next:     Know's per-spec record and Signal's suspension rule, built together.
 Evidence: docs/decisions/0035-flywheel-active-return.md, flywheel/learn.py, flywheel/invest.py,
 flywheel/run.py, tests/flywheel/test_skeleton.py
 Tags:     decision, experiment, flywheel
+
+## 20261122T1140 — Know's record per spec and Signal's suspension rule: failed, withdrawn
+Context:  the second and third of the three accepted designs, built together: close the loop
+by having a stage read what Learn writes. Until now none does.
+Tried:    Learn appended one record per resolved score to the store, its loss difference
+against the event rate of the fit's rows (a new `Score.ref`); Know summed them per spec as of
+t; Signal suspended a spec with at least 200 resolved scores and a mean not above zero. Bar
+written into Design 08 before the run: the planted factor suspended in at most 2 of 20 seeds,
+reported beside acceptance. Seeds 0-19, run once, nothing tuned.
+Result:   failed. The factor was suspended at some turn in 10 of 20 seeds, in 8 of them at
+turn 4, the first turn any record exists. Acceptance itself still passed (active return after
+costs above zero in 15 seeds against 17 without the rule). The run's own counter said 2,
+because it read the last turn only: suspended specs came back when scores made before the
+suspension resolved, which the design said could not happen.
+Learned:  200 scores from one decision date share one label window: one time block. The judge
+refuses to conclude anything from fewer than 6, and a stop rule that acts on one is a coin
+toss on that year's downgrades. A 12-turn run resolves scores from at most 8 decision dates,
+2 blocks, so no rule of this kind can be both honest and active in this run length; that
+could have been derived before building. The counter that looked only at the last turn would
+have reported a pass: a rate must be counted over the whole period the rule acts in.
+Next:     the code is withdrawn (kept as an untracked patch) and the system stays v1.2.0. The
+loop stays open at Learn → Know → Signal. Closing it needs either a longer run, so a record
+holds several blocks, or a world whose cause stops, so there is something to detect.
+Evidence: docs/design/08_flywheel_prototype.md (step 4b), F82
+Tags:     experiment, failure, flywheel

@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 33 · Did not work: 14 · Mixed: 17 · Caught before it mattered: 18
+Worked: 33 · Did not work: 15 · Mixed: 17 · Caught before it mattered: 18
 
 ## Gist: worked
 
@@ -60,6 +60,7 @@ Worked: 33 · Did not work: 14 · Mixed: 17 · Caught before it mattered: 18
 - **F72** A 40-quarter demo world cannot give 95% power through a strict 22-spec test; the bar, a convention, asks too much of a demonstration.
 - **F74** A smaller family makes BH less strict for every member, so the decoys pass more often; 8 of 140 is within noise of 5% but the bar was fixed first, so it fails.
 - **F78** A rule fixed before the run is followed even when the miss is two events; and both honest tests say the same thing: three or four time blocks cannot support a discovery in a family of 22.
+- **F83** One decision date is one time block whatever the number of issuers: a rule that acts on it is a coin toss, and a 12-turn run never holds more than two. Count a rule's errors over every turn it acts in, not at the end.
 
 ## All findings
 
@@ -718,3 +719,11 @@ Worked: 33 · Did not work: 14 · Mixed: 17 · Caught before it mattered: 18
 - Tried: ADR-0035: Learn settles a fully invested book each quarter (active return = book minus equal weight), Invest charges 25 bp on both legs of a trade. Condition fixed before the run: active return after costs above zero in at least 13 of 20 seeds. Seeds 0-19, run once, nothing tuned.
 - Result: 17 / 20 seeds above zero (passed); median gross 0.37% of NAV over the run, median net 0.09%. Costs take 72% of the gross; the turnover rail binds on every turn in 10 seeds. One seed found no factor and did not trade, two traded and lost after costs. The other four acceptance conditions are unchanged.
 - Evidence: `docs/decisions/0035-flywheel-active-return.md`, `flywheel/learn.py`, `flywheel/invest.py`, `flywheel/run.py`, `docs/design/08_flywheel_prototype.md`
+
+### F83 · 20261122T1140 · flywheel — A stop rule on one turn's live scores suspends the true factor in 10 of 20 worlds
+
+**Outcome: Did not work.** One decision date is one time block whatever the number of issuers: a rule that acts on it is a coin toss, and a 12-turn run never holds more than two. Count a rule's errors over every turn it acts in, not at the end.
+
+- Tried: Learn stored each resolved score's loss difference against the event rate, Know summed them per spec as of t, Signal suspended a spec with at least 200 resolved scores and a mean not above zero. Bar fixed before the run: the planted factor suspended in at most 2 of 20 seeds. Seeds 0-19, run once.
+- Result: The factor was suspended at some turn in 10 of 20 seeds, 8 of them at the first turn a record existed. Suspended specs came back as earlier scores resolved, against the design, so a counter reading only the last turn said 2. Acceptance still passed, with the active return above zero in 15 seeds against 17 without the rule. The code was withdrawn.
+- Evidence: `docs/design/08_flywheel_prototype.md`, `docs/journal.md`, `flywheel/judge.py`
