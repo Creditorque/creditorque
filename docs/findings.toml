@@ -583,3 +583,125 @@ result = "14 routes pre-rendered as static HTML, each with its content before an
 outcome = "worked"
 gist = "Components, default escaping and type checks against the exported data replace string templates, while the site stays plain files that compute nothing."
 evidence = ["docs/decisions/0026-site-nextjs-static-export.md", "web/app/layout.tsx", "docs/design/07_site_and_reports.md"]
+
+[[finding]]
+id = "F53"
+date = "20261121T1627"
+area = "design"
+title = "Home page as a product landing page, with motion only where it explains a result"
+tried = "Renamed the site to Crediverse (name in one file, web/lib/brand.ts) with an original mark, and rebuilt the home page as a landing page: a hero scene that plays the Signal Forge result from the p3 report, a proof strip, banded sections and auto-advancing capability tabs. Motion is CSS-only (web/app/motion.css); a small script only marks when a scene is visible. Notebook and capability pages stay static."
+result = "The hero scene types the question, grows the ten decile bars, draws the issuer-history reference and lands the Evaluator verdict, all from report numbers. Tabs advance every 8 s and pause on hover. With reduced motion every element shows in its final state. Nothing overflows at 1280 or 390 px on any of the 12 pages; light and dark both checked. No animation library and no third-party requests."
+outcome = "worked"
+gist = "One scene that performs a real result says more than four static cards; keeping motion in CSS and off the technical pages keeps the site plain files that compute nothing."
+evidence = ["web/app/page.tsx", "web/app/motion.css", "docs/journal.md", "docs/design/07_site_and_reports.md"]
+
+[[finding]]
+id = "F54"
+date = "20261121T1642"
+area = "design"
+title = "Architecture diagram with the roles that use each capability"
+tried = "Replaced the home page's box-and-arrow map with a hand-drawn SVG architecture diagram: inputs at the bottom, Knowledge Engine and Signal Forge, the Evaluator as a gate with a check where each result crosses it, Agent Studio and Systematic Credit at the top. Each capability lists the roles that use it (AI team, quant research, portfolio manager, credit analyst, trader, risk); the diagram shows them as badges, and picking a role highlights its capabilities and lists what it does in each. Phones get a separate narrow drawing."
+result = "Reads at 1280 and 390 px with no horizontal scroll; the right drawing shows at each width; light and dark checked; selecting a role dims the capabilities it does not use. The same roles appear on the home tabs (Used by) and on each capability page (Who uses it)."
+outcome = "worked"
+gist = "Badges plus a role picker show who works where without the fifteen crossing lines a role-to-capability graph would need."
+evidence = ["docs/design/07_site_and_reports.md", "web/lib/capabilities.ts"]
+
+[[finding]]
+id = "F55"
+date = "20261121T1647"
+area = "design"
+title = "Home page rewritten from a landing page into a briefing for a pilot decision"
+tried = "Replaced the landing page (hero scene, auto-advancing tabs, dark band, call-to-action buttons) with a briefing: a memo strip (status, proposed next step, decisions asked for), a four-point summary, the proof strip, one exhibit with a scorecard of what passed, what is not ready and what failed, the architecture diagram, a capabilities-at-a-glance table, the controls, the staged proposal with the pilot's scope, needs, measures and gate, and the decisions asked for."
+result = "Every number still comes from the reports. The failures (factors below their costs, noisy alerts, orchestration not built) sit next to the passes in the first screens. Build passes; no page-level horizontal scroll at 1280 or 390 px; the table scrolls inside its own box on phones."
+outcome = "worked"
+gist = "A reader deciding on a pilot needs the ask and the failures on the first screen; a landing page sells, a briefing lets the reader decide."
+evidence = ["web/app/page.tsx", "web/app/globals.css", "docs/design/07_site_and_reports.md"]
+
+[[finding]]
+id = "F56"
+date = "20261121T1652"
+area = "design"
+title = "Home page reduced to the architecture, without build progress"
+tried = "Removed the briefing's status strip, summary, proof numbers, exhibit scorecard, pilot stages and asks. The home page now holds the architecture diagram, one card per capability (delivers, used by, checked by, key risk), how a request flows, and the design rules. The unused hero scene was deleted."
+result = "One page reads as the design alone; results and status remain on the capability pages and in the Lab Notebook. Build passes; no horizontal page scroll at 1280 or 390 px."
+outcome = "worked"
+gist = "Mixing what is built with what is designed made both harder to read; the home page now shows only the design."
+evidence = ["web/app/page.tsx", "docs/design/07_site_and_reports.md"]
+
+[[finding]]
+id = "F57"
+date = "20261121T1730"
+area = "design"
+title = "Architecture diagram rebuilt with labelled connectors, one user, colours and icons"
+tried = "Replaced the SVG diagram with a CSS-grid diagram: inputs, the two engines, the Evaluator band (ledger, failures published), the Agent Studio and Systematic Credit, with the PM at both ends (asks and gets an evidence pack; signs off a strategy). Every connector names its payload (question, research task, checked facts, test results, passed signals only, strategy with costs and limits). Each capability got a colour and an icon, tags got colour by meaning (check, risk, failure). Users cut from six roles to one, the PM: the role picker and badges were removed, and each capability states what it gives the PM."
+result = "The vague labels (\"questions in, sourced results out\", \"results\") are gone; every arrow says what crosses it. Typecheck and build pass; no horizontal page scroll at 1280 or 390 px; phones get the layers as one chain in reading order."
+outcome = "worked"
+gist = "A diagram earns trust when every arrow names what crosses it, and a design reads clearer when it serves one user."
+evidence = ["docs/design/07_site_and_reports.md", "web/components/Icon.tsx", "web/lib/capabilities.ts"]
+
+[[finding]]
+id = "F58"
+date = "20261121T1735"
+area = "design"
+title = "Knowledge Engine defined as an active knowledge layer"
+tried = "Added the knowledge-layer design to the Knowledge Engine page and its capability data: four kinds of knowledge (documents, knowledge graph, definitions, decision traces), a maturity ladder L0 to L4 with L4 (active) as the target, five alert triggers, a thesis record with monitored premises and bitemporal dates, an illustrative alert from thesis to decision trace, four ways to capture unwritten PM judgement, and two new risks (stale theses, non-public information)."
+result = "The engine's job is now stated as telling the PM when the reason behind a position stops holding, not only as fact extraction; the prototype's evidence (fact precision, noisy alerts) is unchanged and stays on the page."
+outcome = "worked"
+gist = "A searchable document store answers what was written; the PM needs a layer that says when a premise breaks."
+evidence = ["web/components/KnowledgeLayer.tsx", "web/lib/capabilities.ts", "docs/design/07_site_and_reports.md"]
+
+
+[[finding]]
+id = "F59"
+date = "20261121T1750"
+area = "design"
+title = "Agent Studio renamed Autonomous Agent Studio and moved off the PM's path"
+tried = "Renamed the Agent Studio to Autonomous Agent Studio and made it the AI team's research workbench rather than the PM's entry point: the diagram's top-left now shows the team posing ideas and getting back an evidence pack; the PM's end shows premise alerts, briefs, signals and strategy sign-off. The request flow starts from the team's idea; the Studio's page says the PM never operates it."
+result = "The PM's touchpoints are only outputs that passed the Evaluator; the exploration loop, with its many failed trials, stays with the team. Typecheck, build and tests pass."
+outcome = "worked"
+gist = "Keep the exploration loop with the builders; the PM sees only what survived testing."
+evidence = ["docs/design/07_site_and_reports.md", "web/lib/capabilities.ts", "web/app/page.tsx"]
+
+[[finding]]
+id = "F60"
+date = "20261121T1820"
+area = "design"
+title = "Architecture redrawn as a flywheel run by the AI team"
+tried = "Replaced the layered diagram with a six-stage platform flywheel (Know, Explore, Test, Signal, Invest, Learn) with the AI team at the hub and three light PM touchpoints; drew the Autonomous Agent Studio as a five-stage inner flywheel (Propose, Build, Test, Report, Remember) with its components marked built or planned; drew the Knowledge Engine as a bottom-up stack: sources, vendor knowledge graph, the team's knowledge layer, the context graph of decision traces, and services."
+result = "The loop shows where compounding comes from (decision traces and outcomes into the context graph, failed trials into the ledger). Typecheck, build and tests pass; no horizontal page scroll at 390 px on the home, Studio and Knowledge Engine pages."
+outcome = "worked"
+gist = "Draw the work as a loop the team runs; the PM touches it at three points and gets the value."
+evidence = ["web/components/Flywheel.tsx", "web/components/Platform.tsx", "web/app/page.tsx", "docs/design/07_site_and_reports.md"]
+
+[[finding]]
+id = "F61"
+date = "20261121T1850"
+area = "design"
+title = "Evaluator removed as a stage of the main flywheel"
+tried = "Asked whether Test needs to be its own stage on the platform flywheel. Kept the Evaluator but dropped the stage: the wheel is now Know, Explore, Signal, Invest, Learn; the Evaluator stays step 3 of the Studio's inner flywheel (tagged independent) and appears as a referee tag at the hub. A checkpoint drawn on the Explore to Signal arc was considered and rejected."
+result = "The wheel no longer draws the same step twice; the check is still visible and still independent of the proposer. Build and tests pass."
+outcome = "worked"
+gist = "A filter is not a flywheel stage: keep the referee, draw it where the testing happens."
+evidence = ["web/components/Platform.tsx", "docs/design/07_site_and_reports.md"]
+
+[[finding]]
+id = "F62"
+date = "20261121T1910"
+area = "p1"
+title = "Systematic Credit retargeted: agent judgement inside fixed rails"
+tried = "Set the target for Systematic Credit beyond agents operating a fixed engine: level 2 (agent judgements from filings, calls and news enter as factors) and level 3 (an agent writes a thesis per position and proposes entries and exits), with accounting, costs and limits fixed code at every level and the PM approving rules and limits. Agent books are judged forward (paper trading, post-cutoff dates) against the rules-based book; masked backtests are a weak check. Name kept. ADR-0027."
+result = "Design only; nothing of levels 1 to 3 is built. The page states what exists (engine, Evaluator, ledger) and what does not (the agent loop)."
+outcome = "mixed"
+gist = "Let agents supply the judgement and code supply the discipline, and judge the agent only on years it has not read."
+evidence = ["docs/decisions/0027-p1-agent-judgement-fixed-rails.md", "docs/design/03_p1_systematic_credit.md", "web/components/CreditAgents.tsx", "web/lib/capabilities.ts"]
+
+[[finding]]
+id = "F63"
+date = "20261121T2020"
+area = "design"
+title = "Flywheel prototype design cut to what the first turn reads"
+tried = "Reviewed the v0.1.0 prototype design with one test per part: does a stage of the first full turn read it, or does the acceptance test need it? Cut the Know extractor, entity graph and premise monitor, the Invest simulator (one kernel clock instead), the duplicate Brier in Signal, thesis and PM rating fields, spreads and bonds in the mock world, and the liquidity rail. Added one A.B.C version for the whole prototype with a bump script."
+result = "v0.2.0 has 4 kernel parts and fewer moving pieces per stage. The review also caught two acceptance errors: turn two could not see turn one's 4-quarter outcome without look-ahead (now turn t+4), and a one-seed noise test was luck (now rates over 20 seeds)."
+outcome = "caught"
+gist = "Keep a part only if the first turn reads it; the cut also exposed a test that needed look-ahead to pass."
+evidence = ["docs/design/flywheel/20261121T2020_v0.2.0_flywheel_prototype_en.html", "docs/design/flywheel/VERSION", "scripts/bump_version.sh", ".claude/skills/prototype-stage/SKILL.md"]

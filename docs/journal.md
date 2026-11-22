@@ -1184,3 +1184,148 @@ a report file directly.
 Next:     hosting (Design 07 §6) when chosen; the p5 page with its report.
 Evidence: web/, docs/decisions/0026-site-nextjs-static-export.md, docs/design/07_site_and_reports.md §7.2, F52
 Tags:     site, decision
+
+## 20261121T1627 — Site renamed Crediverse; home page rebuilt as a landing page with motion
+Context:  the home page read as a document (label, heading, four rows), and the name "Credit
+Research Lab" described a repository, not a product. Names considered and dropped: generic ones
+already used by credit-data products, and abstract ones that said nothing about credit.
+Decision: product name Crediverse, set once in `web/lib/brand.ts`; every page title uses it
+through the root layout's title template. An original mark (three bars) replaces nothing but text.
+Home page rebuilt: a hero scene that performs the Signal Forge result (question types in, decile
+bars grow, the issuer's own history is drawn as the reference, the Evaluator verdict lands), a
+proof strip of four numbers, banded sections (warm, one dark "design rules" band), capability
+tabs that advance every 8 s, and a closing call to the Lab Notebook. Motion is CSS-only
+(`web/app/motion.css`); `web/lib/motion.ts` only sets `data-inview` and drives the tabs.
+Capability and notebook pages stay static: motion there would not explain anything.
+Result:   typecheck and build pass. Browser checks: the scene plays once on entry; tabs advance
+and pause on hover; no horizontal scroll on any of the 12 pages at 1280 or 390 px; with reduced
+motion everything renders in its final state; light and dark both read correctly. A first
+attempt overflowed by 56 px because `main`'s gap also applied to the new grid columns; fixed.
+Next:     record the 5-minute walkthrough against this page.
+Evidence: web/app/page.tsx, web/components/HeroScene.tsx, web/app/motion.css, F53
+Tags:     site, design
+
+## 20261121T1632 — Each capability names the roles that use it
+Context:  the capabilities said what they do but not whose work they change.
+Decision: each capability now lists who works with it and what they do with it: AI team,
+quant research, portfolio manager, credit analyst, trader and risk. The home-page tab shows the
+roles as chips ("Used by"); each capability page has a "Who uses it" section with one line per
+role. The data sits in one `users` field in `web/lib/capabilities.ts`.
+Result:   typecheck and build pass; checked at 1280 and 390 px, no horizontal scroll.
+Evidence: web/lib/capabilities.ts, web/app/page.tsx, web/app/capabilities/[id]/page.tsx
+Tags:     site, design
+
+## 20261121T1642 — Capability map redrawn as an architecture diagram with roles
+Context:  the home page's capability map was a stack of boxes with text arrows; it showed the
+flow but not who works where.
+Decision: hand-drawn SVG diagram in layers, read bottom-up: inputs, the two engines, the Evaluator
+as a gate with a check where each result crosses it, then the entry point and the outlet. Roles
+appear as badges on each box; a role picker highlights where a role works and lists what it does.
+Lines from roles to boxes were rejected (fifteen crossings). Phones get their own narrow drawing.
+Result:   typecheck and build pass; no horizontal scroll at 1280 or 390 px; light and dark
+checked; role selection verified in the browser. F54.
+Evidence: web/components/ArchDiagram.tsx, web/app/page.tsx, F54
+Tags:     site, design
+
+## 20261121T1647 — Home page rewritten as a briefing for a pilot decision
+Context:  the home page read as a product landing page; its readers decide whether to fund a
+pilot, and a landing page hides the failures and the ask behind tabs and buttons.
+Decision: briefing order: answer first (status, next step, decisions asked for), four-point
+summary, proof strip, one exhibit with a pass/not-yet/failed scorecard, architecture diagram,
+capabilities table, controls, staged proposal with the pilot gate, decisions asked for. Auto
+tabs, the dark band and the call-to-action buttons removed.
+Result:   build passes; no horizontal page scroll at 1280 or 390 px. F55.
+Evidence: web/app/page.tsx, docs/design/07_site_and_reports.md, F55
+Tags:     site, design
+
+## 20261121T1652 — Home page reduced to the architecture
+Context:  the briefing version mixed the design with build progress, results and asks; the
+reader wants the architecture alone.
+Decision: home page keeps the diagram, capability cards (delivers, used by, checked by, key
+risk), the request flow and the design rules. Status, numbers, pilot stages and asks removed;
+they stay on capability pages and in the Lab Notebook. Hero scene component deleted.
+Result:   build passes; no horizontal page scroll at 1280 or 390 px. F56 (supersedes F55's page).
+Evidence: web/app/page.tsx, docs/design/07_site_and_reports.md, F56
+Tags:     site, design
+
+## 20261121T1730 — Architecture diagram rebuilt; the PM is the one user
+Context:  the diagram looked incomplete and used vague labels ("questions in, sourced results
+out"); the page lacked colour, tags and icons; six roles spread the design across teams.
+Decision: diagram rebuilt as a CSS grid with every connector naming its payload, the PM at both
+ends (question in, evidence pack out; sign-off before a portfolio), the Evaluator band with the
+ledger and published failures, and four inputs named. One colour and icon per capability; tags
+coloured by meaning. Users cut to the PM alone: peer research teams and the builders are not
+users. Role picker and badges removed; each capability states what it gives the PM.
+Result:   typecheck and build pass; no horizontal page scroll at 1280 or 390 px. F57.
+Evidence: web/components/ArchDiagram.tsx, web/app/page.tsx, F57
+Tags:     site, design
+
+## 20261121T1735 — Knowledge Engine defined as an active knowledge layer
+Context:  the Knowledge Engine read as fact extraction plus alerts; it did not say what makes a
+knowledge layer more than search.
+Decision: its page now carries the four kinds of knowledge, the L0 to L4 maturity ladder (target
+L4, active), five alert triggers, the thesis record with monitored premises, an illustrative
+alert ending in a decision trace, and ways to capture unwritten PM judgement. Two risks added:
+stale theses (one owner, 90-day coverage trigger) and non-public information (walled off).
+Result:   page builds; prototype evidence unchanged. F58.
+Evidence: web/components/KnowledgeLayer.tsx, web/lib/capabilities.ts, F58
+Tags:     site, design, p4
+
+
+## 20261121T1750 — Autonomous Agent Studio is the AI team's workbench
+Context:  the diagram had the PM asking questions in the Agent Studio; in practice the PM does not
+use it. Only the AI team uses it to research and explore new ideas.
+Decision: renamed to Autonomous Agent Studio, role "Workbench", for the AI team only. The
+diagram's top-left is the team posing ideas (idea in, evidence pack out); the PM's end lists
+premise alerts, briefs and signals plus strategy sign-off. Request flow starts at the team's idea.
+Result:   typecheck, build and tests pass. F59.
+Evidence: web/components/ArchDiagram.tsx, web/lib/capabilities.ts, F59
+Tags:     site, design, p5
+
+## 20261121T1820 — Architecture redrawn as a flywheel
+Context:  the PM will not interact heavily with the platform; the AI team runs it. A
+request pipeline with the PM at both ends misdescribed that.
+Decision: home page now shows a six-stage flywheel (Know, Explore, Test, Signal, Invest, Learn)
+with the team at the hub and three light PM touchpoints; the Autonomous Agent Studio as an inner
+flywheel (Propose, Build, Test, Report, Remember) with components marked built or planned; the
+Knowledge Engine as a stack: vendor knowledge graph, the team's knowledge layer, context graph,
+services. The layered diagram component was deleted.
+Result:   typecheck, build and tests pass; no horizontal scroll at 390 px. F60.
+Evidence: web/components/Flywheel.tsx, web/components/Platform.tsx, F60
+Tags:     site, design
+
+## 20261121T1850 — Evaluator is no longer a stage of the main flywheel
+Context:  Test appeared as stage 3 of the platform wheel and again as step 3 of the Studio's
+inner wheel; it filters work rather than producing an output for the next stage.
+Decision: main wheel cut to five stages (Know, Explore, Signal, Invest, Learn). The Evaluator stays
+mandatory and independent: step 3 of the Studio loop (tagged independent), a referee tag at the
+hub, and the "checked by" tag on every capability. A checkpoint on the Explore to Signal arc was
+rejected as cluttering the wheel.
+Result:   build and tests pass. F61.
+Evidence: web/components/Platform.tsx, F61
+Tags:     site, design
+
+## 20261121T1910 — Systematic Credit: agent judgement, fixed rails
+Context:  v0's classic factors found no edge after costs; the question was whether the capability
+can be run by agents, and the answer wanted was more than agents operating a fixed engine.
+Decision: three levels (agents operate, agents judge inside the signal, agents build the book with
+a thesis per position), level 3 the target. Accounting, costs, limits and liquidity stay fixed code
+at every level; the PM approves rules and limits. Agent books judged forward (paper trading, dates
+after the model cutoff) against the rules-based book, because a model's backtest over years it has
+read is contaminated. Name kept as Systematic Credit. ADR-0027.
+Result:   design only; page, capability data and the p1 design doc updated. F62.
+Evidence: docs/decisions/0027-p1-agent-judgement-fixed-rails.md, F62
+Tags:     p1, design, site
+
+## 20261121T2020 — Flywheel prototype design simplified (v0.2.0)
+Context:  review of the v0.1.0 design for simplicity before any code.
+Decision: every part kept only if a stage of the first full turn reads it or the acceptance test
+needs it. Know cut to one read function (no extractor, entity graph or premise monitor); one
+kernel clock replaces the Invest simulator; Brier computed once, in Learn; thesis and PM rating
+removed from the contracts; mock world reduced to leverage, ratings, returns and noise; liquidity
+rail deferred. Two acceptance errors fixed: a 4-quarter outcome cannot appear one turn later
+(now turn t+4), and "all noise rejected" on one seed is luck (now rates over 20 seeds).
+The prototype gets one A.B.C version (`docs/design/flywheel/VERSION`, `make flywheel-version`).
+Result:   snapshots 20261121T2020_v0.2.0; skill `prototype-stage`. F63.
+Evidence: docs/design/flywheel/, scripts/bump_version.sh, F63
+Tags:     design, cut, process
