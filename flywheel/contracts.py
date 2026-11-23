@@ -137,3 +137,34 @@ class View:
     as_of: pd.Timestamp
     stance: str  # "underweight"
     reason: str
+
+
+@dataclass(frozen=True)
+class Hypothesis:
+    """Agent or PM -> Studio: the unit of work (ADR-0041). ``kind`` is "signal" (``params`` is
+    a recipe of the Forge) or "event" (``params`` holds a rule: themes, within_q, condition).
+    ``statement`` is the claim, ``prediction`` what must be seen if it is true, ``test`` how
+    the Evaluator decides; ``source`` is the agent or the note that proposed it."""
+
+    id: str
+    kind: str
+    statement: str
+    prediction: str
+    test: str
+    params: dict
+    source: str
+
+
+@dataclass(frozen=True)
+class Question:
+    """PM -> Knowledge Engine -> Studio, digested from a note: a rule to test as an event
+    hypothesis (fields as ``Skill``) and the team picked to test it. The answer is reported to
+    the PM and never traded."""
+
+    question_id: str
+    themes: tuple[str, ...]
+    within_q: int
+    condition: tuple[str, str] | None
+    team: tuple[str, ...]
+    text: str
+    source_id: str

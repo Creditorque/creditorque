@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 41 · Did not work: 16 · Mixed: 18 · Caught before it mattered: 19
+Worked: 42 · Did not work: 17 · Mixed: 18 · Caught before it mattered: 19
 
 ## Gist: worked
 
@@ -51,6 +51,7 @@ Worked: 41 · Did not work: 16 · Mixed: 18 · Caught before it mattered: 19
 - **F90** What a PM knows can go through the same examiner as a signal: file it as data, test it where it speaks, trade it only after a verdict, and grade it afterwards.
 - **F92** Split a book's return with an identity, not with reruns: weights times return in excess of the book sum exactly, and then each source has to pay its own way.
 - **F93** Mock a new input by what makes it different from the old one (when it is known, how noisy it is) and give it a decoy that is independent by construction, not by hope.
+- **F95** Make a team a list of names you can refuse before it runs, and make registration the Evaluator's job whatever the team is: then the trial count cannot depend on who was picked.
 
 ## Gist: did not work
 
@@ -70,6 +71,7 @@ Worked: 41 · Did not work: 16 · Mixed: 18 · Caught before it mattered: 19
 - **F78** A rule fixed before the run is followed even when the miss is two events; and both honest tests say the same thing: three or four time blocks cannot support a discovery in a family of 22.
 - **F83** One decision date is one time block whatever the number of issuers: a rule that acts on it is a coin toss, and a 12-turn run never holds more than two. Count a rule's errors over every turn it acts in, not at the end.
 - **F89** A world of ten downgrades a year cannot carry two diffuse causes; and a rule must be compared with the same cases when it did not fire, or membership of a group passes for skill.
+- **F96** An event rule is tested by the number of events, not the number of rows: a large effect on ten names and eight shocks is still eight noisy observations.
 
 ## All findings
 
@@ -824,3 +826,19 @@ Worked: 41 · Did not work: 16 · Mixed: 18 · Caught before it mattered: 19
 - Tried: The same run as F93, compared with v1.7.0 on the same seeds 0-19 (the new records come from their own random stream, so every other record of a seed is unchanged). In v1.7.0 the book traded one approved recipe (leverage change) and the PM's skills; in v1.8.0 it trades four recipes that read the same leverage cause (spread change, tone, leverage change, spread momentum) and the same skills, taking the largest edge per issuer under the same turnover cap.
 - Result: Before costs the 20 seeds earn 0.554 of NAV against 0.527; costs 0.088 against 0.080; median after costs 2.35% against 2.34%. Split by seed: in the 18 seeds where the leverage recipe is approved in both versions, 0.502 before costs in both and costs 0.079 in both; the whole difference is seeds 0 and 1, where v1.7.0 approved no recipe (0.035 against 0.025, and 0.016 against 0). After costs the book is lower than in v1.7.0 in 6 of 20 seeds. Accounts before costs: the recipes together 0.371 (leverage change 0.085, spread change 0.136, tone 0.131, momentum 0.020) where the leverage recipe alone had 0.290; the true skill 0.159 where it had 0.206; each account is above zero after costs in every seed where it exists. Where the leverage cause stops, four signals have to be withdrawn: median after costs 0.79% against 1.00%, a median of 2,744 decisions a seed against 1,272, costs 0.061 against 0.049. A first draft of this finding credited the three signals with +5%; a review split it by seed. Not measured: a book with the new signals and without the leverage recipe; a combination of the signals into one probability.
 - Evidence: `docs/decisions/0040-flywheel-forge-reads-spreads-and-text.md`, `docs/decisions/0039-flywheel-edge-over-reference-and-attribution.md`, `flywheel/invest.py`, `flywheel/run.py`
+
+### F95 · 20261122T2026 · flywheel — The Studio as teams picked from a catalogue of agents: four teams register every trial in 60 of 60 runs, and a rule the Studio proposed itself is approved in 16 of 20 markets
+
+**Outcome: Worked.** Make a team a list of names you can refuse before it runs, and make registration the Evaluator's job whatever the team is: then the trial count cannot depend on who was picked.
+
+- Tried: ADR-0041, step 4 of ADR-0037. A hypothesis (signal or event) is the unit of work. Seven scripted agents are catalogue entries; a team is an ordered list of their names, refused before anything is registered unless it holds the Evaluator before the Reporter. Each agent acts once on a shared record of work; the Evaluator registers every hypothesis the team took up as one family, and one that no agent forecast ends as failed. Four teams a seed: Signal Search (27 recipes), Skill Audit (the PM's 3 skills), an Event Impact Study (one event hypothesis per theme with published exposures: one true, one decoy; an approved one fires insights and trades as a skill does) and a team the PM picked for one question (an answer, never traded; a picked team holding an agent that proposes hypotheses is refused, after a review found it could have traded a signal). Condition 13 fixed before the first run. Run on seeds 0-19 once, after the change of F96.
+- Result: Thirteen conditions hold. Teams complete in 60 of 60 runs with 27, 3, 2 and 1 trials a seed; the true event hypothesis approved in 16 / 20, the decoy in 0, nothing in the no-cause world; the PM's question (true) answered yes in 19 / 20; the PM's true skill 20 / 20; factor 20 / 20, withdrawn although its cause holds in 2 seeds (the bar is 2); active return after costs above zero in 20 / 20. The Studio's rule has an account in 16 seeds, above zero in all, 0.055 of NAV before costs; it shares every position with the PM's skill, so that is not what it added. Limits: no agent is a language model; the picked team has the same members as Skill Audit; the world differs from v1.8.0's, so the book's return is not comparable.
+- Evidence: `docs/decisions/0041-flywheel-studio-hypotheses-catalogue-teams.md`, `flywheel/teams.py`, `flywheel/explore.py`, `flywheel/run.py`, `tests/flywheel/test_studio_teams.py`
+
+### F96 · 20261122T2026 · flywheel — An event hypothesis on one theme of 10 issuers failed the bar on development seeds (11 of 20) with a large measured effect; one world parameter was changed
+
+**Outcome: Did not work.** An event rule is tested by the number of events, not the number of rows: a large effect on ten names and eight shocks is still eight noisy observations.
+
+- Tried: The Event Impact Study's hypothesis on the real published theme, on development seeds 100-119 in the world of v1.8.0: 10 exposed issuers, a shock in a quarter with probability 0.15, each exposed issuer downgraded a year later with probability 0.3. Bar fixed before the run: approved in at least 13 of 20.
+- Result: Approved in 11 / 20. In the 9 seeds that turned it down the downgrade rate was 33% to 46% where the rule fired against 3% to 9% where it did not, with p-values of 0.05 to 0.64. The PM's skill on two themes together, with twice the shocks, was approved in 18 / 20 on the same seeds. Cause: a shock that hits 2 or fewer of 10 issuers (probability 0.38 at 0.3) scores worse than the reference, and one theme has about 8 shocks in the tested span, so the sign-flip test over yearly blocks often cannot reach 0.025. Stated before any run on seeds 0-19. Counted afterwards: 14.8% of yearly blocks with a firing counted against the hypothesis; two of the nine seeds had 5 or fewer such blocks and could not pass; in one the issuer test on 10 clusters was the one that failed. The owner chose one change, a rough estimate from that count made once and not searched: hazard 0.5 (probability 0.055, blocks against 5.9%). The same seeds then give 17 / 20, and seeds 0-19 give 16 / 20; there the four seeds that turned it down fired at 50% to 55% against 2% to 7%. One tuning trial, counted. Not built: a test that counts events instead of yearly blocks.
+- Evidence: `docs/decisions/0041-flywheel-studio-hypotheses-catalogue-teams.md`, `flywheel/world.py`, `flywheel/run.py`, `tests/flywheel/test_world_and_store.py`

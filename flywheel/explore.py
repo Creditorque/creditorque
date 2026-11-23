@@ -1,5 +1,14 @@
 """Autonomous Agent Studio (stage 3): agents propose, the Signal Forge makes, the judge decides.
 
+Since ADR-0041 the unit of work is a hypothesis and the work is done by a team: an ordered
+list of entries of the agent catalogue (``flywheel.teams``), checked before it runs. Each
+agent is a method here that reads and adds to one ``Work``; the Evaluator registers every
+hypothesis of the team as one family of trials, and the Reporter writes a line for each.
+Three teams are predefined: Signal Search (``run``), Skill Audit (``audit``) and Event Impact
+Study (``events``); ``ask`` runs a team the PM picked on the PM's question. What they return
+differs: an approved signal, an approved skill, an approved rule (traded as a skill is), and
+an answer that is reported and never traded.
+
 Design 08, ADR-0037. The Idea agent proposes specs, each a recipe of the Signal Forge put on
 trial: the scripted agent proposes every recipe (27), ``flywheel.idea`` holds the ``claude -p``
 agent (ADR-0030), asked once per Studio. A spec whose id is already in the ledger is skipped,
@@ -27,13 +36,14 @@ from functools import partial
 
 import pandas as pd
 
-from . import know
+from . import know, teams
 from . import signals as forge
-from .contracts import Context, PassedSpec, Skill, SpecRecord
+from .contracts import Context, Hypothesis, PassedSpec, Question, Skill, SpecRecord
 from .judge import PASS, TERMINAL, Judgement, Ledger, judge_family, walk_forward
 from .kernel import HORIZON_Q, TARGET
 from .store import PITStore
 
+NO_FORECAST = "NO FORECAST"  # the line of a hypothesis the team made no forecast for
 SUSPEND_AFTER = 3  # consecutive blocks at or below zero (set on development seeds, step 4e)
 
 
@@ -81,6 +91,32 @@ def skill_predictions(rows: pd.DataFrame) -> pd.DataFrame:
 
 
 @dataclass
+class Work:
+    """What a team's agents hand from one to the next, for one run of the team at ``t``."""
+
+    store: PITStore
+    t: pd.Timestamp
+    family: str
+    done: frozenset[str]  # trial ids already in the ledger: a hypothesis is one trial
+    hyps: dict[str, Hypothesis] = field(default_factory=dict)
+    rows: dict[str, pd.DataFrame] = field(default_factory=dict)  # labelled history
+    make: dict[str, Callable[[], pd.DataFrame]] = field(default_factory=dict)  # forecasts
+    judged: dict[str, Judgement] | None = None  # None: the Evaluator has not judged
+    approved: list[str] = field(default_factory=list)
+    lines: dict[str, dict] = field(default_factory=dict)  # the Reporter's, per hypothesis
+
+    def add(self, hyps) -> None:
+        for h in hyps:
+            if h.id in self.hyps:
+                raise ValueError(f"the hypothesis {h.id} was proposed twice")
+            if h.id not in self.done:
+                self.hyps[h.id] = h
+
+    def of(self, kind: str) -> list[Hypothesis]:
+        return [h for h in self.hyps.values() if h.kind == kind]
+
+
+@dataclass
 class Explore:
     ledger: Ledger
     family: str
@@ -93,6 +129,14 @@ class Explore:
     skills_withdrawn: list[str] = field(default_factory=list)
     skill_report: dict[str, dict] = field(default_factory=dict)
     report: dict[str, dict] = field(default_factory=dict)  # the template Reporter
+    # Event Impact Study: every rule it proposed, those approved, those the live check stops.
+    rules: list[Skill] = field(default_factory=list)
+    events_passed: list[str] = field(default_factory=list)
+    events_withdrawn: list[str] = field(default_factory=list)
+    event_report: dict[str, dict] = field(default_factory=dict)
+    answers: dict[str, dict] = field(default_factory=dict)  # per question of the PM
+    # team name -> its agents, its family and the hypotheses it judged, once it has judged.
+    team_log: dict[str, dict] = field(default_factory=dict)
     _specs: list[dict] | None = field(default=None, repr=False)  # the agent is asked once
 
     def run(
@@ -102,72 +146,197 @@ class Explore:
         contexts: dict[str, Context],
         records: dict[str, SpecRecord] | None = None,
     ) -> list[PassedSpec]:
-        """The specs approved at t: judge the new ones once, then drop every passed spec
-        whose live record in ``records`` says stop. ``contexts`` is unused by both Idea
-        agents (ADR-0030)."""
-        self._judge(store, t)
+        """Signal Search. The specs approved at t: judge the new ones once, then drop every
+        passed spec whose live record in ``records`` says stop. ``contexts`` is unused by both
+        Idea agents (ADR-0030)."""
+        self.study("signal-search", teams.TEAMS["signal-search"], store, t, self.family)
         ids = [p.spec_id for p in self.passed]
         self.withdrawn = suspended(ids, {} if records is None else records)
         return [p for p in self.passed if p.spec_id not in self.withdrawn]
 
-    def _judge(self, store: PITStore, t: pd.Timestamp) -> None:
-        """Judge the specs not yet in the ledger once enough labelled history exists."""
+    def audit(
+        self,
+        store: PITStore,
+        t: pd.Timestamp,
+        skills: list[Skill],
+        records: dict[str, SpecRecord] | None = None,
+    ) -> list[str]:
+        """Skill Audit. The ids of the PM's skills approved at t. Each skill is one trial,
+        judged once, in the family ``<family>.skills``, when every skill has the labelled
+        history; an approved skill whose live record in ``records`` says stop is dropped, as a
+        spec is. The family is judged whole, so a skill that turns up after it is closed is
+        refused, as a new spec is. A skill has scores only on dates it fired: a block of its
+        live record is four such dates, which may span more than one label horizon."""
+        w = self.study("skill-audit", teams.TEAMS["skill-audit"], store, t,
+                       f"{self.family}.skills", [teams.of_skill(sk) for sk in skills])  # fmt: skip
+        self.skill_report |= w.lines
+        self.skills_passed += w.approved
+        self.skills_withdrawn = suspended(self.skills_passed, {} if records is None else records)
+        return [i for i in self.skills_passed if i not in self.skills_withdrawn]
+
+    def events(
+        self, store: PITStore, t: pd.Timestamp, records: dict[str, SpecRecord] | None = None
+    ) -> list[str]:
+        """Event Impact Study. The ids of the event hypotheses approved at t, in the family
+        ``<family>.events``; ``rules`` holds every one it proposed, as a rule the Knowledge
+        Engine can run. An approved rule is traded and withdrawn as an approved skill is."""
+        w = self.study("event-impact-study", teams.TEAMS["event-impact-study"], store, t,
+                       f"{self.family}.events")  # fmt: skip
+        self.rules += [teams.rule(w.hyps[i]) for i in w.lines]
+        self.event_report |= w.lines
+        self.events_passed += w.approved
+        self.events_withdrawn = suspended(self.events_passed, {} if records is None else records)
+        return [i for i in self.events_passed if i not in self.events_withdrawn]
+
+    def ask(self, store: PITStore, t: pd.Timestamp, questions: list[Question]) -> None:
+        """Run each question of the PM once with the team the PM picked, in a family of its
+        own (``<family>.ask.<question id>``). The answer goes to ``answers``: nothing here is
+        handed to Systematic Credit. A picked team that holds an agent proposing hypotheses
+        of its own is refused: what it approved could trade, and it would take trial ids from
+        the standing teams. One family per question, so k questions are k uncorrected tests."""
+        for q in questions:
+            mine = [a for a in q.team if a in teams.PROPOSERS]
+            if mine:
+                raise ValueError(f"a picked team answers the question asked; drop {mine}")
+            h = teams.event_hypothesis(q.question_id, q.themes, q.within_q, q.condition,
+                                       q.source_id)  # fmt: skip
+            w = self.study(teams.PICKED, q.team, store, t,
+                           f"{self.family}.ask.{q.question_id}", [h])  # fmt: skip
+            for i, line in w.lines.items():
+                self.answers[i] = {"question": q.text, "team": list(q.team), **line}
+
+    def study(
+        self,
+        name: str,
+        team: tuple[str, ...],
+        store: PITStore,
+        t: pd.Timestamp,
+        family: str,
+        asked: list[Hypothesis] = (),
+    ) -> Work:
+        """Run one team at t on the hypotheses ``asked`` and on those its own agents propose.
+        A hypothesis whose id is already in the ledger is not taken up again. The team is
+        checked first; each agent then acts once, in the order listed."""
+        teams.check(tuple(team))
+        done = frozenset(e["trial_id"] for e in self.ledger.events() if "trial_id" in e)
+        w = Work(store, t, family, done)
+        w.add(asked)
+        for a in team:
+            getattr(self, "_" + a.replace("-", "_"))(w)
+        if w.judged is not None:
+            log = self.team_log.setdefault(name, {"agents": list(team), "families": []})
+            log["families"].append({"family": family, "hypotheses": list(w.hyps)})
+        return w
+
+    # --- the catalogue's agents: each reads the Work and adds to it ---------------------
+
+    def _idea(self, w: Work) -> None:
         if self._specs is None:
             self._specs = self.agent()
-        done = {e["trial_id"] for e in self.ledger.events() if "trial_id" in e}
-        new = [s for s in self._specs if forge.recipe_id(s) not in done]
-        if not new:
-            return
-        if self.ledger.family_closed(self.family):
-            raise RuntimeError(f"family {self.family} is closed; new specs need a new family")
-        rows = {forge.recipe_id(s): forge.labelled(store, s, t, self.calendar) for s in new}
-        if len(rows) != len(new):
+        hyps = [teams.signal_hypothesis(s) for s in self._specs]
+        if len({h.id for h in hyps}) != len(hyps):
             raise ValueError("the Idea agent proposed the same recipe twice")
+        w.add(hyps)
+
+    def _event_reader(self, w: Work) -> None:
+        w.add(teams.event_reader(w.store.as_of(w.t)))
+
+    def _knowledge_retriever(self, w: Work) -> None:
+        for h in w.of(teams.EVENT):
+            w.rows[h.id] = know.skill_rows(w.store, teams.rule(h), w.t, self.calendar)
+
+    def _signal_builder(self, w: Work) -> None:
+        for h in w.of(teams.SIGNAL):
+            w.rows[h.id] = forge.labelled(w.store, h.params, w.t, self.calendar)
+            w.make[h.id] = partial(forge.predictions, w.rows[h.id])
+
+    def _analyst(self, w: Work) -> None:
+        for h in w.of(teams.EVENT):
+            if h.id in w.rows:
+                w.make[h.id] = partial(skill_predictions, w.rows[h.id])
+
+    def _evaluator(self, w: Work) -> None:
+        """Wait until every hypothesis with a history has enough of it, then register them
+        all, close the family and judge it whole. A hypothesis no agent of the team made a
+        forecast for is still registered, and ends as failed."""
+        if not w.hyps:
+            return
+        if self.ledger.family_closed(w.family):
+            raise RuntimeError(f"family {w.family} is closed; a new hypothesis needs a new one")
         need = forge.MIN_TRAIN_DATES + forge.TEST_DATES
-        if min(r["decision_at"].nunique() for r in rows.values()) < need:
-            return  # wait until every spec has the history: one whole family
-        judged = self._trial_family(
-            self.family,
-            {
-                forge.recipe_id(s): (
-                    f"{s['transform']} of {s['field']} predicts {TARGET}",
-                    {**s, "min_train_dates": forge.MIN_TRAIN_DATES,
-                     "test_dates": forge.TEST_DATES, "seed": self.seed},
-                    partial(forge.predictions, rows[forge.recipe_id(s)]),
-                )
-                for s in new
-            },
+        if any(r["decision_at"].nunique() < need for r in w.rows.values()):
+            return  # one whole family: nothing is registered until all can be judged
+        setup = {"min_train_dates": forge.MIN_TRAIN_DATES, "test_dates": forge.TEST_DATES,
+                 "seed": self.seed}  # fmt: skip
+        w.judged = self._trial_family(
+            w.family,
+            {h.id: (h.statement, {**h.params, **setup}, w.make.get(h.id))
+             for h in w.hyps.values()},
         )  # fmt: skip
-        for s in new:
-            sid = forge.recipe_id(s)
-            j = judged[sid]
-            self.report[sid] = {
-                "field": s["field"], "transform": s["transform"], "role": s.get("role"),
-                "judged_at": str(t.date()), "verdict": j.verdict, "bss": round(j.bss, 4),
-                "p_value": j.p_value, "p_value_bh": round(j.p_value_bh, 4),
-                "n_trials": j.n_trials, "n_blocks": j.n_blocks,
-            }  # fmt: skip
-            if j.verdict == PASS:
-                spec = PassedSpec(sid, s["field"], s["transform"], TARGET, HORIZON_Q, sid)
+        for h in w.hyps.values():
+            j = w.judged.get(h.id)
+            if j is None or j.verdict != PASS:
+                continue
+            if h.kind == teams.SIGNAL:
+                s = h.params
+                spec = PassedSpec(h.id, s["field"], s["transform"], TARGET, HORIZON_Q, h.id)
                 # The Forge names each score by its recipe: the approved recipe must be the
                 # one judged, or the live record would never find the spec's scores.
-                if forge.recipe_id(spec.recipe) != sid:
-                    raise ValueError(f"spec {sid} is not the recipe {spec.recipe}")
+                if forge.recipe_id(spec.recipe) != h.id:
+                    raise ValueError(f"spec {h.id} is not the recipe {spec.recipe}")
                 self.passed.append(spec)
+                w.approved.append(h.id)
+            else:
+                # An event hypothesis suggests an underweight: it is approved only if the
+                # judge passes it and its firing raises the measured rate, not lowers it.
+                on, off = know.measured_rates(w.rows[h.id])
+                if on > off:
+                    w.approved.append(h.id)
+
+    def _reporter(self, w: Work) -> None:
+        """One line per hypothesis the Evaluator took up. Lines on signals are also kept in
+        ``report``; the caller files the others."""
+        if w.judged is None:
+            return
+        for h in w.hyps.values():
+            j = w.judged.get(h.id)
+            line = {"judged_at": str(w.t.date())}
+            if h.kind == teams.SIGNAL:
+                s = h.params
+                line = {"field": s["field"], "transform": s["transform"], "role": s.get("role"),
+                        **line}  # fmt: skip
+            if j is None:
+                line |= {"verdict": NO_FORECAST}
+            else:
+                line |= {"verdict": j.verdict, "bss": round(j.bss, 4), "p_value": j.p_value,
+                         "p_value_bh": round(j.p_value_bh, 4), "n_trials": j.n_trials,
+                         "n_blocks": j.n_blocks}  # fmt: skip
+            if h.kind == teams.EVENT:
+                if h.id in w.rows:
+                    on, off = know.measured_rates(w.rows[h.id])
+                    line |= {"rate_fired": round(on, 4), "rate_not_fired": round(off, 4),
+                             "fired_rows": int((w.rows[h.id]["x"] > 0).sum())}  # fmt: skip
+                line["approved"] = h.id in w.approved
+            w.lines[h.id] = line
+            if h.kind == teams.SIGNAL:
+                self.report[h.id] = line
 
     def _trial_family(
-        self, family: str, trials: dict[str, tuple[str, dict, Callable[[], pd.DataFrame]]]
+        self, family: str, trials: dict[str, tuple[str, dict, Callable[[], pd.DataFrame] | None]]
     ) -> dict[str, Judgement]:
         """Register each trial before its forecasts are made, close the family, then have the
         judge decide every one against the whole family. ``trials``: id -> (hypothesis,
-        params, a call that returns the trial's forecasts)."""
+        params, a call that returns the trial's forecasts, or None: the trial fails)."""
         registered: list[str] = []
         try:
             preds = {}
             for tid, (hypothesis, params, make) in trials.items():
                 self.ledger.register(family, tid, hypothesis, params)
                 registered.append(tid)
-                preds[tid] = make()
+                if make is None:
+                    self.ledger.fail(tid, "the team made no forecast for it")
+                else:
+                    preds[tid] = make()
             self.ledger.close(family)
             # One block per label horizon. Labels of neighbouring blocks still overlap at the
             # boundary; the sign-flip test treats blocks as independent (Design 08 "Why").
@@ -179,56 +348,3 @@ class Explore:
             if not self.ledger.family_closed(family):
                 self.ledger.close(family)
             raise
-
-    def audit(
-        self,
-        store: PITStore,
-        t: pd.Timestamp,
-        skills: list[Skill],
-        records: dict[str, SpecRecord] | None = None,
-    ) -> list[str]:
-        """The ids of the PM's skills approved at t. Each skill is one trial, judged once, in
-        the family ``<family>.skills``, when every skill has the labelled history; an approved
-        skill whose live record in ``records`` says stop is dropped, as a spec is. The family
-        is judged whole, so a skill that turns up after it is closed is refused, as a new
-        spec is. A skill has scores only on dates it fired: a block of its live record is
-        four such dates, which may span more than one label horizon."""
-        family = f"{self.family}.skills"
-        done = {e["trial_id"] for e in self.ledger.events() if "trial_id" in e}
-        new = [sk for sk in skills if sk.skill_id not in done]
-        if new:
-            if self.ledger.family_closed(family):
-                raise RuntimeError(f"family {family} is closed; a new skill needs a new family")
-            rows = {sk.skill_id: know.skill_rows(store, sk, t, self.calendar) for sk in new}
-            need = forge.MIN_TRAIN_DATES + forge.TEST_DATES
-            if min(r["decision_at"].nunique() for r in rows.values()) >= need:
-                judged = self._trial_family(
-                    family,
-                    {
-                        sk.skill_id: (
-                            f"where {sk.skill_id} fires, {TARGET} is more frequent",
-                            {"themes": list(sk.themes), "within_q": sk.within_q,
-                             "condition": sk.condition, "source": sk.source_id,
-                             "min_train_dates": forge.MIN_TRAIN_DATES,
-                             "test_dates": forge.TEST_DATES, "seed": self.seed},
-                            partial(skill_predictions, rows[sk.skill_id]),
-                        )
-                        for sk in new
-                    },
-                )  # fmt: skip
-                for sk in new:
-                    j, (on, off) = judged[sk.skill_id], know.measured_rates(rows[sk.skill_id])
-                    self.skill_report[sk.skill_id] = {
-                        "judged_at": str(t.date()), "verdict": j.verdict, "bss": round(j.bss, 4),
-                        "p_value": j.p_value, "p_value_bh": round(j.p_value_bh, 4),
-                        "n_trials": j.n_trials, "n_blocks": j.n_blocks,
-                        "rate_fired": round(on, 4), "rate_not_fired": round(off, 4),
-                        "fired_rows": int((rows[sk.skill_id]["x"] > 0).sum()),
-                        # A skill suggests an underweight: it is approved only if the judge
-                        # passes it and its firing raises the measured rate, not lowers it.
-                        "approved": j.verdict == PASS and on > off,
-                    }  # fmt: skip
-                    if self.skill_report[sk.skill_id]["approved"]:
-                        self.skills_passed.append(sk.skill_id)
-        self.skills_withdrawn = suspended(self.skills_passed, {} if records is None else records)
-        return [i for i in self.skills_passed if i not in self.skills_withdrawn]

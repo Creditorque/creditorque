@@ -110,9 +110,10 @@ def test_downgrade_rate_is_about_five_percent_a_year():
     assert 0.04 < annual < 0.06
     assert min(counts) > 60
     # With the event cause on (ADR-0038): 2 real themes x 10 issuers x 0.15 shocks a quarter
-    # x 0.3 = 0.9 more downgrades a quarter on 2.5, about 6.9% a year.
+    # x 0.5 = 1.5 more downgrades a quarter on 2.5, about 8% a year (0.3 and 6.9% until
+    # ADR-0041).
     both = np.mean([count(s, TRUTH) for s in range(10)]) / (200 * 40) * 4
-    assert 0.06 < both < 0.075
+    assert 0.07 < both < 0.09
 
 
 def test_fit_recovers_the_stated_truth():
@@ -430,10 +431,10 @@ def test_exposed_issuers_are_hit_in_the_fourth_quarter_after_a_real_shock_only()
             if kind == "real":
                 share["real, a quarter off"].append(hit.iloc[k + 1][members].mean())
     m = {k: float(np.mean(v)) for k, v in share.items()}
-    assert 0.25 < m["real, on the quarter"] < 0.37  # 0.3, plus the leverage cause
+    assert 0.45 < m["real, on the quarter"] < 0.57  # 0.5, plus the leverage cause
     # A quarter later the only extra is another shock that happened to fall a quarter after
-    # this one: 0.15 x 0.3 on top of 1.3% a quarter.
-    assert m["real, a quarter off"] < 0.09 and m["decoy, on the quarter"] < 0.03
+    # this one: 0.15 x 0.5 on top of 1.3% a quarter.
+    assert m["real, a quarter off"] < 0.12 and m["decoy, on the quarter"] < 0.03
 
 
 def test_shocks_go_on_after_the_leverage_cause_stops_and_a_lag_of_zero_is_refused():

@@ -10,12 +10,24 @@ from flywheel.run import NULL_TRUTH, STOP_TRUTH, factor_account, run_seed
 from flywheel.run import accept as _accept
 
 
+def _team(hypotheses=2, registered=2, ended=2, closed=True) -> dict:
+    return {"agents": [], "hypotheses": hypotheses, "registered": registered, "ended": ended,
+            "closed": closed}  # fmt: skip
+
+
+NAMES = ("signal-search", "event-impact-study", "skill-audit", "picked")
+TEAMS4 = {k: _team() for k in NAMES}
+
+
 def _run(
     factor: bool, noise: int, traces=(10, 10, 0), net=0.01, off=False,
     skills=("skill-shock",), paths=(5, 0), own=0.01, gap=0.0,
     spread=True, tone=True, masked=0.0, texts=100,
+    events=None, answer=False, teams=TEAMS4,
 ) -> dict:  # fmt: skip
     checked, found, early = traces
+    if events is None:  # by default the true event hypothesis is approved where the factor is
+        events = ("event-energy",) if factor else ()
     passed = [{"field": "net_leverage"}] * factor + [{"field": "field_01"}] * noise
     return {
         "factor_passed": factor, "noise_passed": noise, "passed": passed,
@@ -27,6 +39,7 @@ def _run(
         "attribution": {"change:net_leverage": {"net": own}} if factor else {},
         "attribution_gap": gap,
         "spread_passed": spread, "tone_passed": tone, "masked_tone_gap": masked, "texts": texts,
+        "events_passed": list(events), "answers": {"q": {"approved": answer}}, "teams": teams,
     }  # fmt: skip
 
 
@@ -177,3 +190,38 @@ def test_the_forges_inputs_each_need_13_seeds_and_the_same_tone_when_masked():
     bad, out = cond([_run(True, 0, masked=0.25 * (k == 7)) for k in range(20)])
     assert not bad and out["largest_masked_tone_gap"] == 0.25
     assert not cond([_run(True, 0, texts=0)] * 20)[0]  # nothing read is not a pass
+
+
+def test_four_teams_must_be_complete_and_the_true_event_hypothesis_needs_13_seeds():
+    null = [_run(False, 0, events=())] * 20
+    key = next(k for k in accept([_run(True, 0)] * 20, null)["conditions"] if "four teams" in k)
+
+    def cond(runs, null=null, stopped=STOPPED):
+        out = accept(runs, null, stopped)
+        assert all(v for k, v in out["conditions"].items() if k != key)
+        return out["conditions"][key], out
+
+    ev = ("event-energy",)
+    ok, out = cond([_run(True, 0, events=ev * (k < 13)) for k in range(20)])
+    assert ok and out["seeds_with_true_event_hypothesis_approved"] == 13
+    assert out["runs_with_four_complete_teams"] == 60
+    assert not cond([_run(True, 0, events=ev * (k < 12)) for k in range(20)])[0]
+    # The hypothesis on the decoy theme: 2 seeds are allowed, 3 are not.
+    both = ("event-energy", "event-trade")
+    assert cond([_run(True, 0, events=both if k < 2 else ev) for k in range(20)])[0]
+    bad, out = cond([_run(True, 0, events=both if k < 3 else ev) for k in range(20)])
+    assert not bad and out["seeds_with_decoy_event_hypothesis_approved"] == 3
+    # No cause: a hypothesis or an answer approved in 3 seeds fails, each counted per seed.
+    n3 = [_run(False, 0, events=ev * (k == 0), answer=k in (1, 2)) for k in range(20)]
+    bad, out = cond([_run(True, 0)] * 20, null=n3)
+    assert not bad and out["null_seeds_with_an_event_hypothesis_or_answer_approved"] == 3
+    # One run, in any of the three worlds, with a team missing or a trial not ended.
+    three = {k: v for k, v in TEAMS4.items() if k != "picked"}
+    open_ = TEAMS4 | {"skill-audit": _team(closed=False)}
+    lost = TEAMS4 | {"signal-search": _team(registered=1, ended=1)}
+    hung = TEAMS4 | {"event-impact-study": _team(ended=1)}
+    empty = TEAMS4 | {"picked": _team(0, 0, 0)}
+    for teams in (three, open_, lost, hung, empty):
+        one = [_run(True, 0, off=True, teams=teams if k == 5 else TEAMS4) for k in range(20)]
+        assert not cond([_run(True, 0)] * 20, stopped=one)[0]
+        assert not cond([_run(True, 0, teams=teams if k == 5 else TEAMS4) for k in range(20)])[0]

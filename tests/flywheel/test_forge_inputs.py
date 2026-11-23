@@ -92,8 +92,9 @@ def test_the_market_records_leave_the_rest_of_the_world_unchanged():
     rest = lambda r: r[~r["field"].isin([SPREAD, TEXT])].reset_index(drop=True)  # noqa: E731
     pd.testing.assert_frame_equal(rest(a), rest(b.records))
     # ... and as the generator of system v1.7.0 made it, before these records existed: values
-    # pinned from that version (seed 7, 40 issuers, 24 quarters).
-    old = rest(generate(7, n_issuers=40, n_quarters=24).records)
+    # pinned from that version (seed 7, 40 issuers, 24 quarters), whose shocks hit an exposed
+    # issuer with probability 0.3 (0.5 since ADR-0041, from the same random draws).
+    old = rest(generate(7, n_issuers=40, n_quarters=24, truth=Truth(shock_hazard=0.3)).records)
     dg = old[old["field"] == "downgrade"]
     lev7 = old.loc[old["field"] == TRUTH.factor, "value"].astype(float).sum()
     assert (len(old), len(dg), round(float(lev7), 6)) == (11602, 45, 2408.926239)

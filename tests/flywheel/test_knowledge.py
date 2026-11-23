@@ -14,7 +14,7 @@ from flywheel.judge import PASS, Judgement, Ledger
 from flywheel.kernel import HORIZON_Q, feature_at, label_end
 from flywheel.learn import Learn
 from flywheel.pit import AVAILABLE_AT
-from flywheel.run import late_records, run_seed
+from flywheel.run import late_records, run_seed, teams_complete
 from flywheel.store import PITStore
 from flywheel.world import EVENT, TRUTH, generate
 
@@ -72,7 +72,8 @@ def test_a_view_uses_only_figures_public_on_its_day():
 
 def test_a_world_too_short_for_the_view_day_has_no_views():
     short = pm.notes(generate(0))  # 40 quarters
-    assert not short["value"].str.contains('"view"').any() and len(short) == 3 + TRUTH.theme_size
+    assert not short["value"].str.contains('"view"').any()
+    assert len(short) == 3 + TRUTH.theme_size + 1  # skills, the PM's links, one question
 
 
 # --- digest and the knowledge layer ----------------------------------------------------
@@ -342,13 +343,24 @@ def test_one_seed_fires_insights_audits_the_skills_and_grades_the_views(tmp_path
     assert {r["n_trials"] for r in out["skills"].values()} == {3}
     assert set(out["skills_passed"]) <= set(out["skills"])
     assert len(out["views"]) == 3 and set(out["views"].values()) <= {0, 1}
+    # The four teams of ADR-0041 judged, and each report line is a trial that ended.
+    assert teams_complete(out) and {k: t["registered"] for k, t in out["teams"].items()} == {
+        "signal-search": 27, "skill-audit": 3, "event-impact-study": 2, "picked": 1
+    }  # fmt: skip
+    assert set(out["events"]) == {"event-energy", "event-trade"}
+    assert set(out["answers"]) == {"question-rates"} and "question-rates" not in out["attribution"]
+    # Only an approved rule can own a position.
+    assert all(k in out["events_passed"] for k in out["attribution"] if k.startswith("event-"))
     assert sum(t["insights"] for t in out["turn_log"]) == p["insights"]
     # What the PM receives: one line per insight, with its path and whether it may trade.
     inbox = [
         json.loads(x) for x in (tmp_path / "seed_200" / "insights.jsonl").read_text().splitlines()
     ]
     assert len(inbox) == p["insights"] and sum(len(i["path"]) for i in inbox) == p["records"]
-    assert {i["skill"] for i in inbox if i["approved"]} <= set(out["skills_passed"])
+    assert {i["skill"] for i in inbox if i["approved"]} <= {
+        *out["skills_passed"],
+        *out["events_passed"],
+    }
     assert all(i["action"] == "underweight" and i["path"][0].startswith("event:") for i in inbox)
     # Every insight old enough was graded, whether or not its skill was approved.
     graded = sum(r["insights"] for r in out["skill_records"].values())

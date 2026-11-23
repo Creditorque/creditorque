@@ -20,7 +20,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from .contracts import Context, Insight, Score, Skill, SpecRecord, Trace, View
+from .contracts import Context, Insight, Question, Score, Skill, SpecRecord, Trace, View
 from .kernel import HORIZON_Q, feature_at, labels, panel_dates
 from .pit import AVAILABLE_AT
 from .pm import NOTE
@@ -97,10 +97,26 @@ def digest(view: pd.DataFrame) -> tuple[list[Skill], pd.DataFrame, list[View]]:
             links.append((n["issuer"], n["theme"], sid, at))
         elif n["kind"] == "view":
             views.append(View(n["id"], n["issuer"], at, n["stance"], n["reason"]))
-        else:
+        elif n["kind"] != "question":  # read by ``questions``
             raise ValueError(f"note {sid} has an unknown kind {n['kind']!r}")
     cols = ["issuer", "theme", "source_id", AVAILABLE_AT]
     return skills, pd.DataFrame(links, columns=cols), views
+
+
+def questions(view: pd.DataFrame) -> list[Question]:
+    """The PM's questions in ``view`` (ADR-0041): each a rule to test and the team the PM
+    picked for it, with the note as its source."""
+    out = []
+    rows = view[view["field"] == NOTE].sort_values("source_id")
+    for text, sid in zip(rows["value"], rows["source_id"], strict=True):
+        n = json.loads(text)
+        if n["kind"] == "question":
+            cond = tuple(n["condition"]) if n["condition"] else None
+            out.append(
+                Question(n["id"], tuple(n["themes"]), n["within_q"], cond, tuple(n["team"]),
+                         n["text"], sid)
+            )  # fmt: skip
+    return out
 
 
 def layer(view: pd.DataFrame) -> Layer:

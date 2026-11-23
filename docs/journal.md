@@ -2289,3 +2289,51 @@ a figure already rounded to four places (0.5535). The site shows 0.553. Nothing 
 the comparison with v1.7.0 (0.527) and the split by seed (0.502 in both) stand.
 Evidence: reports/flywheel/summary.json, docs/decisions/0040-flywheel-forge-reads-spreads-and-text.md
 Tags:     fix, flywheel
+
+## 20261122T2026 — Step 4: the Studio works in teams; the first run failed and the event cause was made stronger
+
+Context:  step 4 of ADR-0037. The Studio was one Idea agent and a skill audit wired by hand.
+Tried:    ADR-0041. A hypothesis (signal or event) is the unit of work; a team is an ordered
+list of entries of a catalogue of seven scripted agents, refused unless the Evaluator comes
+before the Reporter; each team's hypotheses are one family. Four teams a seed: Signal Search
+(27 trials), Skill Audit (3), an Event Impact Study whose Event Reader proposes one hypothesis
+per theme with published exposures (`event-energy` true, `event-trade` decoy; an approved one
+trades as a skill does), and a team the scripted PM picked for a question on the theme whose
+links only the PM holds (an answer, never traded). Condition 13 fixed before any run: teams
+complete with every trial registered in every seed of the three worlds, `event-energy`
+approved in at least 13 of 20, the decoy in at most 2, nothing in more than 2 no-cause seeds.
+Result:   failed first. Development seeds 100-119 on the world of v1.8.0: teams complete in
+60 of 60 runs, decoy 0, but `event-energy` approved in 11 of 20 (F96). Where it was turned
+down it fired at 33% to 46% against 3% to 9%: the effect is there and the evidence is not.
+One theme has 10 issuers and about 8 shocks in the tested span; at a hazard of 0.3 a shock
+hits 2 or fewer of the 10 with probability 0.38 and then scores worse than the reference.
+The design had named this risk and said a shortfall is stated before the run on seeds 0-19;
+it was, and the owner chose one change: the hazard, 0.3 to 0.5 (probability 0.055), a rough
+estimate from that count, made once. The same development seeds then give 17 of 20. Seeds 0-19, run once:
+thirteen conditions hold; teams complete in 60 of 60, `event-energy` 16 of 20, decoy 0,
+no-cause world 0, the question answered yes in 19 (F95). The leverage recipe was withdrawn
+although its cause holds in 2 seeds, which is exactly the bar.
+Review:   a fresh review found the old and new ledgers of Signal Search and Skill Audit
+identical and every count reproducible, and five things to fix. A picked team could hold the
+Idea agent, and a signal it approved would have traded although the record said an answer
+never trades: a picked team with an agent that proposes is now refused. The teams check
+compared the Evaluator's list with what the Evaluator had just written; it now counts the
+report's lines, and a run of one seed tests it. The 0.38 is a per-shock estimate, not what
+the judge sees: measured, 14.8% of yearly blocks with a firing counted against the
+hypothesis at 0.3, 5.9% at 0.5 (9.6% on seeds 0-19); two of the nine failing development
+seeds had too few such blocks to pass at all, and in some seeds the test that binds is the
+issuer test on 10 clusters, not the sign-flip. Each question is a family of one, so
+questions are not corrected against each other.
+Learned:  an event hypothesis is tested by events, and the judge's yearly blocks need more of
+them than one theme of 10 issuers gives in 112 quarters. Pooling two themes, as the PM's
+skill does, was enough at 0.3 (18 of 20). The world is now a different world: downgrades are
+about 8% a year and the book's 0.780 before costs cannot be set against v1.8.0's 0.553. On
+development seeds, same code, the book earned 0.549 at 0.3 and 0.723 at 0.5.
+Limits:   one value was tried after a failure: one tuning trial, on development seeds. No
+agent is a language model. The picked team has the same members as Skill Audit. The rule
+`event-energy` shares every position with the PM's skill, so its account (0.055 before costs
+in 16 seeds) is not what it added. A test that counts events was not built.
+Next:     the site's pages for teams and the catalogue; then step 5b, system v1.10.0.
+Evidence: F95, F96, ADR-0041, flywheel/teams.py, flywheel/explore.py, flywheel/run.py,
+tests/flywheel/test_studio_teams.py, tests/flywheel/test_acceptance.py
+Tags:     decision, experiment, failure, flywheel

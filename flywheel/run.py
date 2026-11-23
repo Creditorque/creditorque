@@ -7,7 +7,10 @@ for them and withdraws a spec whose live record says stop; the Forge scores the 
 recipes; Systematic Credit (``invest``) decides; Outcomes records the new decisions. A scripted
 PM's notes are in the store from the start (ADR-0038): each turn the Knowledge Engine digests
 them and fires the skills' insights, the Studio audits the skills once and keeps checking the
-approved ones, and an approved skill's insights reach Systematic Credit as scores. Only the
+approved ones, and an approved skill's insights reach Systematic Credit as scores. Since
+ADR-0041 the Studio works as four teams: Signal Search, Skill Audit, the Event Impact Study
+(whose approved rules fire insights and trade as a skill does) and one team the PM picked for
+a question, whose answer is reported and not traded. Only the
 clock (``kernel.turns``) moves t, and every stage reads the world through the PIT store at t.
 Per seed the run prints what each stage produced and one acceptance check on the Contexts the
 loop actually built: a decision made at turn k is in its issuer's precedents at turn k + 4
@@ -41,11 +44,12 @@ from . import signals as forge
 from .explore import Explore, idea_agent
 from .idea import llm_idea_agent
 from .invest import Invest
-from .judge import Ledger
+from .judge import TERMINAL, Ledger
 from .kernel import HORIZON_Q, turns
 from .learn import Learn
 from .pit import AVAILABLE_AT
 from .store import PITStore
+from .teams import PICKED, TEAMS
 from .world import NO_CAUSE_A, SPREAD, TEXT, TRUTH, Truth, caused, generate
 
 # ADR-0034: the judge counts evidence in blocks of one label horizon and cannot pass a spec
@@ -76,6 +80,11 @@ GAP_MAX = 1e-9  # floating-point room: the identity is exact
 # seeds, and the tone read from a text is the same with issuer names and dates masked.
 SPREAD_RECIPE, TONE_RECIPE = (SPREAD, "change"), (TEXT, "tone")
 INPUT_MIN = 13
+# ADR-0041: the Event Impact Study's hypothesis on the real theme whose exposures are
+# published is approved in at least 13 of 20 seeds, the one on the decoy theme in at most 2,
+# and no hypothesis or answer in more than 2 seeds of the world with no cause.
+TRUE_EVENT, DECOY_EVENT = "event-energy", "event-trade"
+EVENT_MIN, EVENT_DECOY_MAX = 13, 2
 
 
 AGENTS = {"scripted": idea_agent, "llm": llm_idea_agent}
@@ -113,20 +122,24 @@ def run_seed(
         live = recs if suspend else {}
         approved = explore.run(store, t, ctx, live)
         sc = [s for p in approved for s in forge.score(store, p.recipe, t, calendar)]
-        skills, _, views = know.digest(store.as_of(t))
-        fired = know.insights(store, t, skills)  # of every skill: the PM sees them all
+        view = store.as_of(t)
+        skills, _, views = know.digest(view)
+        events_ok = explore.events(store, t, live)  # Event Impact Study
+        explore.ask(store, t, know.questions(view))  # the team the PM picked, on its question
+        rules = skills + explore.rules  # the playbook and the Studio's own event rules
+        fired = know.insights(store, t, rules)  # of every rule: the PM sees them all
         paths["insights"] += len(fired)
         paths["records"] += sum(len(i.path) for i in fired)
         paths["late"] += late_records(fired, public_at)
         ok = explore.audit(store, t, skills, live)
         inbox += [
             {"day": str(t.date()), "issuer": i.issuer, "skill": i.skill_id, "action": i.action,
-             "path": list(i.path), "approved": i.skill_id in ok}
+             "path": list(i.path), "approved": i.skill_id in ok + events_ok}
             for i in fired
         ]  # fmt: skip
-        for sk in skills:
+        for sk in rules:
             mine = [i for i in fired if i.skill_id == sk.skill_id]
-            if sk.skill_id in ok:
+            if sk.skill_id in ok + events_ok:
                 sc += know.insight_scores(store, t, sk, mine, calendar)
         dec = invest.run(t, sc, ctx)
         learn.record(dec, sc, fired, views)
@@ -134,6 +147,7 @@ def run_seed(
         log.append({"t": str(t.date()), "contexts": len(ctx), "passed": len(explore.passed),
                     "scores": len(sc), "decisions": [d.id for d in dec],
                     "insights": len(fired), "skills_approved": ok,
+                    "events_approved": events_ok,
                     "cost": sum(d.cost for d in dec), "traces": len(tr),
                     "suspended": explore.withdrawn,
                     "live_blocks": max((len(r.blocks) for r in recs.values()), default=0),
@@ -153,10 +167,44 @@ def run_seed(
         "insight_paths": paths,
         "skills": explore.skill_report,
         "skills_passed": list(explore.skills_passed),
+        "events": explore.event_report,
+        "events_passed": list(explore.events_passed),
+        "answers": explore.answers,
+        "teams": team_check(explore),
         "skill_records": know.skill_records(store, last),
         "views": know.view_records(store, last),
     }
     return summary(world, explore, learn, log) | extra
+
+
+def team_check(explore: Explore) -> dict[str, dict]:
+    """Condition 13: per team that judged, its agents, how many lines its report holds, and
+    from the ledger how many trials its families registered, how many of those ended and
+    whether every family is closed. The Evaluator registers what it judges, so the counts
+    differ only if a report line is lost or a trial is left open."""
+    lines = {"signal-search": explore.report, "skill-audit": explore.skill_report,
+             "event-impact-study": explore.event_report, PICKED: explore.answers}  # fmt: skip
+    out = {}
+    for name, log in explore.team_log.items():
+        fams = [f["family"] for f in log["families"]]
+        trials = [tid for f in fams for tid in explore.ledger.family(f)]
+        out[name] = {
+            "agents": log["agents"],
+            "hypotheses": len(lines[name]),
+            "registered": len(trials),
+            "ended": sum(explore.ledger.status(tid) in TERMINAL for tid in trials),
+            "closed": all(explore.ledger.family_closed(f) for f in fams),
+        }
+    return out
+
+
+def teams_complete(run: dict) -> bool:
+    """The three predefined teams and a picked one judged, and each registered every
+    hypothesis it reports as a trial that ended, in families that are closed."""
+    return set(run["teams"]) == {*TEAMS, PICKED} and all(
+        t["closed"] and t["hypotheses"] == t["registered"] == t["ended"] > 0
+        for t in run["teams"].values()
+    )
 
 
 def factor_account(run: dict) -> float | None:
@@ -243,6 +291,13 @@ def accept(runs: list[dict], null_runs: list[dict], stop_runs: list[dict]) -> di
     tone = sum(r["tone_passed"] for r in runs)
     masked = max(r["masked_tone_gap"] for r in runs)
     read = sum(r["texts"] for r in runs)
+    teams_ok = sum(teams_complete(r) for r in [*runs, *null_runs, *stop_runs])
+    true_event = sum(TRUE_EVENT in r["events_passed"] for r in runs)
+    decoy_event = sum(DECOY_EVENT in r["events_passed"] for r in runs)
+    null_event = sum(
+        bool(r["events_passed"]) or any(a["approved"] for a in r["answers"].values())
+        for r in null_runs
+    )
     fired = sum(r["insight_paths"]["insights"] for r in runs)
     late = sum(r["insight_paths"]["late"] for r in runs)
     conditions = {
@@ -264,6 +319,12 @@ def accept(runs: list[dict], null_runs: list[dict], stop_runs: list[dict]) -> di
         f"spread and tone recipes each approved in >= {INPUT_MIN} / 20, same tone when masked": (
             min(spread, tone) >= INPUT_MIN * n / 20 and read > 0 and masked == 0
         ),
+        f"four teams, every trial registered; true event hypothesis in >= {EVENT_MIN} / 20": (
+            teams_ok == 3 * n
+            and true_event >= EVENT_MIN * n / 20
+            and decoy_event <= EVENT_DECOY_MAX * n / 20
+            and null_event <= NULL_SEEDS_MAX * n / 20
+        ),
     }
     return {
         "seeds": n, "factor_passed": factor, "decoy_share_of_passes": round(noise, 4),
@@ -278,6 +339,13 @@ def accept(runs: list[dict], null_runs: list[dict], stop_runs: list[dict]) -> di
         "seeds_with_factor_account_positive": own, "largest_attribution_gap": gap,
         "seeds_with_spread_recipe_approved": spread, "seeds_with_tone_recipe_approved": tone,
         "texts_read": read, "largest_masked_tone_gap": masked,
+        "runs_with_four_complete_teams": teams_ok,
+        "seeds_with_true_event_hypothesis_approved": true_event,
+        "seeds_with_decoy_event_hypothesis_approved": decoy_event,
+        "null_seeds_with_an_event_hypothesis_or_answer_approved": null_event,
+        "seeds_with_the_question_answered_yes": sum(
+            any(a["approved"] for a in r["answers"].values()) for r in runs
+        ),
         "conditions": conditions, "passed": all(conditions.values()),
     }  # fmt: skip
 

@@ -111,7 +111,10 @@ class Truth:
     theme_size: int = 10  # issuers exposed to each theme; the rest are exposed to none
     shock_p: float = 0.15  # a theme is shocked in a quarter with this probability
     shock_lag_q: int = 4  # the quarter after a shock in which exposed issuers are hit
-    shock_hazard: float = 0.3  # ... each with this probability (development seeds, ADR-0038)
+    # ... each with this probability. 0.3 until ADR-0041: with 10 issuers a theme, a shock then
+    # hit 2 or fewer of them 38% of the time, and a true hypothesis on one theme was approved
+    # in 11 of 20 development seeds; at 0.5 it is 5.5% and 17. A rough estimate, set once.
+    shock_hazard: float = 0.5
     # What the Forge reads besides financials (ADR-0040). Spread noise 36 bp at 100 bp a turn
     # gives the 4-quarter change of the spread a correlation of 0.7 with the cause; the tone
     # of a text has 0.6 before rounding to whole sentences.
@@ -323,7 +326,7 @@ def _market(
 
 def summary(world: World) -> dict:
     """Counts a reader can check against the stated truth (5% annual downgrades from the
-    leverage cause, about 6.9% with the event cause on)."""
+    leverage cause, about 8% with the event cause on)."""
     r = world.records
     n_issuers = r.loc[r["field"] == "return", "issuer"].nunique()
     n_quarters = len(world.quarter_ends)

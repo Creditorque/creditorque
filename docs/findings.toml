@@ -1046,3 +1046,26 @@ result = "Before costs the 20 seeds earn 0.554 of NAV against 0.527; costs 0.088
 outcome = "mixed"
 gist = "More signals on one cause is not more return: compare seed by seed before crediting a total, and count each extra signal as one more thing to switch off when the cause goes."
 evidence = ["docs/decisions/0040-flywheel-forge-reads-spreads-and-text.md", "docs/decisions/0039-flywheel-edge-over-reference-and-attribution.md", "flywheel/invest.py", "flywheel/run.py"]
+
+[[finding]]
+id = "F95"
+date = "20261122T2026"
+area = "flywheel"
+title = "The Studio as teams picked from a catalogue of agents: four teams register every trial in 60 of 60 runs, and a rule the Studio proposed itself is approved in 16 of 20 markets"
+tried = "ADR-0041, step 4 of ADR-0037. A hypothesis (signal or event) is the unit of work. Seven scripted agents are catalogue entries; a team is an ordered list of their names, refused before anything is registered unless it holds the Evaluator before the Reporter. Each agent acts once on a shared record of work; the Evaluator registers every hypothesis the team took up as one family, and one that no agent forecast ends as failed. Four teams a seed: Signal Search (27 recipes), Skill Audit (the PM's 3 skills), an Event Impact Study (one event hypothesis per theme with published exposures: one true, one decoy; an approved one fires insights and trades as a skill does) and a team the PM picked for one question (an answer, never traded; a picked team holding an agent that proposes hypotheses is refused, after a review found it could have traded a signal). Condition 13 fixed before the first run. Run on seeds 0-19 once, after the change of F96."
+result = "Thirteen conditions hold. Teams complete in 60 of 60 runs with 27, 3, 2 and 1 trials a seed; the true event hypothesis approved in 16 / 20, the decoy in 0, nothing in the no-cause world; the PM's question (true) answered yes in 19 / 20; the PM's true skill 20 / 20; factor 20 / 20, withdrawn although its cause holds in 2 seeds (the bar is 2); active return after costs above zero in 20 / 20. The Studio's rule has an account in 16 seeds, above zero in all, 0.055 of NAV before costs; it shares every position with the PM's skill, so that is not what it added. Limits: no agent is a language model; the picked team has the same members as Skill Audit; the world differs from v1.8.0's, so the book's return is not comparable."
+outcome = "worked"
+gist = "Make a team a list of names you can refuse before it runs, and make registration the Evaluator's job whatever the team is: then the trial count cannot depend on who was picked."
+evidence = ["docs/decisions/0041-flywheel-studio-hypotheses-catalogue-teams.md", "flywheel/teams.py", "flywheel/explore.py", "flywheel/run.py", "tests/flywheel/test_studio_teams.py"]
+
+[[finding]]
+id = "F96"
+date = "20261122T2026"
+area = "flywheel"
+title = "An event hypothesis on one theme of 10 issuers failed the bar on development seeds (11 of 20) with a large measured effect; one world parameter was changed"
+tried = "The Event Impact Study's hypothesis on the real published theme, on development seeds 100-119 in the world of v1.8.0: 10 exposed issuers, a shock in a quarter with probability 0.15, each exposed issuer downgraded a year later with probability 0.3. Bar fixed before the run: approved in at least 13 of 20."
+result = "Approved in 11 / 20. In the 9 seeds that turned it down the downgrade rate was 33% to 46% where the rule fired against 3% to 9% where it did not, with p-values of 0.05 to 0.64. The PM's skill on two themes together, with twice the shocks, was approved in 18 / 20 on the same seeds. Cause: a shock that hits 2 or fewer of 10 issuers (probability 0.38 at 0.3) scores worse than the reference, and one theme has about 8 shocks in the tested span, so the sign-flip test over yearly blocks often cannot reach 0.025. Stated before any run on seeds 0-19. Counted afterwards: 14.8% of yearly blocks with a firing counted against the hypothesis; two of the nine seeds had 5 or fewer such blocks and could not pass; in one the issuer test on 10 clusters was the one that failed. The owner chose one change, a rough estimate from that count made once and not searched: hazard 0.5 (probability 0.055, blocks against 5.9%). The same seeds then give 17 / 20, and seeds 0-19 give 16 / 20; there the four seeds that turned it down fired at 50% to 55% against 2% to 7%. One tuning trial, counted. Not built: a test that counts events instead of yearly blocks."
+outcome = "failed"
+gist = "An event rule is tested by the number of events, not the number of rows: a large effect on ten names and eight shocks is still eight noisy observations."
+evidence = ["docs/decisions/0041-flywheel-studio-hypotheses-catalogue-teams.md", "flywheel/world.py", "flywheel/run.py", "tests/flywheel/test_world_and_store.py"]
+

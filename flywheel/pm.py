@@ -2,8 +2,9 @@
 
 A note is a filled template, stored as one record whose value is the note's JSON text. The PM
 knows no outcome the world has not published: skills are rules of thumb stated before the first
-turn, links are the exposures to ``Truth.pm_theme`` (which the world does not publish), and
-views are stances on single names taken from figures public on the day of the view. Some of
+turn, links are the exposures to ``Truth.pm_theme`` (which the world does not publish), views
+are stances on single names taken from figures public on the day of the view, and a question
+is a hypothesis with the team picked to test it (ADR-0041). Some of
 what the PM says is true and some is not; the Knowledge Engine files it and the Studio tests it.
 """
 
@@ -41,6 +42,22 @@ def _skills(world: World) -> list[dict]:
     return [s for s in skills if s["themes"]]  # a rule that names no theme is not a rule
 
 
+def _questions(world: World) -> list[dict]:
+    """One question, with the team picked for it: does a shock on the theme whose links only
+    the PM knows matter on its own? No standing team tests it: the Event Reader cannot see the
+    links, and the playbook's rule names two themes together."""
+    t = world.truth
+    if t.pm_theme not in t.themes:
+        return []
+    return [
+        {"kind": "question", "id": f"question-{t.pm_theme}", "themes": [t.pm_theme],
+         "within_q": 4, "condition": None,
+         "team": ["knowledge-retriever", "analyst", "evaluator", "reporter"],
+         "text": f"On its own, is a shock on {t.pm_theme} followed by more downgrades among "
+                 "the issuers I link to it?"}
+    ]  # fmt: skip
+
+
 def _views(world: World) -> list[tuple[pd.Timestamp, dict]]:
     """Three stances at quarter ``VIEW_Q``, from figures public that day: the two issuers
     whose leverage rose most over a year (the real cause) and the one whose first decoy field
@@ -71,6 +88,7 @@ def notes(world: World) -> pd.DataFrame:
         for i, th in world.exposure.items()
         if th == world.truth.pm_theme
     ]  # fmt: skip
+    dated += [(before, q) for q in _questions(world)]
     dated += _views(world)
     return pd.DataFrame(
         {
