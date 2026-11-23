@@ -22,10 +22,10 @@ PM receives: issuer, skill, action, evidence path, whether its skill is approved
 | `judge.py` | L1 Evaluator: trial ledger, walk-forward splits, sign-flip and issuer tests, Benjamini-Hochberg, verdict | ADR-0034 |
 | `llm.py` | `claude -p` with a schema and a disk cache, used only by the LLM Idea agent | own copy since ADR-0034 |
 | `store.py` | L1 PIT event store: append-only, read only through `as_of(t)` | step 1 |
-| `kernel.py` | L1 clock (`turns`), the one feature and label definition (`panel`), logistic fit | step 2 |
+| `kernel.py` | L1 clock (`turns`), the one feature and label definition (`panel`; level, change, momentum, volatility), logistic fit | step 2; ADR-0040 |
 | `contracts.py` | The nine contracts: `Context`, `SpecRecord`, `PassedSpec`, `Score`, `Decision`, `Trace`, `Skill`, `Insight`, `View` | step 2; ADR-0036; ADR-0038 |
 | `know.py` | Stage 1, Knowledge Engine: facts known at t plus traces resolved by t, per issuer; each spec's live record in blocks; PM notes digested into skills, links and views; the knowledge layer (`layer`, `reach`); insights with evidence paths | step 2; ADR-0036; ADR-0038 |
-| `signals.py` | Stage 2, Signal Forge: `recipes` (22), `history` (a recipe's walk-forward forecasts known at t), `score` (one logistic fit, a probability per issuer); independent of the Studio, no verdict | step 2; ADR-0037 |
+| `signals.py` | Stage 2, Signal Forge: `recipes` (27: financial fields, the spread series, the text read by a word list), `history` (a recipe's walk-forward forecasts known at t), `score` (one logistic fit, a probability per issuer); independent of the Studio, no verdict | step 2; ADR-0037; ADR-0040 |
 | `explore.py` | Stage 3, Autonomous Agent Studio: scripted Idea agent (every recipe), judged once by `judge.py` on the Forge's history; withdraws a spec on its live record; audits the PM's skills in a family of their own | step 2; ADR-0036; ADR-0037; ADR-0038 |
 | `invest.py` | Stage 4, Systematic Credit: one-rule Proposer on a score's edge over its own reference (enter above the break-even of a round trip, restore below zero), position and turnover rails, costs on both legs of a trade; an underweight names the sources that own it | step 2; ADR-0035; step 4c; ADR-0039 |
 | `learn.py` | Stage 5, Outcomes: resolves outcomes at t + 4 quarters, appends traces and score outcomes, realized Brier, the book's active return after costs; grades every insight and PM view; one account per source, summing to the book | step 2; ADR-0035; ADR-0036; ADR-0039 |
@@ -36,6 +36,6 @@ each stage, one run of the loop).
 
 The package stands alone (ADR-0034): it imports nothing else from this repository. Tests:
 `make flywheel-test` (about 60 s). Acceptance: `uv run python -m flywheel.run --seeds 20 --accept`
-(about 3 minutes on 8 cores). Control for the suspension rule (step 4f): the same command with
+(about 5 minutes on 8 cores). Control for the suspension rule (step 4f): the same command with
 `--stopped` and with `--stopped --no-suspend` in place of `--accept` (about 35 s each). The scripts `scripts/flywheel_*.py` measured the platform's referee through the
 flywheel and reproduce only at tag `20261122T1028_v1.1.0`.

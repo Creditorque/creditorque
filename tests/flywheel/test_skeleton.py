@@ -108,10 +108,11 @@ def test_fit_logit_recovers_a_known_slope():
     assert a == pytest.approx(-2.0, abs=0.08) and b == pytest.approx(0.8, abs=0.06)
 
 
-def test_idea_agent_proposes_22_distinct_specs():
+def test_idea_agent_proposes_27_distinct_specs():
     specs = idea_agent()
-    assert len(specs) == 2 * len(FINANCIAL_FIELDS) == 22
-    assert len({spec_id(s) for s in specs}) == 22
+    # 11 financial fields x 2 transforms, the spread x 3, the text x 2 (ADR-0040).
+    assert len(specs) == 2 * len(FINANCIAL_FIELDS) + 3 + 2 == 27
+    assert len({spec_id(s) for s in specs}) == 27
 
 
 def test_explore_predictions_are_out_of_fold_and_purged(store):
@@ -152,8 +153,8 @@ def test_explore_judges_each_spec_once_in_one_whole_family(store, tmp_path):
     assert ex.run(store, Q[19], {}) == [] and not ex.ledger.events()
     passed = ex.run(store, Q[28], {})
     n_events = len(ex.ledger.events())
-    assert len(ex.report) == 22 and ex.ledger.family_closed("fam")
-    assert {r["n_trials"] for r in ex.report.values()} == {22}
+    assert len(ex.report) == 27 and ex.ledger.family_closed("fam")
+    assert {r["n_trials"] for r in ex.report.values()} == {27}
     assert ex.run(store, Q[29], {}) == passed and len(ex.ledger.events()) == n_events
 
 
@@ -383,7 +384,7 @@ def test_the_forge_runs_without_the_studio_and_gives_no_verdict(store):
     assert not hasattr(forge, "suspended") and not hasattr(forge, "SUSPEND_AFTER")
     # Any recipe on its list can be made, approved or not; a spec's id is its recipe's id.
     rs = forge.recipes()
-    assert len(rs) == 22 and rs == idea_agent()
+    assert len(rs) == 27 and rs == idea_agent()
     decoy = next(r for r in rs if r["field"] != "net_leverage")
     hist = forge.history(store, decoy, Q[30], Q)
     assert hist["decision_at"].max() < Q[30] and hist["score"].between(0, 1).all()

@@ -28,7 +28,20 @@ Observable records (all with ``available_at``):
   end of its quarter and available that day;
 - an ``exposed_to`` record per issuer of a published theme (value: the theme's index),
   available before the first quarter. Exposures to ``pm_theme`` are not published: the
-  scripted PM provides them (``flywheel.pm``).
+  scripted PM provides them (``flywheel.pm``);
+- a ``spread`` per issuer and quarter, in basis points over the curve of the issuer's peers
+  (so it may be negative), available at the quarter end: the market sees the quarter's
+  leverage 45 days before the report, so the spread is
+  ``spread_per_turn * leverage + noise``. Its 4-quarter change is the cause plus noise, one
+  quarter fresher than the financials. The size of its moves is independent of that change and
+  is counted as a decoy, though it is weakly related to later downgrades (``caused``);
+- a ``text`` per issuer and quarter, available at the quarter end: a templated update of
+  ``TOPICS`` sentences, each in a favourable or an unfavourable wording, plus up to
+  ``FILLER_MAX`` sentences that say nothing. The number of unfavourable sentences follows the
+  same 4-quarter change in leverage with correlation ``tone_corr``; the filler is noise.
+  Both come from their own random stream, so every other record is as in a world without them
+  (ADR-0040). Both follow leverage whether or not leverage still causes downgrades: where the
+  cause is off or stops, they go on moving and stop predicting, as the financial field does.
 
 Reproduce: ``uv run python -m flywheel.world --seeds 20`` prints a JSON summary per seed.
 """
@@ -51,7 +64,22 @@ NOISE_FIELDS = tuple(f"field_{k:02d}" for k in range(1, 11))
 FINANCIAL_FIELDS = (FACTOR, *NOISE_FIELDS)
 THEMES = ("energy", "rates", "trade")
 EVENT, EXPOSED_TO = "event", "exposed_to"  # the two record kinds of the knowledge layer
-FIELDS = (*FINANCIAL_FIELDS, "downgrade", "return", EVENT, EXPOSED_TO)
+SPREAD, TEXT = "spread", "text"  # what the Forge reads besides financials (ADR-0040)
+FIELDS = (*FINANCIAL_FIELDS, "downgrade", "return", EVENT, EXPOSED_TO, SPREAD, TEXT)
+# The templated text: one sentence per topic, in one of two wordings, then filler.
+# (topic, favourable wording, unfavourable wording); no word is used on both sides.
+TOPICS = (
+    ("Leverage", "fell", "rose"),
+    ("Liquidity", "improved", "weakened"),
+    ("Margins", "widened", "narrowed"),
+    ("Covenant headroom", "increased", "shrank"),
+    ("Cash flow", "strengthened", "deteriorated"),
+    ("Order intake", "grew", "declined"),
+    ("Refinancing risk", "eased", "worsened"),
+    ("Guidance", "was raised", "was cut"),
+)
+FILLER = "Management will host a call."
+FILLER_MAX = 3
 COLUMNS = ("issuer", "field", "period_end", "value", AVAILABLE_AT, "source_id")
 
 
@@ -84,6 +112,12 @@ class Truth:
     shock_p: float = 0.15  # a theme is shocked in a quarter with this probability
     shock_lag_q: int = 4  # the quarter after a shock in which exposed issuers are hit
     shock_hazard: float = 0.3  # ... each with this probability (development seeds, ADR-0038)
+    # What the Forge reads besides financials (ADR-0040). Spread noise 36 bp at 100 bp a turn
+    # gives the 4-quarter change of the spread a correlation of 0.7 with the cause; the tone
+    # of a text has 0.6 before rounding to whole sentences.
+    spread_per_turn: float = 100.0  # bp per turn of net leverage (a convention)
+    spread_noise: float = 36.0  # bp, independent per issuer and quarter
+    tone_corr: float = 0.6
     factor: str = FACTOR
     noise_fields: tuple[str, ...] = NOISE_FIELDS
 
@@ -221,13 +255,70 @@ def generate(
         "link:" + ex["issuer"] + ":" + np.repeat(np.array(truth.themes)[public], truth.theme_size)
     )
 
+    sp, tx = _market(seed, truth, issuers, quarter_ends, lev[:, burn:], lev[:, burn - h : -h])
     records = (
-        pd.concat([fin, dg, ret, ev, ex], ignore_index=True)
+        pd.concat([fin, dg, ret, ev, ex, sp, tx], ignore_index=True)
         .sort_values([AVAILABLE_AT, "issuer", "field"], kind="stable")
         .reset_index(drop=True)[list(COLUMNS)]
     )
     exposure = {issuers[i]: th for j, th in enumerate(truth.themes) for i in members[j]}
     return World(seed, quarter_ends, records, truth, exposure)
+
+
+def caused(field: str, transform: str) -> bool:
+    """The answer key for a recipe: whether its feature follows the leverage cause. The spread
+    follows leverage, so its change and its one-quarter momentum do. A text's length and
+    every transform of a decoy field do not. The volatility of the spread's moves is counted
+    as a decoy too: it is independent of the 4-quarter change to the decision date, but a
+    large last move makes the next quarters' changes large, and the hazard is convex, so its
+    correlation with the label is about 0.01 against 0.19 for the spread's change (ADR-0040).
+    Counting it as a decoy is the strict side: an approval of it would count against the run."""
+    return field == FACTOR or (field, transform) in {
+        (SPREAD, "change"), (SPREAD, "momentum"), (TEXT, "tone")
+    }  # fmt: skip
+
+
+def _market(
+    seed: int,
+    truth: Truth,
+    issuers: np.ndarray,
+    quarter_ends: pd.DatetimeIndex,
+    lev: np.ndarray,
+    lev_back: np.ndarray,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """The spread and the text of each issuer and quarter, both public at the quarter end.
+    ``lev`` is the leverage of quarter q, ``lev_back`` that of 4 quarters before: their
+    difference drives the hazard of quarter q + 1."""
+    r3 = np.random.default_rng([seed, 3])  # its own stream: the rest of the world is unchanged
+    n_issuers, n_quarters = lev.shape
+    who = np.repeat(issuers, n_quarters)
+    when = quarter_ends[np.tile(np.arange(n_quarters), n_issuers)]
+    spread = truth.spread_per_turn * lev + r3.normal(0.0, truth.spread_noise, size=lev.shape)
+    sp = pd.DataFrame({"issuer": who, "field": SPREAD, "period_end": when,
+                       "value": spread.reshape(-1), AVAILABLE_AT: when})  # fmt: skip
+    sp["source_id"] = _ids("spr", sp)
+
+    k = len(TOPICS)
+    cause = (lev - lev_back) / (truth.step_sd * math.sqrt(truth.horizon_q))  # unit variance
+    c = truth.tone_corr
+    z = c * cause + math.sqrt(1 - c * c) * r3.normal(size=lev.shape)
+    bad = np.clip(np.rint(k / 2 + z * k / 4), 0, k).astype(int)  # unfavourable sentences
+    order = r3.random((*lev.shape, k)).argsort(axis=2)  # which topics are the unfavourable ones
+    filler = r3.integers(0, FILLER_MAX + 1, size=lev.shape)
+    days = quarter_ends.strftime("%Y-%m-%d")
+    texts = []
+    for i in range(n_issuers):
+        for q in range(n_quarters):
+            body = " ".join(
+                f"{topic} {no if order[i, q, j] < bad[i, q] else yes}."
+                for j, (topic, yes, no) in enumerate(TOPICS)
+            )
+            tail = (" " + FILLER) * int(filler[i, q])
+            texts.append(f"{issuers[i]} quarterly update, {days[q]}. {body}{tail}")
+    tx = pd.DataFrame({"issuer": who, "field": TEXT, "period_end": when,
+                       "value": pd.Series(texts, dtype=object), AVAILABLE_AT: when})  # fmt: skip
+    tx["source_id"] = _ids("txt", tx)
+    return sp, tx
 
 
 def summary(world: World) -> dict:

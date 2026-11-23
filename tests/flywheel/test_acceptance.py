@@ -13,6 +13,7 @@ from flywheel.run import accept as _accept
 def _run(
     factor: bool, noise: int, traces=(10, 10, 0), net=0.01, off=False,
     skills=("skill-shock",), paths=(5, 0), own=0.01, gap=0.0,
+    spread=True, tone=True, masked=0.0, texts=100,
 ) -> dict:  # fmt: skip
     checked, found, early = traces
     passed = [{"field": "net_leverage"}] * factor + [{"field": "field_01"}] * noise
@@ -25,6 +26,7 @@ def _run(
         # The factor has an account only where it passed and opened a position.
         "attribution": {"change:net_leverage": {"net": own}} if factor else {},
         "attribution_gap": gap,
+        "spread_passed": spread, "tone_passed": tone, "masked_tone_gap": masked, "texts": texts,
     }  # fmt: skip
 
 
@@ -154,3 +156,24 @@ def test_the_verdict_and_a_run_summary_are_plain_json(tmp_path):
     net = sum(a["net"] for a in out["attribution"].values())
     assert net == pytest.approx(out["active_return_net"], abs=1e-5)  # each rounded to 6 places
     json.dumps(accept([out] * 20, [out] * 20, [out] * 20))  # no numpy scalar in the verdict
+
+
+def test_the_forges_inputs_each_need_13_seeds_and_the_same_tone_when_masked():
+    null = [_run(False, 0)] * 20
+    key = next(k for k in accept([_run(True, 0)] * 20, null)["conditions"] if "masked" in k)
+
+    def cond(runs):
+        out = accept(runs, null)
+        others = [v for k, v in out["conditions"].items() if k != key]
+        assert all(others)  # only this condition is under test
+        return out["conditions"][key], out
+
+    ok, out = cond([_run(True, 0, spread=k < 13, tone=k >= 7) for k in range(20)])
+    assert ok and out["seeds_with_spread_recipe_approved"] == 13
+    assert out["seeds_with_tone_recipe_approved"] == 13 and out["texts_read"] == 2000
+    assert not cond([_run(True, 0, spread=k < 12) for k in range(20)])[0]  # the spread alone
+    assert not cond([_run(True, 0, tone=k < 12) for k in range(20)])[0]  # the tone alone
+    # One text in one seed whose tone moves when its name and date are masked.
+    bad, out = cond([_run(True, 0, masked=0.25 * (k == 7)) for k in range(20)])
+    assert not bad and out["largest_masked_tone_gap"] == 0.25
+    assert not cond([_run(True, 0, texts=0)] * 20)[0]  # nothing read is not a pass

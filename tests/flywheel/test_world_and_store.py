@@ -38,9 +38,11 @@ LEV = Truth(shock_hazard=0.0)  # the leverage cause alone, to test it in isolati
 
 
 def _wide(records, field):
-    return records[records["field"] == field].pivot(
-        index="period_end", columns="issuer", values="value"
-    )
+    return (
+        records[records["field"] == field]
+        .pivot(index="period_end", columns="issuer", values="value")
+        .astype(float)
+    )  # the column also holds texts since ADR-0040
 
 
 def _downgrade_quarters(records):

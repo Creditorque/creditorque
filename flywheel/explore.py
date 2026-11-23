@@ -1,7 +1,7 @@
 """Autonomous Agent Studio (stage 3): agents propose, the Signal Forge makes, the judge decides.
 
 Design 08, ADR-0037. The Idea agent proposes specs, each a recipe of the Signal Forge put on
-trial: the scripted agent proposes every recipe (22), ``flywheel.idea`` holds the ``claude -p``
+trial: the scripted agent proposes every recipe (27), ``flywheel.idea`` holds the ``claude -p``
 agent (ADR-0030), asked once per Studio. A spec whose id is already in the ledger is skipped,
 so each spec is one trial. The Studio waits until every new spec has enough labelled history,
 then registers them all and closes their family, so the Benjamini-Hochberg step of

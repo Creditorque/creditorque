@@ -2225,3 +2225,57 @@ and text), now system v1.8.0.
 Evidence: F91, F92, ADR-0039, flywheel/invest.py, flywheel/learn.py, flywheel/run.py,
 tests/flywheel/test_skeleton.py, tests/flywheel/test_acceptance.py
 Tags:     decision, experiment, flywheel
+
+## 20261122T1915 — Flywheel v1.8.0: the Forge reads a spread series and a quarterly text (ADR-0040)
+
+Context:  step 3 of ADR-0037 (after 5a). The Forge made recipes on financial fields only.
+The condition was fixed in ADR-0037: the spread recipe and the tone recipe each approved in
+at least 13 of 20 seeds, decoys at most 10% of approvals. Added before any run: no text may
+change its tone when its issuer names and dates are masked.
+Tried:    two choices against the design's wording, both recorded in ADR-0040. (1) The
+spread is not the true hazard plus noise: that would carry the event cause too, including the
+theme only the PM knows. It is 100 bp x the quarter's leverage plus 36 bp of noise, public at
+the quarter end, 45 days before the report. (2) The masked variant is not a second traded
+recipe: a reader that counts words from a fixed list gives the same number with and without
+names, so it would be one trial entered twice. It is an invariant checked on every text. The
+noise was set once, from a count: a decision at t is labelled by four quarters whose drivers
+share 3, 2, 1, 0 quarterly steps with the report's feature (1.5) and 4, 3, 2, 1 with a series
+public at t (2.5, times its correlation): 0.7 for the spread, 0.6 for the tone. Built: world
+(`spread`, `text`, own random stream), kernel (`momentum`, `volatility`), Forge (27 recipes,
+`tone`, `length`, `mask`), run (condition 12). Decoys: the text's length, and the spread's
+volatility (see Review).
+Result:   nothing tuned. Development seeds 100-105, then 100-119: spread and tone 20 / 20,
+no decoy. Seeds 0-19, run once (5 minutes; 3 before): twelve conditions hold. Spread change
+19 / 20, tone 20 / 20, 448,000 texts unchanged by masking, 0 decoys in 77 approvals, factor
+19 / 20, active return after costs above zero in 20 / 20 (F93).
+Surprise: two more inputs bought approval and, where a signal on the cause was already
+approved, no money. Before costs the 20 seeds earn 0.554 of NAV against 0.527 in v1.7.0,
+costs 0.088 against 0.080, median after costs 2.35% against 2.34%. In the 18 seeds where the
+leverage recipe is approved in both versions the return before costs is 0.502 in both; the
+whole difference is seeds 0 and 1, which had no approved recipe before. All four approved
+recipes (momentum passes too, 19 / 20) read one cause. Where the cause stops there are four
+to withdraw instead of one: median 0.79% against 1.00%, a median of 2,744 decisions a seed
+against 1,272 (F94).
+Review:   a fresh review recomputed every number from the two saved runs and found none
+wrong, and two claims too strong. (1) I had written that volatility is independent of the
+cause by construction. It is independent of the 4-quarter change to the decision date only:
+the label covers the next four quarters, which contain the window's last steps, and the
+hazard is convex. On 4 million simulated rows its correlation with the label is 0.008
+(spread change 0.19). It stays counted as a decoy, the strict side, and the record, the
+answer key and a test now say what it is. (2) I had attributed the +5% to three more
+signals; the split by seed above shows they added nothing where one was already approved.
+Also fixed: a test of "the rest of the world is unchanged" that could not fail (now pinned
+to values from the v1.7.0 generator), `mask` for issuer ids of more than three digits,
+medians called medians, the development run kept under `data/flywheel/runs/`, and two
+limits stated: more true recipes make Benjamini-Hochberg and the decoy-share condition
+more lenient.
+Limits:   no new input reads the event cause. Systematic Credit takes the largest edge of
+four noisy ones and nothing combines them. The masked check cannot fail for a word list; no
+language-model reader is built. In the world whose cause holds the tone recipe was withdrawn
+in 1 seed of 20 and momentum in 1; only the leverage recipe's false stops are in a condition.
+The `claude -p` Idea agent still chooses from financial fields only.
+Next:     the site's pages for the three families; then step 4 (the Studio's hypotheses,
+catalogue and teams), system v1.9.0.
+Evidence: F93, F94, ADR-0040, flywheel/world.py, flywheel/kernel.py, flywheel/signals.py,
+flywheel/run.py, tests/flywheel/test_forge_inputs.py, tests/flywheel/test_acceptance.py
+Tags:     decision, experiment, flywheel

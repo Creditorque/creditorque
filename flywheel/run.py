@@ -46,7 +46,7 @@ from .kernel import HORIZON_Q, turns
 from .learn import Learn
 from .pit import AVAILABLE_AT
 from .store import PITStore
-from .world import NO_CAUSE_A, TRUTH, Truth, generate
+from .world import NO_CAUSE_A, SPREAD, TEXT, TRUTH, Truth, caused, generate
 
 # ADR-0034: the judge counts evidence in blocks of one label horizon and cannot pass a spec
 # with fewer than 6, so the first turn is quarter 68: 13 or 14 blocks at the first judgement.
@@ -72,6 +72,10 @@ SKILL_MIN, SKILL_DECOY_MAX = 13, 2
 # (condition 5 could be met by a skill alone), and the accounts sum to the book.
 FACTOR_PNL_MIN = 13
 GAP_MAX = 1e-9  # floating-point room: the identity is exact
+# ADR-0040: the Forge's two new inputs each give an approved recipe in at least 13 of 20
+# seeds, and the tone read from a text is the same with issuer names and dates masked.
+SPREAD_RECIPE, TONE_RECIPE = (SPREAD, "change"), (TEXT, "tone")
+INPUT_MIN = 13
 
 
 AGENTS = {"scripted": idea_agent, "llm": llm_idea_agent}
@@ -140,7 +144,11 @@ def run_seed(
     for r in log:
         r["decisions"] = len(r["decisions"])
     last = calendar[-1]
+    texts = world.records.loc[world.records["field"] == TEXT, "value"]
     extra = {
+        # Condition 12: the largest change masking makes to the tone of any text of the world.
+        "texts": len(texts),
+        "masked_tone_gap": max(abs(forge.tone(x) - forge.tone(forge.mask(x))) for x in texts),
         "trace_in_context": check,
         "insight_paths": paths,
         "skills": explore.skill_report,
@@ -185,14 +193,16 @@ def summary(world, explore: Explore, learn: Learn, log: list) -> dict:
         "seed": world.seed,
         "turns": len(log),
         "specs_judged": len(rep),
-        "noise_judged": sum(r["field"] != TRUTH.factor for r in rep.values()),
+        "noise_judged": sum(not caused(r["field"], r["transform"]) for r in rep.values()),
         "passed": passed,
         "factor_passed": any(p["field"] == TRUTH.factor for p in passed),
         # Counted over every turn: a withdrawal never lifts, and one that did would still count.
         "factor_suspended": any(
             rep[i]["field"] == TRUTH.factor for r in log for i in r["suspended"]
         ),
-        "noise_passed": sum(p["field"] != TRUTH.factor for p in passed),
+        "noise_passed": sum(not caused(p["field"], p["transform"]) for p in passed),
+        "spread_passed": any((p["field"], p["transform"]) == SPREAD_RECIPE for p in passed),
+        "tone_passed": any((p["field"], p["transform"]) == TONE_RECIPE for p in passed),
         "scores": sum(r["scores"] for r in log),
         "decisions": sum(r["decisions"] for r in log),
         "traces": len(learn.traces),
@@ -229,6 +239,10 @@ def accept(runs: list[dict], null_runs: list[dict], stop_runs: list[dict]) -> di
     decoy_skill = sum(DECOY_SKILL in r["skills_passed"] for r in runs)
     own = sum((factor_account(r) or 0.0) > 0 for r in runs)
     gap = max(r["attribution_gap"] for r in [*runs, *null_runs, *stop_runs])
+    spread = sum(r["spread_passed"] for r in runs)
+    tone = sum(r["tone_passed"] for r in runs)
+    masked = max(r["masked_tone_gap"] for r in runs)
+    read = sum(r["texts"] for r in runs)
     fired = sum(r["insight_paths"]["insights"] for r in runs)
     late = sum(r["insight_paths"]["late"] for r in runs)
     conditions = {
@@ -247,6 +261,9 @@ def accept(runs: list[dict], null_runs: list[dict], stop_runs: list[dict]) -> di
             own >= FACTOR_PNL_MIN * n / 20
         ),
         "accounts sum to the book, every seed": gap <= GAP_MAX,
+        f"spread and tone recipes each approved in >= {INPUT_MIN} / 20, same tone when masked": (
+            min(spread, tone) >= INPUT_MIN * n / 20 and read > 0 and masked == 0
+        ),
     }
     return {
         "seeds": n, "factor_passed": factor, "decoy_share_of_passes": round(noise, 4),
@@ -259,6 +276,8 @@ def accept(runs: list[dict], null_runs: list[dict], stop_runs: list[dict]) -> di
         "null_seeds_with_a_skill_approved": sum(bool(r["skills_passed"]) for r in null_runs),
         "insights": {"fired": fired, "late_records": late},
         "seeds_with_factor_account_positive": own, "largest_attribution_gap": gap,
+        "seeds_with_spread_recipe_approved": spread, "seeds_with_tone_recipe_approved": tone,
+        "texts_read": read, "largest_masked_tone_gap": masked,
         "conditions": conditions, "passed": all(conditions.values()),
     }  # fmt: skip
 

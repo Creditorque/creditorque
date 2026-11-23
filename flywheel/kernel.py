@@ -17,7 +17,17 @@ from .pit import AVAILABLE_AT
 
 HORIZON_Q = 4  # label horizon: downgrade within 4 quarters after the decision
 TARGET = "downgrade_4q"
-TRANSFORMS = ("level", "change")
+TRANSFORMS = ("level", "change")  # of a financial field
+# Of a market series (ADR-0040): the move over one quarter, and the size of the last
+# HORIZON_Q quarterly moves (their standard deviation), whatever their direction.
+SERIES_TRANSFORMS = ("change", "momentum", "volatility")
+# The quarters before the latest known one that each transform reads.
+_LAGS = {
+    "level": (),
+    "change": (HORIZON_Q,),
+    "momentum": (1,),
+    "volatility": tuple(range(1, HORIZON_Q + 1)),
+}
 
 
 def turns(quarter_ends: pd.DatetimeIndex, start_q: int) -> Iterator[pd.Timestamp]:
@@ -38,17 +48,19 @@ def feature_at(
     """One row per (decision date, issuer) that has the feature: ``decision_at``, ``issuer``,
     ``x``, ``feature_available_at`` and ``fact_ids`` (source ids used). At each date only
     records with ``available_at <= date`` are used; ``change`` is the latest known value minus
-    the value HORIZON_Q quarters before it."""
-    if transform not in TRANSFORMS:
-        raise ValueError(f"transform must be one of {TRANSFORMS}, got {transform!r}")
+    the value HORIZON_Q quarters before it, ``momentum`` the same over one quarter, and
+    ``volatility`` the standard deviation of the last HORIZON_Q quarterly changes."""
+    if transform not in _LAGS:
+        raise ValueError(f"transform must be one of {tuple(_LAGS)}, got {transform!r}")
     rows = view[view["field"] == field]
     val = rows.pivot(index="period_end", columns="issuer", values="value").sort_index()
     avail = rows.pivot(index="period_end", columns="issuer", values=AVAILABLE_AT).loc[val.index]
     sid = rows.pivot(index="period_end", columns="issuer", values="source_id").loc[val.index]
     periods, issuers = val.index, val.columns
+    lags = _LAGS[transform]
     v, a, s = val.to_numpy(), avail.to_numpy("datetime64[ns]"), sid.to_numpy()
-    back_period = periods - pd.offsets.QuarterEnd(HORIZON_Q)
-    back_pos = periods.get_indexer(back_period)  # -1 when that quarter is not in the data
+    # Row of the quarter ``k`` before each period; -1 when that quarter is not in the data.
+    back_pos = {k: periods.get_indexer(periods - pd.offsets.QuarterEnd(k)) for k in lags}
     out = []
     for d in dates:
         known = a <= np.datetime64(d)
@@ -58,14 +70,19 @@ def feature_at(
         cols = np.flatnonzero(pos >= 0)
         p0 = pos[cols]
         x, used_at, ids = v[p0, cols], a[p0, cols], [[i] for i in s[p0, cols]]
-        if transform == "change":
-            pb = back_pos[p0]
-            ok = pb >= 0
-            ok[ok] &= known[pb[ok], cols[ok]]
-            cols, p0, pb = cols[ok], p0[ok], pb[ok]
-            x = v[p0, cols] - v[pb, cols]
-            used_at = np.maximum(a[p0, cols], a[pb, cols])
-            ids = [[i, j] for i, j in zip(s[p0, cols], s[pb, cols], strict=True)]
+        if lags:
+            ok = np.ones(len(cols), dtype=bool)
+            for k in lags:  # every quarter read must be in the data and known at d
+                pb = back_pos[k][p0]
+                ok &= pb >= 0
+                ok[ok] &= known[pb[ok], cols[ok]]
+            cols, p0 = cols[ok], p0[ok]
+            rows_ = np.stack([p0, *(back_pos[k][p0] for k in lags)])  # latest first
+            path = v[rows_, cols].astype(float)
+            # change, momentum: latest minus the one earlier value; volatility: sd of the moves
+            x = path[0] - path[1] if len(lags) == 1 else np.diff(path[::-1], axis=0).std(axis=0)
+            used_at = a[rows_, cols].max(axis=0)
+            ids = [list(c) for c in s[rows_, cols].T]
         out.append(
             pd.DataFrame(
                 {
