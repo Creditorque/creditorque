@@ -3,7 +3,7 @@ import Link from "next/link";
 import { site } from "@/lib/data";
 import { num, pct } from "@/lib/format";
 import { Icon, type IconName } from "@/components/Icon";
-import { PrototypeLoop, CauseBars, KnownByT, CandidateStrip, ScoreBands, TradeZones, ReturnPaths, StageFlow, type FlowStep } from "@/components/FlywheelDemo";
+import { PrototypeLoop, CauseBars, KnownByT, CandidateStrip, ScoreBands, TextSample, TradeZones, ReturnPaths, StageFlow, type FlowStep } from "@/components/FlywheelDemo";
 
 export const metadata = { title: "How the flywheel works" };
 
@@ -66,7 +66,7 @@ function Lane({ kind, name, note, steps }: { kind: string; name: string; note: s
 export default function HowItWorks() {
   const F = site().flywheel, D = F?.demo;
   if (!D) return <p>No walk-through yet: run <code>scripts/flywheel_demo.py</code> on an acceptance run.</p>;
-  const A = F.acceptance, W = D.world, real = W.rate[W.factor], passed = D.explore.filter((c: any) => c.passed);
+  const A = F.acceptance, FG = D.forge, W = D.world, real = W.rate[W.factor], passed = D.explore.filter((c: any) => c.passed);
   const top = D.signal.bands[D.signal.bands.length - 1], low = D.signal.bands[0];
   const won = passed.find((c: any) => c.planted), lost = D.explore.find((c: any) => !c.planted && !c.passed);
   const sum = (a: number[]) => a.reduce((x, y) => x + y, 0), N = D.explore.length;
@@ -128,7 +128,7 @@ export default function HowItWorks() {
           <Lane kind="Real cause" name={spec(won)} note="goes all the way round" steps={[
             inStore, recipe,
             { form: "A candidate, then an approved signal", d: `Registered as 1 of ${N}. Still passed after the bar was raised for ${N} tries. From then on the Forge scores ${D.issuers} issuers with it every quarter.` },
-            { form: "Positions in the book", d: `Of the scores that could be checked, ${pct(D.signal.zones.underweight)} were more than ${pts(D.enter_edge)} above the average rate. ${num(sum(D.live.decisions))} decisions over ${D.turns} turns, each with its reasons and its cost.` },
+            { form: "Positions in the book", d: `Of the scores that could be checked, ${pct(D.signal.zones.underweight)} were more than ${pts(D.enter_edge)} above the average rate. The book made ${num(sum(D.live.decisions))} decisions over ${D.turns} turns on all its signals and rules, each with its reasons and its cost.` },
             { form: "A track record", d: `The book ended ${vs(D.live.net[last])}, after costs. Each outcome is written back once its year is up.`, tag: "back to stage 1" },
           ]} />
           {lost && <Lane kind="Decoy" name={spec(lost)} note="stopped by the judge" steps={[
@@ -136,10 +136,10 @@ export default function HowItWorks() {
             { form: "A candidate, rejected", d: `Registered as 1 of ${N}. Did not clear the judge's bar, so it never reached the book.`, tag: "stopped here" },
             null, null,
           ]} />}
-          {D.stopped?.stop_turn && <Lane kind="Cause switched off" name={spec(won)} note="withdrawn on its own results" steps={[
+          {D.stopped?.factor_stop_turn && <Lane kind="Cause switched off" name={spec(won)} note="withdrawn on its own results" steps={[
             inStore,
             { form: "A recipe, then live scores", d: "Scored every quarter for as long as the Studio approved it." },
-            { form: "Approved, then withdrawn", d: "Passed on its history: the cause was real until the first turn. Withdrawn when its own track record said so.", tag: `withdrawn at turn ${D.stopped.stop_turn}` },
+            { form: "Approved, then withdrawn", d: "Passed on its history: the cause was real until the first turn. Withdrawn when its own track record said so.", tag: `withdrawn at turn ${D.stopped.factor_stop_turn}` },
             { form: "Positions, then none from it", d: "Once it is withdrawn the book closes the positions it opened. The book goes on trading the PM's rule, whose cause did not stop." },
             { form: "A failing track record", d: `No better than the plain rate for ${yrs(P.suspend_after * P.horizon_q)} running. The book ended ${vs(D.stopped.net[last])}.`, tag: "back to stage 1, read by stage 3" },
           ]} />}
@@ -195,11 +195,13 @@ export default function HowItWorks() {
         job="Before trusting a research process, give it an exam with an answer key."
         how={["Rising net leverage raises the chance of a downgrade. That is the real cause in the financials.",
           "Ten other fields look statistically the same but cause nothing. They are the decoys.",
+          `Each quarter end every issuer also has a spread and a short written update, public ${P.report_lag_days} days before its financials. Both follow leverage. How long the update is, is a decoy; so, by count, is how much the spread jumps about, which says nothing about the rise in leverage and very little about what follows.`,
           `Market events are the second cause: ${P.themes.length} macro themes, ${P.theme_size} issuers exposed to each. A year after a shock on ${realThemes}, exposed issuers are downgraded far more often; a shock on ${fakeTheme} does nothing.`,
           "A second version of the market has no cause at all; in a third the leverage cause is switched off at the first turn."]}
         takes="A random seed" gives="Financials, ratings, returns"
         flow={[
           { h: "Draw the financials", d: `Each quarter every issuer's net leverage and ${P.decoys} decoy fields each take their own random step, drawn the same way for all of them.` },
+          { h: "Quote a spread, write an update", d: "The spread is the quarter's leverage as the market sees it, plus noise. The update has eight topic sentences and up to three of filler; the more leverage rose over the year, the more of them are worded unfavourably.", tag: "public at the quarter end" },
           { h: "Publish with a delay", d: `A quarter's financials become public ${P.report_lag_days} days after it ends.`, tag: "stamped with the date" },
           { h: "Draw the shocks", d: `Each quarter each theme is shocked with probability ${pct(P.shock_p)}; the shock is public that quarter.` },
           { h: "Set the downgrade chance", d: `From the rise in net leverage over the last ${P.cause_q} published quarters; and ${pct(P.shock_hazard)} for an issuer exposed to ${realThemes} in the ${P.shock_lag_q}th quarter after a shock. The decoys do not enter.`, tag: "the answer key" },
@@ -233,20 +235,22 @@ export default function HowItWorks() {
 
       <Stage id="signal" k="signals" n="Stage 2 · Signal" name="Signal Forge" icon="activity" title="A forecast for any signal on its list"
         job="Makes signals. It does not judge them."
-        how={[`Holds a list of ${N} signal recipes: each field, as its level and as its change over ${yrs(P.horizon_q)}.`,
+        how={[`Holds a list of ${N} signal recipes in three families: financial fields (level, change over ${yrs(P.horizon_q)}), the spread (change over ${yrs(P.horizon_q)}, last quarter's move, how much it jumps about) and the quarterly update (tone, length).`,
           "For any recipe, shows how the signal would have forecast in the past, using only what was known then.",
           "Each quarter, scores every issuer with the signals the Agent Studio has approved: the probability of a downgrade within a year."]}
         takes="Facts as of the day" gives="Forecast histories, downgrade probabilities"
         flow={[
-          { h: "List the recipes", d: `${N} recipes: each field, as its level and as its ${P.horizon_q}-quarter change. It needs no approval to make any of them.` },
+          { h: "List the recipes", d: `${N} recipes: ${FG.families.financials.recipes} on financial fields, ${FG.families.spread.recipes} on the spread, ${FG.families.text.recipes} on the text. It needs no approval to make any of them.` },
+          { h: "Read the text", d: "A fixed word list turns each update into a number: unfavourable minus favourable words, as a share of both. The length is the number of words." },
           { h: "Forecast the past", d: `Fit on the past, predict the following ${P.test_dates} quarters, move on and repeat. A row whose outcome was not yet known is left out of the fit.`, tag: "to the Agent Studio" },
           { h: "Refit", d: "For an approved signal: one simple model, fitted on every row whose outcome is known by today." },
-          { h: "Score", d: `Each issuer's latest published value becomes a probability of a downgrade within ${yrs(P.horizon_q)}.` },
+          { h: "Score", d: `Each issuer's latest value public by today becomes a probability of a downgrade within ${yrs(P.horizon_q)}.` },
           { h: "Attach the evidence", d: "Each score names its signal, the plain rate it must beat and the records it used.", tag: "to Systematic Credit" },
         ]}
         chartTitle="Did high scores mean more downgrades?"
-        takeaway={<>Issuers scored {`above ${pct(top.lo)}`} were downgraded <b>{pct(top.rate, 1)}</b> of the time; those scored {`below ${pct(low.hi)}`}, <b>{pct(low.rate, 1)}</b>.</>}>
+        takeaway={<>By the leverage signal, issuers scored {`above ${pct(top.lo)}`} were downgraded <b>{pct(top.rate, 1)}</b> of the time; those scored {`below ${pct(low.hi)}`}, <b>{pct(low.rate, 1)}</b>.</>}>
         <ScoreBands s={D.signal} />
+        <TextSample f={FG} />
       </Stage>
 
       <Stage id="explore" k="studio" n="Stage 3 · Explore" name="Autonomous Agent Studio" icon="bot" title="Test many ideas, believe few"
@@ -267,7 +271,7 @@ export default function HowItWorks() {
           { h: "Audit the PM's rules", d: `All ${PM.skills.length} registered and judged together, once. A rule is approved if the judge passes it and its firing raises the downgrade rate. Approved rules are checked every turn like signals.`, tag: "to Systematic Credit, as insights" },
         ]}
         chartTitle={`${N} candidates, ${passed.length} passed`}
-        takeaway={<>Passed: {passed.map(spec).join("; ") || "none"}. {passed.every((c: any) => c.planted) ? "No decoy candidate passed." : "A decoy passed."}</>}>
+        takeaway={<>Passed: {passed.map((c: any) => c.label).join("; ") || "none"}. {passed.every((c: any) => c.caused) ? "No decoy candidate passed: every one that passed reads the leverage cause, from the financials, the spread or the text." : "A decoy passed."}</>}>
         <CandidateStrip rows={D.explore} pPass={D.p_pass} />
       </Stage>
 
@@ -285,7 +289,7 @@ export default function HowItWorks() {
           { h: "Record the decision", d: `With its reasons, both rail checks and its cost: ${(P.cost * 1e4).toFixed(0)} basis points on each of its two legs.`, tag: "to Outcomes" },
         ]}
         chartTitle="What the book does at each excess over the average rate"
-        takeaway={<>Only <b>{pct(D.signal.zones.underweight)}</b> of scores were high enough to open a position. A cap on turnover spreads each trade over several quarters.</>}>
+        takeaway={<>Only <b>{pct(D.signal.zones.underweight)}</b> of the leverage signal's scores were high enough to open a position. A cap on turnover spreads each trade over several quarters.</>}>
         <TradeZones d={D} />
       </Stage>
 
@@ -304,7 +308,7 @@ export default function HowItWorks() {
           { h: "Queue the new ones", d: "This turn's decisions and scores wait for their outcome; trading costs are charged now.", tag: "end of the turn" },
         ]}
         chartTitle="Return against the benchmark, after costs, cumulative"
-        takeaway={<>With the cause in place the book ended <b>{pct(D.live.net[last], 2)}</b> ahead of its benchmark. With the leverage cause switched off it ended at <b>{pct(D.stopped.net[last], 2)}</b>: the Studio withdrew that signal at turn {D.stopped.stop_turn} and the book closed its positions, while the PM&apos;s rule went on working. An outcome takes a year to arrive, so three bad years of results cannot exist sooner. By source, with the cause in place: positions opened by the signal earned <b>{pct(acct((k) => k.includes(":")), 2)}</b> after costs, positions opened by the PM&apos;s rules <b>{pct(acct((k) => k.startsWith("skill-")), 2)}</b>.</>}>
+        takeaway={<>With the cause in place the book ended <b>{pct(D.live.net[last], 2)}</b> ahead of its benchmark. With the leverage cause switched off it ended at <b>{pct(D.stopped.net[last], 2)}</b>: the Studio began withdrawing the signals that read it at turn {D.stopped.stop_turn} and the book closed their positions, while the PM&apos;s rule went on working. An outcome takes a year to arrive, so three bad years of results cannot exist sooner. By source, with the cause in place: positions opened by the signals earned <b>{pct(acct((k) => k.includes(":")), 2)}</b> after costs, positions opened by the PM&apos;s rules <b>{pct(acct((k) => k.startsWith("skill-")), 2)}</b>.</>}>
         <ReturnPaths live={D.live} stopped={D.stopped} />
       </Stage>
 
@@ -317,12 +321,13 @@ export default function HowItWorks() {
         </ul></div>
         <div className="card"><h3>What it does not show</h3><ul>
           <li>The market is simulated; no real data is used.</li>
-          <li>The charts are one market of {A.seeds} (market {D.seed}, the first in which the cause was found and the PM&apos;s rule approved), shown as an example. The tests cover all {A.seeds}.</li>
+          <li>The charts are one market of {A.seeds} (market {D.seed}, the first in which the cause was found and the PM&apos;s rule approved, and in whose version with the cause switched off the leverage signal was approved too), shown as an example. The tests cover all {A.seeds}.</li>
           <li>The planted causes are strong on purpose, and the event cause lands exactly a year after its shock. This demonstrates the machine, not a strategy.</li>
           <li>The PM is a script, and the links between issuers and themes are given, not extracted from documents.</li>
           <li>The check that withdraws a signal is noisier for a rule, which rests on ten issuers a shock: it withdrew the main true rule in {F.skills["skill-shock"].withdrawn} of the {F.skills["skill-shock"].approved} markets that approved it, and the narrowed one in {F.skills["skill-shock-leverage"].withdrawn} of {F.skills["skill-shock-leverage"].approved}, though their cause held.</li>
-          <li>Designed and not yet running: signals from bond time series and text, a catalogue of agents and teams,
-            and a risk model.</li>
+          <li>The spread, the update and the financials all read the same leverage cause, so more approved signals did not mean more return: where one was already approved, three more added nothing before costs. A likely reason, not tested, is that they open the same names. No signal reads the event cause.</li>
+          <li>The updates are templates and the reader is a word list. Masking names and dates cannot change what a word list reads; the check is there for a reader that could recognise a company.</li>
+          <li>Designed and not yet running: a catalogue of agents and teams, and a risk model.</li>
         </ul></div>
       </section>
 

@@ -4,9 +4,11 @@
 
 One simulated market, stage by stage: what the world plants, what Explore judged, how the
 passed signal's scores turned out, what the PM's skills did, the book's active return with
-and without the leverage cause stopping, and the account of each source (ADR-0039).
+and without the leverage cause stopping, the account of each source (ADR-0039), and what the
+Forge reads besides financials: one text with its tone and its masked form (ADR-0040).
 Without ``--seed`` the market is the first of the run in which the factor was found and the
-PM's true skill approved. Explore and the
+PM's true skill approved, and whose version with the cause switched off approved the factor
+too. Explore and the
 per-turn numbers are read from the run's own output; the world and the scores are regenerated
 from the same seed with the flywheel's own functions. The site shows this file
 (``reports/flywheel/demo.json``) and recomputes nothing.
@@ -31,7 +33,7 @@ from flywheel.pit import AVAILABLE_AT
 from flywheel.run import N_QUARTERS, START_Q, TRUE_SKILL
 from flywheel.signals import TEST_DATES
 from flywheel.store import PITStore
-from flywheel.world import EVENT, TRUTH, generate
+from flywheel.world import EVENT, SPREAD, TEXT, TRUTH, caused, generate
 
 OUT = Path("reports/flywheel/demo.json")
 BANDS = (0.0, 0.05, 0.10, 0.20, 1.0)  # score bands of the calibration chart (display only)
@@ -45,6 +47,49 @@ def rate_by_group(rows: pd.DataFrame) -> list[float]:
     position = (by_date.rank(method="first") - 1) / by_date.transform("size")  # in [0, 1)
     group = (position * GROUPS).astype(int)
     return [round(float(v), 4) for v in rows.groupby(group)["label"].mean()]
+
+
+def label(field: str, transform: str) -> str:
+    """A recipe's name for a reader: what it reads, then how."""
+    what = {TRUTH.factor: "net leverage", SPREAD: "spread", TEXT: "text"}.get(
+        field, field.replace("field_", "decoy ")
+    )
+    return f"{what} · {transform}"
+
+
+def forge_block(world, live: dict) -> dict:
+    """What the Forge reads besides financials, in this market: the text with the worst tone
+    at the first turn, as written and as masked, and the masked check over every text."""
+    r = world.records
+    first = world.quarter_ends[START_Q]
+    texts = r[(r["field"] == TEXT) & (r["period_end"] == first)]
+    if texts.empty:
+        raise SystemExit("this market has no text at the first turn")
+    row = texts.loc[texts["value"].map(forge.tone).idxmax()]
+    made = forge.recipes()
+    family = lambda f: "spread" if f == SPREAD else "text" if f == TEXT else "financials"  # noqa: E731
+    return {
+        "families": {
+            k: {
+                "recipes": sum(family(x["field"]) == k for x in made),
+                "follow_the_cause": sum(
+                    family(x["field"]) == k and caused(x["field"], x["transform"]) for x in made
+                ),
+            }
+            for k in ("financials", "spread", "text")
+        },  # fmt: skip
+        "text": {
+            "issuer": row["issuer"],
+            "day": str(first.date()),
+            "as_written": row["value"],
+            "masked": forge.mask(row["value"]),
+            "tone": forge.tone(row["value"]),
+            "tone_masked": forge.tone(forge.mask(row["value"])),
+            "words": int(forge.length(row["value"])),
+        },  # fmt: skip
+        "texts": live["texts"],
+        "masked_tone_gap": live["masked_tone_gap"],
+    }
 
 
 def score_bands(scored: pd.DataFrame) -> list[dict]:
@@ -84,7 +129,10 @@ def candidates(ledger: Path) -> list[dict]:
             {
                 "field": reg[i]["field"],
                 "transform": reg[i]["transform"],
+                "label": label(reg[i]["field"], reg[i]["transform"]),
                 "planted": reg[i]["field"] == TRUTH.factor,
+                # The answer key: whether the recipe's feature follows the leverage cause.
+                "caused": caused(reg[i]["field"], reg[i]["transform"]),
                 "p_value": round(p, 5),
                 "p_adjusted": round(float(adjusted[k]), 5),
                 "passed": bool(p <= P_PASS and rejected[k]),
@@ -99,12 +147,17 @@ def path(run: dict) -> dict:
     gross = np.cumsum([t["active_return"] for t in log])
     cost = np.cumsum([t["cost"] for t in log])
     stop = next((k for k, t in enumerate(log) if t["suspended"]), None)
+    factor = forge.recipe_id(
+        {"field": TRUTH.factor, "transform": "change", "target": TARGET, "horizon_q": HORIZON_Q}
+    )
+    own = next((k for k, t in enumerate(log) if factor in t["suspended"]), None)
     return {
         "dates": [t["t"] for t in log],
         "decisions": [t["decisions"] for t in log],
         "gross": [round(float(v), 6) for v in gross],
         "net": [round(float(g - c), 6) for g, c in zip(gross, cost, strict=True)],
-        "stop_turn": None if stop is None else stop + 1,  # 1-based
+        "stop_turn": None if stop is None else stop + 1,  # 1-based: any recipe withdrawn
+        "factor_stop_turn": None if own is None else own + 1,  # ... the leverage recipe
     }
 
 
@@ -249,16 +302,28 @@ def build(run_dir: Path, seed: int, commit: str) -> dict:
         "live": path(live),
         "stopped": path(stopped),
         "pm": pm_block(world, store, live),
+        "forge": forge_block(world, live),
         # One account per source that opened a position; they sum to the book (ADR-0039).
         "accounts": live["attribution"],
     }
 
 
 def first_complete(run_dir: Path) -> int:
-    """The first market of the run in which the factor was found and the true skill approved:
-    the walk-through needs both to have something to follow."""
-    runs = json.loads((run_dir / "runs.json").read_text())["world"]
-    return next(r["seed"] for r in runs if r["factor_passed"] and TRUE_SKILL in r["skills_passed"])
+    """The first market of the run in which the factor was found and the true skill approved,
+    and in whose version with the cause switched off the factor was approved too: the
+    walk-through follows the leverage signal through all three."""
+    runs = json.loads((run_dir / "runs.json").read_text())
+    seed = next(
+        (
+            w["seed"]
+            for w, s in zip(runs["world"], runs["stopped"], strict=True)
+            if w["factor_passed"] and TRUE_SKILL in w["skills_passed"] and s["factor_passed"]
+        ),
+        None,
+    )
+    if seed is None:
+        raise SystemExit("no market of this run has the factor, the true skill and a stop to show")
+    return seed
 
 
 def main() -> None:

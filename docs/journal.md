@@ -2279,3 +2279,13 @@ catalogue and teams), system v1.9.0.
 Evidence: F93, F94, ADR-0040, flywheel/world.py, flywheel/kernel.py, flywheel/signals.py,
 flywheel/run.py, tests/flywheel/test_forge_inputs.py, tests/flywheel/test_acceptance.py
 Tags:     decision, experiment, flywheel
+
+## 20261122T2010 — Correction to ADR-0040: 0.554 is 0.553
+
+Context:  the site review recomputed the book's return before costs over seeds 0-19 of the
+v1.8.0 run.
+Result:   0.553464 of NAV. ADR-0040, the entry of 20261122T1915 and F94 say 0.554: I rounded
+a figure already rounded to four places (0.5535). The site shows 0.553. Nothing else changes;
+the comparison with v1.7.0 (0.527) and the split by seed (0.502 in both) stand.
+Evidence: reports/flywheel/summary.json, docs/decisions/0040-flywheel-forge-reads-spreads-and-text.md
+Tags:     fix, flywheel

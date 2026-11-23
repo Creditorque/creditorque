@@ -54,13 +54,25 @@ def test_committed_demo_agrees_with_the_committed_summary():
     assert d["stopped"]["stop_turn"] == row["stop_turn"] + 1  # the summary counts from 0
     assert len(d["explore"]) == s["specs_per_family"]
     passed = [c for c in d["explore"] if c["passed"]]
-    assert bool(passed) == row["factor_found"] and all(c["planted"] for c in passed)
+    # The factor is among the passes, and every pass reads the cause (no decoy in this market).
+    assert any(c["planted"] for c in passed) == row["factor_found"]
+    assert all(c["caused"] for c in passed) == row["no_decoy"]
+    labels = {c["label"] for c in passed}
+    assert ("spread · change" in labels) == row["spread_found"]
+    assert ("text · tone" in labels) == row["tone_found"]
+    # The text sample: masking removes the issuer and the day and leaves the tone as it was.
+    text = d["forge"]["text"]
+    assert text["issuer"] in text["as_written"] and text["issuer"] not in text["masked"]
+    assert text["day"] not in text["masked"] and text["tone"] == text["tone_masked"]
+    assert sum(f["recipes"] for f in d["forge"]["families"].values()) == len(d["explore"])
     z = d["signal"]["zones"]
     assert z["restore"] + z["hold"] + z["underweight"] == pytest.approx(1.0, abs=1e-3)
     assert sum(b["n"] for b in d["signal"]["bands"]) == d["signal"]["scores"]
     # The PM's part of the walk-through: the market shown is one where both the factor and
     # the true skill went through, and its skills are those the summary counts.
     assert row["factor_found"] and row["true_skill"]
+    # ... and where the cause stops, the leverage recipe was approved and then withdrawn.
+    assert row["stopped"] and d["stopped"]["factor_stop_turn"] >= d["stopped"]["stop_turn"]
     skills = {k["id"]: k for k in d["pm"]["skills"]}
     assert set(skills) == set(s["skills"]) and skills["skill-shock"]["approved"]
     assert skills["skill-shock"]["true"] and not skills["skill-shock-decoy"]["true"]

@@ -52,7 +52,7 @@ export default function Overview() {
             thumb, two true and one false; the loop approves the main true one in {A.seeds_with_true_skill_approved} of {A.seeds} markets and the
             false one in {A.seeds_with_decoy_skill_approved}. It finds the cause, ignores the decoys, never
             reads the future, pays for its trading, and withdraws a signal once its cause stops. It is a thinner
-            machine than the target design below: signals from financial fields only, a scripted PM, links that are given
+            machine than the target design below: a mock spread and templated text beside the financial fields, a scripted PM, links that are given
             rather than extracted, no agent catalogue yet.</p>
           <div className="tiles">
             <div className="tile"><div className="n">{Object.values(A.conditions).filter(Boolean).length} of {Object.keys(A.conditions).length}</div><div className="small muted">acceptance conditions met, bars set before the run</div></div>

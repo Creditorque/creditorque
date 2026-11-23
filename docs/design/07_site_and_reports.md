@@ -258,6 +258,19 @@ a table "Who earned it", which states that ownership by who opened the position 
 convention. On the Systematic Credit page attribution is marked built; the risk model stays
 designed.
 
+Since system v1.8.0 (ADR-0040) the site shows the Forge's three families of recipe.
+`summary.json` carries `recipes` (every recipe approved in any seed: seeds approved, seeds
+withdrawn though the cause held, seeds withdrawn where it stops) and three more per-seed
+flags; `demo.json` carries a `forge` block (recipes per family, one text as written and
+masked with the tone of each, the masked check over the market's texts) and a `label` and
+the answer key `caused` per candidate. `/flywheel/` names the families in the Signal Forge
+stage and shows the text sample; `/notebook/flywheel/` has twelve questions and a table "What
+the Forge reads", which says that four recipes on one cause earned little more than one. The
+rule that picks the market shown gained a clause: the factor must also have been approved in
+that market's version with the cause switched off, since the walk-through follows it there
+(with 27 candidates market 0 approves it in one version and not the other). The market is
+still market 2.
+
 Rule kept from 7.3: the home and capability pages show the target design and say what is
 designed and not built; `/flywheel/` and the notebook show only what runs.
 A designed part carries the word on the page: a `designed` tag on a card or row, "Designed:"

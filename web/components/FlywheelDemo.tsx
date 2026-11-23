@@ -98,7 +98,7 @@ export function CandidateStrip({ rows, pPass }: { rows: any[]; pPass: number }) 
         <line x1={x(pPass)} x2={x(pPass)} y1={T - 4} y2={H - 22} stroke="var(--good)" strokeWidth={1.5} strokeDasharray="4 3" />
         <text x={x(pPass) - 5} y={T - 10} textAnchor="end" fill="var(--good)" fontSize={11} fontWeight={600}>needed to pass: left of this line</text>
         {rows.map((r, i) => {
-          const cy = T + i * rh + rh / 2, name = `${r.planted ? "net leverage" : r.field.replace("field_", "decoy ")} · ${r.transform}`;
+          const cy = T + i * rh + rh / 2, name = r.label ?? `${r.planted ? "net leverage" : r.field.replace("field_", "decoy ")} · ${r.transform}`;
           return (
             <g key={i}>
               <title>{`${name}: ${pct(r.p_value, 1)} raw, ${pct(r.p_adjusted, 1)} after correcting for ${rows.length} tries`}</title>
@@ -143,6 +143,21 @@ export function ScoreBands({ s }: { s: any }) {
         <text className="axis-text" x={L} y={H - 4}>Probability of a downgrade the signal gave the issuer</text>
       </svg>
       <p className="small muted" style={{ margin: 0 }}>Dashed line: all issuers, {pct(s.base_rate)}.</p>
+    </div>
+  );
+}
+
+// Signal Forge: one quarterly update as written and with its name and date masked, and the
+// tone the word list gives each.
+export function TextSample({ f }: { f: any }) {
+  const t = f.text, same = f.masked_tone_gap === 0;
+  return (
+    <div className="chart">
+      <p className="small muted" style={{ margin: "0 0 6px" }}>The most unfavourable update of this market at the first turn, as written and as it is read with the issuer and the date masked:</p>
+      <p className="mono small" style={{ margin: "0 0 4px" }}>{t.as_written}</p>
+      <p className="mono small muted" style={{ margin: "0 0 6px" }}>{t.masked}</p>
+      <p className="small muted" style={{ margin: 0 }}>Tone {t.tone.toFixed(2)} as written, {t.tone_masked.toFixed(2)} masked, on a scale from −1 (all favourable) to 1 (all unfavourable).
+        {same ? ` None of this market's ${f.texts.toLocaleString("en-US")} updates changes its tone when masked.` : " Masking changes the tone of at least one update."}</p>
     </div>
   );
 }
@@ -205,7 +220,7 @@ export function ReturnPaths({ live, stopped }: { live: any; stopped: any }) {
         <text className="axis-text" x={x(n - 1) + 8} y={y(stopped.net[n - 1]) + 18}>cause stops</text>
         {k !== null && (
           <g><circle cx={x(k)} cy={y(stopped.net[k])} r={5} fill="var(--surface)" stroke="var(--bad)" strokeWidth={2.5} />
-            <text x={x(k) + 2} y={y(stopped.net[k]) + 20} fill="var(--ink)" fontSize={12} fontWeight={600}>signal withdrawn, turn {stopped.stop_turn}</text></g>
+            <text x={x(k) + 2} y={y(stopped.net[k]) + 20} fill="var(--ink)" fontSize={12} fontWeight={600}>first signal withdrawn, turn {stopped.stop_turn}</text></g>
         )}
         <text className="axis-text" x={L} y={H - 6}>{live.dates[0].slice(0, 4)}</text>
         <text className="axis-text" x={x(n - 1)} y={H - 6} textAnchor="end">{live.dates[n - 1].slice(0, 4)}</text>

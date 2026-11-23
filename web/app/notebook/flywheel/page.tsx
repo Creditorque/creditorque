@@ -27,14 +27,19 @@ const ROWS: Row[] = [
     flag: "true_skill", result: (a) => `true rule ${a.seeds_with_true_skill_approved} of ${a.seeds}, decoy rule ${a.seeds_with_decoy_skill_approved}` },
   { q: "Does an insight use anything not yet public?", how: "Every record on every insight's evidence path, against the day the world published it.",
     flag: "no_look_ahead", result: (a) => `${a.insights.late_records} late, in ${num(a.insights.fired)} insights` },
-  { q: "Do the signal's own positions pay for themselves?", how: "Seeds in which the positions opened by the planted factor end above zero after their own costs. Empty: the factor was not found, so it opened nothing.",
+  { q: "Do the leverage signal's own positions pay for themselves?", how: "Seeds in which the positions opened by the planted factor end above zero after their own costs. Empty: the factor was not found, so it opened nothing.",
     flag: "own_positive", result: (a) => `${a.seeds_with_factor_account_positive} of ${a.seeds} markets` },
   { q: "Is every part of the return accounted for?", how: "One account per signal and rule; their sum against the book's active return at every turn, and their costs against the book's, in all three worlds.",
     flag: "accounts_sum", result: (a) => `largest gap ${a.largest_attribution_gap.toExponential(1)}` },
+  { q: "Does it find the cause in prices and in words, not only in financial statements?", how: "Seeds in which the spread-change recipe and the tone recipe both pass the judge. Also, every text is read again with its issuer name and date masked: its tone must not change.",
+    flag: "inputs_found", result: (a) => `spread ${a.seeds_with_spread_recipe_approved} of ${a.seeds}, tone ${a.seeds_with_tone_recipe_approved}; largest change of tone in ${num(a.texts_read)} masked texts: ${a.largest_masked_tone_gap === 0 ? "0" : a.largest_masked_tone_gap.toFixed(2)}` },
 ];
 
 const SOURCE: Record<string, string> = {
   "change:net_leverage": "The leverage signal",
+  "change:spread": "Spread, change over a year",
+  "momentum:spread": "Spread, last quarter's move",
+  "tone:text": "Tone of the quarterly update",
   "skill-shock": "The PM's true rule",
   "skill-shock-leverage": "The PM's narrowed rule",
   "skill-shock-decoy": "The PM's decoy rule",
@@ -42,7 +47,7 @@ const SOURCE: Record<string, string> = {
 
 const STAGES: [string, string, string][] = [
   ["1 · Know", "Builds each issuer's context from what was public on the day, and each signal's live record. Digests the PM's notes into rules, links and views, and fires an insight, with its evidence path, wherever a rule applies.", "Context, live record, insights"],
-  ["2 · Signal", "Makes each candidate signal's forecast history when asked, and scores every issuer with the signals the Studio has approved. It gives no verdict.", "Forecast histories, downgrade probabilities"],
+  ["2 · Signal", "Makes each candidate signal's forecast history when asked, from financial fields, a spread series or a quarterly text, and scores every issuer with the signals the Studio has approved. It gives no verdict.", "Forecast histories, downgrade probabilities"],
   ["3 · Explore", "At the first turn, proposes a family of candidate signals and sends every one to the judge; the family size is fixed before judging. Tests the PM's rules the same way, as a family of their own. Each later turn it withdraws a signal or a rule whose live record turned against it.", "Approved signals and rules"],
   ["4 · Invest", "Underweights a name only when the expected loss avoided covers a round trip of trading costs.", "Decisions, with reasons"],
   ["5 · Learn", "A year later, compares each score, decision, insight and PM view with what happened and writes the outcome back. Splits the book's return among the signals and rules that opened its positions.", "Outcomes, back to stage 1; one account per source"],
@@ -87,15 +92,16 @@ export default function FlywheelPrototype() {
           questions: does it find the real one, ignore the noise, stay quiet when there is nothing, never peek at the
           future, earn more than it spends on trading, keep a signal that works, withdraw one that stopped working,
           tell a PM&apos;s true rule from a false one, show the PM nothing that was not yet public, pay its way
-          on the signal&apos;s own positions, and account for every part of its return.
+          on the signal&apos;s own positions, account for every part of its return, and find the same
+          cause in prices and in text.
           It passes {met} of {bars.length}. The world is a mock, so this shows that the machine is built correctly, not that a
           strategy makes money.</p>
       </section>
 
       <section>
         <h2>{bars.length} questions, each with a bar set before the run</h2>
-        <p className="small muted" style={{ maxWidth: "80ch" }}>{A.seeds} simulated markets (seeds 0 to {A.seeds - 1}), run twice in this
-          configuration with the same result (one check was tightened between the runs); the same seed numbers were the acceptance seeds of earlier versions, whose worlds were different. Each square is one
+        <p className="small muted" style={{ maxWidth: "80ch" }}>{A.seeds} simulated markets (seeds 0 to {A.seeds - 1}), run once in this
+          configuration; the same seed numbers were the acceptance seeds of earlier versions, whose worlds were different. Each square is one
           market: filled when the outcome is the one wanted, crossed when it is not, empty when there was nothing
           to check (a market in which no signal passed has nothing to keep and no decision to trace).</p>
         <div className="tw"><table><tbody>
@@ -129,7 +135,7 @@ export default function FlywheelPrototype() {
         <div className="tiles">
           <div className="tile"><div className="n">{pct(F.median_net, 2)}</div><div className="small muted">median active return after costs, of portfolio value over {F.turns} quarters</div></div>
           <div className="tile"><div className="n">{pct(F.cost_share_of_gross)}</div><div className="small muted">of the gross active return spent on trading (10 bp per leg of a trade, assumed)</div></div>
-          <div className="tile"><div className="n">{pct(F.median_net_cause_stops, 2)}</div><div className="small muted">median when the leverage cause stops: the loop withdraws that signal, but not at once; the PM&apos;s rule keeps working</div></div>
+          <div className="tile"><div className="n">{pct(F.median_net_cause_stops, 2)}</div><div className="small muted">median when the leverage cause stops: the loop withdraws the signals that read it, but not at once; the PM&apos;s rule keeps working</div></div>
         </div>
         <p className="small muted" style={{ maxWidth: "80ch" }}>These are returns in a mock world whose base rate and loss sizes
           are its own parameters. They show that the accounting is complete and that the trading rule pays for
@@ -155,12 +161,33 @@ export default function FlywheelPrototype() {
         </tbody></table></div>
       </section>
 
+      <section>
+        <h2>What the Forge reads</h2>
+        <p className="small muted" style={{ maxWidth: "80ch" }}>Three families of recipe: financial fields, a spread per issuer and a short
+          quarterly update, the last two public at the quarter end, before the financial report. The table lists every recipe approved
+          in any market. All of them read the same leverage cause. The {A.seeds} markets
+          earned {F.gross.toFixed(3)} of portfolio value before costs, against 0.527 in the run before, and that whole difference is two
+          markets in which no recipe was approved before. In the 18 where the leverage recipe was already approved, three
+          more recipes added nothing before costs; a likely reason, not tested, is that they open the same names (ADR-0040, which
+          rounds the first figure to 0.554).</p>
+        <div className="tw"><table><tbody>
+          <tr><th>Recipe</th><th>Approved, of {A.seeds} markets</th><th>Withdrawn though the cause held</th><th>Withdrawn where the cause stops</th></tr>
+          {Object.entries(F.recipes).map(([k, r]: any) => (
+            <tr key={k}>
+              <td><b>{SOURCE[k] ?? k}</b> <span className="mono small muted">{k}</span></td>
+              <td>{r.approved}</td><td>{r.withdrawn}</td><td>{r.withdrawn_cause_stops} of {r.approved_cause_stops}</td>
+            </tr>
+          ))}
+        </tbody></table></div>
+      </section>
+
       <section className="grid two">
         <div className="card"><h3>What this shows</h3><ul>
           <li>The five stages work as one loop: each stage&apos;s output is read by the next, and the last feeds the first.</li>
           <li>The judge is honest: it finds the planted causes and passes nothing in a world without one.</li>
           <li>Nothing reads the future: every record carries the moment it became known.</li>
           <li>The loop corrects itself: a signal is withdrawn on its own live record.</li>
+          <li>The same cause is found from three kinds of input: the spread-change recipe passes in {A.seeds_with_spread_recipe_approved} of {A.seeds} markets and the tone of the quarterly update in {A.seeds_with_tone_recipe_approved}, with no decoy among the passes.</li>
           <li>What a PM knows goes through the same judge as a signal: of the true rule&apos;s {num(F.skills["skill-shock"].insights)} graded
             insights, {pct(F.skills["skill-shock"].hits / F.skills["skill-shock"].insights)} were followed by a downgrade; of the decoy rule&apos;s {num(F.skills["skill-shock-decoy"].insights)}, {pct(F.skills["skill-shock-decoy"].hits / F.skills["skill-shock-decoy"].insights)}.</li>
           <li>Every part of the return has an owner: positions opened by the leverage signal ended above zero after their own costs in {A.seeds_with_factor_account_positive} of {A.seeds} markets, every one in which it was found.</li>
@@ -171,16 +198,19 @@ export default function FlywheelPrototype() {
           <li>A rule that still works can lose its approval: the live check withdrew the true rule in {F.skills["skill-shock"].withdrawn} of the {F.skills["skill-shock"].approved} markets that approved it, and the narrowed rule (approved in {F.skills["skill-shock-leverage"].approved} of {A.seeds}) in {F.skills["skill-shock-leverage"].withdrawn}. No bar was set for this.</li>
           <li>The PM is a script. The PM&apos;s views on single names are graded ({F.views.hits} of {F.views.graded} were followed by a downgrade) and nothing uses the grade yet.</li>
           <li>Retiring a signal is slow: the earliest was turn {F.earliest_stop} of {F.turns}. The rule counts signs, so a cause that weakens but stays positive would be kept; that case was not run.</li>
-          <li>The signal alone in the book: its account is what its positions earned beside the PM&apos;s rules, under one turnover cap. No run has it trading alone.</li>
+          <li>More signals on one cause is not more return, and where the cause stops there are four signals to withdraw instead of one. No signal reads the event cause.</li>
+          <li>The texts are templates read by a word list, which masking cannot change; the masked check is in place for a reader that could recognise a company.</li>
+          <li>No signal alone in the book: each account is what that signal&apos;s positions earned beside the other signals and the PM&apos;s rules, under one turnover cap.</li>
+          <li>With five recipes on one cause in a family of 27, the judge&apos;s correction for many tries is more lenient for each of them than with two in 22: the leverage recipe passes in one market where it did not before. The decoy share is easier to meet for the same reason: it is a share of all passes. The book takes the largest of the approved signals&apos; excesses; nothing combines them.</li>
           <li>Each stage is the thinnest version that makes the loop turn.</li>
         </ul></div>
       </section>
 
       <section>
         <h3>Reproduce</h3>
-        <p><code>uv run python -m flywheel.run --seeds 20 --accept</code> (about 3 minutes on 8 cores)</p>
+        <p><code>uv run python -m flywheel.run --seeds 20 --accept</code> (about 5 minutes on 8 cores)</p>
         <p className="small muted">Source: <code>{F.source}</code>, from the run of commit <span className="mono">{F.commit}</span>.
-          Decisions: ADR-0034 (own judge), ADR-0035 (active return after costs), ADR-0036 (closing the loop), ADR-0037 (stage order and the PM), ADR-0038 (the PM&apos;s rules), ADR-0039 (edge over the average rate, accounts).
+          Decisions: ADR-0034 (own judge), ADR-0035 (active return after costs), ADR-0036 (closing the loop), ADR-0037 (stage order and the PM), ADR-0038 (the PM&apos;s rules), ADR-0039 (edge over the average rate, accounts), ADR-0040 (spread and text).
           The page shows the run&apos;s own output; nothing is recomputed here.</p>
       </section>
     </>

@@ -15,6 +15,7 @@ import json
 from pathlib import Path
 from statistics import median
 
+from flywheel import signals as forge
 from flywheel.run import DECOY_SKILL, GAP_MAX, TRUE_SKILL, factor_account
 
 OUT = Path("reports/flywheel/summary.json")
@@ -32,6 +33,17 @@ def _withdrawn_turn(run: dict, skill: str) -> int | None:
     log = run["turn_log"]
     first = next(k for k, t in enumerate(log) if skill in t["skills_approved"])
     return next((k for k in range(first, len(log)) if skill not in log[k]["skills_approved"]), None)
+
+
+def names(run: dict) -> set[str]:
+    """The recipes the run approved, as ``transform:field``."""
+    return {f"{p['transform']}:{p['field']}" for p in run["passed"]}
+
+
+def dropped(run: dict) -> set[str]:
+    """The approved recipes the live check withdrew at any turn, as ``transform:field``."""
+    ids = {i for t in run["turn_log"] for i in t["suspended"]}
+    return {f"{r['transform']}:{r['field']}" for r in forge.recipes() if forge.recipe_id(r) in ids}
 
 
 def summarize(acceptance: dict, runs: dict, commit: str) -> dict:
@@ -69,6 +81,10 @@ def summarize(acceptance: dict, runs: dict, commit: str) -> dict:
                 "own_positive": None if own is None else own > 0,
                 # In all three worlds of this seed.
                 "accounts_sum": all(x["attribution_gap"] <= GAP_MAX for x in (w, n, s)),
+                # ADR-0040: the spread-change and the tone recipe both approved in this seed.
+                "spread_found": w["spread_passed"],
+                "tone_found": w["tone_passed"],
+                "inputs_found": w["spread_passed"] and w["tone_passed"],
             }
         )
     gross = sum(w["active_return_gross"] for w in world)
@@ -77,6 +93,7 @@ def summarize(acceptance: dict, runs: dict, commit: str) -> dict:
         "turns": world[0]["turns"],
         "specs_per_family": world[0]["specs_judged"],
         "acceptance": acceptance,
+        "gross": gross,  # the book's active return before costs, summed over the seeds
         "median_net": median(w["active_return_net"] for w in world),
         "median_gross": median(w["active_return_gross"] for w in world),
         "cost_share_of_gross": sum(w["cost"] for w in world) / gross if gross else None,
@@ -94,6 +111,17 @@ def summarize(acceptance: dict, runs: dict, commit: str) -> dict:
             }
             for k in world[0]["skills"]
         },
+        # Every recipe approved in any seed: in how many seeds, and in how many of those the
+        # live check later withdrew it although its cause held (ADR-0040).
+        "recipes": {
+            k: {
+                "approved": sum(k in names(w) for w in world),
+                "withdrawn": sum(k in dropped(w) for w in world),
+                "withdrawn_cause_stops": sum(k in dropped(s) for s in stopped),
+                "approved_cause_stops": sum(k in names(s) for s in stopped),
+            }
+            for k in sorted({k for w in world for k in names(w)})
+        },  # fmt: skip
         # One account per source over all seeds (ADR-0039): how many seeds it opened a
         # position in, in how many its account ended above zero after costs, and its sums.
         "accounts": {

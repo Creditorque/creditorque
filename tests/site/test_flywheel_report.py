@@ -8,6 +8,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 import pytest  # noqa: E402
 from flywheel_report import summarize  # noqa: E402
 
+from flywheel import signals as forge  # noqa: E402
+
+LEVERAGE = forge.recipe_id(
+    {"field": "net_leverage", "transform": "change", "target": "downgrade_4q", "horizon_q": 4}
+)
+
 
 def _run(
     seed, net, gross, cost, suspended_at=None, passed=("f",), noise=0, early=0,
@@ -18,13 +24,16 @@ def _run(
     share = {k: {"gross": gross / len(owners), "cost": cost / len(owners),
                  "net": net / len(owners)} for k in owners}  # fmt: skip
     log = [
-        {"suspended": ["x"] if k == suspended_at else [],
+        {"suspended": [LEVERAGE] if k == suspended_at else [],
          # every approved skill holds, except that seed 1 loses the true skill at its last turn
          "skills_approved": [s for s in skills if (seed, k, s) != (1, 3, "skill-shock")]}
         for k in range(4)
     ]  # fmt: skip
     return {
-        "seed": seed, "turns": 4, "specs_judged": 22, "passed": list(passed),
+        "seed": seed, "turns": 4, "specs_judged": 22,
+        "passed": [{"field": "net_leverage", "transform": "change"} for _ in passed],
+        # The spread recipe is approved in seeds 0 and 2, the tone recipe in seeds 0 and 1.
+        "spread_passed": seed != 1, "tone_passed": seed != 2,
         "factor_passed": bool(passed), "factor_suspended": suspended_at is not None,
         "noise_passed": noise, "decisions": 10, "cost": cost,
         "active_return_gross": gross, "active_return_net": net, "turn_log": log,
@@ -96,6 +105,19 @@ def test_summary_by_hand():
     assert row["kept"] is None and row["traces_on_time"] is None and row["no_decoy"] is True
     assert row["no_look_ahead"] is None and row["factor_account"] is None
     assert row["own_positive"] is None
+    # ADR-0040: both new inputs approved in seed 0 only; the factor approved in all three,
+    # withdrawn in seed 1 of the world and in seeds 0 and 2 where the cause stops.
+    assert [s["inputs_found"] for s in (s0, s1, s2)] == [True, False, False]
+    assert [s["spread_found"] for s in (s0, s1, s2)] == [True, False, True]
+    assert out["gross"] == pytest.approx(0.10)
+    assert out["recipes"] == {
+        "change:net_leverage": {
+            "approved": 3,
+            "withdrawn": 1,
+            "withdrawn_cause_stops": 2,
+            "approved_cause_stops": 3,
+        }
+    }
 
 
 def test_committed_summary_matches_its_own_verdict():
@@ -116,5 +138,13 @@ def test_committed_summary_matches_its_own_verdict():
     assert count("true_skill") == a["seeds_with_true_skill_approved"]
     assert sum(s["no_decoy_skill"] is False for s in seeds) == a["seeds_with_decoy_skill_approved"]
     assert d["skills"]["skill-shock"]["approved"] == a["seeds_with_true_skill_approved"]
+    assert count("spread_found") == a["seeds_with_spread_recipe_approved"]
+    assert count("tone_found") == a["seeds_with_tone_recipe_approved"]
+    assert d["recipes"]["change:spread"]["approved"] == a["seeds_with_spread_recipe_approved"]
+    assert d["recipes"]["change:net_leverage"]["approved"] == a["factor_passed"]
+    assert (
+        d["recipes"]["change:net_leverage"]["withdrawn_cause_stops"]
+        == a["cause_stops_seeds_with_factor_suspended"]
+    )
     late = sum(s["no_look_ahead"] is False for s in seeds)
     assert (late == 0) == (a["insights"]["late_records"] == 0)
