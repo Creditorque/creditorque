@@ -13,7 +13,7 @@ const LEVELS: [string, string, string, string, string][] = [
 const PARTS: [string, string, string, string][] = [
   ["1", "Universe", "Which bonds may be held: benchmark membership, liquidity, mandate.", "built"],
   ["2", "Alpha model", "One expected view per issuer, from everything the Evaluator approved.", "built"],
-  ["3", "Risk model", "The risk each active position adds and where it is concentrated; in credit usually duration times spread, limited by issuer and sector.", "designed"],
+  ["3", "Risk model", "The risk each active position adds and where it is concentrated; in credit usually duration times spread, limited by issuer and sector.", "built"],
   ["4", "Cost model", "What each trade costs, from liquidity and size.", "built"],
   ["5", "Portfolio construction", "Views into target weights, trading expected gain against risk and cost under the limits.", "built"],
   ["6", "Execution", "Target weights into trades the market can absorb.", "built"],
@@ -44,7 +44,8 @@ export function CreditAgents() {
         <p className="small muted">Status is that of the flywheel prototype, where each built part is deliberately simple: an equal-weight
           universe, the largest approved excess over its average rate as the view, a flat cost, a threshold rule in place of an optimizer, a
           turnover cap, and one account per signal and skill, owned by whatever opened the position and summing to the book.
-          The risk model (a cap on active weight per macro theme) is designed and comes next.</p>
+          The risk model is one cap on the weight held against a macro theme: its size is a convention, it caps weight and not risk,
+          and on mock data it halved the return without a loss to show for it.</p>
       </section>
       <section className="panel k-credit">
         <div><span className="label">Agent judgement, fixed rails</span>

@@ -284,6 +284,19 @@ The rule that picks the market gained a clause (the Studio's true event hypothes
 the market is still market 2. On the home and capability pages the catalogue, the teams and
 the PM's "Asks" touch point are no longer marked as designed; they say the agents are scripts.
 
+Since system v1.10.0 (ADR-0042) the site shows the cap on a theme's active weight.
+`summary.json` carries `theme_cap`, the median share of turns in which the limit scaled a
+target (`capped_turns`, also where the leverage cause stops) and two more per-seed values (the
+largest theme weight over the seed's three worlds, and the flags `cap_ok`, inside the cap, and
+`cap_bound`, the limit scaled a target); `demo.json` carries
+`theme_cap` among its constants and, per path, the turns in which the limit scaled a target
+and the book's largest theme weight. `/flywheel/` names the limit as the second of three rails
+in the Systematic Credit stage and says under "What it does not show" that the limit cost
+about half the return and prevented no loss, because this world has none to prevent;
+`/notebook/flywheel/` has fourteen questions. The Systematic Credit page marks the risk model
+built. The comparison with the run before is stated in words on `/flywheel/` (same world and
+seeds, so it holds); its numbers are in ADR-0042. The market shown is unchanged.
+
 Rule kept from 7.3: the home and capability pages show the target design and say what is
 designed and not built; `/flywheel/` and the notebook show only what runs.
 A designed part carries the word on the page: a `designed` tag on a card or row, "Designed:"

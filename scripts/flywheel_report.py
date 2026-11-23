@@ -16,7 +16,9 @@ from pathlib import Path
 from statistics import median
 
 from flywheel import signals as forge
+from flywheel.invest import THEME_CAP
 from flywheel.run import (
+    CAP_ROOM,
     DECOY_EVENT,
     DECOY_SKILL,
     GAP_MAX,
@@ -41,6 +43,17 @@ def _withdrawn_turn(run: dict, skill: str) -> int | None:
     log = run["turn_log"]
     first = next(k for k, t in enumerate(log) if skill in t["skills_approved"])
     return next((k for k in range(first, len(log)) if skill not in log[k]["skills_approved"]), None)
+
+
+def theme_weight(run: dict) -> float:
+    """The largest theme weight the run's book held at any turn."""
+    return max((t["theme_weight"] for t in run["turn_log"]), default=0.0)
+
+
+def capped_share(run: dict) -> float:
+    """The share of the run's turns in which the theme limit scaled a target."""
+    log = run["turn_log"]
+    return sum(t["theme_capped"] for t in log) / len(log)
 
 
 def names(run: dict) -> set[str]:
@@ -99,6 +112,12 @@ def summarize(acceptance: dict, runs: dict, commit: str) -> dict:
                 "event_found": TRUE_EVENT in w["events_passed"],
                 "no_decoy_event": DECOY_EVENT not in w["events_passed"],
                 "studio_ok": whole and TRUE_EVENT in w["events_passed"],
+                # ADR-0042: the largest theme weight over the three worlds of this seed is
+                # inside the cap; and whether the limit scaled a target in the world's run
+                # (the condition asks that of at least one seed, not of each).
+                "theme_weight": (held := max(theme_weight(x) for x in (w, n, s))),
+                "cap_ok": held <= THEME_CAP + CAP_ROOM,
+                "cap_bound": capped_share(w) > 0,
             }
         )
     gross = sum(w["active_return_gross"] for w in world)
@@ -113,6 +132,11 @@ def summarize(acceptance: dict, runs: dict, commit: str) -> dict:
         "cost_share_of_gross": sum(w["cost"] for w in world) / gross if gross else None,
         "median_net_cause_stops": median(s["active_return_net"] for s in stopped),
         "decisions": sum(w["decisions"] for w in world),
+        # ADR-0042: the cap, and the share of turns in which the limit scaled a target
+        # (median over the seeds; also where the leverage cause stops).
+        "theme_cap": THEME_CAP,
+        "capped_turns": median(capped_share(w) for w in world),
+        "capped_turns_cause_stops": median(capped_share(s) for s in stopped),
         # The PM's skills over all seeds: insights graded a year later and how many of them
         # were followed by a downgrade, for every skill whether approved or not.
         "skills": {

@@ -36,12 +36,15 @@ def test_score_bands_count_and_rate():
 
 def test_path_cumulates_and_numbers_the_stop_turn_from_one():
     run = {"turn_log": [
-        {"t": "a", "decisions": 2, "active_return": 0.01, "cost": 0.001, "suspended": []},
-        {"t": "b", "decisions": 1, "active_return": -0.02, "cost": 0.002, "suspended": ["s"]},
+        {"t": "a", "decisions": 2, "active_return": 0.01, "cost": 0.001, "suspended": [],
+         "theme_capped": True, "theme_weight": 0.01},
+        {"t": "b", "decisions": 1, "active_return": -0.02, "cost": 0.002, "suspended": ["s"],
+         "theme_capped": False, "theme_weight": 0.02},
     ]}  # fmt: skip
     out = demo.path(run)
     assert out["gross"] == [0.01, -0.01] and out["net"] == [0.009, -0.013]
     assert out["stop_turn"] == 2 and out["decisions"] == [2, 1]
+    assert (out["capped_turns"], out["theme_weight"]) == (1, 0.02)
 
 
 def test_committed_demo_agrees_with_the_committed_summary():
@@ -52,6 +55,11 @@ def test_committed_demo_agrees_with_the_committed_summary():
     assert d["live"]["net"][-1] == pytest.approx(row["net"], abs=1e-6)
     assert d["stopped"]["net"][-1] == pytest.approx(row["stop_net"], abs=1e-6)
     assert d["stopped"]["stop_turn"] == row["stop_turn"] + 1  # the summary counts from 0
+    # ADR-0042: the market's largest theme weight (rounded to 6 places) is the summary's for
+    # this seed at most, and inside the cap the page quotes.
+    largest = max(d["live"]["theme_weight"], d["stopped"]["theme_weight"])
+    assert largest <= row["theme_weight"] + 1e-6 and largest <= d["params"]["theme_cap"] + 1e-6
+    assert row["cap_ok"] and 0 < d["live"]["capped_turns"] <= d["turns"]
     assert len(d["explore"]) == s["specs_per_family"]
     passed = [c for c in d["explore"] if c["passed"]]
     # The factor is among the passes, and every pass reads the cause (no decoy in this market).

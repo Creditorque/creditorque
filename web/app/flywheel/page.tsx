@@ -324,17 +324,18 @@ export default function HowItWorks() {
         job="Decides which names to hold less of, after trading costs."
         how={[`Underweights a name when its downgrade probability is more than ${pts(D.enter_edge)} above the average rate: the excess at which the loss avoided covers the cost of trading out and back (derived for a signal's score and applied to a rule's insight as well).`,
           "Returns a name to benchmark when its probability falls below the average rate. In between it does not trade. The average is measured, not assumed: each score carries the rate of the history it was fitted on.",
-          "Fixed limits on position size and turnover apply to every trade, and every decision records its reasons and the signals or rules that opened it."]}
+          `Fixed limits apply to every trade: on a single name, on the names exposed to one macro theme together (${pct(P.theme_cap, 1)} of the book) and on turnover. Every decision records its reasons and the signals or rules that opened it.`]}
         takes="Downgrade probabilities" gives="Decisions with reasons and costs"
         flow={[
           { h: "Take the largest excess", d: "Per issuer, across all approved signals and the insights of approved rules: each probability minus its own average rate. For an insight, the rate measured where its rule fired minus the rate of the same issuers otherwise." },
           { h: "Propose", d: `More than ${pts(D.enter_edge)} above average: sell the whole position. Below average: back to benchmark weight. Between: no change.` },
           { h: "Limit positions", d: "A name can go from benchmark weight down to zero, never below. The freed weight is spread evenly over the rest.", tag: "rail 1" },
-          { h: "Limit turnover", d: `If the trades add up to more than ${pct(P.max_turnover)} of the book, all are scaled down together.`, tag: "rail 2" },
-          { h: "Record the decision", d: `With its reasons, both rail checks and its cost: ${(P.cost * 1e4).toFixed(0)} basis points on each of its two legs.`, tag: "to Outcomes" },
+          { h: "Limit a theme", d: `The names exposed to one macro theme are one bet: a shock hits them together. If their underweights add up to more than ${pct(P.theme_cap, 1)} of the book, all of that theme's are scaled down by the same factor.`, tag: "rail 2" },
+          { h: "Limit turnover", d: `If the trades add up to more than ${pct(P.max_turnover)} of the book, all are scaled down together. The book moves only part of the way to a target that is inside the theme limit, so it stays inside too.`, tag: "rail 3" },
+          { h: "Record the decision", d: `With its reasons, the three rail checks and its cost: ${(P.cost * 1e4).toFixed(0)} basis points on each of its two legs.`, tag: "to Outcomes" },
         ]}
         chartTitle="What the book does at each excess over the average rate"
-        takeaway={<>Only <b>{pct(D.signal.zones.underweight)}</b> of the leverage signal's scores were high enough to open a position. A cap on turnover spreads each trade over several quarters.</>}>
+        takeaway={<>Only <b>{pct(D.signal.zones.underweight)}</b> of the leverage signal's scores were high enough to open a position. A cap on turnover spreads each trade over several quarters. The theme limit scaled a target in <b>{D.live.capped_turns}</b> of this market&apos;s {D.turns} turns, and the book&apos;s largest weight on one theme was <b>{pct(D.live.theme_weight, 2)}</b>.</>}>
         <TradeZones d={D} />
       </Stage>
 
@@ -370,11 +371,12 @@ export default function HowItWorks() {
           <li>The planted causes are strong on purpose, and the event cause lands exactly a year after its shock. This demonstrates the machine, not a strategy.</li>
           <li>The PM is a script, and the links between issuers and themes are given, not extracted from documents.</li>
           <li>The check that withdraws a signal can withdraw something that still works. The leverage signal lost its approval in {A.seeds_with_factor_suspended} of {A.seeds} markets though its cause held (the bar is 2). For the rules no bar was set: it withdrew the main true rule in {F.skills["skill-shock"].withdrawn} of the {F.skills["skill-shock"].approved} markets that approved it, and the narrowed one in {F.skills["skill-shock-leverage"].withdrawn} of {F.skills["skill-shock-leverage"].approved}, though their cause held. The Studio&apos;s own rule was withdrawn in none.</li>
-          <li>The spread, the update and the financials all read the same leverage cause, so more approved signals did not mean more return: in the run before this one, where one was already approved, three more added nothing before costs. A likely reason, not tested, is that they open the same names. No signal reads the event cause.</li>
+          <li>The spread, the update and the financials all read the same leverage cause, so more approved signals did not mean more return: in an earlier run (system v1.8.0), where one was already approved, three more added nothing before costs. A likely reason, not tested, is that they open the same names. No signal reads the event cause.</li>
           <li>The updates are templates and the reader is a word list. Masking names and dates cannot change what a word list reads; the check is there for a reader that could recognise a company.</li>
           <li>Every agent in the Studio&apos;s catalogue is a script, and the team the PM picked has the same members as the skill audit. The Studio&apos;s own rule fires on the same issuers as the PM&apos;s rule after a shock on energy, so the two share those positions.</li>
-          <li>The event cause was made stronger for this run after the Studio&apos;s rule failed its bar on practice markets (11 of 20). The numbers here are not comparable with the run before.</li>
-          <li>Designed and not yet running: a risk model.</li>
+          <li>The event cause was made stronger one version ago (system v1.9.0), after the Studio&apos;s rule failed its bar on practice markets (11 of 20). The numbers here are not comparable with runs before that one.</li>
+          <li>The limit on a theme costs return here and is not shown to prevent a loss. Before it, a rule that fired on a whole theme held twice as much, and the {A.seeds} markets earned about twice as much before costs. In this simulated market a wrong underweight loses only its trading costs, so there is no loss for the limit to prevent, and its size ({pct(P.theme_cap, 1)}, half a turn&apos;s turnover) is a convention, not a measured risk.</li>
+          <li>The guarantee that the book stays inside the limit holds only while the links do not change after the first turn (here they do not). The limit caps weight and not risk (every issuer loses the same on a downgrade here), and leaves issuers linked to no theme without a group limit.</li>
         </ul></div>
       </section>
 

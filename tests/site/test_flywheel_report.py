@@ -25,6 +25,10 @@ def _run(
                  "net": net / len(owners)} for k in owners}  # fmt: skip
     log = [
         {"suspended": [LEVERAGE] if k == suspended_at else [],
+         # ADR-0042: the limit scales a target at turn 0 of every run with a return; the
+         # book of seed 2 where the cause stops is above the cap at one turn, not the last.
+         "theme_capped": k == 0 and bool(gross or net),
+         "theme_weight": 0.03 if (seed, net, k) == (2, -0.02, 1) else 0.02,
          # every approved skill holds, except that seed 1 loses the true skill at its last turn
          "skills_approved": [s for s in skills if (seed, k, s) != (1, 3, "skill-shock")]}
         for k in range(4)
@@ -126,6 +130,16 @@ def test_summary_by_hand():
     assert [s["own_positive"] for s in (s0, s1, s2)] == [True, False, True]
     # Seed 2's accounts are off in the world whose cause stops: that seed's flag fails.
     assert [s["accounts_sum"] for s in (s0, s1, s2)] == [True, True, False]
+    # ADR-0042: seed 2 breaches the cap where its cause stops. The limit scaled a target in
+    # one turn of four in every run of the world and of the stopped world.
+    assert [s["cap_ok"] for s in (s0, s1, s2)] == [True, True, False]
+    assert [s["cap_bound"] for s in (s0, s1, s2)] == [True, True, True]
+    assert [s["theme_weight"] for s in (s0, s1, s2)] == [0.02, 0.02, 0.03]
+    assert (out["theme_cap"], out["capped_turns"]) == (0.025, 0.25)
+    assert out["capped_turns_cause_stops"] == 0.25
+    # A run whose limit never scaled anything is inside the cap and did not bind.
+    idle = summarize(verdict, {k: [_run(3, 0, 0, 0)] for k in runs}, "c")["seeds"][0]
+    assert idle["cap_ok"] is True and idle["cap_bound"] is False
     # Nothing to check is not a pass: no factor found, or no decision resolved.
     quiet = _run(3, 0, 0, 0, passed=()) | {
         "trace_in_context": {"checked": 0, "found": 0, "early": 0},
@@ -176,5 +190,8 @@ def test_committed_summary_matches_its_own_verdict():
         d["recipes"]["change:net_leverage"]["withdrawn_cause_stops"]
         == a["cause_stops_seeds_with_factor_suspended"]
     )
+    assert max(s["theme_weight"] for s in seeds) == a["largest_theme_weight"]
+    assert count("cap_bound") == a["seeds_where_the_theme_cap_bound"]
+    assert count("cap_ok") == a["seeds"] and max(s["theme_weight"] for s in seeds) <= 0.025 + 1e-12
     late = sum(s["no_look_ahead"] is False for s in seeds)
     assert (late == 0) == (a["insights"]["late_records"] == 0)

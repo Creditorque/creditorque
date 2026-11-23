@@ -26,7 +26,7 @@ import pandas as pd
 from flywheel import know, pm
 from flywheel import signals as forge
 from flywheel.explore import SUSPEND_AFTER
-from flywheel.invest import COST, ENTER_EDGE, EXIT_EDGE, MAX_TURNOVER
+from flywheel.invest import COST, ENTER_EDGE, EXIT_EDGE, MAX_TURNOVER, THEME_CAP
 from flywheel.judge import P_PASS, benjamini_hochberg
 from flywheel.kernel import HORIZON_Q, TARGET, labels, panel, turns
 from flywheel.pit import AVAILABLE_AT
@@ -155,6 +155,9 @@ def path(run: dict) -> dict:
     return {
         "dates": [t["t"] for t in log],
         "decisions": [t["decisions"] for t in log],
+        # ADR-0042: turns in which the theme limit scaled a target, and the book's largest.
+        "capped_turns": sum(t["theme_capped"] for t in log),
+        "theme_weight": round(max(t["theme_weight"] for t in log), 6),
         "gross": [round(float(v), 6) for v in gross],
         "net": [round(float(g - c), 6) for g, c in zip(gross, cost, strict=True)],
         "stop_turn": None if stop is None else stop + 1,  # 1-based: any recipe withdrawn
@@ -174,6 +177,7 @@ def params() -> dict:
         "test_dates": TEST_DATES,
         "suspend_after": SUSPEND_AFTER,
         "max_turnover": MAX_TURNOVER,
+        "theme_cap": THEME_CAP,
         "cost": COST,
         "themes": list(TRUTH.themes),
         "real_themes": list(TRUTH.real_themes),

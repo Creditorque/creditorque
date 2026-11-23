@@ -35,6 +35,8 @@ const ROWS: Row[] = [
     flag: "inputs_found", result: (a) => `spread ${a.seeds_with_spread_recipe_approved} of ${a.seeds}, tone ${a.seeds_with_tone_recipe_approved}; largest change of tone in ${num(a.texts_read)} masked texts: ${a.largest_masked_tone_gap === 0 ? "0" : a.largest_masked_tone_gap.toFixed(2)}` },
   { q: "Does every team count what it tries, and does a rule the Studio proposed itself pass?", how: "In all three worlds of a seed, the four teams judged and every line of their reports is a registered trial that ended; and the Studio's rule on the real published theme passes the judge (the squares). The rule on the decoy theme may pass in at most 2 seeds, and nothing in more than 2 seeds with no cause.",
     flag: "studio_ok", result: (a) => `teams complete in ${a.runs_with_four_complete_teams} of ${3 * a.seeds} runs; true rule ${a.seeds_with_true_event_hypothesis_approved} of ${a.seeds}, decoy rule ${a.seeds_with_decoy_event_hypothesis_approved}, no-cause world ${a.null_seeds_with_an_event_hypothesis_or_answer_approved}` },
+  { q: "Can one event move too much of the book?", how: "The names exposed to one macro theme are one bet. At every turn of all three worlds of a seed, their underweights together, read from the book Outcomes keeps, must stay inside the cap (the squares); and the limit must have scaled a target in at least one market, since a cap that never binds would show nothing.",
+    flag: "cap_ok", result: (a) => `largest ${pct(a.largest_theme_weight, 2)} of the book; the limit scaled a target in ${a.seeds_where_the_theme_cap_bound} of ${a.seeds} markets` },
 ];
 
 const TEAM: Record<string, string> = {
@@ -108,7 +110,8 @@ export default function FlywheelPrototype() {
       <section>
         <h2>{bars.length} questions, each with a bar set before the run</h2>
         <p className="small muted" style={{ maxWidth: "80ch" }}>{A.seeds} simulated markets (seeds 0 to {A.seeds - 1}), run once in this
-          configuration; the same seed numbers were the acceptance seeds of earlier versions, whose worlds were different. Each square is one
+          configuration. The version before was accepted on these same markets in the same world, without the limit on a theme; the limit&apos;s
+          size was fixed before any run with it and one value was run. Versions before that used the same seed numbers on different worlds. Each square is one
           market: filled when the outcome is the one wanted, crossed when it is not, empty when there was nothing
           to check (a market in which no signal passed has nothing to keep and no decision to trace).</p>
         <div className="tw"><table><tbody>
@@ -172,7 +175,7 @@ export default function FlywheelPrototype() {
         <h2>What the Forge reads</h2>
         <p className="small muted" style={{ maxWidth: "80ch" }}>Three families of recipe: financial fields, a spread per issuer and a short
           quarterly update, the last two public at the quarter end, before the financial report. The table lists every recipe approved
-          in any market. All of them read the same leverage cause. In the run before this one, three more recipes on that cause added
+          in any market. All of them read the same leverage cause. In an earlier run (system v1.8.0), three more recipes on that cause added
           nothing before costs in the markets where one was already approved (ADR-0040). This run's world has a stronger event cause,
           so its return ({F.gross.toFixed(3)} of portfolio value before costs over the {A.seeds} markets) cannot be set against that run's.</p>
         <div className="tw"><table><tbody>
@@ -232,7 +235,8 @@ export default function FlywheelPrototype() {
           <li>A rule that still works can lose its approval, and no bar was set for it: the live check withdrew the true rule in {F.skills["skill-shock"].withdrawn} of the {F.skills["skill-shock"].approved} markets that approved it, and the narrowed rule (approved in {F.skills["skill-shock-leverage"].approved} of {A.seeds}) in {F.skills["skill-shock-leverage"].withdrawn}. The Studio&apos;s own rule was withdrawn in none.</li>
           <li>The PM is a script. The PM&apos;s views on single names are graded ({F.views.hits} of {F.views.graded} were followed by a downgrade) and nothing uses the grade yet.</li>
           <li>Retiring a signal is slow: the earliest was turn {F.earliest_stop} of {F.turns}. The rule counts signs, so a cause that weakens but stays positive would be kept; that case was not run.</li>
-          <li>In the run before this one, more signals on one cause was not more return; that comparison was not repeated in this world. Where the cause stops there are four signals to withdraw instead of one. No signal reads the event cause.</li>
+          <li>In an earlier run (system v1.8.0), more signals on one cause was not more return; that comparison was not repeated in this world. Where the cause stops there are four signals to withdraw instead of one. No signal reads the event cause.</li>
+          <li>The cap on a theme ({pct(F.theme_cap, 1)} of the book, half a turn&apos;s turnover) is a convention: in this world a wrong underweight loses only its trading costs, so no loss could size it and the run shows none prevented. It is the only change to the trading rules since the run before (same world, same markets), where the {A.seeds} markets earned 0.780 of portfolio value before costs against {F.gross.toFixed(3)} now, for the same trading costs. The limit scaled a target in {pct(F.capped_turns)} of a market&apos;s turns (median). The check reads the sizes the desk itself reported and the links it was given, so it would not catch either being wrong (ADR-0042).</li>
           <li>The texts are templates read by a word list, which masking cannot change; the masked check is in place for a reader that could recognise a company.</li>
           <li>No signal alone in the book: each account is what that signal&apos;s positions earned beside the other signals and the PM&apos;s rules, under one turnover cap.</li>
           <li>With five recipes on one cause in a family of 27, the judge&apos;s correction for many tries is more lenient for each of them than with two in 22 (ADR-0040 measured one market where that changed the leverage recipe&apos;s verdict). The decoy share is easier to meet for the same reason: it is a share of all passes. The book takes the largest of the approved signals&apos; excesses; nothing combines them.</li>
