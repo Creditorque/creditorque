@@ -142,6 +142,12 @@ def layer(view: pd.DataFrame) -> Layer:
     return Layer(links, events)
 
 
+def themes(lay: Layer) -> dict[str, tuple[str, ...]]:
+    """Each theme of the layer and the issuers linked to it, published or provided by the PM:
+    what the risk model of Systematic Credit groups by (ADR-0042)."""
+    return {th: tuple(sorted(set(g))) for th, g in lay.links.groupby("theme")["issuer"]}
+
+
 def reach(lay: Layer, event_id: str, t: pd.Timestamp) -> list[tuple[str, tuple[str, str]]]:
     """The issuers an event reaches as known at t, each with its path: (event, link)."""
     ev = lay.events[(lay.events["source_id"] == event_id) & (lay.events["day"] <= t)]

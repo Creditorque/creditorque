@@ -43,7 +43,7 @@ from . import know, pm
 from . import signals as forge
 from .explore import Explore, idea_agent
 from .idea import llm_idea_agent
-from .invest import Invest
+from .invest import THEME_CAP, Invest, theme_weight
 from .judge import TERMINAL, Ledger
 from .kernel import HORIZON_Q, turns
 from .learn import Learn
@@ -85,6 +85,9 @@ INPUT_MIN = 13
 # and no hypothesis or answer in more than 2 seeds of the world with no cause.
 TRUE_EVENT, DECOY_EVENT = "event-energy", "event-trade"
 EVENT_MIN, EVENT_DECOY_MAX = 13, 2
+# ADR-0042: no theme's active weights sum to more than the cap at any turn of any run, read
+# from the book Outcomes keeps, and the cap bound somewhere (else the check shows nothing).
+CAP_ROOM = 1e-12  # floating-point room (the largest excess seen is 5e-18)
 
 
 AGENTS = {"scripted": idea_agent, "llm": llm_idea_agent}
@@ -141,8 +144,10 @@ def run_seed(
             mine = [i for i in fired if i.skill_id == sk.skill_id]
             if sk.skill_id in ok + events_ok:
                 sc += know.insight_scores(store, t, sk, mine, calendar)
-        dec = invest.run(t, sc, ctx)
+        groups = know.themes(know.layer(view))
+        dec = invest.run(t, sc, ctx, groups)
         learn.record(dec, sc, fired, views)
+        held = max((theme_weight(learn.book, m) for m in groups.values()), default=0.0)
         seen.append({p.decision_id for c in ctx.values() for p in c.precedents})
         log.append({"t": str(t.date()), "contexts": len(ctx), "passed": len(explore.passed),
                     "scores": len(sc), "decisions": [d.id for d in dec],
@@ -150,6 +155,8 @@ def run_seed(
                     "events_approved": events_ok,
                     "cost": sum(d.cost for d in dec), "traces": len(tr),
                     "suspended": explore.withdrawn,
+                    "theme_weight": held,
+                    "theme_capped": invest.checks["theme_limit"] != "pass",
                     "live_blocks": max((len(r.blocks) for r in recs.values()), default=0),
                     "active_return": learn.gross[-1]})  # fmt: skip
     root.mkdir(parents=True, exist_ok=True)
@@ -300,6 +307,9 @@ def accept(runs: list[dict], null_runs: list[dict], stop_runs: list[dict]) -> di
     )
     fired = sum(r["insight_paths"]["insights"] for r in runs)
     late = sum(r["insight_paths"]["late"] for r in runs)
+    every = [*runs, *null_runs, *stop_runs]
+    held = max(t["theme_weight"] for r in every for t in r["turn_log"])
+    capped = sum(any(t["theme_capped"] for t in r["turn_log"]) for r in runs)
     conditions = {
         f"factor >= {FACTOR_MIN} / 20": factor >= FACTOR_MIN * n / 20,
         f"decoys <= {DECOY_MAX:.0%} of passes": noise <= DECOY_MAX,
@@ -325,6 +335,9 @@ def accept(runs: list[dict], null_runs: list[dict], stop_runs: list[dict]) -> di
             and decoy_event <= EVENT_DECOY_MAX * n / 20
             and null_event <= NULL_SEEDS_MAX * n / 20
         ),
+        f"no theme above {THEME_CAP:.1%} of the book at any turn, and the cap bound": (
+            held <= THEME_CAP + CAP_ROOM and capped > 0
+        ),
     }
     return {
         "seeds": n, "factor_passed": factor, "decoy_share_of_passes": round(noise, 4),
@@ -339,6 +352,7 @@ def accept(runs: list[dict], null_runs: list[dict], stop_runs: list[dict]) -> di
         "seeds_with_factor_account_positive": own, "largest_attribution_gap": gap,
         "seeds_with_spread_recipe_approved": spread, "seeds_with_tone_recipe_approved": tone,
         "texts_read": read, "largest_masked_tone_gap": masked,
+        "largest_theme_weight": held, "seeds_where_the_theme_cap_bound": capped,
         "runs_with_four_complete_teams": teams_ok,
         "seeds_with_true_event_hypothesis_approved": true_event,
         "seeds_with_decoy_event_hypothesis_approved": decoy_event,

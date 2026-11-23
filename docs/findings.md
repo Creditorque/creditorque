@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 42 · Did not work: 17 · Mixed: 18 · Caught before it mattered: 19
+Worked: 42 · Did not work: 17 · Mixed: 19 · Caught before it mattered: 19
 
 ## Gist: worked
 
@@ -842,3 +842,11 @@ Worked: 42 · Did not work: 17 · Mixed: 18 · Caught before it mattered: 19
 - Tried: The Event Impact Study's hypothesis on the real published theme, on development seeds 100-119 in the world of v1.8.0: 10 exposed issuers, a shock in a quarter with probability 0.15, each exposed issuer downgraded a year later with probability 0.3. Bar fixed before the run: approved in at least 13 of 20.
 - Result: Approved in 11 / 20. In the 9 seeds that turned it down the downgrade rate was 33% to 46% where the rule fired against 3% to 9% where it did not, with p-values of 0.05 to 0.64. The PM's skill on two themes together, with twice the shocks, was approved in 18 / 20 on the same seeds. Cause: a shock that hits 2 or fewer of 10 issuers (probability 0.38 at 0.3) scores worse than the reference, and one theme has about 8 shocks in the tested span, so the sign-flip test over yearly blocks often cannot reach 0.025. Stated before any run on seeds 0-19. Counted afterwards: 14.8% of yearly blocks with a firing counted against the hypothesis; two of the nine seeds had 5 or fewer such blocks and could not pass; in one the issuer test on 10 clusters was the one that failed. The owner chose one change, a rough estimate from that count made once and not searched: hazard 0.5 (probability 0.055, blocks against 5.9%). The same seeds then give 17 / 20, and seeds 0-19 give 16 / 20; there the four seeds that turned it down fired at 50% to 55% against 2% to 7%. One tuning trial, counted. Not built: a test that counts events instead of yearly blocks.
 - Evidence: `docs/decisions/0041-flywheel-studio-hypotheses-catalogue-teams.md`, `flywheel/world.py`, `flywheel/run.py`, `tests/flywheel/test_world_and_store.py`
+
+### F97 · 20261122T2150 · flywheel — A cap of 2.5% of the book on one theme's active weight is never breached in the 40 runs that hold anything and halves the book's return
+
+**Outcome: Mixed.** A concentration limit costs return wherever the concentrated bet was the good one; in a world where a wrong bet loses nothing the run can price the limit but cannot show what it buys.
+
+- Tried: ADR-0042, step 5b of ADR-0037. Systematic Credit's risk model scales each theme's target weights by one factor so their sum is at most 2.5% of the book (half a turn's turnover; set before any run, one value, not searched); issuers linked to no theme have no group cap. Condition 14 fixed before the run: no theme above the cap at any turn of any run, read from the book Outcomes builds from the decisions' sizes, and the cap binds in at least one seed. Development seeds 100-119 first, then seeds 0-19 once, against v1.9.0 on the same world and seeds.
+- Result: Fourteen conditions hold. Largest theme weight 2.5% over the 40 runs that hold anything (the no-cause world approves nothing and holds nothing); the limit scaled a target in 89% of turns of the world, in all 20 seeds. Before costs the 20 seeds earn 0.403 of NAV against 0.780, costs 0.088 in both, median after costs 1.67% against 3.43%, above zero in 20 / 20. By source before costs: PM's skill 0.097 against 0.254, event-energy 0.020 against 0.055, spread change 0.101 against 0.157, tone 0.089 against 0.146, leverage change 0.068 against 0.100. Decisions rose from 74,380 to 76,880. Development seeds: 0.404 against 0.723.
+- Evidence: `docs/decisions/0042-flywheel-systematic-credit-seven-parts-theme-cap.md`, `flywheel/invest.py`, `flywheel/know.py`, `flywheel/run.py`, `tests/flywheel/test_risk_model.py`

@@ -2337,3 +2337,39 @@ Next:     the site's pages for teams and the catalogue; then step 5b, system v1.
 Evidence: F95, F96, ADR-0041, flywheel/teams.py, flywheel/explore.py, flywheel/run.py,
 tests/flywheel/test_studio_teams.py, tests/flywheel/test_acceptance.py
 Tags:     decision, experiment, failure, flywheel
+
+## 20261122T2150 — Step 5b: Systematic Credit in seven parts with a theme cap; the book earns about half
+
+Context:  step 5b of ADR-0037, the last. Systematic Credit was one function with a per-name
+limit and a turnover limit; a skill that fired on a whole theme put 5% of the book on one
+event.
+Tried:    ADR-0042. The seven parts are named functions of `invest.py`. The risk model scales
+each theme's target weights by one factor so their sum is at most 2.5% of the book; the
+themes are the knowledge layer's links at the turn, published or the PM's; issuers linked to
+no theme have no group cap (the owner's choice). The cap is half a turn's turnover, set
+before any run and not searched. Condition 14 fixed before the run: no theme above the cap at
+any turn of any run of the three worlds, read from the book Outcomes builds from the
+decisions' sizes, and the cap binds
+in at least one seed.
+Result:   development seeds 100-119: fourteen conditions hold; the book before costs 0.404 of
+NAV against 0.723 on the same seeds at v1.9.0. Seeds 0-19, run once: fourteen hold; largest
+theme weight 2.5%; the limit scaled a target in 89% of turns of the world, in all 20 seeds;
+before costs 0.403 against 0.780, costs 0.088 in both, median after costs 1.67% against
+3.43%, lowest seed 0.91%, above zero in 20 of 20; where the leverage cause stops the median
+is 0.60% against 1.82%. The PM's skill earned 0.097 against 0.254, `event-energy` 0.020
+against 0.055, spread change 0.101 against 0.157 (F97).
+Learned:  the sources that fire on themes earned 0.357 of the 0.780 at v1.9.0 and account
+for 0.222 of the 0.377 lost; the leverage, spread and tone sources lost the other 0.155, a
+third or more each, and why that much was not measured (return by whether a position sits in
+a theme was not split out). Trading did not fall (76,880 decisions against 74,380): the
+turnover limit still binds. That the freed trading went to positions that earned less is
+inferred from those totals, not measured.
+Limits:   the cap is a convention, not a measured risk: a wrong underweight here loses only
+its trading, so there is no loss to size it from, and the run shows what the cap costs but
+not what it protects against. The world has no theme call that goes wrong in a way that
+hurts the book. The cap holds after execution only because no link arrives after the first
+turn. The no-cause world holds nothing, so the cap is never tested there. The site still
+shows the v1.9.0 run.
+Evidence: `docs/decisions/0042-flywheel-systematic-credit-seven-parts-theme-cap.md`,
+`flywheel/invest.py`, `tests/flywheel/test_risk_model.py`; runs
+`data/flywheel/runs/20261123T0215_v1100_dev100` and `20261123T0240_v1100` (untracked).

@@ -23,7 +23,7 @@ def _run(
     factor: bool, noise: int, traces=(10, 10, 0), net=0.01, off=False,
     skills=("skill-shock",), paths=(5, 0), own=0.01, gap=0.0,
     spread=True, tone=True, masked=0.0, texts=100,
-    events=None, answer=False, teams=TEAMS4,
+    events=None, answer=False, teams=TEAMS4, held=0.025, capped=True,
 ) -> dict:  # fmt: skip
     checked, found, early = traces
     if events is None:  # by default the true event hypothesis is approved where the factor is
@@ -40,6 +40,8 @@ def _run(
         "attribution_gap": gap,
         "spread_passed": spread, "tone_passed": tone, "masked_tone_gap": masked, "texts": texts,
         "events_passed": list(events), "answers": {"q": {"approved": answer}}, "teams": teams,
+        "turn_log": [{"theme_weight": 0.0, "theme_capped": False},
+                     {"theme_weight": held, "theme_capped": capped}],
     }  # fmt: skip
 
 
@@ -225,3 +227,21 @@ def test_four_teams_must_be_complete_and_the_true_event_hypothesis_needs_13_seed
         one = [_run(True, 0, off=True, teams=teams if k == 5 else TEAMS4) for k in range(20)]
         assert not cond([_run(True, 0)] * 20, stopped=one)[0]
         assert not cond([_run(True, 0, teams=teams if k == 5 else TEAMS4) for k in range(20)])[0]
+
+
+def test_condition_14_the_theme_cap_is_never_breached_and_binds_somewhere():
+    ok = [_run(True, 0)] * 20
+    null = [_run(False, 0, capped=False)] * 20
+    out = accept(ok, null)
+    assert out["passed"] and out["largest_theme_weight"] == 0.025
+    assert out["seeds_where_the_theme_cap_bound"] == 20
+    key = "no theme above 2.5% of the book at any turn, and the cap bound"
+    assert out["conditions"][key]
+    # One turn of one run above the cap fails it, in any of the three worlds.
+    over = _run(True, 0, held=0.0251)
+    assert not accept([over, *ok[1:]], null)["conditions"][key]
+    assert not accept(ok, [_run(False, 0, held=0.03), *null[1:]])["conditions"][key]
+    assert not accept(ok, null, [_run(True, 0, off=True, held=0.03)] * 20)["conditions"][key]
+    # A cap that never bound in the world shows nothing.
+    assert not accept([_run(True, 0, capped=False)] * 20, null)["conditions"][key]
+    assert accept([_run(True, 0, capped=k == 0) for k in range(20)], null)["conditions"][key]
