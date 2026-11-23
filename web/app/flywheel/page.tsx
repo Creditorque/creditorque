@@ -7,6 +7,13 @@ import { PrototypeLoop, CauseBars, KnownByT, CandidateStrip, ScoreBands, TextSam
 
 export const metadata = { title: "How the flywheel works" };
 
+const TEAM: Record<string, [string, string]> = {
+  "signal-search": ["Signal Search", "The signal is scored by the Forge and traded"],
+  "skill-audit": ["Skill Audit", "The PM's rule fires insights that are traded"],
+  "event-impact-study": ["Event Impact Study", "The rule fires insights and is traded like a PM's rule"],
+  picked: ["Picked by the PM", "An answer for the PM; never traded"],
+};
+
 function Stage({ id, k, n, name, icon, title, job, how, takes, gives, chartTitle, takeaway, flow, children }: {
   id: string; k: string; n: string; name: string; icon: IconName; title: string; job: string; how: string[];
   takes: string; gives: string; chartTitle: string; takeaway: React.ReactNode; flow: FlowStep[]; children: React.ReactNode;
@@ -76,6 +83,7 @@ export default function HowItWorks() {
   const inStore = { form: "A field in the store", d: "Each issuer's published values, cut at the decision day." };
   const recipe = { form: "A recipe with a forecast history", d: `1 of ${N} on the Forge's list. The Forge shows how it would have forecast, period by period, and does not judge it.` };
   const last = D.live.net.length - 1, P = D.params, yrs = (q: number) => (q / 4 === 1 ? "a year" : `${q / 4} years`);
+  const ST = D.studio;
   const PM = D.pm, rule = PM.skills.find((k: any) => k.true && k.approved && k.id === "skill-shock"), fake = PM.skills.find((k: any) => !k.true);
   const realThemes = P.real_themes.join(" or "), fakeTheme = P.themes.filter((t: string) => !P.real_themes.includes(t)).join(" or ");
   const share = (k: any) => (k.insights ? pct(k.hits / k.insights) : "none yet");
@@ -140,7 +148,7 @@ export default function HowItWorks() {
             inStore,
             { form: "A recipe, then live scores", d: "Scored every quarter for as long as the Studio approved it." },
             { form: "Approved, then withdrawn", d: "Passed on its history: the cause was real until the first turn. Withdrawn when its own track record said so.", tag: `withdrawn at turn ${D.stopped.factor_stop_turn}` },
-            { form: "Positions, then none from it", d: "Once it is withdrawn the book closes the positions it opened. The book goes on trading the PM's rule, whose cause did not stop." },
+            { form: "Positions, then none from it", d: "Once it is withdrawn the book closes the positions it opened. The book goes on trading the PM's rule and the Studio's own rule, whose cause did not stop." },
             { form: "A failing track record", d: `No better than the plain rate for ${yrs(P.suspend_after * P.horizon_q)} running. The book ended ${vs(D.stopped.net[last])}.`, tag: "back to stage 1, read by stage 3" },
           ]} />}
           {rule && <Lane kind="PM's rule, true" name={rule.text} note="goes all the way round" steps={[
@@ -259,7 +267,8 @@ export default function HowItWorks() {
           "A judge tests each on the Forge's forecasts for periods the signal was not fitted on.",
           "The bar rises with the number of tries, so trying more does not make luck look like skill.",
           `After approval it keeps checking: a signal that does no better than a plain average for ${yrs(P.suspend_after * P.horizon_q)} running is withdrawn.`,
-          "The PM's rules sit the same exam, as a family of their own: each is judged only on the cases it flagged, against the same issuers when it did not."]}
+          "The PM's rules sit the same exam, as a family of their own: each is judged only on the cases it flagged, against the same issuers when it did not.",
+          `The work is done by teams picked from a list of ${ST.catalogue.length} scripted agents. A team must hold the evaluator before the reporter, or it is refused before it starts; each team's tries are counted together.`]}
         takes="Forecast histories, live records" gives="Approved signals"
         flow={[
           { h: "Propose", d: `An idea agent picks candidates from the Forge's list: here all ${N}.` },
@@ -269,11 +278,47 @@ export default function HowItWorks() {
           { h: "Correct for the count", d: `The bar is tightened for all ${N} tries together. What still passes is approved.`, tag: "to Systematic Credit, scored by the Forge" },
           { h: "Check the record", d: `Every turn: if an approved signal's scores did no better than the plain rate for ${yrs(P.suspend_after * P.horizon_q)} in a row, its approval is withdrawn for good.`, tag: "from the Knowledge Engine" },
           { h: "Audit the PM's rules", d: `All ${PM.skills.length} registered and judged together, once. A rule is approved if the judge passes it and its firing raises the downgrade rate. Approved rules are checked every turn like signals.`, tag: "to Systematic Credit, as insights" },
+          { h: "Study the events", d: `Another team proposes one rule per theme whose exposed issuers are published (${ST.events.length} here, one of them a decoy) and tests them the same way. An approved one is traded like a PM's rule.`, tag: "to Systematic Credit, as insights" },
+          { h: "Answer the PM's question", d: "The PM asks a question and picks the agents for it. The verdict goes back to the PM and is never traded.", tag: "to the PM" },
         ]}
         chartTitle={`${N} candidates, ${passed.length} passed`}
         takeaway={<>Passed: {passed.map((c: any) => c.label).join("; ") || "none"}. {passed.every((c: any) => c.caused) ? "No decoy candidate passed: every one that passed reads the leverage cause, from the financials, the spread or the text." : "A decoy passed."}</>}>
         <CandidateStrip rows={D.explore} pPass={D.p_pass} />
       </Stage>
+
+      <section id="teams">
+        <h2>The Studio&apos;s teams in this market</h2>
+        <p className="small muted" style={{ maxWidth: "80ch" }}>A team is a list of agents from the catalogue, in the order they act. Every agent
+          here is a script. Three teams are predefined; the fourth was picked by the scripted PM for one question: &ldquo;{ST.answers[0].question}&rdquo;</p>
+        <div className="tw"><table><tbody>
+          <tr><th>Team</th><th>Agents, in order</th><th>Tries registered</th><th>Approved</th><th>What an approval does</th></tr>
+          {ST.teams.map((t: any) => (
+            <tr key={t.name}>
+              <td><b>{TEAM[t.name]?.[0] ?? t.name}</b></td>
+              <td className="small">{t.agents.map((a: string) => a.replace("-", " ")).join(" → ")}</td>
+              <td>{t.trials}</td><td>{t.approved}</td><td className="small">{TEAM[t.name]?.[1]}</td>
+            </tr>
+          ))}
+        </tbody></table></div>
+        <div className="tw"><table><tbody>
+          <tr><th>The Studio&apos;s own rules and the PM&apos;s question</th><th>Downgraded after it fired</th><th>Same issuers otherwise</th><th>Verdict</th></tr>
+          {[...ST.events, ...ST.answers].map((e: any) => (
+            <tr key={e.id}>
+              <td><b>{e.question ? "The PM's question" : e.true ? "Rule on the real theme" : "Rule on the decoy theme"}</b> <span className="mono small muted">{e.id}</span></td>
+              <td>{pct(e.rate_fired, 1)}</td><td>{pct(e.rate_not_fired, 1)}</td>
+              <td>{e.question ? (e.approved ? "yes; reported, not traded" : "not shown; reported, not traded") : e.approved ? "approved; traded" : "turned down"}</td>
+            </tr>
+          ))}
+        </tbody></table></div>
+        <details><summary className="small">The catalogue: {ST.catalogue.length} agents</summary>
+          <div className="tw"><table><tbody>
+            <tr><th>Agent</th><th>Does</th><th>Reads</th><th>Hands on</th></tr>
+            {ST.catalogue.map((a: any) => (
+              <tr key={a.name}><td><b>{a.name.replace("-", " ")}</b></td><td className="small">{a.does}</td><td className="small">{a.reads}</td><td className="small">{a.returns}</td></tr>
+            ))}
+          </tbody></table></div>
+        </details>
+      </section>
 
       <Stage id="invest" k="credit" n="Stage 4 · Invest" name="Systematic Credit" icon="briefcase" title="Trade only when it pays"
         job="Decides which names to hold less of, after trading costs."
@@ -308,7 +353,7 @@ export default function HowItWorks() {
           { h: "Queue the new ones", d: "This turn's decisions and scores wait for their outcome; trading costs are charged now.", tag: "end of the turn" },
         ]}
         chartTitle="Return against the benchmark, after costs, cumulative"
-        takeaway={<>With the cause in place the book ended <b>{pct(D.live.net[last], 2)}</b> ahead of its benchmark. With the leverage cause switched off it ended at <b>{pct(D.stopped.net[last], 2)}</b>: the Studio began withdrawing the signals that read it at turn {D.stopped.stop_turn} and the book closed their positions, while the PM&apos;s rule went on working. An outcome takes a year to arrive, so three bad years of results cannot exist sooner. By source, with the cause in place: positions opened by the signals earned <b>{pct(acct((k) => k.includes(":")), 2)}</b> after costs, positions opened by the PM&apos;s rules <b>{pct(acct((k) => k.startsWith("skill-")), 2)}</b>.</>}>
+        takeaway={<>With the cause in place the book ended <b>{pct(D.live.net[last], 2)}</b> ahead of its benchmark. With the leverage cause switched off it ended at <b>{pct(D.stopped.net[last], 2)}</b>: the Studio began withdrawing the signals that read it at turn {D.stopped.stop_turn} and the book closed their positions, while the PM&apos;s rule and the Studio&apos;s own rule went on working. An outcome takes a year to arrive, so three bad years of results cannot exist sooner. By source, with the cause in place: positions opened by the signals earned <b>{pct(acct((k) => k.includes(":")), 2)}</b> after costs, positions opened by the PM&apos;s rules <b>{pct(acct((k) => k.startsWith("skill-")), 2)}</b>, positions opened by the Studio&apos;s own rule <b>{pct(acct((k) => k.startsWith("event-")), 2)}</b>.</>}>
         <ReturnPaths live={D.live} stopped={D.stopped} />
       </Stage>
 
@@ -321,13 +366,15 @@ export default function HowItWorks() {
         </ul></div>
         <div className="card"><h3>What it does not show</h3><ul>
           <li>The market is simulated; no real data is used.</li>
-          <li>The charts are one market of {A.seeds} (market {D.seed}, the first in which the cause was found and the PM&apos;s rule approved, and in whose version with the cause switched off the leverage signal was approved too), shown as an example. The tests cover all {A.seeds}.</li>
+          <li>The charts are one market of {A.seeds} (market {D.seed}, the first in which the cause was found, the PM&apos;s rule approved and the Studio&apos;s own rule on the real theme approved, and in whose version with the cause switched off the leverage signal was approved too), shown as an example. The tests cover all {A.seeds}.</li>
           <li>The planted causes are strong on purpose, and the event cause lands exactly a year after its shock. This demonstrates the machine, not a strategy.</li>
           <li>The PM is a script, and the links between issuers and themes are given, not extracted from documents.</li>
-          <li>The check that withdraws a signal is noisier for a rule, which rests on ten issuers a shock: it withdrew the main true rule in {F.skills["skill-shock"].withdrawn} of the {F.skills["skill-shock"].approved} markets that approved it, and the narrowed one in {F.skills["skill-shock-leverage"].withdrawn} of {F.skills["skill-shock-leverage"].approved}, though their cause held.</li>
-          <li>The spread, the update and the financials all read the same leverage cause, so more approved signals did not mean more return: where one was already approved, three more added nothing before costs. A likely reason, not tested, is that they open the same names. No signal reads the event cause.</li>
+          <li>The check that withdraws a signal can withdraw something that still works. The leverage signal lost its approval in {A.seeds_with_factor_suspended} of {A.seeds} markets though its cause held (the bar is 2). For the rules no bar was set: it withdrew the main true rule in {F.skills["skill-shock"].withdrawn} of the {F.skills["skill-shock"].approved} markets that approved it, and the narrowed one in {F.skills["skill-shock-leverage"].withdrawn} of {F.skills["skill-shock-leverage"].approved}, though their cause held. The Studio&apos;s own rule was withdrawn in none.</li>
+          <li>The spread, the update and the financials all read the same leverage cause, so more approved signals did not mean more return: in the run before this one, where one was already approved, three more added nothing before costs. A likely reason, not tested, is that they open the same names. No signal reads the event cause.</li>
           <li>The updates are templates and the reader is a word list. Masking names and dates cannot change what a word list reads; the check is there for a reader that could recognise a company.</li>
-          <li>Designed and not yet running: a catalogue of agents and teams, and a risk model.</li>
+          <li>Every agent in the Studio&apos;s catalogue is a script, and the team the PM picked has the same members as the skill audit. The Studio&apos;s own rule fires on the same issuers as the PM&apos;s rule after a shock on energy, so the two share those positions.</li>
+          <li>The event cause was made stronger for this run after the Studio&apos;s rule failed its bar on practice markets (11 of 20). The numbers here are not comparable with the run before.</li>
+          <li>Designed and not yet running: a risk model.</li>
         </ul></div>
       </section>
 

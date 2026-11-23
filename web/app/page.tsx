@@ -20,7 +20,7 @@ export default function Overview() {
   const pmTouch: [IconName, string, string, string][] = [
     ["pen", "Provides", "States a rule of thumb, a link or a view on a name. The Knowledge Engine digests each note into a skill, a link or a view, and keeps the note as its source.", "built"],
     ["bulb", "Receives", "Reads insights as they fire: the issuer, the reason, the evidence path and a suggested action.", "built"],
-    ["search", "Asks", "Poses a question in the Agent Studio and picks a team. The team returns a verdict with its evidence.", "designed"],
+    ["search", "Asks", "Poses a question in the Agent Studio and picks a team. The team returns a verdict with its evidence.", "built"],
     ["approve", "Oversees", "Reads every decision with its reasons, limit checks and cost. Nothing trades without a recorded reason.", "built"],
   ];
   return (
@@ -53,7 +53,7 @@ export default function Overview() {
             false one in {A.seeds_with_decoy_skill_approved}. It finds the cause, ignores the decoys, never
             reads the future, pays for its trading, and withdraws a signal once its cause stops. It is a thinner
             machine than the target design below: a mock spread and templated text beside the financial fields, a scripted PM, links that are given
-            rather than extracted, no agent catalogue yet.</p>
+            rather than extracted, and a catalogue of seven agents that are all scripts.</p>
           <div className="tiles">
             <div className="tile"><div className="n">{Object.values(A.conditions).filter(Boolean).length} of {Object.keys(A.conditions).length}</div><div className="small muted">acceptance conditions met, bars set before the run</div></div>
             <div className="tile"><div className="n">{A.factor_passed} / {A.seeds}</div><div className="small muted">simulated markets in which it found the real cause</div></div>

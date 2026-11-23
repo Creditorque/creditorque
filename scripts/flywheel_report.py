@@ -16,7 +16,15 @@ from pathlib import Path
 from statistics import median
 
 from flywheel import signals as forge
-from flywheel.run import DECOY_SKILL, GAP_MAX, TRUE_SKILL, factor_account
+from flywheel.run import (
+    DECOY_EVENT,
+    DECOY_SKILL,
+    GAP_MAX,
+    TRUE_EVENT,
+    TRUE_SKILL,
+    factor_account,
+    teams_complete,
+)
 
 OUT = Path("reports/flywheel/summary.json")
 
@@ -85,6 +93,12 @@ def summarize(acceptance: dict, runs: dict, commit: str) -> dict:
                 "spread_found": w["spread_passed"],
                 "tone_found": w["tone_passed"],
                 "inputs_found": w["spread_passed"] and w["tone_passed"],
+                # ADR-0041: the four teams complete in all three worlds of this seed; the
+                # Studio's hypothesis on the real published theme approved, the decoy not.
+                "teams_complete": (whole := all(teams_complete(x) for x in (w, n, s))),
+                "event_found": TRUE_EVENT in w["events_passed"],
+                "no_decoy_event": DECOY_EVENT not in w["events_passed"],
+                "studio_ok": whole and TRUE_EVENT in w["events_passed"],
             }
         )
     gross = sum(w["active_return_gross"] for w in world)
@@ -134,6 +148,29 @@ def summarize(acceptance: dict, runs: dict, commit: str) -> dict:
             }
             for k in sorted({k for w in world for k in w["attribution"]})
             for acc in [[w["attribution"][k] for w in world if k in w["attribution"]]]
+        },
+        # The Studio's teams (ADR-0041): trials a seed, and per event hypothesis and per
+        # question, how many seeds approved it (also where the leverage cause stops).
+        "teams": {
+            k: {"agents": t["agents"], "trials": t["registered"]}
+            for k, t in world[0]["teams"].items()
+        },
+        "events": {
+            k: {
+                "approved": sum(k in w["events_passed"] for w in world),
+                "approved_cause_stops": sum(k in s["events_passed"] for s in stopped),
+                "approved_no_cause": sum(k in n["events_passed"] for n in null),
+            }
+            for k in world[0]["events"]
+        },
+        "answers": {
+            k: {
+                "question": world[0]["answers"][k]["question"],
+                "yes": sum(w["answers"][k]["approved"] for w in world),
+                "yes_cause_stops": sum(s["answers"][k]["approved"] for s in stopped),
+                "yes_no_cause": sum(n["answers"][k]["approved"] for n in null),
+            }
+            for k in world[0]["answers"]
         },
         "views": {
             "graded": sum(len(w["views"]) for w in world),

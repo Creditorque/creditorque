@@ -40,8 +40,8 @@ export function PlatformFlywheel() {
 
 export function StudioLoop() {
   const parts: [IconName, string, string, boolean][] = [
-    ["users", "Agent catalogue", "Seven capabilities to pick and combine: Idea, Knowledge Retriever, Event Reader, Signal Builder, Analyst, Evaluator, Reporter.", false],
-    ["layers", "Predefined teams", "Signal Search, Event Impact Study and Skill Audit, ready for common tasks. A hand-picked team is valid only with the Evaluator in it.", false],
+    ["users", "Agent catalogue", "Seven capabilities to pick and combine: Idea, Knowledge Retriever, Event Reader, Signal Builder, Analyst, Evaluator, Reporter. On mock data, all seven are scripts.", true],
+    ["layers", "Predefined teams", "Signal Search, Event Impact Study and Skill Audit, ready for common tasks. A hand-picked team is valid only with the Evaluator in it. On mock data, with scripted agents.", true],
     ["link", "Tools", "Agents call the Knowledge Engine, the Signal Forge and the point-in-time data layer.", true],
     ["ledger", "Experiment ledger", "Every trial logged before it is tested, failures included; the next proposal reads it.", true],
     ["book", "Skills library", "Reusable procedures (fetch data, extract facts, validate, journal) that agents run the same way each time.", true],

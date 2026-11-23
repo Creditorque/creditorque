@@ -33,13 +33,20 @@ const ROWS: Row[] = [
     flag: "accounts_sum", result: (a) => `largest gap ${a.largest_attribution_gap.toExponential(1)}` },
   { q: "Does it find the cause in prices and in words, not only in financial statements?", how: "Seeds in which the spread-change recipe and the tone recipe both pass the judge. Also, every text is read again with its issuer name and date masked: its tone must not change.",
     flag: "inputs_found", result: (a) => `spread ${a.seeds_with_spread_recipe_approved} of ${a.seeds}, tone ${a.seeds_with_tone_recipe_approved}; largest change of tone in ${num(a.texts_read)} masked texts: ${a.largest_masked_tone_gap === 0 ? "0" : a.largest_masked_tone_gap.toFixed(2)}` },
+  { q: "Does every team count what it tries, and does a rule the Studio proposed itself pass?", how: "In all three worlds of a seed, the four teams judged and every line of their reports is a registered trial that ended; and the Studio's rule on the real published theme passes the judge (the squares). The rule on the decoy theme may pass in at most 2 seeds, and nothing in more than 2 seeds with no cause.",
+    flag: "studio_ok", result: (a) => `teams complete in ${a.runs_with_four_complete_teams} of ${3 * a.seeds} runs; true rule ${a.seeds_with_true_event_hypothesis_approved} of ${a.seeds}, decoy rule ${a.seeds_with_decoy_event_hypothesis_approved}, no-cause world ${a.null_seeds_with_an_event_hypothesis_or_answer_approved}` },
 ];
+
+const TEAM: Record<string, string> = {
+  "signal-search": "Signal Search", "skill-audit": "Skill Audit", "event-impact-study": "Event Impact Study", picked: "Picked by the PM",
+};
 
 const SOURCE: Record<string, string> = {
   "change:net_leverage": "The leverage signal",
   "change:spread": "Spread, change over a year",
   "momentum:spread": "Spread, last quarter's move",
   "tone:text": "Tone of the quarterly update",
+  "event-energy": "The Studio's rule on energy shocks",
   "skill-shock": "The PM's true rule",
   "skill-shock-leverage": "The PM's narrowed rule",
   "skill-shock-decoy": "The PM's decoy rule",
@@ -92,8 +99,8 @@ export default function FlywheelPrototype() {
           questions: does it find the real one, ignore the noise, stay quiet when there is nothing, never peek at the
           future, earn more than it spends on trading, keep a signal that works, withdraw one that stopped working,
           tell a PM&apos;s true rule from a false one, show the PM nothing that was not yet public, pay its way
-          on the signal&apos;s own positions, account for every part of its return, and find the same
-          cause in prices and in text.
+          on the signal&apos;s own positions, account for every part of its return, find the same
+          cause in prices and in text, and count every try of every team while a rule the Studio proposed itself passes.
           It passes {met} of {bars.length}. The world is a mock, so this shows that the machine is built correctly, not that a
           strategy makes money.</p>
       </section>
@@ -165,11 +172,9 @@ export default function FlywheelPrototype() {
         <h2>What the Forge reads</h2>
         <p className="small muted" style={{ maxWidth: "80ch" }}>Three families of recipe: financial fields, a spread per issuer and a short
           quarterly update, the last two public at the quarter end, before the financial report. The table lists every recipe approved
-          in any market. All of them read the same leverage cause. The {A.seeds} markets
-          earned {F.gross.toFixed(3)} of portfolio value before costs, against 0.527 in the run before, and that whole difference is two
-          markets in which no recipe was approved before. In the 18 where the leverage recipe was already approved, three
-          more recipes added nothing before costs; a likely reason, not tested, is that they open the same names (ADR-0040, which
-          rounds the first figure to 0.554).</p>
+          in any market. All of them read the same leverage cause. In the run before this one, three more recipes on that cause added
+          nothing before costs in the markets where one was already approved (ADR-0040). This run's world has a stronger event cause,
+          so its return ({F.gross.toFixed(3)} of portfolio value before costs over the {A.seeds} markets) cannot be set against that run's.</p>
         <div className="tw"><table><tbody>
           <tr><th>Recipe</th><th>Approved, of {A.seeds} markets</th><th>Withdrawn though the cause held</th><th>Withdrawn where the cause stops</th></tr>
           {Object.entries(F.recipes).map(([k, r]: any) => (
@@ -179,6 +184,33 @@ export default function FlywheelPrototype() {
             </tr>
           ))}
         </tbody></table></div>
+      </section>
+
+      <section>
+        <h2>The Studio&apos;s teams</h2>
+        <p className="small muted" style={{ maxWidth: "80ch" }}>The Studio works on hypotheses, in teams: ordered lists of scripted agents
+          from a catalogue of seven. A team without the evaluator before the reporter is refused before anything is registered, and each
+          team&apos;s tries are one family for the judge. The first run on practice markets failed this step: the Studio&apos;s rule on the
+          real theme passed in 11 of 20. In the 9 markets that turned it down, issuers it flagged were downgraded at 33% to 46% against 3% to 9% otherwise. One theme
+          has ten issuers and about eight shocks in the tested years, which is too little evidence for the judge. One setting of the mock
+          world was then changed (a shock downgrades an exposed issuer with probability 0.5, not 0.3), the practice markets gave 17 of 20,
+          and the markets below were run once. The first run is recorded as a failure and the change as one tuning try (ADR-0041).</p>
+        <div className="tw"><table><tbody>
+          <tr><th>Team</th><th>Agents, in order</th><th>Tries registered a market</th></tr>
+          {Object.entries(F.teams).map(([k, t]: any) => (
+            <tr key={k}><td><b>{TEAM[k] ?? k}</b></td><td className="small">{t.agents.map((x: string) => x.replace("-", " ")).join(" → ")}</td><td>{t.trials}</td></tr>
+          ))}
+        </tbody></table></div>
+        <div className="tw"><table><tbody>
+          <tr><th>Hypothesis</th><th>Approved, of {A.seeds} markets</th><th>Where the leverage cause stops</th><th>World with no cause</th></tr>
+          {Object.entries(F.events).map(([k, e]: any) => (
+            <tr key={k}><td><b>{SOURCE[k] ?? "The Studio's rule on the decoy theme"}</b> <span className="mono small muted">{k}</span></td><td>{e.approved}</td><td>{e.approved_cause_stops}</td><td>{e.approved_no_cause}</td></tr>
+          ))}
+          {Object.entries(F.answers).map(([k, q]: any) => (
+            <tr key={k}><td><b>The PM&apos;s question</b> (answered, never traded) <span className="mono small muted">{k}</span></td><td>{q.yes} yes</td><td>{q.yes_cause_stops} yes</td><td>{q.yes_no_cause} yes</td></tr>
+          ))}
+        </tbody></table></div>
+        <p className="small muted" style={{ maxWidth: "80ch" }}>Where the leverage cause stops, the event cause goes on, so the rule is still true there. That world&apos;s history differs after the first turn, and one market that turned the rule down passes it there.</p>
       </section>
 
       <section className="grid two">
@@ -194,23 +226,25 @@ export default function FlywheelPrototype() {
         </ul></div>
         <div className="card"><h3>What it does not show</h3><ul>
           <li>No real data: every number here comes from a simulated market.</li>
+          <li>Every agent of the Studio is a script; none is a language model. The team picked by the PM has the same members as the skill audit: what is picked is the list and the question. The Studio&apos;s rule fires on the same issuers as the PM&apos;s rule after a shock on energy and shares those positions, so its account is not what it added.</li>
+          <li>The event cause was made stronger so that this step could pass, after one failed run. The leverage signal was withdrawn although its cause held in {A.seeds_with_factor_suspended} of {A.seeds} markets; the bar is 2.</li>
           <li>The planted causes are strong on purpose; this is a demonstration, not a measure of sensitivity. The event cause lands exactly a year after its shock, which no real market does.</li>
-          <li>A rule that still works can lose its approval: the live check withdrew the true rule in {F.skills["skill-shock"].withdrawn} of the {F.skills["skill-shock"].approved} markets that approved it, and the narrowed rule (approved in {F.skills["skill-shock-leverage"].approved} of {A.seeds}) in {F.skills["skill-shock-leverage"].withdrawn}. No bar was set for this.</li>
+          <li>A rule that still works can lose its approval, and no bar was set for it: the live check withdrew the true rule in {F.skills["skill-shock"].withdrawn} of the {F.skills["skill-shock"].approved} markets that approved it, and the narrowed rule (approved in {F.skills["skill-shock-leverage"].approved} of {A.seeds}) in {F.skills["skill-shock-leverage"].withdrawn}. The Studio&apos;s own rule was withdrawn in none.</li>
           <li>The PM is a script. The PM&apos;s views on single names are graded ({F.views.hits} of {F.views.graded} were followed by a downgrade) and nothing uses the grade yet.</li>
           <li>Retiring a signal is slow: the earliest was turn {F.earliest_stop} of {F.turns}. The rule counts signs, so a cause that weakens but stays positive would be kept; that case was not run.</li>
-          <li>More signals on one cause is not more return, and where the cause stops there are four signals to withdraw instead of one. No signal reads the event cause.</li>
+          <li>In the run before this one, more signals on one cause was not more return; that comparison was not repeated in this world. Where the cause stops there are four signals to withdraw instead of one. No signal reads the event cause.</li>
           <li>The texts are templates read by a word list, which masking cannot change; the masked check is in place for a reader that could recognise a company.</li>
           <li>No signal alone in the book: each account is what that signal&apos;s positions earned beside the other signals and the PM&apos;s rules, under one turnover cap.</li>
-          <li>With five recipes on one cause in a family of 27, the judge&apos;s correction for many tries is more lenient for each of them than with two in 22: the leverage recipe passes in one market where it did not before. The decoy share is easier to meet for the same reason: it is a share of all passes. The book takes the largest of the approved signals&apos; excesses; nothing combines them.</li>
+          <li>With five recipes on one cause in a family of 27, the judge&apos;s correction for many tries is more lenient for each of them than with two in 22 (ADR-0040 measured one market where that changed the leverage recipe&apos;s verdict). The decoy share is easier to meet for the same reason: it is a share of all passes. The book takes the largest of the approved signals&apos; excesses; nothing combines them.</li>
           <li>Each stage is the thinnest version that makes the loop turn.</li>
         </ul></div>
       </section>
 
       <section>
         <h3>Reproduce</h3>
-        <p><code>uv run python -m flywheel.run --seeds 20 --accept</code> (about 5 minutes on 8 cores)</p>
+        <p><code>uv run python -m flywheel.run --seeds 20 --accept</code> (about 7 minutes on 8 cores)</p>
         <p className="small muted">Source: <code>{F.source}</code>, from the run of commit <span className="mono">{F.commit}</span>.
-          Decisions: ADR-0034 (own judge), ADR-0035 (active return after costs), ADR-0036 (closing the loop), ADR-0037 (stage order and the PM), ADR-0038 (the PM&apos;s rules), ADR-0039 (edge over the average rate, accounts), ADR-0040 (spread and text).
+          Decisions: ADR-0034 (own judge), ADR-0035 (active return after costs), ADR-0036 (closing the loop), ADR-0037 (stage order and the PM), ADR-0038 (the PM&apos;s rules), ADR-0039 (edge over the average rate, accounts), ADR-0040 (spread and text), ADR-0041 (hypotheses, the catalogue and teams).
           The page shows the run&apos;s own output; nothing is recomputed here.</p>
       </section>
     </>

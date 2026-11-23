@@ -29,6 +29,8 @@ def _run(
          "skills_approved": [s for s in skills if (seed, k, s) != (1, 3, "skill-shock")]}
         for k in range(4)
     ]  # fmt: skip
+    true_event = "skill-shock" in skills and (seed, net, bool(passed)) != (1, 0, True)
+    decoy_event = (seed, net) == (1, 0.01)
     return {
         "seed": seed, "turns": 4, "specs_judged": 22,
         "passed": [{"field": "net_leverage", "transform": "change"} for _ in passed],
@@ -44,6 +46,18 @@ def _run(
         "insight_paths": {"insights": 6, "records": 12, "late": late},
         "views": {"v1": 1, "v2": 0, "v3": 0},
         "attribution": share, "attribution_gap": 1e-6 if (seed, net) == (2, -0.02) else 0.0,
+        # ADR-0041: four complete teams, except that seed 2 lacks the picked one where
+        # nothing was traded (net 0: its no-cause world); the true event hypothesis is
+        # approved where the true skill is, the question answered yes in seed 0 only.
+        "teams": {k: {"agents": ["evaluator", "reporter"], "hypotheses": 2, "registered": 2,
+                      "ended": 2, "closed": True}
+                  for k in ("signal-search", "skill-audit", "event-impact-study", "picked")
+                  if (seed, net, k) != (2, 0, "picked")},
+        "events": {"event-energy": {}, "event-trade": {}},
+        # The decoy passes only in the stopped world of seed 1 (net 0.01); the true one where
+        # the true skill does, except in seed 1's no-cause world (net 0, factor passed).
+        "events_passed": ["event-energy"] * (true_event) + ["event-trade"] * decoy_event,
+        "answers": {"q": {"question": "Does it?", "approved": seed == 0 or net == -0.02}},
     }  # fmt: skip
 
 
@@ -65,6 +79,22 @@ def test_summary_by_hand():
     assert out["median_net_cause_stops"] == -0.02
     assert out["cost_share_of_gross"] == pytest.approx(0.5)
     s0, s1, s2 = out["seeds"]
+    # ADR-0041. Seed 2's no-cause world lacks a team; its world did not approve the event.
+    # Seed 1 is complete and approved the event; seed 2 is neither.
+    assert [x["teams_complete"] for x in out["seeds"]] == [True, True, False]
+    assert [x["event_found"] for x in out["seeds"]] == [True, True, False]
+    assert [x["studio_ok"] for x in out["seeds"]] == [True, True, False]
+    assert all(x["no_decoy_event"] for x in out["seeds"])  # the world's own runs only
+    assert out["events"]["event-energy"] == {
+        "approved": 2, "approved_cause_stops": 3, "approved_no_cause": 2
+    }  # fmt: skip
+    assert out["events"]["event-trade"] == {
+        "approved": 0, "approved_cause_stops": 1, "approved_no_cause": 0
+    }  # fmt: skip
+    assert out["answers"]["q"] == {
+        "question": "Does it?", "yes": 1, "yes_cause_stops": 2, "yes_no_cause": 1
+    }  # fmt: skip
+    assert out["teams"]["picked"] == {"agents": ["evaluator", "reporter"], "trials": 2}
     wanted = ("factor_found", "no_decoy", "null_clean", "traces_on_time", "net_positive",
               "kept", "stopped")  # fmt: skip
     assert [s0[k] for k in wanted] == [True] * 7

@@ -271,6 +271,19 @@ that market's version with the cause switched off, since the walk-through follow
 (with 27 candidates market 0 approves it in one version and not the other). The market is
 still market 2.
 
+Since system v1.9.0 (ADR-0041) the site shows the Studio's teams. `summary.json` carries
+`teams` (agents and trials a seed), `events` (per event hypothesis: seeds approved, also where
+the leverage cause stops and in the world with no cause), `answers` (the PM's question: seeds
+answered yes) and four more per-seed flags; `demo.json` carries a `studio` block (the
+catalogue, the four teams of the market with trials and approvals, the event hypotheses and
+the answer). `/flywheel/` has a section "The Studio's teams in this market" after the Studio
+stage; `/notebook/flywheel/` has thirteen questions and a section "The Studio's teams", which
+states that the first development run failed and that one world parameter was changed. The
+comparison with the previous run's return is removed from the notebook: the world differs.
+The rule that picks the market gained a clause (the Studio's true event hypothesis approved);
+the market is still market 2. On the home and capability pages the catalogue, the teams and
+the PM's "Asks" touch point are no longer marked as designed; they say the agents are scripts.
+
 Rule kept from 7.3: the home and capability pages show the target design and say what is
 designed and not built; `/flywheel/` and the notebook show only what runs.
 A designed part carries the word on the page: a `designed` tag on a card or row, "Designed:"

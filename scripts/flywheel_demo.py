@@ -30,9 +30,10 @@ from flywheel.invest import COST, ENTER_EDGE, EXIT_EDGE, MAX_TURNOVER
 from flywheel.judge import P_PASS, benjamini_hochberg
 from flywheel.kernel import HORIZON_Q, TARGET, labels, panel, turns
 from flywheel.pit import AVAILABLE_AT
-from flywheel.run import N_QUARTERS, START_Q, TRUE_SKILL
+from flywheel.run import N_QUARTERS, START_Q, TRUE_EVENT, TRUE_SKILL
 from flywheel.signals import TEST_DATES
 from flywheel.store import PITStore
+from flywheel.teams import CATALOGUE, PICKED, TEAMS
 from flywheel.world import EVENT, SPREAD, TEXT, TRUTH, caused, generate
 
 OUT = Path("reports/flywheel/demo.json")
@@ -114,10 +115,10 @@ def candidates(ledger: Path) -> list[dict]:
     """Every trial of the run's family as the judge left it, with Benjamini-Hochberg applied
     across the family again (the ledger keeps the raw p-value)."""
     events = [json.loads(x) for x in ledger.read_text().splitlines() if x.strip()]
-    reg = {  # the spec family only: the PM's skills are a family of their own
+    reg = {  # Signal Search's family only: the other teams have families of their own
         e["trial_id"]: e["params"]
         for e in events
-        if e["event"] == "register" and not e["family"].endswith(".skills")
+        if e["event"] == "register" and "field" in e["params"]
     }
     met = {e["trial_id"]: e["metrics"] for e in events if e["event"] == "complete"}
     ids = list(reg)
@@ -305,24 +306,66 @@ def build(run_dir: Path, seed: int, commit: str) -> dict:
         "forge": forge_block(world, live),
         # One account per source that opened a position; they sum to the book (ADR-0039).
         "accounts": live["attribution"],
+        "studio": studio_block(live),
     }
 
 
+def studio_block(live: dict) -> dict:
+    """The Studio's catalogue and what each of its four teams did in this market (ADR-0041)."""
+    reports = {"signal-search": None, "skill-audit": live["skills"],
+               "event-impact-study": live["events"], PICKED: live["answers"]}  # fmt: skip
+    return {
+        "catalogue": [
+            {"name": a.name, "does": a.does, "reads": a.reads, "returns": a.returns}
+            for a in CATALOGUE.values()
+        ],
+        "teams": [
+            {
+                "name": name,
+                "agents": t["agents"],
+                "trials": t["registered"],
+                "approved": len(live["passed"])
+                if reports[name] is None
+                else sum(r["approved"] for r in reports[name].values()),
+            }
+            for name, t in ((n, live["teams"][n]) for n in (*TEAMS, PICKED))
+        ],
+        "events": [
+            {"id": k, "true": k == TRUE_EVENT,
+             **{x: r[x] for x in ("verdict", "p_value", "p_value_bh", "rate_fired",
+                                  "rate_not_fired", "fired_rows", "approved")}}
+            for k, r in live["events"].items()
+        ],
+        "answers": [
+            {"id": k, **{x: r[x] for x in ("question", "team", "verdict", "p_value",
+                                            "rate_fired", "rate_not_fired", "approved")}}
+            for k, r in live["answers"].items()
+        ],
+    }  # fmt: skip
+
+
 def first_complete(run_dir: Path) -> int:
-    """The first market of the run in which the factor was found and the true skill approved,
-    and in whose version with the cause switched off the factor was approved too: the
-    walk-through follows the leverage signal through all three."""
+    """The first market of the run in which the factor was found, the true skill approved and
+    the Studio's true event hypothesis approved, and in whose version with the cause switched
+    off the factor was approved too: the walk-through follows the leverage signal through all
+    three and shows a rule the Studio proposed itself."""
     runs = json.loads((run_dir / "runs.json").read_text())
     seed = next(
         (
             w["seed"]
             for w, s in zip(runs["world"], runs["stopped"], strict=True)
-            if w["factor_passed"] and TRUE_SKILL in w["skills_passed"] and s["factor_passed"]
+            if w["factor_passed"]
+            and TRUE_SKILL in w["skills_passed"]
+            and s["factor_passed"]
+            and TRUE_EVENT in w["events_passed"]
         ),
         None,
     )
     if seed is None:
-        raise SystemExit("no market of this run has the factor, the true skill and a stop to show")
+        raise SystemExit(
+            "no market of this run has the factor, the true skill, the true event hypothesis "
+            "and a stop to show"
+        )
     return seed
 
 

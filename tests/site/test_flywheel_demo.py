@@ -82,6 +82,29 @@ def test_committed_demo_agrees_with_the_committed_summary():
     path = d["pm"]["insight"]["path"]
     assert all(step["public"] <= d["pm"]["insight"]["day"] for step in path) and len(path) >= 2
     assert d["pm"]["notes"] == {"skill": 3, "link": d["params"]["theme_size"], "view": 3}
+    # The Studio's teams (ADR-0041): the market shown approved the Studio's own true rule, its
+    # four teams and their trials are the summary's, and the approvals are those shown.
+    st = d["studio"]
+    assert row["event_found"] and row["teams_complete"] and len(st["catalogue"]) == 7
+    assert {t["name"]: t["trials"] for t in st["teams"]} == {
+        k: t["trials"] for k, t in s["teams"].items()
+    }
+    names = {a["name"] for a in st["catalogue"]}
+    assert all(set(t["agents"]) <= names for t in st["teams"])
+    by = {t["name"]: t["approved"] for t in st["teams"]}
+    assert by["signal-search"] == len(passed)
+    assert by["skill-audit"] == sum(k["approved"] for k in skills.values())
+    assert by["event-impact-study"] == sum(e["approved"] for e in st["events"]) >= 1
+    assert by["picked"] == sum(a["approved"] for a in st["answers"])
+    ev = {e["id"]: e for e in st["events"]}
+    assert set(ev) == set(s["events"]) and ev["event-energy"]["true"]
+    assert (
+        not ev["event-trade"]["true"]
+        and ev["event-trade"]["approved"] is not (row["no_decoy_event"])
+    )
+    # An approved rule owns positions; an answer never does.
+    assert "event-energy" in d["accounts"]
+    assert not {a["id"] for a in st["answers"]} & set(d["accounts"])
 
 
 def test_committed_demo_quotes_the_flywheel_constants():
@@ -89,3 +112,60 @@ def test_committed_demo_quotes_the_flywheel_constants():
     # the walk-through is exported again.
     d = json.loads((ROOT / "reports/flywheel/demo.json").read_text())
     assert d["params"] == demo.params()
+
+
+def _market(seed, factor=True, skill=True, event=True):
+    return {"seed": seed, "factor_passed": factor, "skills_passed": ["skill-shock"] * skill,
+            "events_passed": ["event-energy"] * event}  # fmt: skip
+
+
+def test_the_market_shown_is_the_first_with_all_four_things_to_show(tmp_path):
+    def pick(world, stopped):
+        (tmp_path / "runs.json").write_text(json.dumps({"world": world, "stopped": stopped}))
+        return demo.first_complete(tmp_path)
+
+    ok = [_market(k) for k in range(4)]
+    # Market 0 lacks the Studio's rule, 1 the PM's skill, 2 the factor where the cause stops.
+    world = [_market(0, event=False), _market(1, skill=False), _market(2), _market(3)]
+    stopped = [_market(0), _market(1), _market(2, factor=False), _market(3)]
+    assert pick(world, stopped) == 3 and pick(ok, ok) == 0
+    with pytest.raises(SystemExit, match="true event hypothesis"):
+        pick([_market(k, event=False) for k in range(4)], ok)
+
+
+def test_the_studio_block_counts_approvals_per_team_from_each_teams_own_report():
+    team = {"agents": ["evaluator", "reporter"], "registered": 5}
+    line = {"verdict": "PASS", "p_value": 0.01, "p_value_bh": 0.02, "rate_fired": 0.5,
+            "rate_not_fired": 0.05, "fired_rows": 10}  # fmt: skip
+    live = {
+        "passed": [{}, {}, {}],
+        "teams": dict.fromkeys(
+            ("skill-audit", "picked", "signal-search", "event-impact-study"), team
+        ),
+        "skills": {"a": {"approved": True}, "b": {"approved": False}},
+        "events": {"event-energy": line | {"approved": True},
+                   "event-trade": line | {"approved": False}},
+        "answers": {"q": line | {"approved": False, "question": "Q?", "team": ["evaluator"]}},
+    }  # fmt: skip
+    st = demo.studio_block(live)
+    assert [(t["name"], t["approved"]) for t in st["teams"]] == [
+        ("signal-search", 3), ("event-impact-study", 1), ("skill-audit", 1), ("picked", 0)
+    ]  # fmt: skip
+    assert [e["true"] for e in st["events"]] == [True, False] and st["answers"][0]["id"] == "q"
+    assert len(st["catalogue"]) == 7 and all(t["trials"] == 5 for t in st["teams"])
+
+
+def test_candidates_are_signal_searchs_family_only(tmp_path):
+    rows = [
+        {"event": "register", "family": "f", "trial_id": "s1",
+         "params": {"field": "net_leverage", "transform": "change"}},
+        {"event": "register", "family": "f.events", "trial_id": "event-energy",
+         "params": {"themes": ["energy"]}},
+        {"event": "register", "family": "f.ask.q", "trial_id": "q", "params": {"themes": ["r"]}},
+        {"event": "register", "family": "f.skills", "trial_id": "k", "params": {"themes": ["x"]}},
+        {"event": "complete", "trial_id": "s1", "metrics": {"p_value": 0.001}},
+        {"event": "complete", "trial_id": "q", "metrics": {"p_value": 0.001}},
+    ]  # fmt: skip
+    (tmp_path / "ledger.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    out = demo.candidates(tmp_path / "ledger.jsonl")
+    assert [(c["field"], c["passed"]) for c in out] == [("net_leverage", True)]
