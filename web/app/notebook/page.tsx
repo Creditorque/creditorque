@@ -70,7 +70,8 @@ export default function Notebook() {
           </div>
           <div className="nb-pages">
             <Page r={["/notebook/flywheel/", "Results", "The acceptance run, condition by condition and seed by seed."]} />
-            <Page r={["/flywheel/", "How it works", "Each stage and the steps inside it, with charts."]} />
+            <Page r={["/flywheel/", "How it works", "Each stage in one sentence and one chart."]} />
+            <Page r={["/flywheel/detail/", "How it works, in detail", "The steps inside each stage, the PM, the teams and every limit."]} />
           </div>
         </div>
       </section>

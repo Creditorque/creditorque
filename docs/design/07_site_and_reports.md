@@ -297,6 +297,15 @@ about half the return and prevented no loss, because this world has none to prev
 built. The comparison with the run before is stated in words on `/flywheel/` (same world and
 seeds, so it holds); its numbers are in ADR-0042. The market shown is unchanged.
 
+`/flywheel/` is the short version: per stage one sentence, one chart and one result, then the
+PM's rules in one table and two short lists (what this shows, what it does not). The page it
+replaced is at `/flywheel/detail/`, unchanged but for its title, label and a link back: the steps inside each stage, one strategy
+followed through the stages, the PM's insights and views, the Studio's teams and every limit.
+Where the paragraphs above say `/flywheel/` shows a table, a step or a limit, that is now on
+`/flywheel/detail/`. Reason: a reader needs the loop in one screen per stage before the steps;
+the short page states the main limits itself and links to the rest, so it claims no more
+than the detailed one. Both read the same `demo.json`.
+
 Rule kept from 7.3: the home and capability pages show the target design and say what is
 designed and not built; `/flywheel/` and the notebook show only what runs.
 A designed part carries the word on the page: a `designed` tag on a card or row, "Designed:"
