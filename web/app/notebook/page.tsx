@@ -33,7 +33,7 @@ const RECORD: Ref[] = [
   ["/notebook/decisions/", "Decisions", "Choices with real alternatives, and why."],
 ];
 
-const FLYWHEEL_CMD = "uv run python -m flywheel.run --seeds 20 --accept";
+const FLYWHEEL_CMD = "uv run python -m flywheel.run --seeds 20 --accept --rings all";
 
 export const metadata = { title: "Lab Notebook" };
 

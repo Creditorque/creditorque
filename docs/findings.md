@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 42 · Did not work: 17 · Mixed: 19 · Caught before it mattered: 19
+Worked: 43 · Did not work: 17 · Mixed: 19 · Caught before it mattered: 19
 
 ## Gist: worked
 
@@ -52,6 +52,7 @@ Worked: 42 · Did not work: 17 · Mixed: 19 · Caught before it mattered: 19
 - **F92** Split a book's return with an identity, not with reruns: weights times return in excess of the book sum exactly, and then each source has to pay its own way.
 - **F93** Mock a new input by what makes it different from the old one (when it is known, how noisy it is) and give it a decoy that is independent by construction, not by hope.
 - **F95** Make a team a list of names you can refuse before it runs, and make registration the Evaluator's job whatever the team is: then the trial count cannot depend on who was picked.
+- **F98** A procedure that controls the share of false discoveries passes a true signal more easily when the family holds other true signals, so a part judged alone can look weaker than the same part judged in company; run the core alone to see what it does by itself.
 
 ## Gist: did not work
 
@@ -850,3 +851,11 @@ Worked: 42 · Did not work: 17 · Mixed: 19 · Caught before it mattered: 19
 - Tried: ADR-0042, step 5b of ADR-0037. Systematic Credit's risk model scales each theme's target weights by one factor so their sum is at most 2.5% of the book (half a turn's turnover; set before any run, one value, not searched); issuers linked to no theme have no group cap. Condition 14 fixed before the run: no theme above the cap at any turn of any run, read from the book Outcomes builds from the decisions' sizes, and the cap binds in at least one seed. Development seeds 100-119 first, then seeds 0-19 once, against v1.9.0 on the same world and seeds.
 - Result: Fourteen conditions hold. Largest theme weight 2.5% over the 40 runs that hold anything (the no-cause world approves nothing and holds nothing); the limit scaled a target in 89% of turns of the world, in all 20 seeds. Before costs the 20 seeds earn 0.403 of NAV against 0.780, costs 0.088 in both, median after costs 1.67% against 3.43%, above zero in 20 / 20. By source before costs: PM's skill 0.097 against 0.254, event-energy 0.020 against 0.055, spread change 0.101 against 0.157, tone 0.089 against 0.146, leverage change 0.068 against 0.100. Decisions rose from 74,380 to 76,880. Development seeds: 0.404 against 0.723.
 - Evidence: `docs/decisions/0042-flywheel-systematic-credit-seven-parts-theme-cap.md`, `flywheel/invest.py`, `flywheel/know.py`, `flywheel/run.py`, `tests/flywheel/test_risk_model.py`
+
+### F98 · 20261126T2138 · flywheel — Split into a core and four rings, the loop reproduces v1.10.0 with all rings on; alone, the leverage signal is approved in 16 of 20 seeds, not 20
+
+**Outcome: Worked.** A procedure that controls the share of false discoveries passes a true signal more easily when the family holds other true signals, so a part judged alone can look weaker than the same part judged in company; run the core alone to see what it does by itself.
+
+- Tried: ADR-0043. One loop with switches: the core (store cut at t, 22 recipes on the financial fields, the judge, the book with its position and turnover limits and costs, one account per source, the live check) runs by default with nine conditions (eight of the fourteen and, after a review, the trial count taken out of the thirteenth); the rings inputs, pm, events and theme-cap run only when named and add their own conditions. Bars unchanged, nothing tuned. All rings on seeds 0-19 as a regression against the accepted v1.10.0 run; the core on development seeds 100-119, then on seeds 0-19 (both configurations run a second time after a review's changes, with equal results).
+- Result: All rings: equal to v1.10.0 in the verdict and in every field of the 60 run summaries. Core, seeds 0-19: nine of nine conditions; factor 16 / 20 against 20 / 20 with all rings, no decoy among 16 approvals, no-cause world 0, outcomes 40,521 of 40,521 on time and none early, above zero after costs in 16, false withdrawals 2 (the bar), withdrawn where the cause stops in 16; book before costs 0.276 against 0.403, median after costs 1.22% against 1.67%, median where the cause stops -0.15% against 0.60%. The leverage signal's p-value is the same in both runs (the mechanism was stated in ADR-0040 for one seed; here it is four): alone among 22 it must reach 0.10 / 22 = 0.0045; fourth among 27 (seeds 0, 1, 12) it must reach 0.0148 and second (seed 5) 0.0074; those four seeds (p from 0.0057 to 0.0142) pass only in company. In the core the same 16 seeds find the factor, end above zero and withdraw it where the cause stops, so three of the nine conditions are one fact. Development seeds: factor 17 / 20.
+- Evidence: `docs/decisions/0043-flywheel-core-and-rings.md`, `docs/decisions/0040-flywheel-forge-reads-spreads-and-text.md`, `docs/design/flywheel/reports/v1.11.0.md`, `flywheel/run.py`, `tests/flywheel/test_rings.py`, `tests/flywheel/test_acceptance.py`

@@ -23,9 +23,16 @@ world whose cause stops at the first turn, and prints the verdict.
 ``--stopped`` runs only the world whose cause stops and ``--no-suspend`` switches the
 withdrawal off: together they are the control arm that measures what withdrawing saves.
 
+Since ADR-0043 the loop is a core and four rings. The core is what a systematic process cannot
+do without: the store that cuts at t, signals on the financial fields, the judge that counts,
+the book with its position and turnover limits and its costs, and the outcomes that come back
+and can withdraw a signal. A ring is a part added on top (``RINGS``); it runs only when it is
+named in ``rings``, and brings its own acceptance conditions. The core is the default;
+``--rings all`` is the loop as it ran at system v1.10.0.
+
 Reproduce: ``uv run python -m flywheel.run --seeds 20`` (JSON per seed; the ledger of each
 seed goes under ``--out``, with ``insights.jsonl``: every insight the PM receives);
-``uv run python -m flywheel.run --seeds 20 --accept [--agent llm]``.
+``uv run python -m flywheel.run --seeds 20 --accept [--rings all] [--agent llm]``.
 """
 
 from __future__ import annotations
@@ -49,8 +56,8 @@ from .kernel import HORIZON_Q, turns
 from .learn import Learn
 from .pit import AVAILABLE_AT
 from .store import PITStore
-from .teams import PICKED, TEAMS
-from .world import NO_CAUSE_A, SPREAD, TEXT, TRUTH, Truth, caused, generate
+from .teams import PICKED
+from .world import FINANCIAL_FIELDS, NO_CAUSE_A, SPREAD, TEXT, TRUTH, Truth, caused, generate
 
 # ADR-0034: the judge counts evidence in blocks of one label horizon and cannot pass a spec
 # with fewer than 6, so the first turn is quarter 68: 13 or 14 blocks at the first judgement.
@@ -89,6 +96,30 @@ EVENT_MIN, EVENT_DECOY_MAX = 13, 2
 # from the book Outcomes keeps, and the cap bound somewhere (else the check shows nothing).
 CAP_ROOM = 1e-12  # floating-point room (the largest excess seen is 5e-18)
 
+# ADR-0043: the parts of the loop that are not its core. Each runs only when named.
+INPUTS = "inputs"  # the Forge's recipes on the spread series and the text (ADR-0040)
+PM = "pm"  # the scripted PM's notes: skills, links, views, a question (ADR-0038, ADR-0041)
+EVENTS = "events"  # the Studio's Event Impact Study and the rules it proposes (ADR-0041)
+THEME_LIMIT = "theme-cap"  # the risk model's cap on a theme's active weight (ADR-0042)
+RINGS = (INPUTS, PM, EVENTS, THEME_LIMIT)
+CORE: frozenset[str] = frozenset()
+ALL = frozenset(RINGS)
+
+
+def rings_of(arg: str) -> frozenset[str]:
+    """``core``, ``all`` or ring names joined by commas, as the set of rings to run."""
+    if arg in ("core", "all"):
+        return CORE if arg == "core" else ALL
+    named = frozenset(x.strip() for x in arg.split(","))
+    if named - ALL:
+        raise ValueError(f"unknown rings {sorted(named - ALL)}; the rings are {list(RINGS)}")
+    return named
+
+
+def core_recipes(agent):
+    """The agent's proposals on the financial fields only: the core's one family of signals."""
+    return lambda: [s for s in agent() if s["field"] in FINANCIAL_FIELDS]
+
 
 AGENTS = {"scripted": idea_agent, "llm": llm_idea_agent}
 
@@ -101,12 +132,21 @@ def run_seed(
     agent=idea_agent,
     n_quarters: int = N_QUARTERS,
     suspend: bool = True,
+    rings: frozenset[str] = CORE,
 ) -> dict:
     """``suspend=False`` is the control arm: the Studio never sees the live record, so no
-    spec is withdrawn (the record is still built and logged)."""
+    spec is withdrawn (the record is still built and logged). ``rings``: the parts beyond the
+    core that run (ADR-0043). A ring that is off leaves no trace: the PM's notes are not in
+    the store, the Event Impact Study proposes nothing, the Idea agent's proposals outside
+    the financial fields are dropped before they are registered, and no theme is capped."""
+    if rings - ALL:
+        raise ValueError(f"unknown rings {sorted(rings - ALL)}; the rings are {list(RINGS)}")
     world = generate(seed, n_quarters=n_quarters, truth=truth)
     store = PITStore()
-    everything = pd.concat([world.records, pm.notes(world)], ignore_index=True)
+    notes = pm.notes(world) if PM in rings else world.records.iloc[:0]
+    everything = pd.concat([world.records, notes], ignore_index=True)
+    if INPUTS not in rings:
+        agent = core_recipes(agent)
     store.append(everything, at=everything[AVAILABLE_AT].min())
     public_at = dict(zip(everything["source_id"], everything[AVAILABLE_AT], strict=True))
     root = out / f"seed_{seed:02d}"
@@ -127,7 +167,7 @@ def run_seed(
         sc = [s for p in approved for s in forge.score(store, p.recipe, t, calendar)]
         view = store.as_of(t)
         skills, _, views = know.digest(view)
-        events_ok = explore.events(store, t, live)  # Event Impact Study
+        events_ok = explore.events(store, t, live) if EVENTS in rings else []
         explore.ask(store, t, know.questions(view))  # the team the PM picked, on its question
         rules = skills + explore.rules  # the playbook and the Studio's own event rules
         fired = know.insights(store, t, rules)  # of every rule: the PM sees them all
@@ -144,7 +184,7 @@ def run_seed(
             mine = [i for i in fired if i.skill_id == sk.skill_id]
             if sk.skill_id in ok + events_ok:
                 sc += know.insight_scores(store, t, sk, mine, calendar)
-        groups = know.themes(know.layer(view))
+        groups = know.themes(know.layer(view)) if THEME_LIMIT in rings else {}
         dec = invest.run(t, sc, ctx, groups)
         learn.record(dec, sc, fired, views)
         held = max((theme_weight(learn.book, m) for m in groups.values()), default=0.0)
@@ -165,11 +205,15 @@ def run_seed(
     for r in log:
         r["decisions"] = len(r["decisions"])
     last = calendar[-1]
-    texts = world.records.loc[world.records["field"] == TEXT, "value"]
+    # The texts are read again, masked, only when a recipe reads them.
+    texts = world.records.loc[(world.records["field"] == TEXT) & (INPUTS in rings), "value"]
     extra = {
+        "rings": sorted(rings),
         # Condition 12: the largest change masking makes to the tone of any text of the world.
         "texts": len(texts),
-        "masked_tone_gap": max(abs(forge.tone(x) - forge.tone(forge.mask(x))) for x in texts),
+        "masked_tone_gap": max(
+            (abs(forge.tone(x) - forge.tone(forge.mask(x))) for x in texts), default=0.0
+        ),
         "trace_in_context": check,
         "insight_paths": paths,
         "skills": explore.skill_report,
@@ -205,10 +249,20 @@ def team_check(explore: Explore) -> dict[str, dict]:
     return out
 
 
+def teams_expected(rings) -> set[str]:
+    """The teams that judge when ``rings`` run: Signal Search always; the Skill Audit and
+    the team the PM picked with ``pm``; the Event Impact Study with ``events``."""
+    out = {"signal-search"}
+    out |= {"skill-audit", PICKED} if PM in rings else set()
+    return out | ({"event-impact-study"} if EVENTS in rings else set())
+
+
 def teams_complete(run: dict) -> bool:
-    """The three predefined teams and a picked one judged, and each registered every
-    hypothesis it reports as a trial that ended, in families that are closed."""
-    return set(run["teams"]) == {*TEAMS, PICKED} and all(
+    """Every team of the run's rings judged (a run summary written before ADR-0043 names no
+    rings and ran them all), and each registered every hypothesis it reports as a trial that
+    ended, in families that are closed."""
+    want = teams_expected(run.get("rings", RINGS))
+    return set(run["teams"]) == want and all(
         t["closed"] and t["hypotheses"] == t["registered"] == t["ended"] > 0
         for t in run["teams"].values()
     )
@@ -275,10 +329,22 @@ def summary(world, explore: Explore, learn: Learn, log: list) -> dict:
     }
 
 
-def accept(runs: list[dict], null_runs: list[dict], stop_runs: list[dict]) -> dict:
+def accept(
+    runs: list[dict],
+    null_runs: list[dict],
+    stop_runs: list[dict],
+    rings: frozenset[str] = CORE,
+) -> dict:
     """The acceptance test of ADR-0034, ADR-0035 and step 4e over the seeds in ``runs`` (the
-    world), ``null_runs`` (no cause) and ``stop_runs`` (the cause stops at the first turn)."""
+    world), ``null_runs`` (no cause) and ``stop_runs`` (the cause stops at the first turn).
+    The core has nine conditions; a ring adds its own when it ran (ADR-0043), and the
+    verdict is over the conditions that apply. ``rings`` must be the rings the runs ran."""
     n = len(runs)
+    every = [*runs, *null_runs, *stop_runs]
+    # A summary written before ADR-0043 names no rings: it ran them all.
+    ran = {tuple(r.get("rings", sorted(ALL))) for r in every}
+    if ran - {tuple(sorted(rings))}:
+        raise ValueError(f"the runs ran the rings {sorted(ran)}, not {sorted(rings)}")
     factor = sum(r["factor_passed"] for r in runs)
     passes = sum(len(r["passed"]) for r in runs)
     # Decoys among everything that passed (0 when nothing passed), counted per family result.
@@ -298,7 +364,7 @@ def accept(runs: list[dict], null_runs: list[dict], stop_runs: list[dict]) -> di
     tone = sum(r["tone_passed"] for r in runs)
     masked = max(r["masked_tone_gap"] for r in runs)
     read = sum(r["texts"] for r in runs)
-    teams_ok = sum(teams_complete(r) for r in [*runs, *null_runs, *stop_runs])
+    teams_ok = sum(teams_complete(r) for r in every)
     true_event = sum(TRUE_EVENT in r["events_passed"] for r in runs)
     decoy_event = sum(DECOY_EVENT in r["events_passed"] for r in runs)
     null_event = sum(
@@ -307,40 +373,57 @@ def accept(runs: list[dict], null_runs: list[dict], stop_runs: list[dict]) -> di
     )
     fired = sum(r["insight_paths"]["insights"] for r in runs)
     late = sum(r["insight_paths"]["late"] for r in runs)
-    every = [*runs, *null_runs, *stop_runs]
     held = max(t["theme_weight"] for r in every for t in r["turn_log"])
     capped = sum(any(t["theme_capped"] for t in r["turn_log"]) for r in runs)
-    conditions = {
-        f"factor >= {FACTOR_MIN} / 20": factor >= FACTOR_MIN * n / 20,
-        f"decoys <= {DECOY_MAX:.0%} of passes": noise <= DECOY_MAX,
-        f"b = 0 seeds with a pass <= {NULL_SEEDS_MAX} / 20": null <= NULL_SEEDS_MAX * n / 20,
-        "traces at t+4, none at t+3": found == checked and early == 0,
-        f"active return after costs > 0 in >= {PNL_MIN} / 20": paid >= PNL_MIN * n / 20,
-        f"factor suspended in <= {SUSPEND_MAX} / 20": false_stops <= SUSPEND_MAX * n / 20,
-        f"cause stops: factor suspended in >= {SUSPEND_MIN} / 20": stops >= SUSPEND_MIN * n / 20,
-        f"PM's true skill approved in >= {SKILL_MIN} / 20, decoy skill in <= {SKILL_DECOY_MAX}": (
-            true_skill >= SKILL_MIN * n / 20 and decoy_skill <= SKILL_DECOY_MAX * n / 20
-        ),
-        "no insight reads ahead": fired > 0 and late == 0,
-        f"factor's own account after costs > 0 in >= {FACTOR_PNL_MIN} / 20": (
-            own >= FACTOR_PNL_MIN * n / 20
-        ),
-        "accounts sum to the book, every seed": gap <= GAP_MAX,
-        f"spread and tone recipes each approved in >= {INPUT_MIN} / 20, same tone when masked": (
-            min(spread, tone) >= INPUT_MIN * n / 20 and read > 0 and masked == 0
-        ),
-        f"four teams, every trial registered; true event hypothesis in >= {EVENT_MIN} / 20": (
-            teams_ok == 3 * n
-            and true_event >= EVENT_MIN * n / 20
-            and decoy_event <= EVENT_DECOY_MAX * n / 20
-            and null_event <= NULL_SEEDS_MAX * n / 20
-        ),
-        f"no theme above {THEME_CAP:.1%} of the book at any turn, and the cap bound": (
-            held <= THEME_CAP + CAP_ROOM and capped > 0
-        ),
-    }
+    on = rings.__contains__
+    both = on(PM) and on(EVENTS)
+    # (applies, condition, holds), in the order the conditions were added.
+    rows = [
+        (True, f"factor >= {FACTOR_MIN} / 20", factor >= FACTOR_MIN * n / 20),
+        (True, f"decoys <= {DECOY_MAX:.0%} of passes", noise <= DECOY_MAX),
+        (True, f"b = 0 seeds with a pass <= {NULL_SEEDS_MAX} / 20",
+         null <= NULL_SEEDS_MAX * n / 20),
+        (True, "traces at t+4, none at t+3", found == checked and early == 0),
+        (True, f"active return after costs > 0 in >= {PNL_MIN} / 20", paid >= PNL_MIN * n / 20),
+        (True, f"factor suspended in <= {SUSPEND_MAX} / 20", false_stops <= SUSPEND_MAX * n / 20),
+        (True, f"cause stops: factor suspended in >= {SUSPEND_MIN} / 20",
+         stops >= SUSPEND_MIN * n / 20),
+        (on(PM),
+         f"PM's true skill approved in >= {SKILL_MIN} / 20, decoy skill in <= {SKILL_DECOY_MAX}",
+         true_skill >= SKILL_MIN * n / 20 and decoy_skill <= SKILL_DECOY_MAX * n / 20),
+        # Any rule fires insights: the PM's skills or the Studio's own.
+        (on(PM) or on(EVENTS), "no insight reads ahead", fired > 0 and late == 0),
+        # In the core the book is the factor's alone, and condition 5 already says this.
+        (bool(rings - {THEME_LIMIT}),
+         f"factor's own account after costs > 0 in >= {FACTOR_PNL_MIN} / 20",
+         own >= FACTOR_PNL_MIN * n / 20),
+        (True, "accounts sum to the book, every seed", gap <= GAP_MAX),
+        (on(INPUTS),
+         f"spread and tone recipes each approved in >= {INPUT_MIN} / 20, same tone when masked",
+         min(spread, tone) >= INPUT_MIN * n / 20 and read > 0 and masked == 0),
+        # The four teams need both rings. With one of them or neither, the same checks are
+        # made on the teams and the hypotheses that ran, as the three conditions below.
+        (both,
+         f"four teams, every trial registered; true event hypothesis in >= {EVENT_MIN} / 20",
+         teams_ok == 3 * n
+         and true_event >= EVENT_MIN * n / 20
+         and decoy_event <= EVENT_DECOY_MAX * n / 20
+         and null_event <= NULL_SEEDS_MAX * n / 20),
+        (not both, "every team's trials registered and ended, every run", teams_ok == 3 * n),
+        (on(EVENTS) and not both,
+         f"true event hypothesis in >= {EVENT_MIN} / 20, decoy in <= {EVENT_DECOY_MAX}",
+         true_event >= EVENT_MIN * n / 20 and decoy_event <= EVENT_DECOY_MAX * n / 20),
+        ((on(PM) or on(EVENTS)) and not both,
+         f"b = 0 seeds with an event hypothesis or an answer approved <= {NULL_SEEDS_MAX} / 20",
+         null_event <= NULL_SEEDS_MAX * n / 20),
+        (on(THEME_LIMIT),
+         f"no theme above {THEME_CAP:.1%} of the book at any turn, and the cap bound",
+         held <= THEME_CAP + CAP_ROOM and capped > 0),
+    ]  # fmt: skip
+    conditions = {name: bool(holds) for applies, name, holds in rows if applies}
     return {
-        "seeds": n, "factor_passed": factor, "decoy_share_of_passes": round(noise, 4),
+        "seeds": n, "rings": sorted(rings), "factor_passed": factor,
+        "decoy_share_of_passes": round(noise, 4),
         "null_seeds_with_a_pass": null, "traces": {"checked": checked, "found": found,
         "early": early}, "seeds_with_positive_active_return": paid,
         "seeds_with_factor_suspended": false_stops,
@@ -375,7 +458,12 @@ def main() -> None:
     p.add_argument("--workers", type=int, default=8, help="seeds run in parallel")
     p.add_argument("--stopped", action="store_true", help="the world whose cause stops")
     p.add_argument("--no-suspend", action="store_true", help="control: no spec is suspended")
+    p.add_argument("--rings", default="core", help=f"core, all, or any of {','.join(RINGS)}")
     args = p.parse_args()
+    try:
+        rings = rings_of(args.rings)
+    except ValueError as exc:
+        p.error(str(exc))
     if args.accept and args.seeds != 20:
         p.error("--accept is defined on 20 seeds (0-19, or 20 development seeds): use --seeds 20")
     if args.first_seed < 0 or 0 < args.first_seed < 100:
@@ -392,12 +480,15 @@ def main() -> None:
             agent=agent,
             truth=STOP_TRUTH if args.stopped else TRUTH,
             suspend=not args.no_suspend,
+            rings=rings,
         )
         seeds = range(args.first_seed, args.first_seed + args.seeds)
         runs = pool.map(one, seeds)
         null = (
             pool.map(
-                partial(run_seed, out=args.out / "null", truth=NULL_TRUTH, agent=agent),
+                partial(
+                    run_seed, out=args.out / "null", truth=NULL_TRUTH, agent=agent, rings=rings
+                ),
                 seeds,
             )
             if args.accept
@@ -405,7 +496,9 @@ def main() -> None:
         )
         stopped = (
             pool.map(
-                partial(run_seed, out=args.out / "stopped", truth=STOP_TRUTH, agent=agent),
+                partial(
+                    run_seed, out=args.out / "stopped", truth=STOP_TRUTH, agent=agent, rings=rings
+                ),
                 seeds,
             )
             if args.accept
@@ -414,7 +507,7 @@ def main() -> None:
     if not args.accept:
         print(json.dumps(runs, indent=1))
         return
-    verdict = accept(runs, null, stopped)
+    verdict = accept(runs, null, stopped, rings)
     (args.out / "acceptance.json").write_text(json.dumps(verdict, indent=1))
     # Per-seed summaries, so which specs passed can be read later without rerunning a trial.
     (args.out / "runs.json").write_text(

@@ -2373,3 +2373,52 @@ shows the v1.9.0 run.
 Evidence: `docs/decisions/0042-flywheel-systematic-credit-seven-parts-theme-cap.md`,
 `flywheel/invest.py`, `tests/flywheel/test_risk_model.py`; runs
 `data/flywheel/runs/20261123T0215_v1100_dev100` and `20261123T0240_v1100` (untracked).
+
+## 20261126T2138 — The loop split into a core and four rings; alone, the leverage signal passes less often
+
+Context:  after the five build steps of ADR-0037 the loop carried signals on three inputs,
+a PM's notes, four teams, event rules and a theme cap in one path, and fourteen conditions
+were read from that one run. A review from first principles named what a systematic process
+cannot do without (time, counting, economics, accounting, feedback) and found nothing could
+be run or checked without everything else.
+Tried:    ADR-0043. `run_seed` and `accept` take `rings`; the core (no ring) is the default
+and `--rings all` is the loop of v1.10.0. Rings: `inputs` (spread and text recipes), `pm`,
+`events`, `theme-cap`. A ring that is off leaves no trace: its notes are not stored, its
+team is not called, its recipes are not registered. The core has eight of the fourteen
+conditions, bars unchanged; a ring adds its own. No stage, contract or constant changed.
+A review after the first runs found that one ring alone could pass unchecked (`events`
+alone could approve the decoy rule everywhere): condition 13 is now split when its two
+rings are not both on, which gives the core a ninth condition (every trial registered and
+ended), condition 10 applies with any ring that adds a source, and `accept` refuses runs of
+other rings than it is asked about.
+Result:   all rings on, seeds 0-19: equal to the accepted v1.10.0 run in the verdict and in
+every field of the 60 run summaries. Core, development seeds 100-119: all conditions hold
+(factor 17 / 20). Core, seeds 0-19: nine of nine; factor 16 / 20 (20 with all rings), no
+decoy among 16 approvals, no-cause world 0, outcomes 40,521 of 40,521 on time and none
+early, above zero after costs in 16, withdrawn although the cause holds in 2 (the bar),
+withdrawn where it stops in 16; book before costs 0.276 against 0.403, costs 24% of it,
+median after costs 1.22% against 1.67%; median where the cause stops -0.15% (F98). Seeds
+0-19 were run twice in each configuration, before and after the review's changes: every
+field equal except the core's count of texts read again, now zero.
+Learned:  the leverage signal has the same p-value in both runs and is approved in four
+fewer seeds alone. Benjamini-Hochberg passes the k-th smallest p-value at k x 0.10 / m:
+alone among 22 the signal needs 0.0045; fourth among 27, behind three recipes that read the
+same cause, it needs 0.0148 (seeds 0, 1, 12; in seed 5 it is second and needs 0.0074). So a
+ring changed a core result through a shared family, and "more signals" had raised the
+approval rate of the first one. ADR-0040 had stated the mechanism and one such seed; it was
+overlooked here, and the first draft of the record said the smaller family would have the
+lower bar. The run measures it as four seeds of 20. The core's four seeds without an approval hold
+nothing and end at exactly zero, and the same 16 withdraw the signal where its cause
+stops: conditions 1, 5 and 7 are one fact in the core, counted three times.
+Limits:   the core's economics are unchanged and weak: every issuer earns the same carry, so
+an underweight gives up nothing (ADR-0042). The core passes with less room than the full
+loop: 16 against a bar of 13, and false withdrawals at their bar. A ring that is off is not
+checked, and no ring was run alone on 20 seeds. The ninth core condition was added after its
+result was known (a ledger identity; it held in all 60 runs). The site still shows the all-rings run of v1.10.0.
+Next:     the world's economics, with the rings off: carry that differs with the spread, so
+that an underweight has a price. Design and plan first.
+Evidence: `docs/decisions/0043-flywheel-core-and-rings.md`,
+`docs/design/flywheel/reports/v1.11.0.md`, `flywheel/run.py`, `tests/flywheel/test_rings.py`;
+runs `data/flywheel/runs/20261126_v1110_all`, `20261126_v1110_core_dev100` and
+`20261126_v1110_core` and their repeats `..._all_b`, `..._core_b` (untracked).
+Tags:     decision | experiment

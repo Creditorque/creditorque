@@ -1079,3 +1079,14 @@ result = "Fourteen conditions hold. Largest theme weight 2.5% over the 40 runs t
 outcome = "mixed"
 gist = "A concentration limit costs return wherever the concentrated bet was the good one; in a world where a wrong bet loses nothing the run can price the limit but cannot show what it buys."
 evidence = ["docs/decisions/0042-flywheel-systematic-credit-seven-parts-theme-cap.md", "flywheel/invest.py", "flywheel/know.py", "flywheel/run.py", "tests/flywheel/test_risk_model.py"]
+
+[[finding]]
+id = "F98"
+date = "20261126T2138"
+area = "flywheel"
+title = "Split into a core and four rings, the loop reproduces v1.10.0 with all rings on; alone, the leverage signal is approved in 16 of 20 seeds, not 20"
+tried = "ADR-0043. One loop with switches: the core (store cut at t, 22 recipes on the financial fields, the judge, the book with its position and turnover limits and costs, one account per source, the live check) runs by default with nine conditions (eight of the fourteen and, after a review, the trial count taken out of the thirteenth); the rings inputs, pm, events and theme-cap run only when named and add their own conditions. Bars unchanged, nothing tuned. All rings on seeds 0-19 as a regression against the accepted v1.10.0 run; the core on development seeds 100-119, then on seeds 0-19 (both configurations run a second time after a review's changes, with equal results)."
+result = "All rings: equal to v1.10.0 in the verdict and in every field of the 60 run summaries. Core, seeds 0-19: nine of nine conditions; factor 16 / 20 against 20 / 20 with all rings, no decoy among 16 approvals, no-cause world 0, outcomes 40,521 of 40,521 on time and none early, above zero after costs in 16, false withdrawals 2 (the bar), withdrawn where the cause stops in 16; book before costs 0.276 against 0.403, median after costs 1.22% against 1.67%, median where the cause stops -0.15% against 0.60%. The leverage signal's p-value is the same in both runs (the mechanism was stated in ADR-0040 for one seed; here it is four): alone among 22 it must reach 0.10 / 22 = 0.0045; fourth among 27 (seeds 0, 1, 12) it must reach 0.0148 and second (seed 5) 0.0074; those four seeds (p from 0.0057 to 0.0142) pass only in company. In the core the same 16 seeds find the factor, end above zero and withdraw it where the cause stops, so three of the nine conditions are one fact. Development seeds: factor 17 / 20."
+outcome = "worked"
+gist = "A procedure that controls the share of false discoveries passes a true signal more easily when the family holds other true signals, so a part judged alone can look weaker than the same part judged in company; run the core alone to see what it does by itself."
+evidence = ["docs/decisions/0043-flywheel-core-and-rings.md", "docs/decisions/0040-flywheel-forge-reads-spreads-and-text.md", "docs/design/flywheel/reports/v1.11.0.md", "flywheel/run.py", "tests/flywheel/test_rings.py", "tests/flywheel/test_acceptance.py"]

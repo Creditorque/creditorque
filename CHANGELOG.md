@@ -4,7 +4,12 @@ Version format: `<compact timestamp>_v<semver>` (US Eastern).
 
 ## Unreleased
 
-(nothing yet)
+- **flywheel** core and rings (ADR-0043, F98; system v1.11.0): the loop runs its core by
+  default and each extension (`inputs`, `pm`, `events`, `theme-cap`) only when named with
+  `--rings`; the acceptance test is over the conditions of what ran, nine for the core and
+  fourteen with all rings. With all rings on the results equal system v1.10.0. Every minor
+  version of the flywheel now has a report under `docs/design/flywheel/reports/`.
+- **site**: `/flywheel/` is a short page and the detailed one is at `/flywheel/detail/`.
 
 ## 20261122T1249_v1.2.0 — the flywheel stands alone and its loop closes
 

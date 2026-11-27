@@ -14,6 +14,7 @@ from flywheel.judge import PASS, Judgement, Ledger
 from flywheel.kernel import HORIZON_Q, feature_at, label_end
 from flywheel.learn import Learn
 from flywheel.pit import AVAILABLE_AT
+from flywheel.run import ALL as ALL_RINGS
 from flywheel.run import late_records, run_seed, teams_complete
 from flywheel.store import PITStore
 from flywheel.world import EVENT, TRUTH, generate
@@ -336,7 +337,7 @@ def test_outcomes_grade_each_insight_and_view_a_year_later_and_not_before():
 
 
 def test_one_seed_fires_insights_audits_the_skills_and_grades_the_views(tmp_path):
-    out = run_seed(200, tmp_path, n_quarters=80)  # a development seed, 12 turns
+    out = run_seed(200, tmp_path, n_quarters=80, rings=ALL_RINGS)  # a development seed, 12 turns
     p = out["insight_paths"]
     assert p["insights"] > 0 and p["records"] >= 2 * p["insights"] and p["late"] == 0
     assert set(out["skills"]) == {"skill-shock", "skill-shock-decoy", "skill-shock-leverage"}

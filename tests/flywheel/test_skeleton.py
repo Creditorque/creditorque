@@ -21,7 +21,7 @@ from flywheel.judge import Ledger, walk_forward
 from flywheel.kernel import HORIZON_Q, feature_at, fit_logit, label_end, labels, panel, turns
 from flywheel.learn import UNATTRIBUTED, Learn, active_return, contributions
 from flywheel.pit import AVAILABLE_AT
-from flywheel.run import run_seed
+from flywheel.run import ALL, run_seed
 from flywheel.signals import predictions
 from flywheel.signals import recipe_id as spec_id
 from flywheel.store import PITStore
@@ -407,7 +407,7 @@ def test_the_studio_hands_on_only_specs_whose_live_record_holds(store, tmp_path)
 
 def test_one_seed_runs_every_turn_and_each_trace_reaches_know_at_t_plus_4(tmp_path):
     # Seed 200 is a development seed (ADR-0034); the acceptance seeds 0-19 are not run here.
-    out = run_seed(200, tmp_path, n_quarters=80)  # 12 turns; the acceptance run has 44
+    out = run_seed(200, tmp_path, n_quarters=80, rings=ALL)  # 12 turns; the acceptance run has 44
     assert out["turns"] == 12 and [r["contexts"] for r in out["turn_log"]] == [200] * 12
     # The loop: the scores of turns 0-3 have all resolved at turn 7, and Know's record then
     # holds its first block, not a turn earlier; no spec is suspended on one or two blocks.
@@ -423,7 +423,7 @@ def test_one_seed_runs_every_turn_and_each_trace_reaches_know_at_t_plus_4(tmp_pa
     assert all(r["active_return"] == pytest.approx(0.0, abs=1e-15) for r in log[: k + 1])
     assert any(abs(r["active_return"]) > 1e-9 for r in log[k + 1 :])
     with pytest.raises(FileExistsError):
-        run_seed(200, tmp_path, n_quarters=80)
+        run_seed(200, tmp_path, n_quarters=80, rings=ALL)
 
 
 def test_active_return_of_a_fully_invested_book_by_hand():
@@ -562,8 +562,8 @@ def test_control_arm_ignores_a_record_that_says_stop(tmp_path, monkeypatch):
             return SpecRecord(key, (-1.0,) * SUSPEND_AFTER)
 
     monkeypatch.setattr(know, "spec_records", lambda store, t: Dead())
-    on = run_seed(200, tmp_path / "on", n_quarters=80)
-    off = run_seed(200, tmp_path / "off", n_quarters=80, suspend=False)
+    on = run_seed(200, tmp_path / "on", n_quarters=80, rings=ALL)
+    off = run_seed(200, tmp_path / "off", n_quarters=80, suspend=False, rings=ALL)
     assert on["passed"] == off["passed"] != []  # the same family result in both arms
     assert on["factor_suspended"] and on["scores"] == 0 and on["decisions"] == 0
     assert not off["factor_suspended"] and off["scores"] > 0 and off["decisions"] > 0

@@ -5,8 +5,13 @@ Outcomes; ADR-0037) as one loop on a synthetic world whose
 answer is known. Design: [`docs/design/08_flywheel_prototype.md`](../docs/design/08_flywheel_prototype.md);
 scope: [ADR-0028](../docs/decisions/0028-flywheel-prototype-scope.md).
 
-**Reproduce:** `uv run python -m flywheel.run --seeds 20` (about 60 s on 8 cores) runs the loop on
-a 112-quarter world, one turn per quarter from quarter 68, and prints one JSON summary per seed: specs judged and
+The loop is a core and four rings (ADR-0043). The core runs by default: signals on the
+financial fields, the judge, the book, the outcomes. `--rings all` adds the spread and text
+recipes (`inputs`), the scripted PM (`pm`), the Event Impact Study (`events`) and the theme
+cap (`theme-cap`); any of them can be named alone, as in `--rings pm,events`.
+
+**Reproduce:** `uv run python -m flywheel.run --seeds 20 --rings all` (about 60 s on 8 cores) runs the
+whole loop on a 112-quarter world, one turn per quarter from quarter 68, and prints one JSON summary per seed: specs judged and
 passed, the PM's skills judged and passed, the event hypotheses and the answer to the PM's
 question, what each team registered, insights fired and whether any read ahead, scores,
 decisions, traces, costs, realized Brier per passed spec, and whether every resolved trace
@@ -31,13 +36,14 @@ PM receives: issuer, skill, action, evidence path, whether its skill is approved
 | `explore.py` | Stage 3, Autonomous Agent Studio: a team is an ordered list of catalogue agents acting on one `Work`; each team's hypotheses are one family of trials judged once by `judge.py`. Signal Search (`run`), Skill Audit (`audit`), Event Impact Study (`events`: its approved rules trade as a skill does), a team the PM picked (`ask`: an answer, never traded); approval is withdrawn on the live record | step 2; ADR-0036; ADR-0037; ADR-0038; ADR-0041 |
 | `invest.py` | Stage 4, Systematic Credit: one-rule Proposer on a score's edge over its own reference (enter above the break-even of a round trip, restore below zero), position, theme and turnover limits in seven named parts (a theme's active weights sum to at most 2.5% of the book, ADR-0042), costs on both legs of a trade; an underweight names the sources that own it | step 2; ADR-0035; step 4c; ADR-0039; ADR-0042 |
 | `learn.py` | Stage 5, Outcomes: resolves outcomes at t + 4 quarters, appends traces and score outcomes, realized Brier, the book's active return after costs; grades every insight and PM view; one account per source, summing to the book | step 2; ADR-0035; ADR-0036; ADR-0039 |
-| `run.py` | The loop each turn: Outcomes resolves, Knowledge Engine, the Studio's four teams (calling the Forge), the Forge's scores, Systematic Credit, Outcomes records | step 2; ADR-0037; ADR-0041 |
+| `run.py` | The loop each turn: Outcomes resolves, Knowledge Engine, the Studio's teams (calling the Forge), the Forge's scores, Systematic Credit, Outcomes records; which rings run, and the acceptance test over their conditions | step 2; ADR-0037; ADR-0041; ADR-0043 |
 
 Tests: `tests/flywheel/` (look-ahead, append-only, the generator against its stated truth,
 each stage, one run of the loop).
 
 The package stands alone (ADR-0034): it imports nothing else from this repository. Tests:
-`make flywheel-test` (about 60 s). Acceptance: `uv run python -m flywheel.run --seeds 20 --accept`
-(about 5 minutes on 8 cores). Control for the suspension rule (step 4f): the same command with
+`make flywheel-test` (about 150 s). Acceptance: `uv run python -m flywheel.run --seeds 20 --accept`
+for the core (nine conditions, about 2 minutes on 8 cores) and the same with `--rings all` for
+the whole loop (fourteen, about 7 minutes). Control for the suspension rule (step 4f): the whole-loop command with
 `--stopped` and with `--stopped --no-suspend` in place of `--accept` (about 35 s each). The scripts `scripts/flywheel_*.py` measured the platform's referee through the
 flywheel and reproduce only at tag `20261122T1028_v1.1.0`.

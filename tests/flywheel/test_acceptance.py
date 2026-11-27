@@ -6,7 +6,20 @@ import json
 import pytest
 from scipy.special import expit
 
-from flywheel.run import NULL_TRUTH, STOP_TRUTH, factor_account, run_seed
+from flywheel.run import (
+    ALL,
+    CORE,
+    EVENTS,
+    INPUTS,
+    NULL_TRUTH,
+    PM,
+    RINGS,
+    STOP_TRUTH,
+    THEME_LIMIT,
+    factor_account,
+    run_seed,
+    teams_expected,
+)
 from flywheel.run import accept as _accept
 
 
@@ -49,7 +62,7 @@ STOPPED = [_run(True, 0, off=True)] * 20  # the cause stops and every seed suspe
 
 
 def accept(runs, null, stopped=STOPPED):
-    return _accept(runs, null, stopped)
+    return _accept(runs, null, stopped, ALL)
 
 
 def test_passes_at_the_bar():
@@ -166,7 +179,7 @@ def test_accounts_that_do_not_sum_to_the_book_fail_in_any_of_the_three_worlds():
 
 
 def test_the_verdict_and_a_run_summary_are_plain_json(tmp_path):
-    out = run_seed(200, tmp_path, n_quarters=80)
+    out = run_seed(200, tmp_path, n_quarters=80, rings=ALL)
     assert out["attribution"] and out["attribution_gap"] <= 1e-12
     net = sum(a["net"] for a in out["attribution"].values())
     assert net == pytest.approx(out["active_return_net"], abs=1e-5)  # each rounded to 6 places
@@ -245,3 +258,111 @@ def test_condition_14_the_theme_cap_is_never_breached_and_binds_somewhere():
     # A cap that never bound in the world shows nothing.
     assert not accept([_run(True, 0, capped=False)] * 20, null)["conditions"][key]
     assert accept([_run(True, 0, capped=k == 0) for k in range(20)], null)["conditions"][key]
+
+
+# A word that names each condition, in the order ``accept`` writes them (ADR-0043).
+WORDS = {
+    "factor >=": "factor", "decoys": "decoys", "b = 0 seeds with a pass": "null",
+    "traces": "traces", "active return": "net", "factor suspended in <=": "kept",
+    "cause stops": "stopped", "PM's true skill": "skills", "no insight": "insights",
+    "factor's own": "own", "accounts sum": "accounts", "spread and tone": "inputs",
+    "four teams": "four-teams", "every team's trials": "teams",
+    "true event hypothesis in": "events",
+    "b = 0 seeds with an event": "null-events", "no theme above": "cap",
+}  # fmt: skip
+CORE9 = ["factor", "decoys", "null", "traces", "net", "kept", "stopped", "accounts", "teams"]
+SIGNAL_TEAM = {"signal-search": _team()}
+
+
+def _names(verdict: dict) -> list[str]:
+    hits = [[w for k, w in WORDS.items() if c.startswith(k)] for c in verdict["conditions"]]
+    assert all(len(h) == 1 for h in hits), verdict["conditions"]
+    return [h[0] for h in hits]
+
+
+def _core(*args, **kw) -> dict:
+    """A run summary of the core: one team, no ring."""
+    return _run(*args, teams=SIGNAL_TEAM, **kw) | {"rings": []}
+
+
+def _verdict(*rings, runs=None, null=None, stopped=None, teams=None) -> dict:
+    """The verdict for ``rings`` on run summaries that pass everything, unless given."""
+    want = teams_expected(rings) if teams is None else teams
+    mk = lambda f, **kw: [_run(f, 0, teams={k: _team() for k in want}, **kw)] * 20  # noqa: E731
+    named = lambda rs: [r | {"rings": sorted(rings)} for r in rs]  # noqa: E731
+    return _accept(named(runs or mk(True)), named(null or mk(False)),
+                   named(stopped or mk(True, off=True)), frozenset(rings))  # fmt: skip
+
+
+def test_the_core_has_nine_conditions_and_each_ring_adds_its_own():
+    # The verdict is over the conditions of the rings that ran, in the order they were added;
+    # with every ring it is the fourteen of system v1.10.0, in their order.
+    assert _names(_verdict()) == CORE9 and _verdict()["passed"] and _verdict()["rings"] == []
+    every = _names(_verdict(*RINGS))
+    assert every == ["factor", "decoys", "null", "traces", "net", "kept", "stopped", "skills",
+                     "insights", "own", "accounts", "inputs", "four-teams", "cap"]  # fmt: skip
+    added = lambda *rings: [c for c in _names(_verdict(*rings)) if c not in CORE9]  # noqa: E731
+    assert added(THEME_LIMIT) == ["cap"]
+    # Any ring that adds a source to the book brings the factor's own account (ADR-0039).
+    assert added(INPUTS) == ["own", "inputs"]
+    assert added(PM) == ["skills", "insights", "own", "null-events"]
+    assert added(EVENTS) == ["insights", "own", "events", "null-events"]
+    # Together the two make the four teams, and condition 13 as it was written.
+    assert added(PM, EVENTS) == ["skills", "insights", "own", "four-teams"]
+    assert "teams" not in _names(_verdict(PM, EVENTS))
+    alone = ((INPUTS,), (PM,), (EVENTS,), (THEME_LIMIT,), (PM, EVENTS))
+    assert all(_verdict(*r)["passed"] for r in alone)
+
+
+def test_a_ring_that_did_not_run_cannot_fail_the_core_and_one_that_ran_can():
+    null = [_core(False, 0)] * 20
+    stopped = [_core(True, 0, off=True)] * 20
+    bad = [_core(True, 0, skills=(), held=0.03, own=-0.01)] * 20
+    assert _accept(bad, null, stopped)["passed"]
+    # A core condition fails whatever ran.
+    assert not _accept([_core(k < 12, 0) for k in range(20)], null, stopped)["passed"]
+    # The same faults, where the ring that checks them ran.
+    for ring, fault in ((PM, {"skills": ()}), (THEME_LIMIT, {"held": 0.03}),
+                        (INPUTS, {"own": -0.01}), (INPUTS, {"tone": False})):  # fmt: skip
+        want = {k: _team() for k in teams_expected({ring})}
+        runs = [_run(True, 0, teams=want, **fault)] * 20
+        assert not _verdict(ring, runs=runs)["passed"], (ring, fault)
+
+
+def test_one_ring_of_the_two_still_checks_its_teams_and_its_approvals():
+    # Condition 13 needs both rings. With one, a decoy event rule approved everywhere, an
+    # answer approved where there is no cause, or a trial left open must still fail.
+    ev = {k: _team() for k in teams_expected({EVENTS})}
+    decoy = [_run(True, 0, teams=ev, events=("event-energy", "event-trade"))] * 20
+    assert not _verdict(EVENTS, runs=decoy)["conditions"][_key(_verdict(EVENTS), "events")]
+    none = [_run(True, 0, teams=ev, events=())] * 20
+    assert not _verdict(EVENTS, runs=none)["passed"]
+    pm = {k: _team() for k in teams_expected({PM})}
+    yes = [_run(False, 0, teams=pm, answer=True)] * 20
+    out = _verdict(PM, null=yes)
+    assert not out["conditions"][_key(out, "null-events")] and not out["passed"]
+    # The core's own count: a trial registered and never ended, or a team that should not be.
+    open_ = [_run(True, 0, teams={"signal-search": _team(ended=1)})] * 20
+    assert not _verdict(runs=open_)["conditions"][_key(_verdict(), "teams")]
+    assert not _verdict(teams=NAMES)["passed"]  # four teams judged in a run of the core
+
+
+def _key(verdict: dict, word: str) -> str:
+    return next(c for c, w in zip(verdict["conditions"], _names(verdict), strict=True) if w == word)
+
+
+def test_the_verdict_refuses_runs_of_other_rings_than_it_is_asked_about():
+    ok = [_core(True, 0)] * 20
+    with pytest.raises(ValueError, match="the runs ran the rings"):
+        _accept(ok, ok, ok, ALL)
+    full = [_run(True, 0) | {"rings": sorted(ALL)}] * 20
+    with pytest.raises(ValueError, match="the runs ran the rings"):
+        _accept(full, full, full)  # the default is the core: six conditions would be dropped
+    assert _accept(full, [_run(False, 0)] * 20, STOPPED, ALL)["passed"]
+    # A summary written before the rings existed names none: it ran them all, and is refused
+    # for anything less.
+    old = [_run(True, 0)] * 20
+    assert "rings" not in old[0] and _accept(old, [_run(False, 0)] * 20, STOPPED, ALL)["passed"]
+    for asked in (CORE, frozenset({PM, EVENTS})):
+        with pytest.raises(ValueError, match="the runs ran the rings"):
+            _accept(old, old, old, asked)

@@ -246,7 +246,7 @@ export default function FlywheelPrototype() {
 
       <section>
         <h3>Reproduce</h3>
-        <p><code>uv run python -m flywheel.run --seeds 20 --accept</code> (about 7 minutes on 8 cores)</p>
+        <p><code>uv run python -m flywheel.run --seeds 20 --accept --rings all</code> (about 7 minutes on 8 cores)</p>
         <p className="small muted">Source: <code>{F.source}</code>, from the run of commit <span className="mono">{F.commit}</span>.
           Decisions: ADR-0034 (own judge), ADR-0035 (active return after costs), ADR-0036 (closing the loop), ADR-0037 (stage order and the PM), ADR-0038 (the PM&apos;s rules), ADR-0039 (edge over the average rate, accounts), ADR-0040 (spread and text), ADR-0041 (hypotheses, the catalogue and teams).
           The page shows the run&apos;s own output; nothing is recomputed here.</p>

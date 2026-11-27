@@ -1,6 +1,6 @@
 # Design 08 — `flywheel/`: the flywheel prototype on mock data
 
-Status: system v1.10.0: the stages run in the order Knowledge Engine, Signal Forge, Autonomous
+Status: system v1.11.0: the loop is a core that runs by default and four rings that run when named (ADR-0043; all rings on is the loop of v1.10.0, described next); the stages run in the order Knowledge Engine, Signal Forge, Autonomous
 Agent Studio, Systematic Credit, Outcomes (ADR-0037); a scripted PM provides notes, the
 Knowledge Engine digests them into a knowledge layer and skills, and the Studio tests the
 skills (ADR-0038; steps 1, 2 and 3 of 5 built, and the attribution half of step 5, ADR-0039; since step 3 the Forge also reads a spread series and a quarterly text, ADR-0040; since step 4 the Studio works on hypotheses in teams picked from a catalogue of agents, ADR-0041; since step 5b Systematic Credit is seven named parts whose risk model caps a theme's active weight, ADR-0042: every build step of ADR-0037 is done); the flywheel stands alone, with its own judge (ADR-0034) and a 112-quarter
@@ -136,8 +136,9 @@ Each component's version and change history: [`flywheel/README.md`](flywheel/REA
    and no record on any insight's path was published after the insight's day.*
 4. Deepen one stage at a time, each step with a journal entry and a finding.
 
-Reproduce: `uv run python -m flywheel.run --seeds 20` (JSON per seed);
-`uv run python -m flywheel.run --seeds 20 --accept` (the acceptance verdict).
+Reproduce: `uv run python -m flywheel.run --seeds 20 --rings all` (JSON per seed);
+`uv run python -m flywheel.run --seeds 20 --accept --rings all` (the acceptance verdict on
+these conditions; without `--rings all` the core runs alone, ADR-0043).
 
 ## Progress
 
@@ -162,6 +163,7 @@ Reproduce: `uv run python -m flywheel.run --seeds 20` (JSON per seed);
 | 8. ADR-0037 step 3: the Forge reads a spread series and a quarterly text (ADR-0040) | Passed (system v1.8.0) | The spread is leverage as the market sees it at the quarter end plus noise (not the true hazard, which would also carry the PM's theme); the text is a template whose share of unfavourable sentences follows the same change in leverage. Noise set once from a count of how many of the next four quarters' drivers each input shares with its feature (2.5 × 0.7 for the spread, 2.5 × 0.6 for the tone, 1.5 for the report), not searched. 27 recipes, 22 of them counted as decoys: the text's length is one by construction; the spread's volatility is independent of the 4-quarter change and only weakly related to the label (correlation 0.008 against 0.19 for the spread's change). Fixed before the run: spread-change and tone recipes each approved in at least 13 of 20 seeds, and no text changes its tone when its names and dates are masked. Development seeds 100-119 first: 20 and 20. Seeds 0-19, run once (5 minutes): spread 19 / 20, tone 20 / 20, 448,000 texts unchanged by masking, no decoy among 77 approvals; the other eleven conditions hold (factor 19 / 20, active return after costs above zero in 20 / 20). Two more inputs bought approval and, where a signal on the cause was already approved, no money: before costs the 20 seeds earn 0.554 of NAV against 0.527, but 0.502 against 0.502 in the 18 seeds where the leverage recipe is approved in both versions; the difference is two seeds that had no approved recipe. Where the cause stops there are four signals to withdraw: median 0.79% against 1.00% (F93, F94) |
 | 9. ADR-0037 step 4: hypotheses, the agent catalogue and teams (ADR-0041) | Passed (system v1.9.0), after one failed development run | A hypothesis (signal or event) is the unit of work; a team is an ordered list of entries of a catalogue of seven scripted agents and is refused unless it holds the Evaluator before the Reporter; each team's hypotheses are one family, and one no agent forecast is still registered and ends as failed. Four teams a seed: Signal Search (27 trials), Skill Audit (3), Event Impact Study (2: `event-energy` true, `event-trade` decoy; an approved one fires insights and trades as a skill does), and a team the PM picked for a question on rates (1; an answer, never traded; a picked team may not hold an agent that proposes hypotheses). Condition 13 fixed before the first run. Development seeds 100-119 at the world of v1.8.0: teams complete in 60 of 60 runs, `event-energy` approved in 11 of 20, which fails: with 10 issuers and a hazard of 0.3 a shock hits 2 or fewer of them 38% of the time and counts against the hypothesis. The owner chose to change one world parameter, the hazard, to 0.5 (5.5%), estimated once and not searched; the same seeds then give 17. Seeds 0-19, run once (7 minutes): teams complete in 60 of 60, `event-energy` 16 of 20, decoy 0, no-cause world 0, the question answered yes in 19; the other twelve conditions hold (the leverage recipe is withdrawn although its cause holds in 2 seeds, which is the bar). The world changed, so the book's 0.780 before costs is not comparable with v1.8.0's 0.553 (F95, F96) |
 | 10. ADR-0037 step 5b: Systematic Credit in seven parts, a cap on a theme's active weight (ADR-0042) | Passed (system v1.10.0); the book earns about half | The seven parts are functions of `invest.py`. The risk model scales each theme's target weights by one factor so their sum is at most 2.5% of the book, half a turn's turnover: a convention, because a wrong underweight loses nothing but its trading in this world, so no loss can size the cap. The cap holds after execution because the book moves toward a target inside it by one factor and no link arrives after the first turn. Condition 14 fixed before the run: no theme above the cap at any turn of any run, read from the book Outcomes builds from the decisions' sizes, and the cap binds in at least one seed. One value, not searched. Development seeds 100-119: all fourteen hold; book before costs 0.404 against 0.723 on the same seeds at v1.9.0. Seeds 0-19, run once: all fourteen hold; largest theme weight 2.5%; the limit scaled a target in 89% of turns, in all 20 seeds; before costs 0.403 of NAV against 0.780, costs 0.088 in both, median after costs 1.67% against 3.43%, above zero in 20 / 20; the PM's skill earned 0.097 against 0.254 (F97). Same world and seeds, so the two can be compared |
+| 11. ADR-0043: the loop as a core and four rings | Passed (system v1.11.0): all rings equal v1.10.0; the core holds its nine conditions | `run_seed` and `accept` take `rings`; the core is the default. Fixed before the runs: with all rings on, seeds 0-19 give the verdict and run summaries of v1.10.0; the core holds conditions 1 to 7 and 11 at their bars. All rings: equal in every field. Core, development seeds 100-119: factor 17 / 20, all conditions hold. A review then found that one ring alone could pass unchecked: condition 13 is split when its two rings are not both on, which gives the core a ninth condition (every trial registered and ended), condition 10 applies with any ring that adds a source, and `accept` refuses runs of other rings; both configurations were run again with equal results. Core, seeds 0-19: factor 16 / 20, no decoy among 16 approvals, no-cause world 0, traces 40,521 / 40,521, above zero after costs in 16 (median 1.22%), withdrawn although the cause holds in 2 (the bar), withdrawn where it stops in 16. The factor's p-values are those of the all-rings run, where it passes in 20: alone among 22 it needs 0.0045, fourth among 27 it needs 0.0148 (F98) |
 
 ## Design for v1.5 to v1.10 (ADR-0037, order changed by ADR-0039)
 
@@ -314,6 +316,46 @@ up, and the run time is stated before each run.
 | Too few events | An event hypothesis needs enough shocks in 112 quarters | The shock rate is set on development seeds; if 112 quarters is too short it is said before the run. It was (ADR-0041): at a hazard of 0.3 a hypothesis on one theme of 10 issuers was approved in 11 of 20 development seeds, said before any run on seeds 0-19, and the hazard was raised to 0.5 |
 | A truth that is too easy | A spread built from the true hazard could make every other input pointless | The noise is set so the spread recipe alone does not make the tone recipe redundant; the number goes in the step's record. Built (ADR-0040): the spread is leverage as the market sees it plus noise, not the hazard; its 4-quarter change has correlation 0.70 with the cause and the tone 0.59; both recipes are approved and each one's positions pay for themselves, but where the leverage recipe was already approved the book earns the same before costs as it did with that recipe alone |
 
+## The core and its rings (ADR-0043, system v1.11.0)
+
+After the five build steps the loop is read as a core and four rings. The core is what a
+systematic process cannot do without; a ring is a part added on top, run only when it is
+named (`--rings`), with its own acceptance conditions. The core is the default.
+
+```mermaid
+flowchart BT
+    subgraph CORE["Core: runs by default, 9 conditions"]
+        direction BT
+        T["Time: the store cut at t (condition 4)"]
+        C["Counting: 22 recipes on the financial fields, one judge (1, 2, 3, trials of 13)"]
+        E["Economics: the book, its limits and its costs (5)"]
+        A["Accounting: one account per source (11)"]
+        F["Feedback: outcomes a year later, withdrawal (6, 7)"]
+        T --> C --> E --> A --> F
+    end
+    R1["Ring inputs: spread and text recipes (12, 10)"]
+    R2["Ring pm: skills, links, views, a question (8, 9, 10, part of 13)"]
+    R3["Ring events: the Event Impact Study (9, 10, part of 13)"]
+    R4["Ring theme-cap: a cap on a theme's weight (14)"]
+    CORE --> R1
+    CORE --> R2
+    CORE --> R3
+    CORE --> R4
+```
+
+| The process cannot do without | Why | In the core | Checked by |
+|---|---|---|---|
+| Time | A result that read the future cannot be repeated when the future is not yet known | `store.as_of(t)` under every stage | 4 |
+| Counting | Among enough tries one passes by luck; only the count tells luck from skill | The ledger and `judge_family` | 1, 2, 3, and every trial registered and ended (from 13) |
+| Economics | A position is worth holding only for what it earns after what it costs | `invest`: threshold from the cost of a round trip, two limits, costs | 5 |
+| Accounting | A return nobody can attribute cannot be learned from | `learn`: one account per source, summing to the book | 11 |
+| Feedback | A cause can stop; only outcomes show it, and they arrive late | `learn` writes outcomes back; the Studio withdraws | 6, 7 |
+
+A ring that is off leaves no trace in the run (ADR-0043): nothing is computed and then
+ignored. Rule for what follows: a change to the core is made and accepted with the rings off;
+a ring is switched on again, and its conditions run again, once the core under it has settled.
+Each minor version has a report under `docs/design/flywheel/reports/`.
+
 ## Why these choices
 
 | Choice | Reasoning from first principles | Revisit if |
@@ -355,6 +397,8 @@ up, and the run time is stated before each run.
 | A team is data and is checked before it runs; the Evaluator registers whatever the team took up (ADR-0041) | A verdict is only as good as the count of what was tried. If teams may be any list of agents, the count must not depend on the list: so every hypothesis is registered before its forecast exists, and one that no agent forecast ends as failed instead of vanishing. A list of names can be refused before it runs; code can only be read | Agents become language models that choose their own next step: then the check must be on what they did, not on the list |
 | An approved event hypothesis trades; an answer to a question does not (ADR-0041) | A rule the Studio found is a claim of the same kind as a PM's skill and should be held to the same account and the same live check. A question is the PM asking, not the PM instructing: trading on its answer would give curiosity the weight of a tested rule | A PM wants an answer acted on: then it is a skill, and goes in the playbook |
 | Shock hazard 0.5, not 0.3 (ADR-0041) | An event hypothesis is tested by events. With 10 exposed issuers at 0.3 a shock hits 2 or fewer with probability 0.38, and such a shock scores worse than the reference; with about 8 shocks in the tested span the sign-flip test often cannot reach 0.025 whatever the effect (11 of 20 development seeds). At 0.5 the probability is 0.055 (17 of 20). Measured on the saved forecasts, 14.8% of yearly blocks with a firing counted against the hypothesis at 0.3 and 5.9% at 0.5; in some seeds the issuer test on 10 clusters is the one that binds. One value, a rough estimate, tried after a failed run and counted as a tuning trial | The judge counts events instead of yearly blocks; themes get more issuers; the world gets more quarters |
+| One loop with switches, not a second package and not a deletion (ADR-0043) | A part is understood and checked only if it can run alone, and an extension proven on a different loop from the one it extends proves little. A switch keeps one loop and lets each part run alone on it. Deleting would discard parts that pass their conditions. | A ring's code grows enough to need its own module, or two rings depend on each other beyond an acceptance condition. |
+| A ring that is off is absent, not ignored (ADR-0043) | A recipe that is registered is a trial and raises the bar for the rest; a note in the store can be read by anything. Only what never enters the run is certain not to affect it. | A ring must be compared with its absence inside one run. |
 | One system version plus one per component | Components deepen independently and need their own history; the system number still names the snapshot that holds them. | Components stop changing independently. |
 
 ## 7. Glossary
@@ -444,4 +488,6 @@ up, and the run time is stated before each run.
 | Event cause | The second planted cause: in the fourth quarter after a shock on a real theme, each exposed issuer is downgraded with probability 0.3 | The storm's damage, arriving a year after the storm |
 | Decoy theme | The theme (trade) whose shocks affect nothing | A fake storm, planted to see whether the examiner is fooled |
 | Measured rate | The share of a skill's rows followed by a downgrade, where it fired and where it did not, among rows whose outcome is known | How often the rule was followed by trouble, and how often trouble came without it |
+| Core | The parts of the loop a systematic process cannot do without: the store cut at t, one family of signals, the judge, the book with its limits and costs, the accounts, the outcomes that come back | The engine; everything else is an accessory |
+| Ring | A part added on top of the core that runs only when named, with its own acceptance conditions | An accessory with its own inspection |
 | Skill audit | The Studio's test of the PM's skills as one family of trials | The PM's rules sitting the same exam as the signals |
