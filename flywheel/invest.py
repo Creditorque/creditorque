@@ -120,6 +120,7 @@ def cost(dw: float) -> float:
 class Invest:
     active: pd.Series = field(default_factory=lambda: pd.Series(dtype=float))
     checks: dict[str, str] = field(default_factory=dict)  # the last turn's limits, as applied
+    traded: float = 0.0  # the last turn's turnover: the sum of the sizes of its trades
 
     def run(
         self,
@@ -138,6 +139,7 @@ class Invest:
         trades, turn_check = turnover_limit(target - current)
         trades = trades[trades.abs() > 1e-12]
         self.active = current.add(trades, fill_value=0.0)
+        self.traded = float(trades.abs().sum())
         self.checks = {"position_limit": pos_check, "theme_limit": theme_check,
                        "turnover_limit": turn_check}  # fmt: skip
         out = []

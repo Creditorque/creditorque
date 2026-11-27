@@ -30,6 +30,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
+import numpy as np
 import pandas as pd
 
 from .contracts import Decision, Insight, Score, Trace, View
@@ -52,6 +53,39 @@ def active_return(book: dict[str, float], returns: pd.Series) -> float:
     w = 1 / len(returns) + returns.index.map(lambda i: book.get(i, 0.0)).to_numpy(float)
     r = returns.to_numpy(float)
     return float(w @ r / w.sum() - r.mean())
+
+
+PER_YEAR = 4  # the loop turns once a quarter
+
+
+def scorecard(turns: list[dict]) -> dict:
+    """The book in the units a benchmark-relative PM is judged in, from the turn log alone.
+    Each turn gives one quarterly active return after costs: ``active_return`` (the book held
+    over the quarter that ended) minus ``cost`` (the trades made at the turn).
+
+    - ``active_return``: its mean, times 4 (a year; not compounded, as everywhere here).
+    - ``tracking_error``: its sample standard deviation, times sqrt(4).
+    - ``information_ratio``: the first over the second; None when the book never moved.
+    - ``max_drawdown``: the largest fall of the cumulative sum from its highest value so far
+      (the sum starts at zero), as a positive number.
+    - ``turnover``: traded weight per year, one way (a full underweight of one name is 1/N).
+    - ``cost_share``: costs over the active return before costs; None unless that is positive.
+    """
+    net = np.array([r["active_return"] - r["cost"] for r in turns], float)
+    if net.size < 2:
+        raise ValueError("a scorecard needs at least two turns")
+    path = np.concatenate([[0.0], np.cumsum(net)])
+    te = float(net.std(ddof=1)) * PER_YEAR**0.5
+    gross, costs = sum(r["active_return"] for r in turns), sum(r["cost"] for r in turns)
+    out = {
+        "active_return": float(net.mean()) * PER_YEAR,
+        "tracking_error": te,
+        "information_ratio": float(net.mean()) * PER_YEAR / te if te > 1e-12 else None,
+        "max_drawdown": float((np.maximum.accumulate(path) - path).max()),
+        "turnover": float(np.mean([r["turnover"] for r in turns])) * PER_YEAR,
+        "cost_share": costs / gross if gross > 1e-12 else None,
+    }
+    return {k: None if v is None else round(v, 6) for k, v in out.items()}
 
 
 # An underweight that names no source, or the cost of a trade in a name nobody owns: kept in

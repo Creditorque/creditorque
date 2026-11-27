@@ -9,6 +9,10 @@ Version format: `<compact timestamp>_v<semver>` (US Eastern).
   `--rings`; the acceptance test is over the conditions of what ran, nine for the core and
   fourteen with all rings. With all rings on the results equal system v1.10.0. Every minor
   version of the flywheel now has a report under `docs/design/flywheel/reports/`.
+- **flywheel** scorecard (ADR-0044, F99; system v1.12.0): every run reports its book in a
+  PM's units (active return, tracking error, information ratio, maximum drawdown, turnover,
+  cost share), and an acceptance run writes `scorecard.json`. Measured, not judged: no
+  condition was added and the core's results equal v1.11.0.
 - **site**: `/flywheel/` is a short page and the detailed one is at `/flywheel/detail/`.
 
 ## 20261122T1249_v1.2.0 — the flywheel stands alone and its loop closes

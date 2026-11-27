@@ -1,6 +1,6 @@
 # Design 08 — `flywheel/`: the flywheel prototype on mock data
 
-Status: system v1.11.0: the loop is a core that runs by default and four rings that run when named (ADR-0043; all rings on is the loop of v1.10.0, described next); the stages run in the order Knowledge Engine, Signal Forge, Autonomous
+Status: system v1.12.0: every run reports its book in a PM's units, a scorecard of six numbers that is measured and not judged (ADR-0044); the loop is a core that runs by default and four rings that run when named (ADR-0043; all rings on is the loop of v1.10.0, described next); the stages run in the order Knowledge Engine, Signal Forge, Autonomous
 Agent Studio, Systematic Credit, Outcomes (ADR-0037); a scripted PM provides notes, the
 Knowledge Engine digests them into a knowledge layer and skills, and the Studio tests the
 skills (ADR-0038; steps 1, 2 and 3 of 5 built, and the attribution half of step 5, ADR-0039; since step 3 the Forge also reads a spread series and a quarterly text, ADR-0040; since step 4 the Studio works on hypotheses in teams picked from a catalogue of agents, ADR-0041; since step 5b Systematic Credit is seven named parts whose risk model caps a theme's active weight, ADR-0042: every build step of ADR-0037 is done); the flywheel stands alone, with its own judge (ADR-0034) and a 112-quarter
@@ -164,6 +164,7 @@ these conditions; without `--rings all` the core runs alone, ADR-0043).
 | 9. ADR-0037 step 4: hypotheses, the agent catalogue and teams (ADR-0041) | Passed (system v1.9.0), after one failed development run | A hypothesis (signal or event) is the unit of work; a team is an ordered list of entries of a catalogue of seven scripted agents and is refused unless it holds the Evaluator before the Reporter; each team's hypotheses are one family, and one no agent forecast is still registered and ends as failed. Four teams a seed: Signal Search (27 trials), Skill Audit (3), Event Impact Study (2: `event-energy` true, `event-trade` decoy; an approved one fires insights and trades as a skill does), and a team the PM picked for a question on rates (1; an answer, never traded; a picked team may not hold an agent that proposes hypotheses). Condition 13 fixed before the first run. Development seeds 100-119 at the world of v1.8.0: teams complete in 60 of 60 runs, `event-energy` approved in 11 of 20, which fails: with 10 issuers and a hazard of 0.3 a shock hits 2 or fewer of them 38% of the time and counts against the hypothesis. The owner chose to change one world parameter, the hazard, to 0.5 (5.5%), estimated once and not searched; the same seeds then give 17. Seeds 0-19, run once (7 minutes): teams complete in 60 of 60, `event-energy` 16 of 20, decoy 0, no-cause world 0, the question answered yes in 19; the other twelve conditions hold (the leverage recipe is withdrawn although its cause holds in 2 seeds, which is the bar). The world changed, so the book's 0.780 before costs is not comparable with v1.8.0's 0.553 (F95, F96) |
 | 10. ADR-0037 step 5b: Systematic Credit in seven parts, a cap on a theme's active weight (ADR-0042) | Passed (system v1.10.0); the book earns about half | The seven parts are functions of `invest.py`. The risk model scales each theme's target weights by one factor so their sum is at most 2.5% of the book, half a turn's turnover: a convention, because a wrong underweight loses nothing but its trading in this world, so no loss can size the cap. The cap holds after execution because the book moves toward a target inside it by one factor and no link arrives after the first turn. Condition 14 fixed before the run: no theme above the cap at any turn of any run, read from the book Outcomes builds from the decisions' sizes, and the cap binds in at least one seed. One value, not searched. Development seeds 100-119: all fourteen hold; book before costs 0.404 against 0.723 on the same seeds at v1.9.0. Seeds 0-19, run once: all fourteen hold; largest theme weight 2.5%; the limit scaled a target in 89% of turns, in all 20 seeds; before costs 0.403 of NAV against 0.780, costs 0.088 in both, median after costs 1.67% against 3.43%, above zero in 20 / 20; the PM's skill earned 0.097 against 0.254 (F97). Same world and seeds, so the two can be compared |
 | 11. ADR-0043: the loop as a core and four rings | Passed (system v1.11.0): all rings equal v1.10.0; the core holds its nine conditions | `run_seed` and `accept` take `rings`; the core is the default. Fixed before the runs: with all rings on, seeds 0-19 give the verdict and run summaries of v1.10.0; the core holds conditions 1 to 7 and 11 at their bars. All rings: equal in every field. Core, development seeds 100-119: factor 17 / 20, all conditions hold. A review then found that one ring alone could pass unchecked: condition 13 is split when its two rings are not both on, which gives the core a ninth condition (every trial registered and ended), condition 10 applies with any ring that adds a source, and `accept` refuses runs of other rings; both configurations were run again with equal results. Core, seeds 0-19: factor 16 / 20, no decoy among 16 approvals, no-cause world 0, traces 40,521 / 40,521, above zero after costs in 16 (median 1.22%), withdrawn although the cause holds in 2 (the bar), withdrawn where it stops in 16. The factor's p-values are those of the all-rings run, where it passes in 20: alone among 22 it needs 0.0045, fourth among 27 it needs 0.0148 (F98) |
+| 12. ADR-0044: a scorecard in a PM's units | Done (system v1.12.0): results equal v1.11.0; no condition added | `learn.scorecard` reads a run's turn log into active return, tracking error, information ratio, maximum drawdown, turnover and cost share; `run.scoreboard` sets the seeds side by side in `scorecard.json`. Written before the run: an information ratio too high to believe, a drawdown near zero. Core, seeds 0-19 (development seeds 100-119 first): the verdict and 60 summaries equal v1.11.0; information ratio 1.42 (0.78 to 1.82) in the 16 seeds with a book, tracking error 0.078% a year, largest drawdown 0.143%, turnover 19.7% a year against a limit of 20%, the limit scaling the trades in 608 of 704 turns, cost share 25%. From yearly sums the ratio is 1.11: the quarters are autocorrelated (0.20). Where the cause stops: -0.54, and -0.155% over the 11 years. A review corrected four claims before the commit. [Report](flywheel/reports/v1.12.0.md), F99 |
 
 ## Design for v1.5 to v1.10 (ADR-0037, order changed by ADR-0039)
 
@@ -356,6 +357,28 @@ ignored. Rule for what follows: a change to the core is made and accepted with t
 a ring is switched on again, and its conditions run again, once the core under it has settled.
 Each minor version has a report under `docs/design/flywheel/reports/`.
 
+## The scorecard: the book in a PM's units (ADR-0044, system v1.12.0)
+
+The acceptance conditions say whether the process can be trusted. The scorecard says what the
+book did, in the units of the person who would run it. It reads the turn log and nothing
+else, is computed for every run, and is measured, not judged: it adds no condition.
+
+| Measure | Definition | In `scorecard.json` |
+|---|---|---|
+| Active return | Mean quarterly active return after costs, times 4 | `active_return` |
+| Tracking error | Sample standard deviation of the same, times sqrt(4) | `tracking_error` |
+| Information ratio | Active return over tracking error; undefined for a book that never moved | `information_ratio` |
+| Maximum drawdown | Largest fall of the cumulative active return from its highest value so far; the path starts at zero | `max_drawdown` |
+| Turnover | Traded weight per year, one way | `turnover` |
+| Cost share | Costs over the active return before costs; undefined unless that is positive | `cost_share` |
+
+A quarter's return after costs is the return of the book held over the quarter that ended
+minus the cost of the trades made at its end. The first use, on the core (seeds 0-19): an
+information ratio of 1.42 in the 16 seeds with a book (1.11 when computed from the 11
+yearly sums), a tracking error of 0.078% a year over all 20, and the turnover limit scaling
+the trades in 86% of turns. That trading, not risk, holds this book back is a hypothesis:
+no run was made with another limit.
+
 ## Why these choices
 
 | Choice | Reasoning from first principles | Revisit if |
@@ -399,6 +422,9 @@ Each minor version has a report under `docs/design/flywheel/reports/`.
 | Shock hazard 0.5, not 0.3 (ADR-0041) | An event hypothesis is tested by events. With 10 exposed issuers at 0.3 a shock hits 2 or fewer with probability 0.38, and such a shock scores worse than the reference; with about 8 shocks in the tested span the sign-flip test often cannot reach 0.025 whatever the effect (11 of 20 development seeds). At 0.5 the probability is 0.055 (17 of 20). Measured on the saved forecasts, 14.8% of yearly blocks with a firing counted against the hypothesis at 0.3 and 5.9% at 0.5; in some seeds the issuer test on 10 clusters is the one that binds. One value, a rough estimate, tried after a failed run and counted as a tuning trial | The judge counts events instead of yearly blocks; themes get more issuers; the world gets more quarters |
 | One loop with switches, not a second package and not a deletion (ADR-0043) | A part is understood and checked only if it can run alone, and an extension proven on a different loop from the one it extends proves little. A switch keeps one loop and lets each part run alone on it. Deleting would discard parts that pass their conditions. | A ring's code grows enough to need its own module, or two rings depend on each other beyond an acceptance condition. |
 | A ring that is off is absent, not ignored (ADR-0043) | A recipe that is registered is a trial and raises the bar for the rest; a note in the store can be read by anything. Only what never enters the run is certain not to affect it. | A ring must be compared with its absence inside one run. |
+| The scorecard is measured, not judged (ADR-0044) | A bar set after the number is known is tuning, and a mock world with a planted cause gives no first principle for what an information ratio should be. A baseline in a PM's units is needed before the world changes, and a baseline needs no bar. | The world prices risk: a condition in these units may then replace condition 5. |
+| A year is 4 summed quarters and sqrt(4) quarterly deviations (ADR-0044) | The book's returns are summed, not compounded (ADR-0035), so the same rule gives the year; the square root assumes quarters that do not depend on each other, which is a convention here and already contradicted: the first run measured a lag-1 autocorrelation of 0.20 and a ratio of 1.11 from yearly sums against 1.42. Part of that autocorrelation may be the book's ramp at the turnover limit, not dependence between quarters. The rule is kept because 11 yearly points are too few to estimate from, and both figures are reported. | Returns are compounded, or a run is long enough to estimate from yearly sums. |
+| Turnover is logged, not derived from the cost (ADR-0044) | With one flat cost the two are the same number. They stop being so when costs differ by name, and turnover is then the one that says how much money the book can run. | Never: it is a measurement. |
 | One system version plus one per component | Components deepen independently and need their own history; the system number still names the snapshot that holds them. | Components stop changing independently. |
 
 ## 7. Glossary
@@ -490,4 +516,11 @@ Each minor version has a report under `docs/design/flywheel/reports/`.
 | Measured rate | The share of a skill's rows followed by a downgrade, where it fired and where it did not, among rows whose outcome is known | How often the rule was followed by trouble, and how often trouble came without it |
 | Core | The parts of the loop a systematic process cannot do without: the store cut at t, one family of signals, the judge, the book with its limits and costs, the accounts, the outcomes that come back | The engine; everything else is an accessory |
 | Ring | A part added on top of the core that runs only when named, with its own acceptance conditions | An accessory with its own inspection |
+| Scorecard | Six numbers that state a run's book in a PM's units: active return, tracking error, information ratio, maximum drawdown, turnover, cost share | The report card a PM is graded on |
+| Active return | The book's return minus the benchmark's | What was added by not just holding the index |
+| Tracking error | The standard deviation of the active return, per year | How much the result wobbles around the index's |
+| Information ratio | Active return divided by tracking error | Gain per unit of wobble |
+| Maximum drawdown | The largest fall of the cumulative active return from its highest value so far | The deepest hole the book was in |
+| Turnover | The weight traded in a year, counted one way | How much of the book was replaced |
+| Cost share | Trading costs divided by the active return before costs | The slice of the gain that went to trading |
 | Skill audit | The Studio's test of the PM's skills as one family of trials | The PM's rules sitting the same exam as the signals |

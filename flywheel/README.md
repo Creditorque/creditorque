@@ -44,6 +44,8 @@ each stage, one run of the loop).
 The package stands alone (ADR-0034): it imports nothing else from this repository. Tests:
 `make flywheel-test` (about 150 s). Acceptance: `uv run python -m flywheel.run --seeds 20 --accept`
 for the core (nine conditions, about 2 minutes on 8 cores) and the same with `--rings all` for
-the whole loop (fourteen, about 7 minutes). Control for the suspension rule (step 4f): the whole-loop command with
+the whole loop (fourteen, about 7 minutes). An acceptance run also writes `scorecard.json`: each
+world's book in a PM's units (active return, tracking error, information ratio, maximum drawdown,
+turnover, cost share), measured and not judged (ADR-0044). Control for the suspension rule (step 4f): the whole-loop command with
 `--stopped` and with `--stopped --no-suspend` in place of `--accept` (about 35 s each). The scripts `scripts/flywheel_*.py` measured the platform's referee through the
 flywheel and reproduce only at tag `20261122T1028_v1.1.0`.

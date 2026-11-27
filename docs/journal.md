@@ -2422,3 +2422,43 @@ Evidence: `docs/decisions/0043-flywheel-core-and-rings.md`,
 runs `data/flywheel/runs/20261126_v1110_all`, `20261126_v1110_core_dev100` and
 `20261126_v1110_core` and their repeats `..._all_b`, `..._core_b` (untracked).
 Tags:     decision | experiment
+
+## 20261127T1302 — The core's book in a PM's units: a small book whose trading limit cuts most turns
+
+Context:  the core passes nine conditions, which say the process can be trusted and not
+whether the book is worth running. The owner asked for the view of a PM of a systematic
+credit book. Five questions were set out from the job (what to trade and at what cost, where
+the risk is, which signals earn, whether the backtest can be believed, how judgement gets
+in); the core answers the fourth well and the first two poorly, which is the weak economics
+of ADR-0043 seen from the other side. The list is a synthesis, not from asking PMs.
+Decision: ADR-0044. Before the world is changed, a scorecard: six numbers from the turn log
+(active return, tracking error, information ratio, maximum drawdown, turnover, cost share),
+for every run, measured and not judged. No bar, because none could be set before the numbers
+were known. Each turn now logs its turnover. Written to the owner before the run: the
+information ratio would be too high to believe and the drawdown near zero.
+Result:   core, development seeds 100-119 first, then seeds 0-19; both repeated unchanged
+after the review added `turnover_scaled`, with equal results. The verdict and the
+60 run summaries equal v1.11.0 apart from the new keys. Seeds 0-19, cause holds: active
+return 0.111% a year, tracking error 0.078%, information ratio 1.42 (0.78 to 1.82) in the 16
+seeds with a book, largest drawdown 0.143%, turnover 19.7% a year, cost share 25%. Cause
+stops: -0.014% a year, ratio -0.54, median drawdown 0.171% against 0.053%. Development
+seeds: ratio 1.59, tracking error 0.076%.
+Learned:  the prediction was right about size and wrong about the ratio: 1.42 is high, not
+absurd. What was not predicted: the turnover limit (5% a turn) scales the trades in 608 of
+704 turns of the seeds with a book. That trading, not risk, limits the book is a hypothesis;
+no run was made with another limit and nothing was changed.
+Review:   an independent review recomputed every figure and corrected four claims of the
+first draft. The standard error of one seed's ratio is 0.34, not 0.43 (the formula was
+applied to the annual ratio with years as the count). The ratio rests on the sqrt(4) rule,
+which the data contradict: lag-1 autocorrelation 0.20, and 1.11 from yearly sums. "The
+drawdown shows what the mean hides" compared an 11-year figure with a yearly one: the
+stopped book's drawdown is mostly its total loss (-0.155%) restated. "Trading is the constraint"
+was an inference from turns at the limit; the limit's check is now logged each turn. Both
+runs were repeated after this, with equal results.
+Next:     the world prices risk (carry that differs with the spread), reported in these six
+numbers against this baseline. Design and plan first.
+Evidence: `docs/decisions/0044-flywheel-pm-scorecard.md`,
+`docs/design/flywheel/reports/v1.12.0.md`, `flywheel/learn.py`, `flywheel/run.py`,
+`tests/flywheel/test_scorecard.py`; runs `data/flywheel/runs/20261127_v1120_core_dev100`
+and `20261127_v1120_core`, and their repeats `..._dev100_b`, `..._core_b` (untracked).
+Tags:     decision | experiment

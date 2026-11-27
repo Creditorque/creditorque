@@ -1090,3 +1090,14 @@ result = "All rings: equal to v1.10.0 in the verdict and in every field of the 6
 outcome = "worked"
 gist = "A procedure that controls the share of false discoveries passes a true signal more easily when the family holds other true signals, so a part judged alone can look weaker than the same part judged in company; run the core alone to see what it does by itself."
 evidence = ["docs/decisions/0043-flywheel-core-and-rings.md", "docs/decisions/0040-flywheel-forge-reads-spreads-and-text.md", "docs/design/flywheel/reports/v1.11.0.md", "flywheel/run.py", "tests/flywheel/test_rings.py", "tests/flywheel/test_acceptance.py"]
+
+[[finding]]
+id = "F99"
+date = "20261127T1302"
+area = "flywheel"
+title = "In a PM's units the core is a very small book with an information ratio of 1.42 (1.11 from yearly sums) whose turnover limit scales the trades in 86% of turns"
+tried = "ADR-0044. A scorecard computed from each run's turn log: active return and tracking error a year (4 summed quarters, sqrt(4) deviations), information ratio, maximum drawdown of the cumulative active return, turnover, cost share. Measured, not judged: no condition and no bar. Predicted before the run: an information ratio too high to believe, a drawdown near zero, a very small tracking error. Core, development seeds 100-119 first, then seeds 0-19; both repeated unchanged after a review added the per-turn `turnover_scaled`, with equal results."
+result = "The verdict and 60 run summaries equal v1.11.0 apart from the new keys. Seeds 0-19, cause holds: active return 0.111% a year, tracking error 0.078%, information ratio 1.42 (0.78 to 1.82, above 1 in 14 of the 16 seeds with a book; standard error per seed about 0.34), largest drawdown 0.143%, turnover 19.7% a year against a limit of 20%, which scaled the trades in 608 of 704 turns, cost share 25%. The quarterly returns have a lag-1 autocorrelation of 0.20, and from yearly sums the ratio is 1.11. Cause stops: -0.014% a year (-0.155% over 11 years), ratio -0.54, median drawdown 0.171%, which is mostly the total loss restated. Development seeds: ratio 1.59 (0.26 to 2.43; 1.46 from yearly sums), tracking error 0.076%. The return, tracking error and drawdown are medians of 20 seeds, four of them flat at zero. The prediction held for size and failed for the ratio. A review corrected four claims of the first draft; whether a looser turnover limit would earn more was not run."
+outcome = "mixed"
+gist = "Pass-or-fail conditions say a process can be trusted; the units of the person who runs the book show what it is doing, here a trading limit cut in most turns. A ratio annualised by a square-root rule is a claim about independence: check it against yearly sums."
+evidence = ["docs/decisions/0044-flywheel-pm-scorecard.md", "docs/design/flywheel/reports/v1.12.0.md", "flywheel/learn.py", "flywheel/run.py", "tests/flywheel/test_scorecard.py"]

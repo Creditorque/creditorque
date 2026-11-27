@@ -44,6 +44,7 @@ from functools import partial
 from multiprocessing import Pool
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from . import know, pm
@@ -53,7 +54,7 @@ from .idea import llm_idea_agent
 from .invest import THEME_CAP, Invest, theme_weight
 from .judge import TERMINAL, Ledger
 from .kernel import HORIZON_Q, turns
-from .learn import Learn
+from .learn import Learn, scorecard
 from .pit import AVAILABLE_AT
 from .store import PITStore
 from .teams import PICKED
@@ -193,7 +194,9 @@ def run_seed(
                     "scores": len(sc), "decisions": [d.id for d in dec],
                     "insights": len(fired), "skills_approved": ok,
                     "events_approved": events_ok,
-                    "cost": sum(d.cost for d in dec), "traces": len(tr),
+                    "cost": sum(d.cost for d in dec), "turnover": invest.traded,
+                    "turnover_scaled": invest.checks["turnover_limit"] != "pass",
+                    "traces": len(tr),
                     "suspended": explore.withdrawn,
                     "theme_weight": held,
                     "theme_capped": invest.checks["theme_limit"] != "pass",
@@ -325,8 +328,23 @@ def summary(world, explore: Explore, learn: Learn, log: list) -> dict:
             for k, a in learn.attribution().items()
         },
         "attribution_gap": learn.attribution_gap(),
+        # The same book in a PM's units (ADR-0044): measured, not an acceptance condition.
+        "scorecard": scorecard(log),
         "turn_log": log,
     }
+
+
+def scoreboard(runs: list[dict]) -> dict:
+    """The scorecards of several seeds as one table: per measure the median, the lowest and
+    the highest over the seeds where it is defined, and how many those are. A seed that
+    approved nothing holds nothing: its returns are zeros and its ratios are undefined."""
+    out = {}
+    for k in runs[0]["scorecard"]:
+        xs = sorted(r["scorecard"][k] for r in runs if r["scorecard"][k] is not None)
+        out[k] = {"seeds": len(xs)} | (
+            {"median": round(float(np.median(xs)), 6), "low": xs[0], "high": xs[-1]} if xs else {}
+        )
+    return out
 
 
 def accept(
@@ -512,6 +530,9 @@ def main() -> None:
     # Per-seed summaries, so which specs passed can be read later without rerunning a trial.
     (args.out / "runs.json").write_text(
         json.dumps({"world": runs, "b0": null, "stopped": stopped}, default=str)
+    )
+    (args.out / "scorecard.json").write_text(
+        json.dumps({"world": scoreboard(runs), "stopped": scoreboard(stopped)}, indent=1)
     )
     print(json.dumps(verdict, indent=1))
 
