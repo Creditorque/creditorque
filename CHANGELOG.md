@@ -13,6 +13,8 @@ Version format: `<compact timestamp>_v<semver>` (US Eastern).
   PM's units (active return, tracking error, information ratio, maximum drawdown, turnover,
   cost share), and an acceptance run writes `scorecard.json`. Measured, not judged: no
   condition was added and the core's results equal v1.11.0.
+- **flywheel** paused at system v1.12.0 (milestone M9, tag `flywheel-v1.12.0`): the options for
+  the next step are in `docs/design/flywheel/plans/v1.13.0_options.md`, not decided.
 - **site**: `/flywheel/` is a short page and the detailed one is at `/flywheel/detail/`.
 
 ## 20261122T1249_v1.2.0 — the flywheel stands alone and its loop closes

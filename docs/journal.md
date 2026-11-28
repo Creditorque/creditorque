@@ -2462,3 +2462,24 @@ Evidence: `docs/decisions/0044-flywheel-pm-scorecard.md`,
 `tests/flywheel/test_scorecard.py`; runs `data/flywheel/runs/20261127_v1120_core_dev100`
 and `20261127_v1120_core`, and their repeats `..._dev100_b`, `..._core_b` (untracked).
 Tags:     decision | experiment
+
+## 20261127T1420 — The flywheel paused at v1.12.0; the next step's options written down, not chosen
+
+Context:  the next step was to make the world price an underweight. A measurement of the world
+on development seeds 100-109 (no loop run) showed that if carry followed the spread, a picked
+name would give up about 0.25% of carry a quarter against 0.93% of expected loss avoided, and
+that the spread level barely tracks the hazard (correlation 0.09), because the spread follows
+the level of leverage and the hazard its change. Three options were drafted: carry from the
+existing spread (A), a spread that prices a share of expected loss (B), spread changes in the
+return (C).
+Decision: none of them. The choice turns on questions of credit economics (how much of a spread
+is expected loss, whether the hazard should follow leverage's level, what moves spreads together,
+how a credit book's risk is measured) that the owner wants to study before deciding. Work is
+paused; the options, the measurement and those questions are in
+`docs/design/flywheel/plans/v1.13.0_options.md`. Milestone M9 closes the flywheel prototype at
+system v1.12.0, tagged `flywheel-v1.12.0`. Two corrections recorded there: the step is v1.13.0
+under the version rules, not v2.0.0 as first said; and the recommendation (A) was neither
+accepted nor rejected.
+Evidence: `docs/design/flywheel/plans/v1.13.0_options.md`, `README.md` (M9),
+`docs/design/flywheel/README.md`.
+Tags:     decision | cut

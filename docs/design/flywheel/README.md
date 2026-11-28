@@ -26,6 +26,13 @@ was checked, the numbers, what it does not show, and its terms. System 1.0.0
 is the walking skeleton passing its acceptance test. Open a file in a browser; the Mermaid
 diagrams render only where Mermaid is available (the published page), otherwise they show as source.
 
+## Paused at v1.12.0
+
+Work on the flywheel is paused at system v1.12.0. The options for the next step, how an
+underweight is priced, are written down and not decided: [`plans/v1.13.0_options.md`](plans/v1.13.0_options.md).
+They are to be chosen once the credit economics they depend on has been studied; the file lists
+those questions. Milestone M9, tag `flywheel-v1.12.0`.
+
 ## Components
 
 | Component | File | Version | Changes |
