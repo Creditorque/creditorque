@@ -79,13 +79,13 @@ export default function FlywheelPrototype() {
   return (
     <>
       <section>
-        <span className="label">Lab Notebook · Flywheel prototype</span>
+        <span className="label">Appendix · Acceptance tests</span>
         <h1>The whole loop runs, on a world where the answer is known</h1>
         <p className="lede">Five stages run as one closed loop: gather what is known, forecast with every candidate signal,
           judge which signals to trust, trade, then check the outcome and feed it back. The prototype runs on a simulated credit market with two planted
           causes (one in the financials beside ten decoy fields, one in market events beside a decoy theme), and a scripted PM
           who states three rules of thumb, so every claim can be checked against the truth.
-          {" "}<a href="/flywheel/">How each stage works, with charts →</a></p>
+          {" "}<a href="/flywheel/">Prototype results, with charts →</a></p>
         <div className="tiles">
           <div className="tile"><div className="n">{met} of {bars.length}</div><div className="small muted">acceptance conditions met, bars set before the run</div></div>
           <div className="tile"><div className="n">{A.factor_passed} / {A.seeds}</div><div className="small muted">simulated markets in which it found the real cause</div></div>

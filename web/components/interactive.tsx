@@ -28,7 +28,7 @@ export function JourneyView({ findings, outcomes }: { findings: Finding[]; outco
   return (
     <>
       <section>
-        <span className="label">Journey</span>
+        <span className="label">Evidence · what worked, what did not</span>
         <h1>What we tried, what worked, what did not</h1>
         <p className="lede">Each finding is one idea with its outcome and the lesson. Failed and rejected
           ideas stay on the record; they are results too. Source: <code>docs/findings.toml</code>; full

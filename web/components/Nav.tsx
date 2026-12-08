@@ -3,51 +3,37 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-// The menu: four places, three of them with the pages inside. The brand link goes home, so
-// "Overview" under Platform is the only other way back there.
-type Item = { href: string; label: string; note: string };
+// The menu (ADR-0049): three places for a PM or a team lead. The brand link goes home. Notes
+// appear only where a name alone does not say what the page is.
+type Item = { href: string; label: string; note?: string };
 type Part = { title?: string; items: Item[] };
 type Group = { id: string; label: string; href: string; live?: boolean; on: (p: string) => boolean; parts?: Part[] };
 
+const APPENDIX = /^\/(appendix|flywheel\/detail|notebook\/(trials|journal|decisions|progress|flywheel))/;
+
 const MENU: Group[] = [
-  { id: "platform", label: "Platform", href: "/", on: (p) => p === "/" || p.startsWith("/capabilities"),
-    parts: [
-      { items: [{ href: "/", label: "Overview", note: "The flywheel, the PM's role, the rules" }] },
-      { title: "The stages", items: [
-        { href: "/capabilities/knowledge/", label: "Knowledge Engine", note: "Knowledge layer and PM skills" },
-        { href: "/capabilities/signals/", label: "Signal Forge", note: "Predictive signals" },
-        { href: "/capabilities/studio/", label: "Agent Studio", note: "Agents propose; a referee judges" },
-        { href: "/capabilities/credit/", label: "Systematic Credit", note: "Agent judgement, fixed rails" },
-      ] },
-    ] },
-  { id: "flywheel", label: "Flywheel", href: "/flywheel/",
-    on: (p) => p.startsWith("/flywheel") || p.startsWith("/notebook/flywheel"),
+  { id: "capabilities", label: "Capabilities", href: "/capabilities/knowledge/", on: (p) => p.startsWith("/capabilities"),
     parts: [{ items: [
-      { href: "/flywheel/", label: "How it works", note: "Five stages, one loop" },
-      { href: "/flywheel/detail/", label: "In detail", note: "Every step, and every limit" },
-      { href: "/notebook/flywheel/", label: "Acceptance tests", note: "What the prototype proves" },
+      { href: "/capabilities/knowledge/", label: "Knowledge Engine", note: "Facts, links and your rules" },
+      { href: "/capabilities/signals/", label: "Signal Forge", note: "Forecasts of credit events" },
+      { href: "/capabilities/studio/", label: "Agent Studio", note: "Ideas tested by one referee" },
+      { href: "/capabilities/credit/", label: "Systematic Credit", note: "Trading within costs and limits" },
     ] }] },
   { id: "context", label: "Context Layer", href: "/context/", live: true, on: (p) => p.startsWith("/context") },
-  { id: "notebook", label: "Lab Notebook", href: "/notebook/",
-    on: (p) => p.startsWith("/notebook") && !p.startsWith("/notebook/flywheel"),
+  { id: "evidence", label: "Evidence", href: "/flywheel/",
+    on: (p) => p.startsWith("/flywheel") || p.startsWith("/notebook") || p.startsWith("/appendix"),
     parts: [
-      { items: [{ href: "/notebook/", label: "Overview", note: "The evidence behind each stage" }] },
-      { title: "Results", items: [
-        { href: "/notebook/p4/", label: "Knowledge layer", note: "Extraction and alerts" },
-        { href: "/notebook/p3/", label: "Predictive signals", note: "Skill and calibration" },
-        { href: "/notebook/p5/", label: "Research agent", note: "LLM hypotheses, all judged" },
-        { href: "/notebook/p2/", label: "Evaluator", note: "The referee's own tests" },
-        { href: "/notebook/p1/", label: "Systematic credit", note: "Gross and net of costs" },
+      { items: [
+        { href: "/flywheel/", label: "Prototype results" },
+        { href: "/notebook/", label: "Module results" },
+        { href: "/notebook/journey/", label: "What worked, what did not" },
       ] },
-      { title: "The record", items: [
-        { href: "/notebook/journey/", label: "Journey", note: "What worked, what did not" },
-        { href: "/notebook/trials/", label: "Trials", note: "Every idea and its verdict" },
-        { href: "/notebook/progress/", label: "Progress", note: "Each release" },
-        { href: "/notebook/journal/", label: "Journal", note: "The build, step by step" },
-        { href: "/notebook/decisions/", label: "Decisions", note: "Choices and why" },
-      ] },
+      { items: [{ href: "/appendix/", label: "Appendix", note: "Full detail and the record of the build" }] },
     ] },
 ];
+
+// A page of the appendix marks the Appendix item, since the appendix lists it.
+const here = (href: string, path: string) => path === href || (href === "/appendix/" && APPENDIX.test(path));
 
 function Chevron() {
   return (
@@ -59,14 +45,14 @@ function Chevron() {
 
 function Panel({ g, path, done }: { g: Group; path: string; done: () => void }) {
   return (
-    <div className={`nav-panel${(g.parts?.length ?? 0) > 2 ? " wide" : ""}`}>
+    <div className="nav-panel">
       {g.parts?.map((p, i) => (
         <div key={i} className="nav-part">
           {p.title && <span className="label">{p.title}</span>}
           {p.items.map((it) => (
-            <Link key={it.href} href={it.href} className={path === it.href ? "here" : ""}
+            <Link key={it.href} href={it.href} className={here(it.href, path) ? "here" : ""}
               aria-current={path === it.href ? "page" : undefined} onClick={done}>
-              <b>{it.label}</b><span>{it.note}</span>
+              <b>{it.label}</b>{it.note && <span>{it.note}</span>}
             </Link>
           ))}
         </div>

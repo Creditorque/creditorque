@@ -77,8 +77,8 @@ main > * { grid-column: 2; }
   box-shadow: 0 14px 36px rgb(0 0 0 / 0.14); }
 .nav-panel::before { content: ""; position: absolute; left: 0; right: 0; top: -10px; height: 10px; } /* hover bridge */
 #nav li.open > .nav-panel { display: grid; }
-.nav-panel.wide { left: auto; right: 0; width: max-content; max-width: calc(100vw - 32px);
-  grid-template-columns: repeat(3, minmax(180px, 1fr)); }
+#nav li:last-child > .nav-panel { left: auto; right: 0; } /* the last menu's panel stays on screen */
+.nav-part + .nav-part { border-top: 1px solid var(--line); padding-top: 6px; }
 .nav-part { display: grid; gap: 2px; align-content: start; min-width: 0; }
 .nav-part .label { padding: 6px 10px 2px; }
 .nav-part a { display: grid; gap: 1px; padding: 7px 10px; border-radius: 8px; text-decoration: none; color: var(--ink); }
@@ -391,3 +391,26 @@ a.fw-node:hover, a.fw-node:focus-visible { transform: translate(-50%, calc(-50% 
 .nb-pages .card { padding: 10px 12px; gap: 4px; background: var(--bg); }
 @media (max-width: 900px) { .nb-loop, .nb-stages li { grid-template-columns: minmax(0, 1fr); } }
 .nb-stage-head .fw-n { flex: none; }
+
+/* Pages for PM readers (ADR-0049): home, short capability pages, the appendix. */
+.home-why { margin: 4px 0 0; padding-left: 1.1rem; display: grid; gap: 6px; max-width: 68ch; color: var(--ink-2); font-size: 1.02rem; }
+@media (max-width: 760px) { .home-fw > .fw { display: none; } } /* on a phone the list alone tells the loop */
+.home-try { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.home-try > div { min-width: 0; flex: 1 1 320px; }
+.home-try p { margin: 6px 0 0; max-width: 60ch; }
+.btn-cta { display: inline-flex; align-items: center; gap: 6px; padding: 10px 16px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.btn-cta:hover { filter: brightness(1.08); }
+.cap-brief { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+.cap-brief .card ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 6px; }
+.more { border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; background: var(--surface); }
+.more > summary { cursor: pointer; font-weight: 600; list-style: none; }
+.more > summary::-webkit-details-marker { display: none; }
+.more > summary::before { content: "▸"; display: inline-block; margin-right: 8px; color: var(--accent); transition: transform 0.15s; }
+.more[open] > summary::before { transform: rotate(90deg); }
+.more[open] > summary { margin-bottom: 12px; }
+.more > section, .more > div { margin-top: 16px; }
+.appx { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+.appx a { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); text-decoration: none; color: var(--ink); }
+.appx a:hover { border-color: var(--accent); }
+.appx a span { color: var(--ink-2); font-size: 0.9rem; }
+#foot nav { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 8px; }

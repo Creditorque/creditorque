@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 46 · Did not work: 17 · Mixed: 24 · Caught before it mattered: 22
+Worked: 47 · Did not work: 17 · Mixed: 24 · Caught before it mattered: 22
 
 ## Gist: worked
 
@@ -56,6 +56,7 @@ Worked: 46 · Did not work: 17 · Mixed: 24 · Caught before it mattered: 22
 - **F102** When a library records that something changed but not why, its own timestamps can name the cause, as long as the order of events it saw matches the order they happened.
 - **F104** To show a graph interface at scale, generate the data by rules with the same shapes the real pipeline writes; it costs nothing and its planted causes give the reader something to find.
 - **F107** A menu that names each page with a note lets the reader see where a page sits before opening it.
+- **F109** For busy readers, tell each idea once, put the proof one click away and the full record two clicks away; shortening comes mostly from removing repetition, not from cutting evidence.
 
 ## Gist: did not work
 
@@ -942,6 +943,14 @@ Worked: 46 · Did not work: 17 · Mixed: 24 · Caught before it mattered: 22
 - Tried: 3d-force-graph (three.js, d3-force in 3D) as a second view reading the same state as the 2D drawing; dimmed marks first in the solid border colour, then translucent; the camera fitted to the graph when the layout settles, then only when nothing is selected.
 - Result: On the simulated market the clusters separated in depth and the timeline read as growth. Solid grey spheres in front hid the selected entity; translucent ones did not. The first fit pulled the camera away from a selection made during the layout; skipped when something is selected. three.js costs 416 KB compressed, fetched only when 3D is pressed.
 - Evidence: `web/components/context/GraphCanvas3D.tsx`, `docs/decisions/0048-context-layer-3d-view.md`
+
+### F109 · 20261208T0150 · site — Telling each idea once cut the home page from about 1,700 visible words to about 350 and each capability page to about 250
+
+**Outcome: Worked.** For busy readers, tell each idea once, put the proof one click away and the full record two clicks away; shortening comes mostly from removing repetition, not from cutting evidence.
+
+- Tried: A site for PMs and AI team leads: the loop told only on the home page, its evidence only on Evidence pages, each capability's long material collapsed under More detail, the record and the full detail in an appendix; three menu items instead of four with notes on every item.
+- Result: Visible words: home 1,701 to 351; Knowledge Engine 1,682 to 245; Signal Forge 559 to 203; Agent Studio 867 to 243; Systematic Credit 1,158 to 210; prototype results 1,092 to about 460 of prose. No number changed and every page kept its address.
+- Evidence: `web/app/page.tsx`, `web/app/capabilities/[id]/page.tsx`, `web/app/appendix/page.tsx`, `docs/decisions/0049-site-for-pm-readers.md`
 
 ### F110 · 20261208T0151 · context — Shapes for entity types, and names at a fixed screen size, made the 3D graph readable
 

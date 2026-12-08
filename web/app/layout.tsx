@@ -31,6 +31,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </header>
         <main>{children}</main>
         <footer id="foot">
+          <nav aria-label="More">
+            <Link href="/flywheel/">Prototype results</Link>
+            <Link href="/notebook/">Module results</Link>
+            <Link href="/appendix/">Appendix: full detail and the record of the build</Link>
+          </nav>
           Built {S.built_at} on top of commit <span className="mono">{S.git_commit}</span>. Every
           number on the report pages is read from a committed report file; those pages compute
           nothing. The Context Layer page is the exception: it reads a live graph from its own service.

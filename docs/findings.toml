@@ -1203,6 +1203,17 @@ gist = "In 3D, what is dimmed must also be see-through, or it hides what is lit;
 evidence = ["web/components/context/GraphCanvas3D.tsx", "docs/decisions/0048-context-layer-3d-view.md"]
 
 [[finding]]
+id = "F109"
+date = "20261208T0150"
+area = "site"
+title = "Telling each idea once cut the home page from about 1,700 visible words to about 350 and each capability page to about 250"
+tried = "A site for PMs and AI team leads: the loop told only on the home page, its evidence only on Evidence pages, each capability's long material collapsed under More detail, the record and the full detail in an appendix; three menu items instead of four with notes on every item."
+result = "Visible words: home 1,701 to 351; Knowledge Engine 1,682 to 245; Signal Forge 559 to 203; Agent Studio 867 to 243; Systematic Credit 1,158 to 210; prototype results 1,092 to about 460 of prose. No number changed and every page kept its address."
+outcome = "worked"
+gist = "For busy readers, tell each idea once, put the proof one click away and the full record two clicks away; shortening comes mostly from removing repetition, not from cutting evidence."
+evidence = ["web/app/page.tsx", "web/app/capabilities/[id]/page.tsx", "web/app/appendix/page.tsx", "docs/decisions/0049-site-for-pm-readers.md"]
+
+[[finding]]
 id = "F110"
 date = "20261208T0151"
 area = "context"
