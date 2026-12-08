@@ -3,12 +3,13 @@ import Link from "next/link";
 import { site } from "@/lib/data";
 import { pct } from "@/lib/format";
 import { Icon, type IconName } from "@/components/Icon";
-import { PrototypeLoop, CauseBars, KnownByT, CandidateStrip, ScoreBands, TradeZones, ReturnPaths } from "@/components/FlywheelDemo";
+import { CauseBars, KnownByT, CandidateStrip, ScoreBands, TradeZones, ReturnPaths } from "@/components/FlywheelDemo";
 
-export const metadata = { title: "How the flywheel works" };
+export const metadata = { title: "Prototype results" };
 
-// The short version: one sentence, one chart and one result per stage. Every step, table and
-// limit is on /flywheel/detail/.
+// Evidence · Prototype results (ADR-0049): the loop run on a simulated market, one sentence, one
+// chart and one result per stage, for a PM or a team lead. Every step, table and limit is in the
+// appendix (/flywheel/detail/, /notebook/flywheel/).
 function Stage({ id, k, n, name, icon, job, chartTitle, takeaway, children }: {
   id: string; k: string; n: string; name: string; icon: IconName; job: string;
   chartTitle: string; takeaway: React.ReactNode; children: React.ReactNode;
@@ -22,7 +23,7 @@ function Stage({ id, k, n, name, icon, job, chartTitle, takeaway, children }: {
         </div>
         <p className="stage-job">{job}</p>
         <p className="stage-take">{takeaway}</p>
-        <Link href={`/flywheel/detail/#${id}`} className="cap-more">The steps inside <Icon name="arrow" size={14} /></Link>
+        <Link href={`/flywheel/detail/#${id}`} className="cap-more">Full detail <Icon name="arrow" size={14} /></Link>
       </div>
       <figure className="stage-fig">
         <figcaption>{chartTitle}</figcaption>
@@ -43,10 +44,10 @@ export default function HowItWorks() {
   return (
     <>
       <section className="brief-head">
-        <span className="label">Prototype · how it works</span>
-        <h1>Five stages, one loop</h1>
-        <p className="lede">Once a quarter the loop reads what is known, forecasts downgrades, tests its ideas, trades
-          and checks the result. It runs on a simulated market where the true causes are known.</p>
+        <span className="label">Evidence · prototype results</span>
+        <h1>The loop, run on a simulated market</h1>
+        <p className="lede">We built a credit market where the true causes of downgrades are known, then let the loop
+          run once a quarter: know, signal, test, invest, learn. Because the answers are known, every claim can be checked.</p>
         <div className="pills">
           <span className="tg tg-led"><Icon name="database" size={13} />{D.issuers} issuers, {D.quarters} quarters</span>
           <span className="tg tg-sign"><Icon name="refresh" size={13} />{D.turns} turns of the loop</span>
@@ -54,73 +55,54 @@ export default function HowItWorks() {
         </div>
       </section>
 
-      <section className="panel">
-        <div className="panel-head">
-          <div><span className="label">The overall flow</span><h2>What happens every quarter</h2></div>
-          <Link href="/flywheel/detail/" className="cap-more">The detailed version <Icon name="arrow" size={14} /></Link>
-        </div>
-        <div className="fw-wrap">
-          <PrototypeLoop issuers={D.issuers} turns={D.turns} />
-          <ol className="fw-list">
-            {([["knowledge", "Know", "Knowledge Engine", "Keeps what was public on each day."],
-              ["signals", "Signal", "Signal Forge", "Turns data into downgrade probabilities."],
-              ["studio", "Explore", "Autonomous Agent Studio", "Tests every idea and approves few."],
-              ["credit", "Invest", "Systematic Credit", "Trades only where it covers the cost."],
-              ["learn", "Learn", "Outcomes", "Checks the result a year later and writes it back."]] as [string, string, string, string][]).map(([k, h, name, d], i) => (
-              <li key={h} className={`k-${k}`}><span className="fw-n">{i + 1}</span><span><span><b>{name}</b><span className="fw-verb">{h}</span></span><span className="fw-d">{d}</span></span></li>
-            ))}
-          </ol>
-        </div>
-      </section>
-
       <Stage id="world" k="learn" n="The test track" name="Simulated Market" icon="database"
-        job="An exam with an answer key: rising leverage and shocks on some market themes cause downgrades. Ten decoy fields and one decoy theme cause nothing."
+        job="An exam with an answer key: rising leverage and some market shocks cause downgrades. Ten decoy fields cause nothing."
         chartTitle="Downgraded within a year, by how fast the field rose"
         takeaway={<>Fastest-rising leverage: <b>{pct(real[real.length - 1], 1)}</b> downgraded. Slowest: <b>{pct(real[0], 1)}</b>. The decoy shows no pattern.</>}>
         <CauseBars w={W} />
       </Stage>
 
       <Stage id="know" k="knowledge" n="Stage 1 · Know" name="Knowledge Engine" icon="book"
-        job="Every record carries the day it became public. A decision on day t reads nothing published later."
+        job="Every record carries the day it became public, so no decision can read the future."
         chartTitle="What a decision on day t is allowed to read"
         takeaway={<>Over {A.seeds} markets, <b>{A.traces.early}</b> outcomes were visible early.</>}>
         <KnownByT />
       </Stage>
 
       <Stage id="signal" k="signals" n="Stage 2 · Signal" name="Signal Forge" icon="activity"
-        job={`Makes ${N} candidate signals from financials, spreads and text. It forecasts; it does not judge.`}
+        job={`Makes ${N} candidate signals from financials, spreads and text.`}
         chartTitle="Did high scores mean more downgrades?"
         takeaway={<>By the leverage signal, scored above {pct(top.lo)}: <b>{pct(top.rate, 1)}</b> downgraded. Below {pct(low.hi)}: <b>{pct(low.rate, 1)}</b>.</>}>
         <ScoreBands s={D.signal} />
       </Stage>
 
-      <Stage id="explore" k="studio" n="Stage 3 · Explore" name="Autonomous Agent Studio" icon="bot"
-        job="Tests every candidate on periods it was not fitted on. The more it tries, the higher the bar."
+      <Stage id="explore" k="studio" n="Stage 3 · Test" name="Agent Studio" icon="bot"
+        job="The Evaluator (the referee every idea must pass) tests each candidate on unseen periods. The more it tries, the higher the bar."
         chartTitle={`${N} candidates, ${passed.length} passed`}
         takeaway={<><b>{passed.length}</b> of {N} passed. {passed.every((c: any) => c.caused) ? "No decoy passed." : "A decoy passed."}</>}>
         <CandidateStrip rows={D.explore} pPass={D.p_pass} />
       </Stage>
 
       <Stage id="invest" k="credit" n="Stage 4 · Invest" name="Systematic Credit" icon="briefcase"
-        job={`Holds less of a name when its downgrade risk is high enough to cover trading costs. Three limits apply: per name, per theme (${pct(P.theme_cap, 1)} of the book) and on turnover.`}
+        job={`Holds less of a name only when its downgrade risk covers trading costs, within limits per name, per theme (${pct(P.theme_cap, 1)} of the book) and on turnover.`}
         chartTitle="What the book does at each excess over the average rate"
         takeaway={<>Only <b>{pct(D.signal.zones.underweight)}</b> of the leverage signal&apos;s scores were high enough to trade. Largest weight on one theme: <b>{pct(D.live.theme_weight, 2)}</b>.</>}>
         <TradeZones d={D} />
       </Stage>
 
       <Stage id="learn" k="learn" n="Stage 5 · Learn" name="Outcomes" icon="refresh"
-        job="A year later, compares each score and decision with what happened and writes it back to stage 1."
+        job="A year later, checks each decision against what happened and feeds it back."
         chartTitle="Return against the benchmark, after costs, cumulative"
-        takeaway={<>The book ended <b>{pct(D.live.net[last], 2)}</b> ahead of its benchmark. With the leverage cause switched off: <b>{pct(D.stopped.net[last], 2)}</b>. The Studio began withdrawing the signals that read it at turn {D.stopped.stop_turn}, and the rules on market shocks kept working.</>}>
+        takeaway={<>The book ended <b>{pct(D.live.net[last], 2)}</b> ahead of its benchmark. With the leverage cause switched off: <b>{pct(D.stopped.net[last], 2)}</b>. The signals that read it were withdrawn from turn {D.stopped.stop_turn}.</>}>
         <ReturnPaths live={D.live} stopped={D.stopped} />
       </Stage>
 
       <section id="pm" className="panel k-knowledge">
         <div className="panel-head">
           <div><span className="label">The person in the loop</span><h2>A PM&apos;s rule sits the same exam</h2></div>
-          <Link href="/flywheel/detail/#pm" className="cap-more">Insights and views <Icon name="arrow" size={14} /></Link>
+          <Link href="/flywheel/detail/#pm" className="cap-more">Full detail <Icon name="arrow" size={14} /></Link>
         </div>
-        <p className="stage-job">A scripted PM states {PM.skills.length} rules of thumb. Each is traded only after the judge approves it.</p>
+        <p className="stage-job">A scripted PM states {PM.skills.length} rules of thumb. Each trades only after the Evaluator approves it.</p>
         <div className="tw"><table><tbody>
           <tr><th>The PM&apos;s rule</th><th>Verdict</th><th>Downgraded after it fired</th><th>Same issuers, otherwise</th></tr>
           {PM.skills.map((k: any) => (
@@ -135,25 +117,21 @@ export default function HowItWorks() {
 
       <section className="grid two">
         <div className="card"><h3>What this shows</h3><ul>
-          <li>The five stages run as one loop.</li>
-          <li>It finds the real cause and rejects the decoys.</li>
-          <li>Nothing reads the future.</li>
+          <li>The five steps run as one loop.</li>
+          <li>It finds the real cause, rejects the decoys and never reads the future.</li>
           <li>A signal that stops working is withdrawn.</li>
         </ul></div>
         <div className="card"><h3>What it does not show</h3><ul>
-          <li>The market is simulated; no real data is used.</li>
-          <li>The planted causes are strong on purpose: this shows the machine, not a strategy.</li>
+          <li>The market is simulated and its causes are strong on purpose: this tests the machine, not a strategy.</li>
           <li>The PM and every agent are scripts.</li>
-          <li>The theme limit about halves the return over the {A.seeds} markets and is not shown to prevent a loss.</li>
-          <li>The check that withdraws a signal can also withdraw one that still works.</li>
-          <li>The charts are one market of {A.seeds}, chosen as the first where the causes were found and the rules approved; the tests cover all {A.seeds}.</li>
+          <li>The charts show one market of {A.seeds}; the tests cover all {A.seeds}.</li>
         </ul>
-        <Link href="/flywheel/detail/" className="cap-more">Every limit, in the detailed version <Icon name="arrow" size={14} /></Link></div>
+        <Link href="/appendix/" className="cap-more">Every limit, in the appendix <Icon name="arrow" size={14} /></Link></div>
       </section>
 
       <section>
         <p className="small muted">Source: <code>{F.source.replace("summary", "demo")}</code>, market {D.seed} of the run of commit <span className="mono">{D.commit}</span>.
-          {" "}<Link href="/flywheel/detail/">The detailed version →</Link> <Link href="/notebook/flywheel/">The acceptance tests →</Link></p>
+          {" "}Full detail: <Link href="/flywheel/detail/">the loop step by step →</Link> <Link href="/notebook/flywheel/">the acceptance tests →</Link></p>
       </section>
     </>
   );

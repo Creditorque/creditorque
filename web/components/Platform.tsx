@@ -1,42 +1,9 @@
-// The three diagrams of the target design: the platform flywheel, the Autonomous Agent Studio's
-// inner flywheel with its components, and the Knowledge Engine's component stack (read bottom-up).
+// Two diagrams of the target design: the Agent Studio's inner loop with its components, and the
+// Knowledge Engine's component stack (read bottom-up). The home page draws the platform loop itself.
 // The AI team operates all of it; the PM provides notes, asks questions, reads insights
 // and signs off.
 import { Flywheel } from "./Flywheel";
 import { Icon, type IconName } from "./Icon";
-
-export function PlatformFlywheel() {
-  const list: [string, string, string, string, string?][] = [
-    ["knowledge", "Know", "Knowledge Engine", "A knowledge layer linking issuers, macro themes and market events; the PM's skills held as data and run on it; the context graph of past decisions.", "Provides notes; receives insights and alerts"],
-    ["signals", "Signal", "Signal Forge", "Makes any signal on its list, primarily from bond time series and unstructured data, each with its forecast history. It gives no verdict.", "Scores for names held or under review"],
-    ["studio", "Explore", "Autonomous Agent Studio", "A catalogue of agents and ready-made teams that generate, test and evaluate investment hypotheses, with the two engines as their tools (smaller loop below). Only what passes the Evaluator, a referee the proposer cannot overrule, leaves the Studio.", "Poses a question, picks a team"],
-    ["credit", "Invest", "Systematic Credit", "Universe, alpha, risk, cost, construction, execution, attribution: agents build the book from approved signals and skills; fixed code enforces costs and limits on every proposal.", "Signs off each strategy and its limits"],
-    ["learn", "Learn", "Outcomes", "What happened (returns, calls, downgrades) and what the PM decided, recorded as decision traces and credited to the idea behind each position.", "Decisions and alert ratings feed back"],
-  ];
-  return (
-    <div className="fw-wrap">
-      <Flywheel id="fw-main" label="Platform flywheel: Know, Signal, Explore, Invest, Learn, then back to Know"
-        stages={[
-          { icon: "book", title: "Know", sub: "Knowledge Engine", k: "knowledge", href: "/capabilities/knowledge/" },
-          { icon: "activity", title: "Signal", sub: "Signal Forge", k: "signals", href: "/capabilities/signals/" },
-          { icon: "bot", title: "Explore", sub: "Agent Studio", k: "studio", href: "/capabilities/studio/" },
-          { icon: "briefcase", title: "Invest", sub: "Systematic Credit", k: "credit", href: "/capabilities/credit/" },
-          { icon: "refresh", title: "Learn", sub: "Outcomes", k: "learn" },
-        ]}
-        arcs={["facts, links, insights", "forecasts for any recipe",
-          "approved signals and skills only", "trades, P&L, PM decisions", "outcomes, decision traces"]}
-        hub={<><span className="fw-hub-ico"><Icon name="users" size={20} /></span><b>AI team</b>
-          <span>runs every turn</span><span className="tg tg-check"><Icon name="shield" size={12} />Evaluator referees</span><span className="tg tg-pm"><Icon name="user" size={12} />PM: provides, asks, signs off</span></>} />
-      <ol className="fw-list">{list.map(([k, h, cap, d, pm], i) => (
-        <li key={h} className={`k-${k}`}>
-          <span className="fw-n">{i + 1}</span>
-          <span><b>{h}</b> <span className="ax-role fw-cap">{cap}</span><span className="fw-d">{d}</span>
-            {pm && <span className="tg tg-pm"><Icon name="user" size={12} />PM: {pm}</span>}</span>
-        </li>
-      ))}</ol>
-    </div>
-  );
-}
 
 export function StudioLoop() {
   const parts: [IconName, string, string, boolean][] = [

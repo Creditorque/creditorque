@@ -91,12 +91,12 @@ export default function HowItWorks() {
   return (
     <>
       <section className="brief-head">
-        <span className="label">Prototype · how it works, in detail</span>
+        <span className="label">Appendix · the loop, step by step</span>
         <h1>Five stages, one loop, shown on one simulated market</h1>
         <p className="lede">The flywheel turns once per quarter. Each stage does one job and hands one thing to the next;
           the last stage feeds the first. A scripted PM tells the loop three rules of thumb, and the loop tests them
           like any signal. Below is the whole loop, then each stage: one chart from a single simulated market, and
-          the steps it runs inside. <Link href="/flywheel/">The short version →</Link></p>
+          the steps it runs inside. <Link href="/flywheel/">The short version: prototype results →</Link></p>
         <div className="pills">
           <span className="tg tg-led"><Icon name="database" size={13} />{D.issuers} issuers, {D.quarters} quarters</span>
           <span className="tg tg-sign"><Icon name="refresh" size={13} />{D.turns} turns of the loop</span>

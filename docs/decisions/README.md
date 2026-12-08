@@ -63,3 +63,4 @@ Status: proposed | accepted | superseded by NNNN    Date: YYYYMMDDTHHMM ET
 | [0045](0045-context-layer-prototype.md) | A Context Layer prototype: Graphiti on FalkorDB, a separate service, a hidden page | superseded in part by 0046 |
 | [0046](0046-context-layer-on-the-crediverse-site.md) | The Context Layer page moves to the site; anyone may read, the passcode adds | superseded in part by 0047 |
 | [0047](0047-product-name-creditorque.md) | The product is renamed CrediTorque at creditorque.com; the menu is grouped in four items with panels, one sheet on a phone | accepted |
+| [0049](0049-site-for-pm-readers.md) | The site is rewritten for PMs and AI team leads: three menu items (Capabilities, Context Layer, Evidence), a short home page and capability pages, the long material in an appendix; every page keeps its address | accepted |

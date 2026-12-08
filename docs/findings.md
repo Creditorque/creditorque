@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 46 · Did not work: 17 · Mixed: 22 · Caught before it mattered: 22
+Worked: 47 · Did not work: 17 · Mixed: 22 · Caught before it mattered: 22
 
 ## Gist: worked
 
@@ -56,6 +56,7 @@ Worked: 46 · Did not work: 17 · Mixed: 22 · Caught before it mattered: 22
 - **F102** When a library records that something changed but not why, its own timestamps can name the cause, as long as the order of events it saw matches the order they happened.
 - **F104** To show a graph interface at scale, generate the data by rules with the same shapes the real pipeline writes; it costs nothing and its planted causes give the reader something to find.
 - **F107** A menu that names each page with a note lets the reader see where a page sits before opening it.
+- **F109** For busy readers, tell each idea once, put the proof one click away and the full record two clicks away; shortening comes mostly from removing repetition, not from cutting evidence.
 
 ## Gist: did not work
 
@@ -934,3 +935,11 @@ Worked: 46 · Did not work: 17 · Mixed: 22 · Caught before it mattered: 22
 - Tried: Four menu items in the order a reader meets the work (Platform, Flywheel, Context Layer, Lab Notebook), each with a panel naming its pages and what each holds; the current item underlined and the current page marked; one sheet on a phone.
 - Result: Every page of the site is one hover or tap from the header, where before the capability pages and the notebook's sections were reached only through index pages. Checked in a browser on desktop and at 390 px in both themes; the static build passes.
 - Evidence: `web/components/Nav.tsx`, `web/app/globals.css`, `docs/design/07_site_and_reports.md`
+
+### F109 · 20261208T0150 · site — Telling each idea once cut the home page from about 1,700 visible words to about 350 and each capability page to about 250
+
+**Outcome: Worked.** For busy readers, tell each idea once, put the proof one click away and the full record two clicks away; shortening comes mostly from removing repetition, not from cutting evidence.
+
+- Tried: A site for PMs and AI team leads: the loop told only on the home page, its evidence only on Evidence pages, each capability's long material collapsed under More detail, the record and the full detail in an appendix; three menu items instead of four with notes on every item.
+- Result: Visible words: home 1,701 to 351; Knowledge Engine 1,682 to 245; Signal Forge 559 to 203; Agent Studio 867 to 243; Systematic Credit 1,158 to 210; prototype results 1,092 to about 460 of prose. No number changed and every page kept its address.
+- Evidence: `web/app/page.tsx`, `web/app/capabilities/[id]/page.tsx`, `web/app/appendix/page.tsx`, `docs/decisions/0049-site-for-pm-readers.md`

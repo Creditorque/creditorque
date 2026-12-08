@@ -30,7 +30,7 @@ export default function Progress() {
   return (
     <>
       <section>
-        <span className="label">Lab Notebook · Progress</span>
+        <span className="label">Appendix · Progress</span>
         <h1>What the platform could do at each release</h1>
         <p className="lede">Each release is a tagged commit. The counts below are read from the files committed at
           that tag, so they show what existed then, not what was rerun later. Separately, every end-to-end run

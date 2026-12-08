@@ -161,15 +161,29 @@ flowchart BT
 | `/flywheel/` | how the prototype works, for a reader who will not open the notebook: the loop as one ring, then three strategies followed through the five stages (the real cause goes all the way round, a decoy stops at the judge, and the real cause in the market where it is switched off is retired by its own track record), then one panel per stage (its job, what it takes in and hands on, one chart from a single simulated market and one sentence saying what the chart shows; under it the stage's internal workflow as four or five numbered steps, whose constants come from the same file). Data: `reports/flywheel/demo.json` |
 | `/notebook/` and `/notebook/{journey,progress,flywheel,trials,p1,p2,p3,p4,p5,journal,decisions}/` | technical pages, as in v0; p5 added with its first run; progress added with the capability history (ADR-0032); flywheel added when the prototype's loop closed: its acceptance run from `reports/flywheel/summary.json`, one row per condition and one square per seed. The home page carries one band with four of its counts, the only build result shown there, because a reader of the target architecture should learn at once that the loop has been run. The index `/notebook/` is grouped in the order of the platform flywheel: the whole loop (the prototype's results and the walk-through), then one row per stage with its component name and the pages holding its evidence, then the record of the build (journey, trials, progress, journal, decisions); the reproduce commands sit in one collapsed table |
 
-The header menu (`web/components/Nav.tsx`, revised 20261208T0117, [ADR-0047](../decisions/0047-product-name-creditorque.md))
-has four items in the order a reader meets the work: `Platform` (the home page and the four
-capability pages), `Flywheel` (how it works, in detail, and its acceptance tests), `Context Layer`
-(a plain link marked Live, the one page that reads a live service) and `Lab Notebook` (its index,
-the five module results, and the record of the build). Each item with pages opens a panel that
-names every page with a one-line note, so a reader sees where a page sits before opening it; the
-item holding the current page is underlined and the page is marked in the panel. A panel opens on
-hover or click and closes on Escape, a click outside or a change of page. Below 760 px wide the
-items fold into one `Menu` sheet with every page listed. The brand link goes to `/`.
+The header menu (`web/components/Nav.tsx`, revised 20261208T0150,
+[ADR-0049](../decisions/0049-site-for-pm-readers.md), superseding the four items of ADR-0047)
+has three items for a PM or a AI team lead: `Capabilities` (the four capability pages, each
+with a three-to-five-word note, since a product name alone does not say what the page is),
+`Context Layer` (a plain link marked Live, the one page that reads a live service) and `Evidence`
+(prototype results at `/flywheel/`, module results at `/notebook/`, what worked and what did not
+at `/notebook/journey/`, and the appendix at `/appendix/`). The brand link goes to `/`, so no
+item repeats it. The item holding the current page is underlined and the page is marked in its
+panel; a page of the appendix marks the Appendix item. A panel opens on hover or click and closes
+on Escape (focus returns to its button), a click outside, a click on any of its links or a change
+of page. Below 760 px wide the items fold into one `Menu` sheet. The footer links the prototype
+results, the module results and the appendix.
+
+Routes since ADR-0049 (every earlier address still serves a page, so no redirect is needed):
+
+| Route | View | Audience |
+|---|---|---|
+| `/` | what the platform does for a PM (three lines), the loop in five one-line steps, the proof on a simulated market (four counts and what it does not show), a pointer to the Context Layer; about 350 words | PM, team lead |
+| `/capabilities/{knowledge,signals,studio,credit}/` | what the PM gets, status, how it is checked (two numbers), the main built risks and their control, the honest limit; about 250 words. The problem, the design diagrams, every measure, every risk and the next steps sit in a collapsed "More detail" | PM, team lead |
+| `/flywheel/` | Evidence · prototype results: the loop on a simulated market, one sentence, one chart and one result per stage, the PM's rules through the Evaluator, what it shows and does not | PM, team lead |
+| `/notebook/` | Evidence · module results: one row per step with what was built on public data and the page holding its numbers (`/notebook/p1/` to `/notebook/p5/`) | team lead |
+| `/notebook/journey/` | Evidence · what worked, what did not | team lead |
+| `/appendix/` | index of the full detail: the loop step by step (`/flywheel/detail/`), the acceptance tests (`/notebook/flywheel/`), trials, decisions, journal, progress, the record counts and the reproduce commands | anyone who wants every number |
 
 Interactive parts (filters, expandable trial rows, the legacy hash redirect, the active tab) are
 client components; everything else renders on the server at build time. Smoke checks: the
@@ -178,7 +192,10 @@ reads a report file directly. CI type-checks and builds the app.
 
 ### 7.3 Product name and the home page as the architecture (20261121)
 
-The site was named Crediverse (`web/lib/brand.ts`); since 20261208T0117 it is CrediTorque, served at creditorque.com ([ADR-0047](../decisions/0047-product-name-creditorque.md)). The home page shows the target architecture
+The site was named Crediverse (`web/lib/brand.ts`); since 20261208T0117 it is CrediTorque, served at creditorque.com ([ADR-0047](../decisions/0047-product-name-creditorque.md)).
+Since 20261208T0150 the home page is the short page of §7.2 for a PM or a team lead
+([ADR-0049](../decisions/0049-site-for-pm-readers.md)); the architecture diagrams moved to the
+capability pages' "More detail". What follows describes the home page from 20261121 to then. The home page showed the target architecture
 only: a header, the architecture diagram, one card per capability (what it does for the PM, how
 it is checked, its key risk and control), how a request flows from the PM's question to a
 portfolio, and the four design rules. Build status, results and plans are left to
@@ -340,7 +357,8 @@ alternatives, a decision record.
 | Findings register separate from the journal | A lesson buried in a dated narrative entry is hard to compare across the build; one line per tried idea with a fixed outcome vocabulary makes "what worked, what did not" a list. The journal stays the evidence. | Findings and journal start to disagree; then generate one from the other. |
 | System fonts, no external requests | A link-only site should not send each visitor's address to a third party; system font stacks cost nothing to load. | A typeface is needed that system stacks lack; then host it with the site. |
 | No chart library | The v0 charts are a dot plot, a bar-in-cell table and a line; a library adds a dependency and a version to pin for no gain. | A chart needs zoom, brushing or many series. |
-| Home page shows the architecture only | A reader judging the design needs the parts, their links, who uses each and the controls on one page; build progress mixed in makes them separate the design from its current state. Progress and evidence stay one click away on each capability page and in the Lab Notebook. | Readers need the build state first, for example a progress review. |
+| Home page for a PM, in about 350 words (ADR-0049, replacing "architecture only") | The readers are PMs and AI team leads, who decide in a few minutes whether the work matters to them; they need what it does for a PM, the loop, the proof and its limits, not every component. The full design and every number stay one click away (capability pages' More detail, Evidence, Appendix). Each idea is told once: the loop on the home page, its evidence on Evidence pages. | Readers ask for the architecture on the first page, for example a design review. |
+| Home page shows the architecture only (20261121 to 20261208, superseded) | A reader judging the design needs the parts, their links, who uses each and the controls on one page; build progress mixed in makes them separate the design from its current state. Progress and evidence stay one click away on each capability page and in the Lab Notebook. | Readers need the build state first, for example a progress review. |
 | Four capabilities, each with an evaluation and a risk table | A capability is kept only if removing it loses value the others cannot cover: bought data is an input, and validation is a step inside autonomous research (generate, test, evaluate), not a separate product. A capability without a stated measure and its failure modes cannot be trusted with decisions. | A reader needs a capability the four cannot express, or the Evaluator becomes a service used outside the Studio. |
 | Next.js with static export, not a hand-written page | Pages rendered to HTML at build time keep the no-server property, while components, escaping by default and type checks against the data shape remove the failure modes of string templates (ADR-0026). | The build step costs more than it saves, or the site needs live data. |
 | Motion only in CSS, one scene per page | Animations run by the compositor stay smooth while scripts run, and a scene written as per-element delays can be read in the markup and switched off with one rule for readers who prefer reduced motion. A scene that performs a real result (from the reports) explains it; motion on every block would only distract. | A chart needs interaction a CSS timeline cannot express. |

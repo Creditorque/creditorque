@@ -2603,3 +2603,22 @@ click outside, and at 390 px in both themes with no horizontal scroll; the stati
 Evidence: `docs/decisions/0047-product-name-creditorque.md`, `web/components/Nav.tsx`,
 `web/components/Mark.tsx`, `docs/design/07_site_and_reports.md`.
 Tags:     decision | fix
+
+
+## 20261208T0150 — The site is rewritten for PMs and AI team leads
+
+Context:  the owner found the menu repetitive and the flywheel material too long for its readers,
+PMs and AI team leads. The five-stage story was told on four pages; the home page ran to
+about 1,700 words.
+Decision: ADR-0049, the owner's choice of three options. Three menu items (Capabilities, Context
+Layer, Evidence); a home page of about 350 words; capability pages of about 250 words with the
+rest collapsed; Evidence holds prototype results, module results and what worked; an appendix
+holds the long pages and the record. Every page keeps its address.
+Result:   visible words: home 1,701 to 351, capability pages 559-1,682 to 203-245, prototype
+results 1,092 to about 460 of prose. No number changed. No page scrolls sideways at 390 px in
+either theme. On a phone the home loop was first shown twice (the ring folds into a list above
+the list of steps); the ring is now hidden there.
+Evidence: `docs/decisions/0049-site-for-pm-readers.md`, `docs/design/07_site_and_reports.md`,
+`web/app/page.tsx`, `web/app/capabilities/[id]/page.tsx`, `web/app/appendix/page.tsx`,
+`web/components/Nav.tsx`.
+Tags:     decision

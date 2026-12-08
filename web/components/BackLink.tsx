@@ -2,8 +2,15 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-// Technical pages link back to the notebook index; the index itself does not.
+// Pages under /notebook/ link back to where they are listed (ADR-0049): a module's results to
+// Module results, the record of the build to the Appendix. The index and the journey (an Evidence
+// item of its own) have no back link.
+const APPENDIX = ["trials", "journal", "decisions", "progress", "flywheel"];
+
 export function BackLink() {
-  const p = usePathname().replace(/\/$/, "");
-  return p === "/notebook" ? null : <Link className="small" href="/notebook/">← Lab Notebook</Link>;
+  const page = usePathname().replace(/\/$/, "").split("/")[2] ?? "";
+  if (!page || page === "journey") return null;
+  return APPENDIX.includes(page)
+    ? <Link className="small" href="/appendix/">← Appendix</Link>
+    : <Link className="small" href="/notebook/">← Module results</Link>;
 }
