@@ -2483,3 +2483,29 @@ accepted nor rejected.
 Evidence: `docs/design/flywheel/plans/v1.13.0_options.md`, `README.md` (M9),
 `docs/design/flywheel/README.md`.
 Tags:     decision | cut
+
+
+## 20261207T2115 — A Context Layer prototype: pasted text becomes a dated graph, on its own
+
+Context:  the owner asked for a small context layer for the Knowledge Engine: paste news or notes
+about issuers and bonds, see them become a graph at once, search it, keep several graphs, with a
+page on the institute site that works once deployed on Vercel. Graphiti, a pip-installed graph
+database, no Docker, Claude, no PDF for now, nothing shared with the flywheel.
+Decision: ADR-0045. Graphiti on FalkorDB: the embedded Lite file locally, FalkorDB Cloud when
+deployed, because a serverless function keeps nothing between requests. Embeddings through
+OpenRouter (Anthropic has none). A separate package `context_layer/` and its own Vercel project;
+the page on the institute site behind a passcode, with daily limits. Docling dropped: pasted text
+needs no parsing and Docling would not fit in a function.
+Result:   20 tests on a real FalkorDB Lite file with a fake in place of the models, and a browser
+check of the page against the local API on an invented demonstration graph. A first review found
+four things, fixed: a background index build on every read, a dated search crowded out by later
+facts, no limit on searches, totals that ignored the date. A second review found two more, fixed:
+the deployed dependencies lacked the FalkorDB client, and a dated view still leaked later texts
+through a fact's sources, its end date and entity summaries. Not yet run with the real models (the
+keys are not in this repository's environment) and not yet deployed.
+Learned:  FalkorDB has no `EXISTS` subquery, so the date filter collects the episodes published by
+then first; Graphiti's FalkorDB driver builds indices in the background whenever a driver is made.
+Next:     a live ingest to measure calls, time and quality; then deployment.
+Evidence: `docs/decisions/0045-context-layer-prototype.md`, `docs/design/09_context_layer.md`,
+`context_layer/`.
+Tags:     decision | experiment

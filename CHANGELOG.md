@@ -4,6 +4,10 @@ Version format: `<compact timestamp>_v<semver>` (US Eastern).
 
 ## Unreleased
 
+- **context_layer** v0.1.0 (ADR-0045, F100; design 09): a separate service that turns pasted
+  text into a dated knowledge graph (Graphiti on FalkorDB, Claude extraction, OpenRouter
+  embeddings), with several graphs, a view that grows by neighbours, search, a "known as of"
+  date, a passcode and daily limits. Its page lives on another site. Not yet deployed.
 - **flywheel** core and rings (ADR-0043, F98; system v1.11.0): the loop runs its core by
   default and each extension (`inputs`, `pm`, `events`, `theme-cap`) only when named with
   `--rings`; the acceptance test is over the conditions of what ran, nine for the core and

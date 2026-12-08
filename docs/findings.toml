@@ -1101,3 +1101,14 @@ result = "The verdict and 60 run summaries equal v1.11.0 apart from the new keys
 outcome = "mixed"
 gist = "Pass-or-fail conditions say a process can be trusted; the units of the person who runs the book show what it is doing, here a trading limit cut in most turns. A ratio annualised by a square-root rule is a claim about independence: check it against yearly sums."
 evidence = ["docs/decisions/0044-flywheel-pm-scorecard.md", "docs/design/flywheel/reports/v1.12.0.md", "flywheel/learn.py", "flywheel/run.py", "tests/flywheel/test_scorecard.py"]
+
+[[finding]]
+id = "F100"
+date = "20261207T2115"
+area = "context"
+title = "Pasted text becomes a dated knowledge graph on Graphiti and FalkorDB; the date filter and the limits hold under test, the models are not yet measured"
+tried = "ADR-0045. A separate package: Graphiti with Claude Haiku for extraction and OpenRouter embeddings, FalkorDB Lite locally and FalkorDB Cloud when deployed, a FastAPI service with a passcode and daily limits, and a Sigma.js page on the institute site. A fact is known as of t when a text stating it was published by t."
+result = "20 tests pass on a real FalkorDB Lite file with a fake in place of the models; the page draws an invented 11-entity, 16-fact graph and its 6-fact state as of an earlier date. Two reviews found six faults, all fixed: a background index build on every read, a dated search crowded out by later facts, unlimited searches, totals that ignored the date, a deployed service missing its database client, and a dated view that still showed later sources, end dates and summaries. Not yet run with the real models or deployed."
+outcome = "mixed"
+gist = "Time belongs to the text, not the fact: filter by when a statement was published, and make every field shown (totals, sources, end dates, summaries) obey the same date, or it leaks what came later."
+evidence = ["docs/decisions/0045-context-layer-prototype.md", "docs/design/09_context_layer.md", "context_layer/context_layer/store.py", "context_layer/tests/test_store.py", "context_layer/tests/test_app.py"]

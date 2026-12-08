@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 43 · Did not work: 17 · Mixed: 20 · Caught before it mattered: 19
+Worked: 43 · Did not work: 17 · Mixed: 21 · Caught before it mattered: 19
 
 ## Gist: worked
 
@@ -867,3 +867,11 @@ Worked: 43 · Did not work: 17 · Mixed: 20 · Caught before it mattered: 19
 - Tried: ADR-0044. A scorecard computed from each run's turn log: active return and tracking error a year (4 summed quarters, sqrt(4) deviations), information ratio, maximum drawdown of the cumulative active return, turnover, cost share. Measured, not judged: no condition and no bar. Predicted before the run: an information ratio too high to believe, a drawdown near zero, a very small tracking error. Core, development seeds 100-119 first, then seeds 0-19; both repeated unchanged after a review added the per-turn `turnover_scaled`, with equal results.
 - Result: The verdict and 60 run summaries equal v1.11.0 apart from the new keys. Seeds 0-19, cause holds: active return 0.111% a year, tracking error 0.078%, information ratio 1.42 (0.78 to 1.82, above 1 in 14 of the 16 seeds with a book; standard error per seed about 0.34), largest drawdown 0.143%, turnover 19.7% a year against a limit of 20%, which scaled the trades in 608 of 704 turns, cost share 25%. The quarterly returns have a lag-1 autocorrelation of 0.20, and from yearly sums the ratio is 1.11. Cause stops: -0.014% a year (-0.155% over 11 years), ratio -0.54, median drawdown 0.171%, which is mostly the total loss restated. Development seeds: ratio 1.59 (0.26 to 2.43; 1.46 from yearly sums), tracking error 0.076%. The return, tracking error and drawdown are medians of 20 seeds, four of them flat at zero. The prediction held for size and failed for the ratio. A review corrected four claims of the first draft; whether a looser turnover limit would earn more was not run.
 - Evidence: `docs/decisions/0044-flywheel-pm-scorecard.md`, `docs/design/flywheel/reports/v1.12.0.md`, `flywheel/learn.py`, `flywheel/run.py`, `tests/flywheel/test_scorecard.py`
+
+### F100 · 20261207T2115 · context — Pasted text becomes a dated knowledge graph on Graphiti and FalkorDB; the date filter and the limits hold under test, the models are not yet measured
+
+**Outcome: Mixed.** Time belongs to the text, not the fact: filter by when a statement was published, and make every field shown (totals, sources, end dates, summaries) obey the same date, or it leaks what came later.
+
+- Tried: ADR-0045. A separate package: Graphiti with Claude Haiku for extraction and OpenRouter embeddings, FalkorDB Lite locally and FalkorDB Cloud when deployed, a FastAPI service with a passcode and daily limits, and a Sigma.js page on the institute site. A fact is known as of t when a text stating it was published by t.
+- Result: 20 tests pass on a real FalkorDB Lite file with a fake in place of the models; the page draws an invented 11-entity, 16-fact graph and its 6-fact state as of an earlier date. Two reviews found six faults, all fixed: a background index build on every read, a dated search crowded out by later facts, unlimited searches, totals that ignored the date, a deployed service missing its database client, and a dated view that still showed later sources, end dates and summaries. Not yet run with the real models or deployed.
+- Evidence: `docs/decisions/0045-context-layer-prototype.md`, `docs/design/09_context_layer.md`, `context_layer/context_layer/store.py`, `context_layer/tests/test_store.py`, `context_layer/tests/test_app.py`

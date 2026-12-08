@@ -1,4 +1,4 @@
-.PHONY: setup test flywheel-test lint fmt site site-build site-dev site-serve capability e2e flywheel-version flywheel-component
+.PHONY: setup test flywheel-test context-test lint fmt site site-build site-dev site-serve capability e2e flywheel-version flywheel-component
 
 setup:
 	uv sync
@@ -9,6 +9,10 @@ test:
 # The flywheel stands alone (ADR-0034): its own tests, without the older modules.
 flywheel-test:
 	uv run pytest tests/flywheel -q
+
+# The Context Layer stands alone (ADR-0045): its own environment and tests.
+context-test:
+	cd context_layer && uv sync --extra lite --quiet && uv run pytest -q
 
 lint:
 	uv run ruff check .

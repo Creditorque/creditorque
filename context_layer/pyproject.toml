@@ -1,0 +1,27 @@
+[project]
+name = "context-layer"
+version = "0.1.0"
+description = "Context Layer prototype: a temporal knowledge graph filled from pasted text (Graphiti on FalkorDB)."
+requires-python = ">=3.12"
+dependencies = [
+    "graphiti-core[anthropic,falkordb]==0.32.1",  # the FalkorDB client, local and deployed
+    "fastapi>=0.115",
+]
+
+[project.optional-dependencies]
+# Embedded FalkorDB for local use; the deployed backend connects to a hosted FalkorDB instead.
+lite = ["falkordblite>=0.5.0", "redis<9"]
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-asyncio>=0.24", "httpx>=0.27", "uvicorn>=0.30"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+pythonpath = ["."]
+
+[tool.ruff]
+extend = "../pyproject.toml"
+
+[tool.ruff.lint.isort]
+known-first-party = ["context_layer", "tests"]
