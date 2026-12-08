@@ -1,6 +1,6 @@
 # Design 07 — `web/` and `reports/`: results site and report exports
 
-Status: v0 built (20261120T0830; §7; p4 page 20261120T1045) · one live page, the Context Layer, added 20261207T2345 ([ADR-0046](../decisions/0046-context-layer-on-the-crediverse-site.md)) · draft v0.2 (20261119T2122) revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: report JSON from every module
+Status: v0 built (20261120T0830; §7; p4 page 20261120T1045) · one live page, the Context Engine, added 20261207T2345 ([ADR-0046](../decisions/0046-context-layer-on-the-crediverse-site.md)) · draft v0.2 (20261119T2122) revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: report JSON from every module
 
 ## In plain words
 
@@ -21,11 +21,11 @@ every number traceable to a committed report file and a reproduce command.
 
 - **The site computes nothing.** Python writes report JSON; the site renders it. A number on a
   report page that is not in a committed report file is a bug. One exception (ADR-0046): the
-  Context Layer page (`/context/`) shows a live graph read from its own service (design 09); it
+  Context Engine page (`/context/`) shows a live graph read from its own service (design 09); it
   computes nothing itself, and the footer says it is the exception.
 - **Static only.** Plain HTML, CSS and JavaScript; charts drawn client-side from JSON; no backend
-  of the site's own. The Context Layer page is built into the same static export and calls the
-  Context Layer service from the reader's browser.
+  of the site's own. The Context Engine page is built into the same static export and calls the
+  Context Engine service from the reader's browser.
 - **Not indexed.** Every page carries `<meta name="robots" content="noindex, nofollow">`;
   `robots.txt` disallows all crawling. Access is by link only.
 - **Neutral branding.** A generic personal research platform.
@@ -106,7 +106,7 @@ Deviations from §3–§5, all simplifications for the prototype:
 |---|---|---|
 | Five sections per module page | Overview, **Journey**, Trials, p1, p2, p3, p4, Journal, Decisions views in one page | A reader needs one central place for all results and for the journey of what was tried; the p5 page comes with its report |
 | Site loads JSON files | Exporter writes one script `data/site.js` | Works when opened from disk (no server needed for `fetch`) and needs no build tool; size 0.3 MB |
-| `p4/issuers.json, alerts.json, replay.json, accuracy.json` | p4 page read from the committed step summaries `reports/p4/{full,precision,replay,confound,replay_masked}/summary.json`: counts, CIKs, expectations and alert dates, no quotes | The step summaries already hold every number the page shows; per-issuer pages wait until the knowledge layer is worth browsing issuer by issuer, which the failed E3 says it is not yet |
+| `p4/issuers.json, alerts.json, replay.json, accuracy.json` | p4 page read from the committed step summaries `reports/p4/{full,precision,replay,confound,replay_masked}/summary.json`: counts, CIKs, expectations and alert dates, no quotes | The step summaries already hold every number the page shows; per-issuer pages wait until the fact graph is worth browsing issuer by issuer, which the failed E3 says it is not yet |
 | `p5/<run_id>/funnel.json, hypotheses.jsonl` | p5 page read from the latest run's `funnel.json` and `hypotheses.jsonl` (plus each trial's gross Sharpe from its p2 report): the funnel as a bar per stage, one row per hypothesis with its rationale, expression, Sharpe, DSR, verdict and critic note | The run already writes every number the page shows, and the rationale beside the verdict is the point: a reader sees what was proposed and how it was judged. A bar per stage is enough for four stages |
 | (not in §4) | Progress page read from `reports/capability/{releases.json,runs.jsonl}` (ADR-0032): one step chart per count across release tags (modules with a reproduce command, referee trials, trials passed, test functions, findings, decision records), a table per release and a table of end-to-end runs with each command's outcome | Growth over time is part of the journey and nothing showed it. Snapshots are counted from each tag's committed files, so they show what existed then; one panel per count keeps each on its own axis from zero, and the passed panel sits next to the judged one so volume is not read as results |
 | `p3/<run_id>/summary.json` | p3 page read from the committed step summaries `reports/p3/{labels,audit,model,diagnostics,importance}/summary.json`: rates, skill with intervals, deciles, calibration counts, feature-group importance | Same reason as p4: the step summaries hold every number; the chart SVGs in `reports/p3/figures/` stay with the report, the page redraws the two it needs from the numbers |
@@ -125,7 +125,7 @@ results that pass the Evaluator go to Systematic Credit, and a person approves.
 
 ```mermaid
 flowchart BT
-    IN["Inputs, not capabilities<br/>vendor data (public stand-in) · filings and news · PM know-how"] --> KE["Knowledge Engine<br/>p4 · facts with sources, skills, alerts"]
+    IN["Inputs, not capabilities<br/>vendor data (public stand-in) · filings and news · PM know-how"] --> KE["Context Engine<br/>p4 · facts with sources, skills, alerts"]
     IN --> SF["Signal Forge<br/>p3 · predictive signals"]
     KE --> AS["Autonomous Agent Studio<br/>AI team's workbench · p5 minimum run · Evaluator = p2"]
     SF --> AS
@@ -165,8 +165,8 @@ The header menu (`web/components/Nav.tsx`, revised 20261208T0150,
 [ADR-0049](../decisions/0049-site-for-pm-readers.md), superseding the four items of ADR-0047)
 has three items for a PM or a AI team lead: `Capabilities` (the four capability pages, each
 with a three-to-five-word note, since a product name alone does not say what the page is),
-`Context Layer` (a plain link marked Live, the one page that reads a live service) and `Evidence`
-(prototype results at `/flywheel/`, module results at `/notebook/`, what worked and what did not
+`Context Engine` (a plain link marked Live, the one page that reads a live service) and `Evidence`
+(what we learned at `/lessons/`, added 20261208T1215, prototype results at `/flywheel/`, module results at `/notebook/`, what worked and what did not
 at `/notebook/journey/`, and the appendix at `/appendix/`). The brand link goes to `/`, so no
 item repeats it. The item holding the current page is underlined and the page is marked in its
 panel; a page of the appendix marks the Appendix item and a module page (p1-p5) marks Module
@@ -180,8 +180,9 @@ Routes since ADR-0049 (every earlier address still serves a page, so no redirect
 
 | Route | View | Audience |
 |---|---|---|
-| `/` | what the platform does for a PM (three lines), the loop in five one-line steps, the proof on a simulated market (four counts and what it does not show), a pointer to the Context Layer; about 350 words | PM, team lead |
-| `/capabilities/{knowledge,signals,studio,credit}/` | what the PM gets, status, how it is checked (two numbers), the main built risks and their control, the honest limit; about 250 words. The problem, the design diagrams, every measure, every risk and the next steps sit in a collapsed "More detail" | PM, team lead |
+| `/` | what the platform gives PMs, quant researchers and leadership (one line each; the AI team runs the loop), the loop in five one-line steps, the proof on a simulated market (four counts and what it does not show), a pointer to the Context Engine; about 350 words | PM, quant researcher, leadership |
+| `/capabilities/{knowledge,signals,studio,credit}/` | what the PM gets, the problem and the status; then three tabs, one shown at a time and named in the URL hash ([ADR-0051](../decisions/0051-capability-pages-in-three-tabs.md)): Methodology (components, the steps inside the prototype stage, design detail folded), Experiments (on the simulated market, then on public data), Evaluation (every measure, every risk and its control, the honest limit, next) | PM, team lead |
+| `/lessons/` | Evidence · what we learned: the outcome counts of every finding, five lessons for everyone, then a tab per role (leadership, engineering, AI team) with five takeaways each; every takeaway is a claim, what we do about it, and its findings folded beneath; an unknown finding id fails the build | leadership, engineering, AI team |
 | `/flywheel/` | Evidence · prototype results: the loop on a simulated market, one sentence, one chart and one result per stage, the PM's rules through the Evaluator, what it shows and does not | PM, team lead |
 | `/notebook/` | Evidence · module results: one row per step with what was built on public data and the page holding its numbers (`/notebook/p1/` to `/notebook/p5/`) | team lead |
 | `/notebook/journey/` | Evidence · what worked, what did not | team lead |
@@ -218,7 +219,7 @@ it twice described the same step twice:
 
 ```mermaid
 flowchart LR
-    K["1 Know<br/>Knowledge Engine"] -->|context: graph, facts, precedent| E["2 Explore<br/>Autonomous Agent Studio"]
+    K["1 Know<br/>Context Engine"] -->|context: graph, facts, precedent| E["2 Explore<br/>Autonomous Agent Studio"]
     E -->|passed signals only, every trial counted| S["3 Signal<br/>Signal Forge"]
     S -->|issuer probabilities| I["4 Invest<br/>Systematic Credit"]
     I -->|trades, P&L, PM decisions| L["5 Learn<br/>Outcomes"]
@@ -228,8 +229,8 @@ flowchart LR
 Inside stage 2, the Studio is a smaller flywheel: Propose (Idea agent), Build (Builder agent),
 Test (Evaluator), Report (Reporter agent), Remember (experiment ledger and skills library), with
 its components marked built or planned (roster, tools, ledger, skills, budget and scheduler, exit
-gate). Inside stage 1, the Knowledge Engine is a stack read bottom-up: sources, a knowledge
-graph bought from a vendor (a public-data stand-in in the prototype), the knowledge layer the
+gate). Inside stage 1, the Context Engine is a stack read bottom-up: sources, a knowledge
+graph bought from a vendor (a public-data stand-in in the prototype), the fact graph the
 AI team builds (sourced facts, definitions, theses and premises, skills), the context
 graph of decision traces, and the services on top (search, premise alerts, briefs). Stages and
 arcs are placed on a ring by computed percentages, so text stays HTML and scales; on phones the
@@ -240,7 +241,7 @@ The diagram once carried six roles as badges with a role picker. It was cut to o
 portfolio manager: the platform has one goal, value for the PM. Research teams that build
 signals are peers, not users, and the team that builds the platform is its maker, not its user.
 
-The Knowledge Engine page carries the knowledge-layer design (`web/components/KnowledgeLayer.tsx`):
+The Context Engine page carries the knowledge-layer design (`web/components/KnowledgeLayer.tsx`):
 the four kinds of knowledge it combines (documents, a knowledge graph, definitions, decision
 traces), the maturity ladder from a document pile (L0) to an active layer (L4, the target), the
 five alert triggers (broken premise, contradiction, peer contagion, historical analogy, coverage
@@ -249,17 +250,17 @@ thesis to decision trace, and four ways to capture judgement the PM never wrote 
 
 ### 7.4 The site in the stage order of ADR-0037 (20261122)
 
-The stages are shown everywhere in the order Knowledge Engine, Signal Forge, Autonomous Agent
+The stages are shown everywhere in the order Context Engine, Signal Forge, Autonomous Agent
 Studio, Systematic Credit, Outcomes: the capability list (`web/lib/capabilities.ts`, numbered 1
 to 4 in that order), the three rings (platform, Studio, prototype), the notebook index and `/flywheel/`. This supersedes the order
 and the "PM touches three stages lightly" wording of 7.3; the diagram in 7.3 is kept as the
 record of that version.
 
 - **Home.** A panel "The PM: one role, four touch points" (provides, receives, asks, oversees)
-  with the rule that a PM's insight is a hypothesis until tested. The Knowledge Engine stack
-  gains a PM playbook layer; the knowledge layer names macro themes, market events and links.
+  with the rule that a PM's insight is a hypothesis until tested. The Context Engine stack
+  gains a PM playbook layer; the fact graph names macro themes, market events and links.
   The Studio panel shows an agent catalogue and predefined teams.
-- **Capability pages.** Knowledge Engine: knowledge layer, PM skills and actionable insights
+- **Capability pages.** Context Engine: fact graph, PM skills and actionable insights
   first. Signal Forge: bond time series and unstructured data first; independent; no verdicts.
   Studio: catalogue, teams, hypotheses; the PM may pose a question. Systematic Credit: the
   seven parts of a systematic process, each marked built or designed.
@@ -352,7 +353,7 @@ alternatives, a decision record.
 
 | Choice | Reasoning from first principles | Revisit if |
 |---|---|---|
-| The site computes nothing | A number computed in two places can disagree, and the site's version is the one readers see. One source (committed report JSON) makes every displayed number traceable to a reproduce command. | Never, for report pages. The Context Layer page reads a live service by design (ADR-0046): what it shows is a graph that grows as texts are added, which no committed file can hold. |
+| The site computes nothing | A number computed in two places can disagree, and the site's version is the one readers see. One source (committed report JSON) makes every displayed number traceable to a reproduce command. | Never, for report pages. The Context Engine page reads a live service by design (ADR-0046): what it shows is a graph that grows as texts are added, which no committed file can hold. |
 | Static files, no backend (Next.js static export) | A reader needs to read, not interact with live data. A static site has no server to secure, maintain or keep running. | Interactive exploration of large data becomes a goal. |
 | Capability counted from release tags, not rerun | A tag fixes what was committed; counting its files with `git` is exact and needs no data or LLM cache from that time. Rerunning old tags would fail for reasons unrelated to the code then. End-to-end runs are logged from now on, separately. | The counts at a tag and an end-to-end run at the same commit disagree. |
 | `noindex` and link-only access | The site is for readers who were given the link; search indexing adds exposure without serving them. | The platform is meant to be public. |
@@ -380,7 +381,7 @@ alternatives, a decision record.
 | Evidence pack | What the Autonomous Agent Studio returns to the AI team for an idea: the answer, the source quote for every fact, the Evaluator's verdict and the number of trials run | The answer with its receipts |
 | Thesis premise | A condition a position rests on, stated so it can be measured (for example net leverage below 3.0x) and watched | "This only holds if..." written down so a machine can check it |
 | Decision trace | A stored decision with its reason, who made it, the rule it followed and, later, its outcome | A decision diary you can search |
-| Active knowledge layer | A knowledge store that checks new information against stored premises and alerts the owner when one breaks (level 4 of the maturity ladder) | A notebook that reads the news and taps you on the shoulder |
+| Active Context Engine | A knowledge store that checks new information against stored premises and alerts the owner when one breaks (level 4 of the maturity ladder) | A notebook that reads the news and taps you on the shoulder |
 | Flywheel | A loop in which each stage's output feeds the next and the last feeds the first, so every turn starts from more than the previous one | A wheel that gets easier to push the longer it spins |
 | Knowledge graph (vendor) | Entities (issuers, parents, subsidiaries, bonds) and their links (ownership, guarantees, ratings), bought and maintained by a data vendor | Who is connected to whom, bought rather than built |
 | Context graph | A graph of decision traces linking each decision to the facts, thesis, people, rule and outcome behind it | Why we decided what we decided, searchable |
@@ -402,5 +403,5 @@ alternatives, a decision record.
 | End-to-end run | Every module's reproduce command and the tests, run once on the working tree and logged with each exit code (`make e2e`) | Checking that everything still runs, and keeping the result |
 | Small multiples | Several small charts with the same layout, one per measure, each on its own axis | One chart per number, side by side, instead of squeezing different scales onto one |
 | Dumbbell chart | Two dots per row joined by a line (here gross and net Sharpe) | The line's length is what costs took away |
-| PM playbook | The PM's skills taken together: rules held as data that run on the knowledge layer and fire insights | The PM's rules of thumb, written down in one place |
+| PM playbook | The PM's skills taken together: rules held as data that run on the fact graph and fire insights | The PM's rules of thumb, written down in one place |
 | Touch point | One of the four places the PM meets the platform: provides, receives, asks, oversees | Where the person and the machine hand things to each other |

@@ -3,7 +3,7 @@ import "./context.css";
 
 // A working prototype: anyone may read and search it; adding needs the passcode (design 09).
 export const metadata: Metadata = {
-  title: "Context Layer",
+  title: "Context Engine",
   description: "A temporal knowledge graph of issuers, bonds, lenders, holders and ratings, built from dated texts.",
 };
 

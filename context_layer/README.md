@@ -1,8 +1,8 @@
-# context_layer — Context Layer prototype
+# context_layer — Context Engine prototype
 
 A temporal knowledge graph filled by pasting text: news, events, notes about issuers and bonds.
 Graphiti extracts entities and facts with Claude, embeds them through OpenRouter, and stores them
-in FalkorDB, each fact with the time its text was published. The Crediverse site's Context Layer
+in FalkorDB, each fact with the time its text was published. The Crediverse site's Context Engine
 page (`web/app/context/`) reads it over HTTP: anyone may read and search; creating a graph or
 adding a text needs the passcode. Design: [docs/design/09_context_layer.md](../docs/design/09_context_layer.md); decision:
 [ADR-0045](../docs/decisions/0045-context-layer-prototype.md).

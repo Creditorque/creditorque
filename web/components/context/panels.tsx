@@ -6,7 +6,7 @@
 
 import { useMemo, useState } from "react";
 import type { GraphEdge, GraphNode, Source, TextView } from "./api";
-import { Swatch } from "./controls";
+import { KindTag, Swatch, Tip } from "./controls";
 import { edgeKind, nodeKind } from "./kinds";
 import { ended, known, ms, short } from "./time";
 
@@ -29,7 +29,9 @@ function Name({ id, c }: { id: string; c: Ctx }) {
 }
 
 function Status({ e, c }: { e: GraphEdge; c: Ctx }) {
-  return ended(e, c.at) ? <span className="cx-tag cx-tag-ended">Ended</span> : <span className="cx-tag">Live</span>;
+  return ended(e, c.at)
+    ? <span className="cx-tag cx-tag-ended" title="A later text contradicted this fact; it is kept with its end date">Ended</span>
+    : <span className="cx-tag" title="No later text has contradicted this fact">Live</span>;
 }
 
 /** The fact that took this one's place: same two entities and name, stated by the ending text. */
@@ -103,7 +105,7 @@ export function EntityPanel({ node, c }: { node: GraphNode; c: Ctx }) {
   const first = facts.length ? facts[facts.length - 1].known_at : null;
   return (
     <>
-      <p className="cx-kicker"><Swatch hue={kind.hue} />Entity · {kind.label}</p>
+      <p className="cx-kicker">Entity <KindTag hue={kind.hue}>{kind.label}</KindTag></p>
       <h2>{node.name}</h2>
       {!facts.length ? (
         <p className="cx-meta">Not yet named in any text published by this date.</p>
@@ -153,13 +155,13 @@ export function FactPanel({ edge: e, c }: { edge: GraphEdge; c: Ctx }) {
   const sources = e.sources.filter((s) => c.at === null || ms(s.available_at) <= c.at);
   return (
     <>
-      <p className="cx-kicker"><Swatch hue={k.hue} line />Fact · {k.label} · {sentence(e.name)}</p>
+      <p className="cx-kicker">Fact <KindTag hue={k.hue} line>{k.label}</KindTag> {sentence(e.name)}</p>
       <h2>{e.fact}</h2>
       <p className="cx-path"><Name id={e.source} c={c} /> <span aria-hidden>→</span> <Name id={e.target} c={c} /> <Status e={e} c={c} /></p>
       <dl className="cx-stats">
-        {e.known_at && <div><dt>Known since</dt><dd>{short(e.known_at)}</dd></div>}
-        {e.valid_at && <div><dt>True from</dt><dd>{short(e.valid_at)}</dd></div>}
-        {gone && e.invalid_at && <div><dt>True until</dt><dd>{short(e.invalid_at)}</dd></div>}
+        {e.known_at && <div><dt>Known since<Tip text="The day the first text stating this fact was published: when the market could first know it." /></dt><dd>{short(e.known_at)}</dd></div>}
+        {e.valid_at && <div><dt>True from<Tip text="The day the fact became true in the world, as the text says. It can be earlier than the day it became known." /></dt><dd>{short(e.valid_at)}</dd></div>}
+        {gone && e.invalid_at && <div><dt>True until<Tip text="The day a later text says the fact stopped being true. The fact is kept, marked ended." /></dt><dd>{short(e.invalid_at)}</dd></div>}
       </dl>
       {gone && e.ended_by && (
         <section className="cx-group">
@@ -267,7 +269,7 @@ export function OverviewPanel({ nodes, c }: { nodes: GraphNode[]; c: Ctx }) {
         </section>
       )}
       <section className="cx-group">
-        <h3>Most connected{c.at !== null ? " by this date" : ""}</h3>
+        <h3>Most connected{c.at !== null ? " by this date" : ""}<Tip text="The entities with the most facts that still hold. A live fact is one no later text has contradicted." /></h3>
         <ol className="cx-rank">
           {top.map(({ n, d }) => (
             <li key={n.id}>

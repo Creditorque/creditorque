@@ -1,4 +1,4 @@
-# 09 — Context Layer prototype
+# 09 — Context Engine prototype
 
 Status: **accepted; v0.3.0 built; deployed at creditorque.com/context.**    Date: 20261207T2057,
 updated 20261207T2115 ([ADR-0045](../decisions/0045-context-layer-prototype.md)) and 20261207T2345
@@ -7,9 +7,15 @@ Crediverse site, open to read) 20261208T0130 ([ADR-0048](../decisions/0048-conte
 (v0.3.0; [ADR-0050](../decisions/0050-context-layer-entity-shapes.md): shapes by type, a richer
 legend, a back trail, the 3D view redrawn)
 
-The Context Layer is a temporal knowledge graph that a person fills by pasting text (news,
-events, issuer and bond facts) and reads on one page. It is the first working piece of the
-Knowledge Engine: facts in, entities and relations out, each with the moment it became known.
+The Context Engine is a temporal knowledge graph that a person fills by pasting text (news,
+events, issuer and bond facts) and reads on one page: facts in, entities and relations out, each
+with the moment it became known. This package is its first working piece and its live page.
+
+**Names (20261208).** One name for one concept: *Context Engine* is capability 1 of the loop and
+this live graph, which earlier text called the Context Layer, the knowledge layer and the
+Knowledge Engine. Inside it, the store of issuers, themes and events is the *fact graph*, and the
+store of decision traces is *decision memory*. Code names stay as they were: the `context_layer`
+package, the `/context/` path and the `knowledge` capability id. See [ADR-0052](../decisions/0052-one-name-context-engine.md).
 
 It is a separate package. It imports nothing from `common`, `p1`-`p5` or `flywheel`, and
 nothing imports it. The flywheel is not touched.
@@ -40,7 +46,7 @@ graph BT
   end
   G["Graphiti<br/>episodes, entities, facts, hybrid search"]
   API["context_layer API (FastAPI)<br/>separate Vercel project"]
-  PAGE["Context Layer page on the Crediverse site (web/)<br/>open to read, passcode to add, Sigma.js view"]
+  PAGE["Context Engine page on the Crediverse site (web/)<br/>open to read, passcode to add, Sigma.js view"]
   LITE --> G
   CLOUD --> G
   CLAUDE --> G
@@ -187,7 +193,7 @@ locally and in the Vercel project's settings. None is committed.
 
 | Choice | Why (first principles) | Revisit if |
 |---|---|---|
-| Graphiti | A context layer needs three things together: entities and relations extracted from text, the time each became known, and retrieval over both meaning and structure. Graphiti does all three in one library (episodes, bi-temporal facts, hybrid search) | It cannot extract credit facts well enough, measured on pasted samples |
+| Graphiti | A context engine needs three things together: entities and relations extracted from text, the time each became known, and retrieval over both meaning and structure. Graphiti does all three in one library (episodes, bi-temporal facts, hybrid search) | It cannot extract credit facts well enough, measured on pasted samples |
 | FalkorDB Lite locally, FalkorDB Cloud deployed | Vercel functions keep nothing between requests, so the deployed graph must live outside them. The same database in both places means one code path and one query language; Lite is a pip install with no server or container | The free cloud tier (100 MB) fills, or TLS is needed: upgrade the tier |
 | Claude for extraction | The owner's choice. Graphiti ships an Anthropic client | Extraction quality or cost per episode is poor |
 | Embeddings through OpenRouter | Anthropic has no embedding model. OpenRouter serves `openai/text-embedding-3-small` on an OpenAI-shaped endpoint, which Graphiti's OpenAI embedder accepts with a different base URL | OpenRouter's embedding endpoint changes shape |
@@ -285,7 +291,10 @@ locally and in the Vercel project's settings. None is committed.
 
 | Term | Definition | Plain language |
 |---|---|---|
-| Context Layer | A store of entities, relations and the text they came from, with times, that later stages read | What the system knows, and since when |
+| Context Engine | A store of entities, relations and the text they came from, with times, that later stages read | What the system knows, and since when |
+| Fact graph | The Context Engine's store of issuers, macro themes and market events and the typed links between them, each with its source and `available_at` | The map of who is linked to what |
+| Decision memory | The Context Engine's store of decision traces: each decision linked to its facts, thesis, people, rule and later outcome | Why things were decided, and how that turned out |
+| Known since / true from | The day the first text stating a fact was published, and the day the text says the fact became true; the two can differ | When we learned it, and when it happened |
 | Episode | One piece of input text with its reference time, from which Graphiti extracts entities and facts | One pasted note |
 | Entity (node) | A thing the text names: an issuer, a bond, a person, an event | A dot on the graph |
 | Fact (edge) | A relation between two entities, with a name, a sentence and validity dates | A line between dots, with its sentence |

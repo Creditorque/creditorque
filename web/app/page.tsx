@@ -3,11 +3,11 @@ import { site } from "@/lib/data";
 import { Flywheel } from "@/components/Flywheel";
 import { Icon } from "@/components/Icon";
 
-// Home page, for a PM or a AI team lead (ADR-0049): what the platform does for a PM, the
+// Home page, for PMs, quant researchers and leadership (ADR-0049): what the platform gives each, the
 // loop in five lines, the proof on a simulated market, and where to try it. Everything longer
 // lives on the capability pages, the Evidence pages or the Appendix.
 const LOOP: [string, string, string, string, string][] = [
-  ["knowledge", "Know", "Knowledge Engine", "/capabilities/knowledge/", "Keeps every fact with its source and the day it became public, and runs the PM's rules on them."],
+  ["knowledge", "Know", "Context Engine", "/capabilities/knowledge/", "Keeps every fact with its source and the day it became public, and turns what PMs tell the team into rules it can run."],
   ["signals", "Signal", "Signal Forge", "/capabilities/signals/", "Turns bond prices, filings and news into forecasts, such as the chance of a downgrade."],
   ["studio", "Test", "Agent Studio", "/capabilities/studio/", "Agents propose ideas; an independent referee, the Evaluator, approves few of them."],
   ["credit", "Invest", "Systematic Credit", "/capabilities/credit/", "Trades only approved ideas, after costs and within limits the PM signs off."],
@@ -20,11 +20,12 @@ export default function Home() {
     <>
       <section className="brief-head">
         <span className="label">AI for credit research</span>
-        <h1>A research loop that turns what a PM knows into tested, traded ideas</h1>
+        <h1>One research loop that turns what a credit team knows into tested, traded ideas</h1>
+        <p className="lede">The AI team runs the loop: it takes in, files and digests what people know, and keeps making that easier for them.</p>
         <ul className="home-why">
-          <li>Every fact on a name, with its source, in one place, and an alert when the reason for a position stops holding.</li>
-          <li>Your rules of thumb, tested before they move the book, with a record of how often each held.</li>
-          <li>Ideas from people and agents judged by one referee that counts every attempt, failures included.</li>
+          <li><b>Portfolio managers:</b> say what they know in their own words; get back every fact on a name with its source, an alert when the reason for a position stops holding, and their rules of thumb tested before they move the book.</li>
+          <li><b>Quant researchers:</b> data as it was known on each day, and one referee for every idea, from people or agents, that counts every attempt, failures included.</li>
+          <li><b>Leadership:</b> one record of what was tried, what held and what it earned after costs, inside limits set in advance.</li>
         </ul>
       </section>
 
@@ -37,7 +38,7 @@ export default function Home() {
               title, sub, k, href: href || undefined,
             }))}
             arcs={["facts", "forecasts", "approved ideas", "trades", "outcomes"]}
-            hub={<><span className="fw-hub-ico"><Icon name="user" size={20} /></span><b>The PM</b><span>gives views, asks questions, signs off</span></>} />
+            hub={<><span className="fw-hub-ico"><Icon name="users" size={20} /></span><b>AI team</b><span>runs the loop; PMs and others bring views and questions</span></>} />
           <ol className="fw-list home-loop">{LOOP.map(([k, h, cap, href, d], i) => (
             <li key={h} className={`k-${k}`}>
               <span className="fw-n">{i + 1}</span>
@@ -65,9 +66,9 @@ export default function Home() {
       )}
 
       <section className="panel home-try">
-        <div><span className="label">Try it</span><h2>Context Layer: a live knowledge graph</h2>
+        <div><span className="label">Try it</span><h2>Context Engine, live</h2>
           <p>Search a year of simulated bond-market news, follow an issuer&apos;s ratings and lenders, and play the timeline to see what was known on each day.</p></div>
-        <Link href="/context/" className="btn-cta">Open the Context Layer <Icon name="arrow" size={14} /></Link>
+        <Link href="/context/" className="btn-cta">Open the live Context Engine <Icon name="arrow" size={14} /></Link>
       </section>
     </>
   );

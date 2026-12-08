@@ -8,9 +8,9 @@ import { pct } from "@/lib/format";
 
 export function PrototypeLoop({ issuers, turns }: { issuers: number; turns: number }) {
   return (
-    <Flywheel id="fw-proto" label="Prototype loop: Knowledge Engine, Signal Forge, Agent Studio, Systematic Credit, Outcomes, then back to the Knowledge Engine"
+    <Flywheel id="fw-proto" label="Prototype loop: Context Engine, Signal Forge, Agent Studio, Systematic Credit, Outcomes, then back to the Context Engine"
       stages={[
-        { icon: "book", title: "Knowledge Engine", sub: "Know", k: "knowledge", href: "#know" },
+        { icon: "book", title: "Context Engine", sub: "Know", k: "knowledge", href: "#know" },
         { icon: "activity", title: "Signal Forge", sub: "Signal", k: "signals", href: "#signal" },
         { icon: "bot", title: "Agent Studio", sub: "Explore", k: "studio", href: "#explore" },
         { icon: "briefcase", title: "Systematic Credit", sub: "Invest", k: "credit", href: "#invest" },
