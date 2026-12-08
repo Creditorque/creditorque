@@ -7,6 +7,7 @@ import { GraphCanvas, graphKey } from "./GraphCanvas";
 import { GraphCanvas3D } from "./GraphCanvas3D";
 import { EntityPanel, FactPanel, HitsPanel, OverviewPanel, TextPanel, type Ctx } from "./panels";
 import { DAY_MS, dayOf, endOfDay, ended, known, ms, short, totalsAt } from "./time";
+import { legend } from "./kinds";
 
 const KEY = "context-layer-passcode"; // kept for this tab only; it is needed only to add
 const SIZES = [100, 300, 1000, 3000]; // how many of the best-connected entities to draw
@@ -55,6 +56,8 @@ export function ContextLab({ api }: { api: string }) {
   const [edges, setEdges] = useState<GraphEdge[]>([]);
   const [hits, setHits] = useState<Hits | null>(null);
   const [selected, setSelected] = useState<Selected>(null);
+  // What was open before, most recent last, so the inspector can step back through it.
+  const [trail, setTrail] = useState<Exclude<Selected, null>[]>([]);
   const [drawer, setDrawer] = useState<Drawer>(""); // which drawer is open
   const [after, setAfter] = useState<"text" | "graph">("text"); // where the passcode leads
   const [busy, setBusy] = useState<string>("");
@@ -70,6 +73,14 @@ export function ContextLab({ api }: { api: string }) {
       if (!next.delete(key)) next.add(key);
       return next;
     });
+  // Show one kind alone within its group (entities or facts); the other group is left as it is.
+  // The group is every kind in the loaded graph, not only those known by the date shown, so a
+  // kind that first appears later stays hidden while the timeline moves.
+  const solo = (key: string) => {
+    const all = legend(nodes.map((n) => n.labels), edges.map((e) => e.name));
+    const group = (key.startsWith("node:") ? all.nodes : all.edges).map((k) => k.key);
+    setHidden((h) => new Set([...[...h].filter((k) => !group.includes(k)), ...group.filter((k) => k !== key)]));
+  };
 
   const fail = useCallback((e: unknown) => {
     if (e instanceof ApiError && e.status === 401) {
@@ -198,14 +209,28 @@ export function ContextLab({ api }: { api: string }) {
   function reset() {
     setHits(null);
     setSelected(null);
+    setTrail([]);
     setPlaying(false);
   }
   const pickGraph = (g: string) => { reset(); setAt(""); setGraph(g); };
   const pickSize = (n: number) => { reset(); setLimit(n); };
   const pickDate = (d: string) => { setPlaying(false); setAt(d); };
 
+  // Open an entity, a fact or a text, keeping what was open on the trail.
+  function go(next: Exclude<Selected, null>) {
+    if (selected && !same(selected, next)) setTrail((t) => [...t.slice(-49), selected]);
+    setSelected(next);
+  }
+  function back() {
+    const prev = trail[trail.length - 1];
+    if (!prev) return;
+    setTrail((t) => t.slice(0, -1));
+    setSelected(prev);
+    if (prev.kind === "node") reader.neighbors(graph, prev.id, "").then(merge, fail);
+  }
+
   async function openNode(id: string) {
-    setSelected({ kind: "node", id });
+    go({ kind: "node", id });
     try {
       merge(await reader.neighbors(graph, id, "")); // the whole neighbourhood; the date filters it here
     } catch (e) {
@@ -217,7 +242,7 @@ export function ContextLab({ api }: { api: string }) {
     try {
       const view = await reader.text(graph, id, at);
       merge(view);
-      setSelected({ kind: "text", view });
+      go({ kind: "text", view });
     } catch (e) {
       fail(e);
     }
@@ -289,6 +314,7 @@ export function ContextLab({ api }: { api: string }) {
     try {
       const p = await reader.search(graph, q, at, center);
       merge(p);
+      setTrail([]);
       setHits({ query: q, near: center ? (byId.get(center)?.name ?? null) : null, center, ids: p.edges.map((e) => e.id) });
       setSelected(null);
     } catch (e) {
@@ -307,7 +333,7 @@ export function ContextLab({ api }: { api: string }) {
         search.current?.focus();
       } else if (e.key === "Escape") {
         if (drawer) setDrawer("");
-        else if (selected) setSelected(null);
+        else if (selected) { setSelected(null); setTrail([]); }
         else setHits(null);
       }
     }
@@ -318,11 +344,15 @@ export function ContextLab({ api }: { api: string }) {
   const ctx: Ctx = {
     byId, edges, at: atMs, summaries: atMs === null || (latest !== null && atMs >= latest),
     onNode: openNode,
-    onEdge: (id) => setSelected({ kind: "edge", id }),
+    onEdge: (id) => go({ kind: "edge", id }),
     onText: openText,
   };
   const node = selected?.kind === "node" ? byId.get(selected.id) : undefined;
   const edge = selected?.kind === "edge" ? edgeById.get(selected.id) : undefined;
+  const trailName = (s: Exclude<Selected, null>) =>
+    s.kind === "node" ? (byId.get(s.id)?.name ?? "entity")
+      : s.kind === "edge" ? "fact"
+      : `text${s.view.text.title ? ` "${clip(s.view.text.title)}"` : ""}`;
   const hitEdges = hits ? hits.ids.map((id) => edgeById.get(id)).filter((e): e is GraphEdge => !!e) : [];
   const totals = totalsAt(days, atMs);
 
@@ -366,7 +396,7 @@ export function ContextLab({ api }: { api: string }) {
       {note && !busy && <p className="cx-status">{note}</p>}
       {error && <p className="cx-error" role="alert">{error}</p>}
       {graph && !loading && shown.nodes.length > 0 && (
-        <Legend nodes={shown.nodes} edges={shown.edges} ended={shown.edges.some((e) => ended(e, atMs))} hidden={hidden} onToggle={toggle} />
+        <Legend nodes={shown.nodes} edges={shown.edges} ended={shown.edges.some((e) => ended(e, atMs))} hidden={hidden} onToggle={toggle} onSolo={solo} onAll={() => setHidden(new Set())} three={three} playing={playing} />
       )}
 
       <div className="cx-work">
@@ -383,8 +413,8 @@ export function ContextLab({ api }: { api: string }) {
               focus={node?.id ?? null}
               focusEdge={edge?.id ?? null}
               onNode={openNode}
-              onEdge={(id) => setSelected({ kind: "edge", id })}
-              onStage={() => setSelected(null)}
+              onEdge={(id) => go({ kind: "edge", id })}
+              onStage={() => { setSelected(null); setTrail([]); }}
               onFlip={() => setThree((v) => !v)}
             />
           )}
@@ -398,8 +428,12 @@ export function ContextLab({ api }: { api: string }) {
         <aside className="cx-inspector" aria-label="Details">
           {(selected || hits) && (
             <div className="cx-inspector-nav">
-              {selected && hits && <button className="cx-link" onClick={() => setSelected(null)}>← Results</button>}
-              <button className="cx-link" onClick={() => (selected ? setSelected(null) : setHits(null))}>Close</button>
+              {selected && trail.length > 0 ? (
+                <button className="cx-link" onClick={back} title={`Back to ${trailName(trail[trail.length - 1])}`}>
+                  ← Back to {trailName(trail[trail.length - 1])}
+                </button>
+              ) : selected && hits ? <button className="cx-link" onClick={() => { setSelected(null); setTrail([]); }}>← Results</button> : null}
+              {(selected || hits) && <button className="cx-link" onClick={() => { if (selected) { setSelected(null); setTrail([]); } else setHits(null); }}>Close</button>}
             </div>
           )}
           {node ? <EntityPanel key={node.id} node={node} c={ctx} />
@@ -428,3 +462,7 @@ export function ContextLab({ api }: { api: string }) {
     </div>
   );
 }
+
+const same = (a: Exclude<Selected, null>, b: Exclude<Selected, null>) =>
+  a.kind === b.kind && (a.kind === "text" ? a.view.text.id === (b as typeof a).view.text.id : a.id === (b as typeof a).id);
+const clip = (s: string) => (s.length > 28 ? `${s.slice(0, 27)}…` : s);

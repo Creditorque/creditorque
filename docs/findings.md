@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 46 · Did not work: 17 · Mixed: 23 · Caught before it mattered: 22
+Worked: 46 · Did not work: 17 · Mixed: 24 · Caught before it mattered: 22
 
 ## Gist: worked
 
@@ -942,3 +942,11 @@ Worked: 46 · Did not work: 17 · Mixed: 23 · Caught before it mattered: 22
 - Tried: 3d-force-graph (three.js, d3-force in 3D) as a second view reading the same state as the 2D drawing; dimmed marks first in the solid border colour, then translucent; the camera fitted to the graph when the layout settles, then only when nothing is selected.
 - Result: On the simulated market the clusters separated in depth and the timeline read as growth. Solid grey spheres in front hid the selected entity; translucent ones did not. The first fit pulled the camera away from a selection made during the layout; skipped when something is selected. three.js costs 416 KB compressed, fetched only when 3D is pressed.
 - Evidence: `web/components/context/GraphCanvas3D.tsx`, `docs/decisions/0048-context-layer-3d-view.md`
+
+### F110 · 20261208T0151 · context — Shapes for entity types, and names at a fixed screen size, made the 3D graph readable
+
+**Outcome: Mixed.** Give a 3D graph depth cues for the marks but not for the words: names at a fixed screen size, outside the fog.
+
+- Tried: Entity types by shape as well as colour in 2D, 3D and the legend; in 3D lit solids, names for the hubs and around a selection, fog for depth; names first drawn in world units with fog, then at one screen size without fog.
+- Result: Types read without colour in both views. With fog and world-sized names, names vanished (blended into the background, about 7 px at the camera's distance); at one screen size and without fog they read at any zoom while fog still gave depth to the marks.
+- Evidence: `web/components/context/GraphCanvas3D.tsx`, `web/components/context/shapes.ts`, `docs/decisions/0050-context-layer-entity-shapes.md`

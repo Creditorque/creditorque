@@ -5,13 +5,21 @@
 
 import { useEffect, useMemo, useState, type RefObject } from "react";
 import type { Day, GraphEdge, GraphNode } from "./api";
-import { legend } from "./kinds";
+import { legend, type Hue } from "./kinds";
+import { SHAPES } from "./shapes";
 import { DAY_MS, dayOf, ms, short, weeks } from "./time";
 
 export const MAX_TEXT = 8000;
 
+/** An entity type's shape in its colour, or a fact group's line. */
 export function Swatch({ hue, line }: { hue: string; line?: boolean }) {
-  return <span className={line ? "cx-swatch cx-swatch-line" : "cx-swatch"} style={{ background: `var(--cx-${hue})` }} aria-hidden />;
+  if (line) return <span className="cx-swatch cx-swatch-line" style={{ background: `var(--cx-${hue})` }} aria-hidden />;
+  const s = SHAPES[hue as Hue] ?? SHAPES.other;
+  return (
+    <svg className="cx-shape" viewBox="0 0 100 100" aria-hidden>
+      <path d={s.path} fill={`var(--cx-${hue})`} />
+    </svg>
+  );
 }
 
 /** The passcode, asked for only before something is added; reading needs none. */
@@ -195,21 +203,68 @@ export function Kpis(p: { totals: { texts: number; entities: number; facts: numb
 }
 
 /** What the colours mean, with how many of each are drawn; a click hides or shows that kind. */
-export function Legend(p: { nodes: GraphNode[]; edges: GraphEdge[]; ended: boolean; hidden: Set<string>; onToggle: (key: string) => void }) {
+// What each kind is, shown on hover over its legend row.
+const ABOUT: Record<string, string> = {
+  "node:Company": "Issuers and operating companies",
+  "node:DebtInstrument": "Bonds, loans and other debt",
+  "node:RatingAgency": "Credit rating agencies",
+  "node:FinancialFirm": "Banks, funds, investors and advisers",
+  "node:Person": "Executives, directors and other people",
+  "node:other": "Anything else the text names",
+  "edge:rating": "Ratings, outlooks, upgrades and downgrades",
+  "edge:debt": "Issuing, lending, covenants, exchanges, defaults",
+  "edge:firm": "Ownership, investments, deals and trades",
+  "edge:person": "Roles, appointments and departures",
+  "edge:company": "Customers, suppliers and contracts",
+  "edge:other": "Any other relation",
+};
+
+/**
+ * The key to the drawing, and its filter. Entities read by shape and colour, facts by line
+ * colour. A click hides or shows a kind; "only" shows one kind alone in its group; "show all"
+ * undoes every filter. The last line explains the marks that are not kinds (ended, new,
+ * selected) and how to move the drawing.
+ */
+export function Legend(p: {
+  nodes: GraphNode[]; edges: GraphEdge[]; ended: boolean; hidden: Set<string>; three: boolean; playing: boolean;
+  onToggle: (key: string) => void; onSolo: (key: string) => void; onAll: () => void;
+}) {
   const l = useMemo(() => legend(p.nodes.map((n) => n.labels), p.edges.map((e) => e.name)), [p.nodes, p.edges]);
-  const row = (k: { key: string; label: string; hue: string; n: number }, line: boolean) => (
-    <li key={k.key}>
-      <button className="cx-legend-item" aria-pressed={!p.hidden.has(k.key)} onClick={() => p.onToggle(k.key)}>
-        <Swatch hue={k.hue} line={line} />
-        {k.label} <span className="cx-legend-n">{k.n}</span>
-      </button>
-    </li>
-  );
+  const group = (title: string, how: string, rows: typeof l.nodes, line: boolean) => {
+    return (
+      <div className="cx-legend-group">
+        <p className="cx-kicker">{title}<span className="cx-legend-how">{how}</span></p>
+        <ul>
+          {rows.map((k) => {
+            const off = p.hidden.has(k.key);
+            return (
+              <li key={k.key} className="cx-legend-row">
+                <button className="cx-legend-item" aria-pressed={!off} onClick={() => p.onToggle(k.key)}
+                  title={`${ABOUT[k.key] ?? k.label}. Click to ${off ? "show" : "hide"}.`}>
+                  <Swatch hue={k.hue} line={line} />
+                  {k.label} <span className="cx-legend-n">{k.n.toLocaleString()}</span>
+                </button>
+                {rows.length > 1 && (
+                  <button className="cx-legend-only" onClick={() => p.onSolo(k.key)} aria-label={`Show only ${k.label}`}>only</button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    );
+  };
   return (
     <div className="cx-legend" aria-label="Legend">
-      <div className="cx-legend-group"><p className="cx-kicker">Entities</p><ul>{l.nodes.map((k) => row(k, false))}</ul></div>
-      <div className="cx-legend-group"><p className="cx-kicker">Facts</p><ul>{l.edges.map((k) => row(k, true))}</ul></div>
-      {p.ended && <p className="cx-legend-note"><span className="cx-swatch cx-swatch-line cx-swatch-faint" aria-hidden />faint: ended by a later text</p>}
+      {group("Entities", "shape and colour", l.nodes, false)}
+      {group("Facts", "line colour", l.edges, true)}
+      <div className="cx-legend-keys">
+        {p.ended && <span><span className="cx-swatch cx-swatch-line cx-swatch-faint" aria-hidden />ended by a later text</span>}
+        {p.playing && <span><span className="cx-swatch cx-swatch-line cx-swatch-new" aria-hidden />first known in the last 10 days</span>}
+        {p.three && <span><span className="cx-swatch cx-swatch-ring" aria-hidden />selected</span>}
+        <span className="cx-legend-tip">{p.three ? "Drag to turn, scroll to zoom." : "Drag to move, scroll to zoom."} Click an entity or a line for its details.</span>
+        {p.hidden.size > 0 && <button className="cx-link" onClick={p.onAll}>Show all ({p.hidden.size} hidden)</button>}
+      </div>
     </div>
   );
 }

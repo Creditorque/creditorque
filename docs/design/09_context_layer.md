@@ -1,9 +1,11 @@
 # 09 — Context Layer prototype
 
-Status: **accepted; v0.2.0 built and run locally, not yet deployed.**    Date: 20261207T2057,
+Status: **accepted; v0.3.0 built; deployed at creditorque.com/context.**    Date: 20261207T2057,
 updated 20261207T2115 ([ADR-0045](../decisions/0045-context-layer-prototype.md)) and 20261207T2345
 (v0.2.0; [ADR-0046](../decisions/0046-context-layer-on-the-crediverse-site.md): the page on the
-Crediverse site, open to read) and 20261208T0130 ([ADR-0048](../decisions/0048-context-layer-3d-view.md): a 3D view)
+Crediverse site, open to read) 20261208T0130 ([ADR-0048](../decisions/0048-context-layer-3d-view.md): a 3D view) and 20261208T0151
+(v0.3.0; [ADR-0050](../decisions/0050-context-layer-entity-shapes.md): shapes by type, a richer
+legend, a back trail, the 3D view redrawn)
 
 The Context Layer is a temporal knowledge graph that a person fills by pasting text (news,
 events, issuer and bond facts) and reads on one page. It is the first working piece of the
@@ -130,16 +132,28 @@ it in the tab until "Lock".
   entities, facts, ended facts) as of the date shown.
 - Below: search (with "near" an entity when one is selected), find an entity by name, how many
   entities to draw; a legend of entity types and fact groups, each a filter.
-- Centre: the graph. Sigma.js (WebGL) with graphology and a ForceAtlas2 layout; parallel facts
-  are curved; zoom, fit and full-screen controls. An ended fact is drawn faint. A `3D` button
+- Legend (v0.3.0): entity types by shape and colour (company circle, debt square, rating agency
+  diamond, bank or investor triangle, person hexagon, other pentagon; `shapes.ts`), fact groups by
+  line colour, each with its count and a one-line description on hover. A click hides or shows a
+  kind, "only" shows one kind alone in its group, "show all" undoes every filter; a last line keys
+  the marks that are not kinds (ended, new while playing, selected) and how to move the drawing.
+- Centre: the graph. Sigma.js (WebGL) with graphology and a ForceAtlas2 layout; each entity drawn
+  as its type's shape (`@sigma/node-image`, an SVG mask tinted with the type's colour); parallel
+  facts are curved; zoom, fit and full-screen controls. An ended fact is drawn faint. A `3D` button
   swaps in a three-dimensional drawing (ADR-0048): 3d-force-graph on three.js, loaded only when
   pressed, with its own force layout. It reads the same state (date, legend, search, selection),
-  so switching keeps them; it rotates, flies to a selected entity or fact, shows names on hover
-  only, and makes everything off the selection see-through. Without WebGL it says so.
+  so switching keeps them. Entities are lit solids of the same shapes; the ten best-connected are
+  named at rest, and around a selection its neighbours are (names keep one size at any zoom and
+  are drawn on top); fog fades the far side so depth reads at a glance; the graph turns slowly
+  until the reader takes the controls; a selection is outlined in the accent colour and the camera
+  flies to it; off the selection, marks dim and turn see-through. While the timeline plays, each
+  new fact sends a dot along its line. Without WebGL it says so.
 - Right: the inspector. An entity's profile (overview, its facts in time order with what ended
   and replaced them, its source texts); a fact with its sources, dates and replacement; a text
   with the entity names marked and its facts lit; search results; or an overview of the latest
   texts and the most connected entities.
+- Inspector trail (v0.3.0): opening an entity, a fact or a text from the
+  drawing or the inspector keeps what was open, and "← Back to …" steps back through the last 50.
 - Bottom: the timeline, a bar per week of texts published; drag it or press play. The date is a
   filter on what is already loaded, so nothing moves while it plays; facts first known in the
   last ten days are lit.
@@ -188,6 +202,8 @@ locally and in the Vercel project's settings. None is committed.
 | Search near an entity by closeness groups, not Graphiti's node-distance reranker or breadth-first search | The node-distance reranker scores a fact by its source end only, and many credit facts point at the issuer ('R1 rates C1'), so they rank as far. A breadth-first walk brings in facts that are near but do not answer the question. Ordering the matches keeps relevance and adds nearness | Neighbours two steps away matter |
 | A date is a filter on the page | Playing a year week by week must not move anything or ask the backend 52 times; the full graph carries every fact's known and ended times | The drawn graph grows past what the browser holds |
 | A simulated bond market | A graph of 600 entities that grows over a year shows what the page does at scale with no model calls, and its planted cascades (a downgrade spreading to suppliers) give the timeline something to show | Real texts are loaded at that scale |
+| Shapes as well as colours for entity types | Six hues are hard to tell apart for a colour-blind reader, in grey print, or when two hues are close (company blue, customer-fact blue); a shape is read without colour. Area is kept similar across shapes so size still means connectedness | Readers confuse two shapes at small sizes |
+| A back trail in the inspector | Following facts from entity to entity is the main way to read the graph; without a way back, a reader loses the entity they started from | Readers ask for forward too, or for a breadcrumb |
 | Sigma.js | WebGL draws large graphs; canvas libraries slow down in the low thousands | Never, for size; maybe for styling |
 | 3D as a second view, not the default | Depth shows how clusters sit apart and how the graph grows as the timeline plays; it also hides marks behind marks and leaves no room for fact labels, so reading a fact stays a 2D task. Loading three.js (about 416 KB compressed) only on request keeps the page as fast as before for everyone else | Readers use 3D more than 2D, or ask for labels in 3D |
 | Passcode and a daily limit | Every ingest spends model calls on the owner's keys. A hidden URL can be shared or guessed | Real users need accounts |

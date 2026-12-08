@@ -2,9 +2,11 @@
 
 import { useEffect, useRef } from "react";
 import type Sigma from "sigma";
+import type { NodeHoverDrawingFunction } from "sigma/rendering";
 import type { MultiDirectedGraph } from "graphology";
 import type { GraphEdge, GraphNode } from "./api";
 import { edgeKind, nodeKind, palette } from "./kinds";
+import { shapeImage } from "./shapes";
 import { FRESH_MS, ms } from "./time";
 
 export type CanvasProps = {
@@ -73,11 +75,12 @@ export function GraphCanvas(p: CanvasProps) {
   useEffect(() => {
     let dead = false;
     (async () => {
-      const [{ default: SigmaCtor }, { MultiDirectedGraph }, { EdgeArrowProgram }, curve] = await Promise.all([
+      const [{ default: SigmaCtor }, { MultiDirectedGraph }, { EdgeArrowProgram }, curve, { createNodeImageProgram }] = await Promise.all([
         import("sigma"),
         import("graphology"),
         import("sigma/rendering"),
         import("@sigma/edge-curve"),
+        import("@sigma/node-image"),
       ]);
       if (dead || !box.current) return;
       const c = tokens(box.current);
@@ -86,6 +89,23 @@ export function GraphCanvas(p: CanvasProps) {
       const shown = (known: number) => {
         const at = state.current.at;
         return at === null || known <= at;
+      };
+      // The hovered or selected entity's label on a plate in the site's colours (Sigma's own is white).
+      const plate: NodeHoverDrawingFunction = (ctx, d, st) => {
+        const text = d.label ?? "";
+        ctx.font = `600 ${st.labelSize}px ${st.labelFont}`;
+        const w = ctx.measureText(text).width, h = st.labelSize + 8, x = d.x + d.size + 3;
+        ctx.fillStyle = ink.current.surface;
+        ctx.strokeStyle = ink.current.border;
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, d.size + 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        if (!text) return;
+        ctx.fillRect(x, d.y - h / 2, w + 10, h);
+        ctx.strokeRect(x, d.y - h / 2, w + 10, h);
+        ctx.fillStyle = ink.current.text;
+        ctx.fillText(text, x + 5, d.y + st.labelSize / 3);
       };
       const s = new SigmaCtor(g, box.current, {
         renderEdgeLabels: true,
@@ -100,23 +120,10 @@ export function GraphCanvas(p: CanvasProps) {
         edgeLabelFont: "inherit",
         labelRenderedSizeThreshold: 4,
         zIndex: true,
-        // The hovered or selected entity's label on a plate in the site's colours (Sigma's own is white).
-        defaultDrawNodeHover: (ctx, d, st) => {
-          const text = d.label ?? "";
-          ctx.font = `600 ${st.labelSize}px ${st.labelFont}`;
-          const w = ctx.measureText(text).width, h = st.labelSize + 8, x = d.x + d.size + 3;
-          ctx.fillStyle = ink.current.surface;
-          ctx.strokeStyle = ink.current.border;
-          ctx.beginPath();
-          ctx.arc(d.x, d.y, d.size + 2, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-          if (!text) return;
-          ctx.fillRect(x, d.y - h / 2, w + 10, h);
-          ctx.strokeRect(x, d.y - h / 2, w + 10, h);
-          ctx.fillStyle = ink.current.text;
-          ctx.fillText(text, x + 5, d.y + st.labelSize / 3);
-        },
+        defaultDrawNodeHover: plate,
+        // Each entity type its own shape (shapes.ts), tinted with the node colour.
+        defaultNodeType: "shape",
+        nodeProgramClasses: { shape: createNodeImageProgram({ drawingMode: "color", keepWithinCircle: false, padding: 0, correctCentering: false, size: { mode: "force", value: 128 }, drawHover: plate }) },
         nodeReducer: (n, attrs) => {
           const { hidden, highlight, focus } = state.current;
           if (hidden.has(attrs.kind) || !shown(attrs.known)) return { ...attrs, hidden: true };
@@ -221,7 +228,7 @@ export function GraphCanvas(p: CanvasProps) {
       const at = anchor ? g.getNodeAttributes(anchor) : { x: 0, y: 0 };
       const k = nodeKind(n.labels);
       g.addNode(n.id, {
-        label: n.name, size, color: hue[k.hue], kind: k.key, hue: k.hue, known: 0,
+        label: n.name, size, color: hue[k.hue], kind: k.key, hue: k.hue, known: 0, image: shapeImage(k.hue),
         x: at.x + (Math.random() - 0.5) * 10, y: at.y + (Math.random() - 0.5) * 10,
       });
       added++;

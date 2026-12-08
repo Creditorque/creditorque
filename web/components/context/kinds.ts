@@ -6,7 +6,7 @@
 export type Kind = { key: string; label: string; color: string };
 
 const KINDS = ["company", "debt", "rating", "firm", "person", "other"] as const;
-type Hue = (typeof KINDS)[number];
+export type Hue = (typeof KINDS)[number];
 
 const NODE: Record<string, { hue: Hue; label: string }> = {
   Company: { hue: "company", label: "Company" },

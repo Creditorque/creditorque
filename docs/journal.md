@@ -2621,3 +2621,26 @@ chunk; without WebGL the view says so.
 Evidence: `docs/decisions/0048-context-layer-3d-view.md`, `web/components/context/GraphCanvas3D.tsx`,
 `docs/design/09_context_layer.md`.
 Tags:     decision | experiment | fix
+
+
+## 20261208T0151 — Context Layer v0.3.0: shapes for entity types, a back trail, the 3D view redrawn
+
+Context:  the owner judged the first 3D view not good enough to show, and asked for a better
+legend, a way back when moving between entities, and shapes for entity types.
+Decision: ADR-0050. Each type has a shape as well as a colour (circle, square, diamond,
+triangle, hexagon, pentagon), the same in 2D, 3D and the legend. The inspector keeps a trail
+("← Back to R1"). The legend explains each kind and gains "only" and "show all". The 3D view is
+redrawn with lit solids, names at one screen size for the hubs and around a selection, fog for
+depth, an outlined selection and a slow turn until touched.
+Result:   in Chrome: shapes in both views; R1 in 3D with its named neighbours; Back through a
+fact and C62 to R1; both themes. Names were first invisible (fog blended them into the
+background, and they were about 7 px at the camera's distance) and a selected entity outside a
+hovered neighbourhood showed as a solid disc; both fixed. Review found three more (arrow colours
+reset by the library on each date step, "only" missing kinds not yet known, Back reopening a
+closed selection); fixed.
+Learned:  in 3D, labels need a fixed screen size and no fog, or depth that helps the marks
+erases the names.
+Evidence: `docs/decisions/0050-context-layer-entity-shapes.md`,
+`docs/design/context_layer/v0.3.0.md`, `web/components/context/GraphCanvas3D.tsx`,
+`web/components/context/shapes.ts`.
+Tags:     decision | fix

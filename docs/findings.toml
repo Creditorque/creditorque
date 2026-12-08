@@ -1201,3 +1201,14 @@ result = "On the simulated market the clusters separated in depth and the timeli
 outcome = "mixed"
 gist = "In 3D, what is dimmed must also be see-through, or it hides what is lit; and keep 3D a second view, since depth costs the labels that reading needs."
 evidence = ["web/components/context/GraphCanvas3D.tsx", "docs/decisions/0048-context-layer-3d-view.md"]
+
+[[finding]]
+id = "F110"
+date = "20261208T0151"
+area = "context"
+title = "Shapes for entity types, and names at a fixed screen size, made the 3D graph readable"
+tried = "Entity types by shape as well as colour in 2D, 3D and the legend; in 3D lit solids, names for the hubs and around a selection, fog for depth; names first drawn in world units with fog, then at one screen size without fog."
+result = "Types read without colour in both views. With fog and world-sized names, names vanished (blended into the background, about 7 px at the camera's distance); at one screen size and without fog they read at any zoom while fog still gave depth to the marks."
+outcome = "mixed"
+gist = "Give a 3D graph depth cues for the marks but not for the words: names at a fixed screen size, outside the fog."
+evidence = ["web/components/context/GraphCanvas3D.tsx", "web/components/context/shapes.ts", "docs/decisions/0050-context-layer-entity-shapes.md"]
