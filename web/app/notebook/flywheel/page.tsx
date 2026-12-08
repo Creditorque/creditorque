@@ -40,7 +40,7 @@ const ROWS: Row[] = [
 ];
 
 const TEAM: Record<string, string> = {
-  "signal-search": "Signal Search", "skill-audit": "Skill Audit", "event-impact-study": "Event Impact Study", picked: "Picked by the PM",
+  "signal-search": "Signal Search", "skill-audit": "Skill Audit", "event-impact-study": "Event Impact Study", picked: "Chosen for a PM's question",
 };
 
 const SOURCE: Record<string, string> = {
@@ -229,7 +229,7 @@ export default function FlywheelPrototype() {
         </ul></div>
         <div className="card"><h3>What it does not show</h3><ul>
           <li>No real data: every number here comes from a simulated market.</li>
-          <li>Every agent of the Studio is a script; none is a language model. The team picked by the PM has the same members as the skill audit: what is picked is the list and the question. The Studio&apos;s rule fires on the same issuers as the PM&apos;s rule after a shock on energy and shares those positions, so its account is not what it added.</li>
+          <li>Every agent of the Studio is a script; none is a language model. The team chosen for the PM&apos;s question has the same members as the skill audit: what is picked is the list and the question. The Studio&apos;s rule fires on the same issuers as the PM&apos;s rule after a shock on energy and shares those positions, so its account is not what it added.</li>
           <li>The event cause was made stronger so that this step could pass, after one failed run. The leverage signal was withdrawn although its cause held in {A.seeds_with_factor_suspended} of {A.seeds} markets; the bar is 2.</li>
           <li>The planted causes are strong on purpose; this is a demonstration, not a measure of sensitivity. The event cause lands exactly a year after its shock, which no real market does.</li>
           <li>A rule that still works can lose its approval, and no bar was set for it: the live check withdrew the true rule in {F.skills["skill-shock"].withdrawn} of the {F.skills["skill-shock"].approved} markets that approved it, and the narrowed rule (approved in {F.skills["skill-shock-leverage"].approved} of {A.seeds}) in {F.skills["skill-shock-leverage"].withdrawn}. The Studio&apos;s own rule was withdrawn in none.</li>

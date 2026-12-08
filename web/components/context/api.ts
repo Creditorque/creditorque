@@ -1,4 +1,4 @@
-// The Context Layer API (context_layer/context_layer/app.py). Reads and search need no passcode;
+// The Context Engine API (context_layer/context_layer/app.py). Reads and search need no passcode;
 // a client made with one sends it, and only the writes (create, ingest, unlock) require it.
 // Errors come back as { detail }.
 

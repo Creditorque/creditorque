@@ -4,7 +4,7 @@ import { Chip, num } from "@/lib/format";
 import { Expectations, Findings } from "@/components/cards";
 import { AlertBars } from "@/components/charts";
 
-export const metadata = { title: "p4 Knowledge layer" };
+export const metadata = { title: "p4 Context Engine on real filings" };
 
 const relevant = (a: any) => a.premise_breach + a.falsifier + a.commitment_at_risk;
 
@@ -22,7 +22,7 @@ export default function P4() {
   return (
     <>
       <section>
-        <span className="label">p4 · Knowledge layer · {mod.status}</span>
+        <span className="label">p4 · Context Engine on real filings · {mod.status}</span>
         <h1>Facts with sources work; the alerts built on them do not single out the issuer in trouble</h1>
         <p className="lede">An LLM reads {num(x.documents)} SEC filings of {x.issuers} issuers from the{" "}
           {x.window_months} months before one issuer&apos;s distress filing (CIK {ev.cik}, 8-K filed{" "}

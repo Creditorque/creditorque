@@ -14,16 +14,17 @@ const APPENDIX = /^\/(appendix|flywheel\/detail|notebook\/(trials|journal|decisi
 const MENU: Group[] = [
   { id: "capabilities", label: "Capabilities", href: "/capabilities/knowledge/", on: (p) => p.startsWith("/capabilities"),
     parts: [{ items: [
-      { href: "/capabilities/knowledge/", label: "Knowledge Engine", note: "Facts, links and your rules" },
+      { href: "/capabilities/knowledge/", label: "Context Engine", note: "How it works and what was tested" },
       { href: "/capabilities/signals/", label: "Signal Forge", note: "Forecasts of credit events" },
       { href: "/capabilities/studio/", label: "Agent Studio", note: "Ideas tested by one referee" },
       { href: "/capabilities/credit/", label: "Systematic Credit", note: "Trading within costs and limits" },
     ] }] },
-  { id: "context", label: "Context Layer", href: "/context/", live: true, on: (p) => p.startsWith("/context") },
+  { id: "context", label: "Context Engine", href: "/context/", live: true, on: (p) => p.startsWith("/context") },
   { id: "evidence", label: "Evidence", href: "/flywheel/",
-    on: (p) => p.startsWith("/flywheel") || p.startsWith("/notebook") || p.startsWith("/appendix"),
+    on: (p) => p.startsWith("/lessons") || p.startsWith("/flywheel") || p.startsWith("/notebook") || p.startsWith("/appendix"),
     parts: [
       { items: [
+        { href: "/lessons/", label: "What we learned", note: "Takeaways for leadership, engineering and the AI team" },
         { href: "/flywheel/", label: "Prototype results" },
         { href: "/notebook/", label: "Module results" },
         { href: "/notebook/journey/", label: "What worked, what did not" },

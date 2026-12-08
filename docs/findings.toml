@@ -1234,3 +1234,47 @@ result = "The home page and the prototype results stated that the loop passes it
 outcome = "caught"
 gist = "When shortening, keep the limits next to the claims they qualify, and make every pass claim read the result it reports."
 evidence = ["web/app/page.tsx", "web/app/flywheel/page.tsx"]
+
+[[finding]]
+id = "F112"
+date = "20261208T1211"
+area = "context"
+title = "A 3D view that turned by itself was hard to click; facts now light under the pointer and open on click"
+tried = "Stop the slow turn of the 3D view entirely; light the fact under the pointer, widen its hit distance from 2 to 5 world units, and open a clicked fact in the inspector as in 2D."
+result = "With the view still, a fact can be pointed at and clicked; the lit line shows which one the click will open, and the hover label says what it states and between whom."
+outcome = "worked"
+gist = "Do not move what the reader must click; show what a click will hit before it lands."
+evidence = ["web/components/context/GraphCanvas3D.tsx"]
+
+[[finding]]
+id = "F113"
+date = "20261208T1211"
+area = "site"
+title = "Three tabs per capability page put the experiments one click away instead of inside a fold"
+tried = "Methodology, Experiments and Evaluation tabs on each capability page, one shown at a time and named in the URL hash, replacing one collapsed More detail; the long design lists folded inside Methodology."
+result = "Each page opens on Methodology; #experiments and #evaluation open their tabs from a link. No content was removed."
+outcome = "worked"
+gist = "When a page answers three questions, name them as tabs; a fold hides what a reader does not know is there."
+evidence = ["web/components/CapTabs.tsx", "web/app/capabilities/[id]/page.tsx", "docs/decisions/0051-capability-pages-in-three-tabs.md"]
+
+[[finding]]
+id = "F114"
+date = "20261208T1211"
+area = "site"
+title = "One name for capability 1, with tooltips and kind tags, replaced four names for one concept"
+tried = "Context Engine for the capability and the live graph (once Knowledge Engine, Context Layer, knowledge layer), its stores named fact graph and decision memory; code names, paths and committed records kept. Tooltips, coloured kind tags and a key that names are codes on the live page."
+result = "Reader-facing text uses one name; the package, the /context/ path and the capability id did not change, so no link broke."
+outcome = "worked"
+gist = "Rename what readers see and keep what code and records use; explain a term where it is used, not on another page."
+evidence = ["docs/decisions/0052-one-name-context-engine.md", "web/components/context/controls.tsx"]
+
+[[finding]]
+id = "F115"
+date = "20261208T1211"
+area = "site"
+title = "A lessons page split by role, each takeaway tied to findings by id"
+tried = "A page at /lessons/: the outcome counts of every finding, five lessons for everyone, then tabs for leadership, engineering and the AI team, five takeaways each with the findings behind them folded; an unknown id fails the build."
+result = "The build failed at once on a stale site.json (105 findings) and passed after make site. A draft claim that failures outnumbered successes was false (40 against 47) and was rewritten to more than a third."
+outcome = "mixed"
+gist = "Tie every takeaway to its findings and let the build check the ids; then check each summary claim against the counts it summarises."
+evidence = ["web/app/lessons/page.tsx", "docs/decisions/0051-capability-pages-in-three-tabs.md"]

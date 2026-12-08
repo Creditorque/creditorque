@@ -5,9 +5,9 @@ type Ref = [href: string, title: string, what: string];
 // One row per stage of the platform flywheel, in loop order: the component, its verb, what was
 // built for it and the pages that hold the evidence.
 const STAGES: { k: string; verb: string; name: string; built: string; pages: Ref[] }[] = [
-  { k: "knowledge", verb: "Know", name: "Knowledge Engine",
+  { k: "knowledge", verb: "Know", name: "Context Engine",
     built: "Facts extracted from public filings, each with its source span, and alerts when a stored premise breaks. In the replay the alerts did not single out the issuer in trouble.",
-    pages: [["/notebook/p4/", "Knowledge Engine results", "Extraction counts, precision and a replay of the alerts."]] },
+    pages: [["/notebook/p4/", "Context Engine results", "Extraction counts, precision and a replay of the alerts."]] },
   { k: "signals", verb: "Signal", name: "Signal Forge",
     built: "Calibrated probabilities that an issuer calls, tenders or redeems a bond.",
     pages: [["/notebook/p3/", "Signal Forge results", "Skill, calibration and diagnostics of the first signal family."]] },
@@ -19,7 +19,7 @@ const STAGES: { k: string; verb: string; name: string; built: string; pages: Ref
     built: "Factor strategies on real and modelled bond returns, with trading costs on by default. None passed the Evaluator.",
     pages: [["/notebook/p1/", "Systematic Credit results", "Factor strategies, gross and net of trading costs."]] },
   { k: "learn", verb: "Learn", name: "Outcomes",
-    built: "Decisions recorded and their outcomes fed back to the Knowledge Engine. So far this runs only inside the flywheel prototype.",
+    built: "Decisions recorded and their outcomes fed back to the Context Engine. So far this runs only inside the flywheel prototype.",
     pages: [["/flywheel/", "Prototype results", "Outcomes reach the next decisions on time, never early."]] },
 ];
 

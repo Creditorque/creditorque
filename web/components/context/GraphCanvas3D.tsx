@@ -29,7 +29,9 @@ const TAGS = { idle: 10, around: 30 }; // how many entities are named at rest an
  * reader asks for it. It reads the same props as the 2D drawing, so the date, the legend, a
  * search and a selection carry over. Entities are solids shaped by type (shapes.ts); the best
  * connected are named, and around a selection its neighbours are; fog fades what is far away,
- * so depth reads at a glance. Off the selection, marks dim and turn see-through.
+ * so depth reads at a glance. Off the selection, marks dim and turn see-through. The view never
+ * turns by itself: a moving mark is hard to click. A fact lights under the pointer and a click
+ * opens it in the inspector, as in 2D.
  */
 export function GraphCanvas3D(p: CanvasProps) {
   const box = useRef<HTMLDivElement>(null);
@@ -38,6 +40,7 @@ export function GraphCanvas3D(p: CanvasProps) {
   const state = useRef(p);
   state.current = p;
   const hover = useRef<string | null>(null);
+  const hoverLink = useRef<string | null>(null); // the fact under the pointer, lit so a click lands on what is seen
   const nearby = useRef<Set<string> | null>(null);
   const ink = useRef(tokens(null));
   const hue = useRef<Record<string, string>>({});
@@ -232,6 +235,7 @@ export function GraphCanvas3D(p: CanvasProps) {
     const ended = at === null ? l.invalid : l.endKnown <= at;
     const isNew = fresh && at !== null && l.known > at - FRESH_MS;
     const dim = { color: c.border, opacity: 0.07 };
+    if (hoverLink.current === l.id) return { color: c.accent, opacity: 1 };
     const base = ended ? { color: faint(tint, c.bg), opacity: 0.35 } : isNew ? { color: c.accent, opacity: 1 } : { color: tint, opacity: playing ? 0.25 : 0.45 };
     const a = end(l.source), b = end(l.target);
     if (focusEdge && !hover.current)
@@ -305,9 +309,16 @@ export function GraphCanvas3D(p: CanvasProps) {
     paint();
   }
 
+  // A fact's hover label: what it says and between whom; a click opens the rest.
+  function tip(l: L): string {
+    const f = state.current.edges.find((e) => e.id === l.id);
+    const a = node(l.source)?.name ?? "?", b = node(l.target)?.name ?? "?";
+    return `<b>${esc(l.label)}</b>: ${esc(a)} → ${esc(b)}${f?.fact ? `<br>${esc(f.fact)}` : ""}<br><i>Click for details</i>`;
+  }
+
   // ---- camera ------------------------------------------------------------------------------
 
-  type Orbit = { target: Three.Vector3; autoRotate: boolean; autoRotateSpeed: number; enableDamping: boolean; addEventListener: (t: string, f: () => void) => void };
+  type Orbit = { target: Three.Vector3; enableDamping: boolean; addEventListener: (t: string, f: () => void) => void };
   const orbit = () => fg.current?.controls() as unknown as Orbit | undefined;
 
   // Fog from just in front of the graph to just behind it, so near marks are crisp and far
@@ -339,8 +350,6 @@ export function GraphCanvas3D(p: CanvasProps) {
     }
     if (!t) return false;
     fitted.current = true; // the first settle must not pull the camera away from the selection
-    const o = orbit();
-    if (o) o.autoRotate = false;
     const r = Math.hypot(t.x, t.y, t.z) || 1, d = 160;
     g.cameraPosition({ x: t.x * (1 + d / r), y: t.y * (1 + d / r), z: t.z * (1 + d / r) }, t, 900);
     return true;
@@ -374,7 +383,6 @@ export function GraphCanvas3D(p: CanvasProps) {
         setFailed(true);
         return;
       }
-      const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
       const g = made
         .width(el.clientWidth)
         .height(el.clientHeight)
@@ -384,7 +392,7 @@ export function GraphCanvas3D(p: CanvasProps) {
         .nodeRelSize(REL)
         .nodeThreeObject((n) => build(n as N))
         .nodeLabel((n) => esc((n as N).name))
-        .linkLabel((l) => esc((l as L).label))
+        .linkLabel((l) => tip(l as L))
         .linkWidth(0)
         .linkMaterial((l) => lines.current.get((l as L).id) ?? null)
         .linkCurvature("curve")
@@ -396,17 +404,16 @@ export function GraphCanvas3D(p: CanvasProps) {
         .linkDirectionalParticleWidth(1.8)
         .linkDirectionalParticleSpeed(0.012)
         .linkDirectionalParticleColor(() => ink.current.accent)
-        .linkHoverPrecision(2)
+        // How near, in world units, the pointer must pass a line to hit it: lines are 1 px wide.
+        .linkHoverPrecision(5)
         .warmupTicks(40)
         .cooldownTicks(160)
         .onEngineStop(() => {
           // Once the first layout settles: go to what is selected (the 2D view may have chosen
-          // it), or fit the whole graph and turn it slowly until the reader takes the controls.
+          // it), or fit the whole graph.
           if (fitted.current || fly()) return;
           fitted.current = true;
           fit(700);
-          const o = orbit();
-          if (o && !calm) o.autoRotate = true;
         })
         .onNodeClick((n) => state.current.onNode((n as N).id))
         .onLinkClick((l) => state.current.onEdge((l as L).id))
@@ -417,7 +424,13 @@ export function GraphCanvas3D(p: CanvasProps) {
           ring();
           paint();
         })
-        .onLinkHover((l) => { el.style.cursor = l ? "pointer" : ""; });
+        .onLinkHover((l) => {
+          const id = l ? (l as L).id : null;
+          if (id === hoverLink.current) return;
+          hoverLink.current = id;
+          el.style.cursor = l ? "pointer" : "";
+          paint();
+        });
       // Lighting: a soft fill so no face goes black, and a key light for the shapes' edges.
       g.lights([new T.AmbientLight(0xffffff, 1.6), new T.DirectionalLight(0xffffff, 2.4), new T.HemisphereLight(0xffffff, 0x445566, 0.8)]);
       g.lights()[1].position.set(1, 1.4, 1.2);
@@ -427,8 +440,6 @@ export function GraphCanvas3D(p: CanvasProps) {
       const o = orbit();
       if (o) {
         o.enableDamping = true;
-        o.autoRotateSpeed = 0.5;
-        o.addEventListener("start", () => { o.autoRotate = false; });
         o.addEventListener("change", fog);
       }
       fg.current = g;
@@ -500,7 +511,6 @@ export function GraphCanvas3D(p: CanvasProps) {
   function zoom(f: number) {
     const g = fg.current, o = orbit();
     if (!g || !o) return;
-    o.autoRotate = false;
     const c = g.cameraPosition(), t = o.target;
     g.cameraPosition({ x: t.x + (c.x - t.x) * f, y: t.y + (c.y - t.y) * f, z: t.z + (c.z - t.z) * f }, { x: t.x, y: t.y, z: t.z }, 250);
   }

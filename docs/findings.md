@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 47 · Did not work: 17 · Mixed: 24 · Caught before it mattered: 23
+Worked: 50 · Did not work: 17 · Mixed: 25 · Caught before it mattered: 23
 
 ## Gist: worked
 
@@ -57,6 +57,9 @@ Worked: 47 · Did not work: 17 · Mixed: 24 · Caught before it mattered: 23
 - **F104** To show a graph interface at scale, generate the data by rules with the same shapes the real pipeline writes; it costs nothing and its planted causes give the reader something to find.
 - **F107** A menu that names each page with a note lets the reader see where a page sits before opening it.
 - **F109** For busy readers, tell each idea once, put the proof one click away and the full record two clicks away; shortening comes mostly from removing repetition, not from cutting evidence.
+- **F112** Do not move what the reader must click; show what a click will hit before it lands.
+- **F113** When a page answers three questions, name them as tabs; a fold hides what a reader does not know is there.
+- **F114** Rename what readers see and keep what code and records use; explain a term where it is used, not on another page.
 
 ## Gist: did not work
 
@@ -967,3 +970,35 @@ Worked: 47 · Did not work: 17 · Mixed: 24 · Caught before it mattered: 23
 - Tried: A review of the rewrite for PMs, read against the rule that failures are reported.
 - Result: The home page and the prototype results stated that the loop passes its tests as fixed text, and two limits had moved to the appendix. The claims now depend on the acceptance conditions and the two limits are back on the short page.
 - Evidence: `web/app/page.tsx`, `web/app/flywheel/page.tsx`
+
+### F112 · 20261208T1211 · context — A 3D view that turned by itself was hard to click; facts now light under the pointer and open on click
+
+**Outcome: Worked.** Do not move what the reader must click; show what a click will hit before it lands.
+
+- Tried: Stop the slow turn of the 3D view entirely; light the fact under the pointer, widen its hit distance from 2 to 5 world units, and open a clicked fact in the inspector as in 2D.
+- Result: With the view still, a fact can be pointed at and clicked; the lit line shows which one the click will open, and the hover label says what it states and between whom.
+- Evidence: `web/components/context/GraphCanvas3D.tsx`
+
+### F113 · 20261208T1211 · site — Three tabs per capability page put the experiments one click away instead of inside a fold
+
+**Outcome: Worked.** When a page answers three questions, name them as tabs; a fold hides what a reader does not know is there.
+
+- Tried: Methodology, Experiments and Evaluation tabs on each capability page, one shown at a time and named in the URL hash, replacing one collapsed More detail; the long design lists folded inside Methodology.
+- Result: Each page opens on Methodology; #experiments and #evaluation open their tabs from a link. No content was removed.
+- Evidence: `web/components/CapTabs.tsx`, `web/app/capabilities/[id]/page.tsx`, `docs/decisions/0051-capability-pages-in-three-tabs.md`
+
+### F114 · 20261208T1211 · site — One name for capability 1, with tooltips and kind tags, replaced four names for one concept
+
+**Outcome: Worked.** Rename what readers see and keep what code and records use; explain a term where it is used, not on another page.
+
+- Tried: Context Engine for the capability and the live graph (once Knowledge Engine, Context Layer, knowledge layer), its stores named fact graph and decision memory; code names, paths and committed records kept. Tooltips, coloured kind tags and a key that names are codes on the live page.
+- Result: Reader-facing text uses one name; the package, the /context/ path and the capability id did not change, so no link broke.
+- Evidence: `docs/decisions/0052-one-name-context-engine.md`, `web/components/context/controls.tsx`
+
+### F115 · 20261208T1211 · site — A lessons page split by role, each takeaway tied to findings by id
+
+**Outcome: Mixed.** Tie every takeaway to its findings and let the build check the ids; then check each summary claim against the counts it summarises.
+
+- Tried: A page at /lessons/: the outcome counts of every finding, five lessons for everyone, then tabs for leadership, engineering and the AI team, five takeaways each with the findings behind them folded; an unknown id fails the build.
+- Result: The build failed at once on a stale site.json (105 findings) and passed after make site. A draft claim that failures outnumbered successes was false (40 against 47) and was rewritten to more than a third.
+- Evidence: `web/app/lessons/page.tsx`, `docs/decisions/0051-capability-pages-in-three-tabs.md`

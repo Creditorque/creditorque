@@ -47,7 +47,7 @@ output. The arrows into the dashed box reach all three research modules: each re
 directly and each is judged by p2 (for p4, the replay of its alerts). p4 also hands text features
 to p3 as files (no code dependency); that flow is left out to keep the chart free of crossings.
 
-**One-line story:** the knowledge layer turns analyst judgment into structured data; systematic
+**One-line story:** the Context Engine turns analyst judgment into structured data; systematic
 credit and predictive signals turn it into tradable signals; the research agent proposes and
 tests new hypotheses on its own; and every conclusion must clear the same validation engine.
 

@@ -1,4 +1,4 @@
-/* Context Layer. Built on the site's tokens, so both themes follow the site: the --c-* names
+/* Context Engine. Built on the site's tokens, so both themes follow the site: the --c-* names
    below are this page's aliases for them. Buttons and links take the site accent; the graph's
    highlight (search hits, the selected fact, new facts while playing) is a red no entity or
    fact group uses, so a highlighted mark never reads as a kind. */
@@ -223,3 +223,22 @@
 .cx-swatch-ring { width: 0.7rem; height: 0.7rem; border-radius: 50%; border: 2px solid var(--c-accent); background: none; }
 .cx-legend-tip { font-style: italic; }
 .cx-hint { position: absolute; left: 0.75rem; bottom: 0.5rem; margin: 0; font-size: 0.72rem; color: var(--c-muted); pointer-events: none; }
+
+/* Help: an "i" that explains a control on hover, focus or tap. */
+.cx-tip { position: relative; display: inline-grid; place-items: center; width: 15px; height: 15px; margin-left: 0.35rem; border-radius: 50%; border: 1px solid var(--c-border); color: var(--c-muted); font: italic 600 0.62rem/1 Georgia, serif; text-transform: none; letter-spacing: 0; cursor: help; vertical-align: 0.1em; }
+.cx-tip:hover, .cx-tip:focus-visible { color: var(--c-action); border-color: var(--c-action); outline: none; }
+.cx-tip-box { position: absolute; z-index: 30; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); width: max-content; max-width: min(280px, 80vw); padding: 0.5rem 0.65rem; border-radius: 6px; background: var(--c-text); color: var(--c-bg); font-family: var(--f-body, system-ui, sans-serif); font-size: 0.8rem; font-weight: 400; font-style: normal; line-height: 1.4; text-align: left; box-shadow: 0 4px 14px rgb(0 0 0 / 0.18); visibility: hidden; opacity: 0; transition: opacity 0.12s; pointer-events: none; }
+.cx-tip:hover .cx-tip-box, .cx-tip:focus .cx-tip-box { visibility: visible; opacity: 1; }
+
+/* A kind as a tag in its own colour; status tags (Live, Ended) use the site's status colours instead,
+   so a status never reads as a kind. */
+.cx-kind { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.05rem 0.45rem; border-radius: 999px; border: 1px solid var(--k); background: color-mix(in srgb, var(--k) 12%, transparent); color: var(--c-text); font-size: 0.75rem; letter-spacing: 0; text-transform: none; white-space: nowrap; }
+.cx-kind .cx-swatch, .cx-kind .cx-shape { margin: 0; }
+.cx-tag { border-color: var(--good); color: var(--good); background: var(--good-bg); }
+.cx-tag-ended { border-color: var(--c-border); color: var(--c-muted); background: transparent; }
+
+/* The key to code names, under the totals. */
+.cx-key { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; margin: 0.6rem 0 0.2rem; font-size: 0.82rem; }
+.cx-key ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; }
+.cx-key li { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--c-muted); }
+.cx-key .cx-kicker { display: inline-flex; align-items: center; }

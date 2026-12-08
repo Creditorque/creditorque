@@ -62,7 +62,7 @@ export default function HowItWorks() {
         <CauseBars w={W} />
       </Stage>
 
-      <Stage id="know" k="knowledge" n="Stage 1 · Know" name="Knowledge Engine" icon="book"
+      <Stage id="know" k="knowledge" n="Stage 1 · Know" name="Context Engine" icon="book"
         job="Every record carries the day it became public, so no decision can read the future."
         chartTitle="What a decision on day t is allowed to read"
         takeaway={<>Over {A.seeds} markets, <b>{A.traces.early}</b> outcomes were visible early.</>}>

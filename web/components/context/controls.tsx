@@ -11,6 +11,41 @@ import { DAY_MS, dayOf, ms, short, weeks } from "./time";
 
 export const MAX_TEXT = 8000;
 
+/** A small "i" that shows a plain explanation on hover or keyboard focus (and on tap, which focuses it). */
+export function Tip({ text }: { text: string }) {
+  return (
+    <span className="cx-tip" tabIndex={0} role="note" aria-label={text}>
+      i<span className="cx-tip-box" aria-hidden>{text}</span>
+    </span>
+  );
+}
+
+/** A kind as a tag in its own colour: what an entity or a fact is. */
+export function KindTag({ hue, line, children }: { hue: string; line?: boolean; children: React.ReactNode }) {
+  return <span className="cx-kind" style={{ ["--k" as string]: `var(--cx-${hue})` }}><Swatch hue={hue} line={line} />{children}</span>;
+}
+
+// How entities are named in the simulated market, so a code such as C12 can be read.
+const CODES: [string, string, string][] = [
+  ["company", "C12", "a company that issues bonds"],
+  ["debt", "C77 6.25% 2031", "a bond: issuer, coupon, maturity"],
+  ["rating", "R1", "a rating agency"],
+  ["firm", "F3", "a bank, investor or adviser"],
+  ["person", "P4", "a person, such as a chief executive"],
+];
+
+/** The key to entity names: each code prefix as a tag in its type's colour. */
+export function NameKey() {
+  return (
+    <div className="cx-key">
+      <span className="cx-kicker">Names are codes<Tip text="The market is simulated, so entities have short code names instead of real ones. The letter says the type." /></span>
+      <ul>{CODES.map(([hue, code, what]) => (
+        <li key={code}><KindTag hue={hue}><b>{code}</b></KindTag><span>{what}</span></li>
+      ))}</ul>
+    </div>
+  );
+}
+
 /** An entity type's shape in its colour, or a fact group's line. */
 export function Swatch({ hue, line }: { hue: string; line?: boolean }) {
   if (line) return <span className="cx-swatch cx-swatch-line" style={{ background: `var(--cx-${hue})` }} aria-hidden />;
@@ -149,7 +184,7 @@ export function FindBox({ nodes, onFind }: { nodes: GraphNode[]; onFind: (id: st
         if (n) onFind(n.id);
       }}
     >
-      <span>Find entity</span>
+      <span>Find entity<Tip text="Jump to one entity by its code name, such as C12. Covers the whole graph, not only what is drawn." /></span>
       <input className="cx-input" list="cx-names" value={q} placeholder="C12, P40, R1" onChange={(e) => { setQ(e.target.value); setMiss(false); }} aria-invalid={miss} />
       <datalist id="cx-names">{names.slice(0, 2000).map((n) => <option key={n} value={n} />)}</datalist>
     </form>
@@ -162,7 +197,7 @@ export function SearchBox({ disabled, near: nearName, input, onSearch }: { disab
   const [near, setNear] = useState(true);
   return (
     <form className="cx-field cx-search" onSubmit={(e) => { e.preventDefault(); onSearch(q, near && !!nearName); }}>
-      <span>Ask the graph <kbd className="cx-kbd">/</kbd></span>
+      <span>Ask the graph <kbd className="cx-kbd">/</kbd><Tip text="Ask in plain words. It returns the facts that match best, by meaning and by the words used, each with its source text. Press / to jump here." /></span>
       <div className="cx-row">
         <input ref={input} className="cx-input" value={q} maxLength={500} onChange={(e) => setQ(e.target.value)} placeholder="why was the issuer downgraded?" aria-label="Search the facts" />
         {nearName && (
@@ -179,22 +214,22 @@ export function SearchBox({ disabled, near: nearName, input, onSearch }: { disab
 
 /** The totals as of the date shown, and how much of it is drawn. */
 export function Kpis(p: { totals: { texts: number; entities: number; facts: number; ended: number }; shown: { nodes: number; edges: number }; label: string }) {
-  const cells: [string, number, string?][] = [
-    ["Texts", p.totals.texts],
-    ["Entities", p.totals.entities],
-    ["Facts", p.totals.facts],
-    ["Ended facts", p.totals.ended, "contradicted by a later text"],
+  const cells: [string, number, string][] = [
+    ["Texts", p.totals.texts, "Dated news items and notices read so far. Every fact keeps the texts it came from."],
+    ["Entities", p.totals.entities, "The things the texts name: companies, bonds, rating agencies, banks and investors, people."],
+    ["Facts", p.totals.facts, "Statements that link two entities, such as \u201cR2 downgraded C67\u201d, each with the day it became known."],
+    ["Ended facts", p.totals.ended, "Facts a later text contradicted. They are kept with an end date, not erased, so the past stays readable."],
   ];
   return (
     <dl className="cx-kpis">
       {cells.map(([k, v, title]) => (
-        <div key={k} title={title}>
-          <dt>{k}</dt>
+        <div key={k}>
+          <dt>{k}<Tip text={title} /></dt>
           <dd>{v.toLocaleString()}</dd>
         </div>
       ))}
       <div className="cx-kpi-wide">
-        <dt>Known as of</dt>
+        <dt>Known as of<Tip text="The graph as it stood on this day: only texts published by then. Move the timeline below the graph to go back in time." /></dt>
         <dd>{p.label}</dd>
         <small>{p.shown.nodes.toLocaleString()} entities and {p.shown.edges.toLocaleString()} facts drawn</small>
       </div>
@@ -233,7 +268,7 @@ export function Legend(p: {
   const group = (title: string, how: string, rows: typeof l.nodes, line: boolean) => {
     return (
       <div className="cx-legend-group">
-        <p className="cx-kicker">{title}<span className="cx-legend-how">{how}</span></p>
+        <p className="cx-kicker">{title}<span className="cx-legend-how">{how}</span><Tip text={title === "Entities" ? "Each dot is an entity; its shape and colour give its type. Click a type to hide or show it." : "Each line is a fact; its colour says what the fact is about, matching the entity type it is most about. Click a group to hide or show it."} /></p>
         <ul>
           {rows.map((k) => {
             const off = p.hidden.has(k.key);

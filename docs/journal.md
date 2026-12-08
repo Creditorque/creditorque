@@ -2676,3 +2676,37 @@ results page. A module page now marks Module results in the menu. The Context La
 last month label no longer pushes a phone page 2 px wide.
 Evidence: `web/app/page.tsx`, `web/app/flywheel/page.tsx`, `web/components/Nav.tsx`.
 Tags:     fix
+
+
+## 20261208T1211 — Capability pages in three tabs; three readers on the home page; a lessons page by role
+
+Context:  a capability page kept everything past its first screen in one fold; the owner asked
+for value stated for quant researchers and leadership too, for the AI team shown as the
+operator of the loop, and for one page of what the build taught, split by role.
+Decision: ADR-0051. Methodology, Experiments and Evaluation tabs on each capability page, the open
+tab in the URL hash. The home page gives one line each to PMs, quant researchers and leadership;
+the AI team runs the loop and PMs tell, ask, receive and sign off. A page at `/lessons/`,
+first under Evidence: five lessons for everyone, then leadership, engineering and AI team
+tabs, five takeaways each, every takeaway with its findings folded beneath.
+Result:   in Chrome, tabs and hashes work; the lessons page reads 111 findings (47 worked, 24
+mixed, 17 failed, 23 caught). Its build failed at first on a stale `site.json`, as designed; a
+draft claim that failures outnumbered successes was false and was rewritten.
+Learned:  a summary page needs the same check as a result: each claim against the counts it
+summarises.
+Evidence: `docs/decisions/0051-capability-pages-in-three-tabs.md`, `web/components/CapTabs.tsx`,
+`web/app/lessons/page.tsx`, `web/app/page.tsx`.
+Tags:     decision
+
+
+## 20261208T1212 — One name, the Context Engine; the 3D view stops turning
+
+Context:  capability 1 had four names (Knowledge Engine, Context Layer, knowledge layer, context
+graph); the live page used unexplained terms; the 3D view turned by itself, so facts were hard to
+click.
+Decision: ADR-0052. Context Engine for the capability and the live graph, fact graph and decision
+memory for its stores; code names, paths and committed records unchanged. Tooltips, kind tags, a
+key that names are codes, Live and Ended tags. The 3D view no longer turns; the fact under the
+pointer lights and a click opens it in the inspector.
+Evidence: `docs/decisions/0052-one-name-context-engine.md`,
+`web/components/context/GraphCanvas3D.tsx`, `web/components/context/controls.tsx`.
+Tags:     decision | fix

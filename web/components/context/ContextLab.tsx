@@ -1,8 +1,9 @@
 "use client";
+import Link from "next/link";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, client, type Added, type Client, type Day, type GraphEdge, type GraphNode, type Payload, type TextView } from "./api";
-import { AddText, FindBox, Gate, Kpis, Legend, NewGraph, SearchBox, Timeline } from "./controls";
+import { AddText, FindBox, Gate, Kpis, Legend, NameKey, NewGraph, SearchBox, Timeline, Tip } from "./controls";
 import { GraphCanvas, graphKey } from "./GraphCanvas";
 import { GraphCanvas3D } from "./GraphCanvas3D";
 import { EntityPanel, FactPanel, HitsPanel, OverviewPanel, TextPanel, type Ctx } from "./panels";
@@ -360,16 +361,18 @@ export function ContextLab({ api }: { api: string }) {
     <div className="cx-app">
       <header className="cx-head">
         <div>
-          <p className="cx-kicker">Knowledge layer · prototype</p>
-          <h1>Context Layer</h1>
+          <p className="cx-kicker">Live · prototype</p>
+          <h1>Context Engine</h1>
           <p className="cx-lede">
-            A temporal knowledge graph of issuers, bonds, lenders, holders and ratings. Every fact keeps the texts it came
-            from and the date it became known; a fact a later text contradicts is ended, not erased.
+            The Context Engine reads dated texts, such as news and filings, and keeps what they say as a graph: who is
+            linked to whom, and since when. Move the timeline to see only what was known on a given day; a fact a later
+            text contradicts is ended, not erased. This one runs on a simulated year of bond-market news.{" "}
+            <Link href="/capabilities/knowledge/">How it works and what was tested →</Link>
           </p>
         </div>
         <div className="cx-head-actions">
           <label className="cx-field">
-            <span>Graph</span>
+            <span>Graph<Tip text="Each graph is its own collection of texts. bond-market is the simulated year; New graph starts an empty one." /></span>
             <select className="cx-input" value={graph} onChange={(e) => pickGraph(e.target.value)} aria-label="Graph" disabled={!!busy}>
               {graphs.map((g) => <option key={g}>{g}</option>)}
             </select>
@@ -382,11 +385,13 @@ export function ContextLab({ api }: { api: string }) {
 
       {graph && <Kpis totals={totals} shown={{ nodes: shown.nodes.length, edges: shown.edges.length }} label={at ? short(`${at}T12:00:00Z`) : "Latest"} />}
 
+      {graph && graph === "bond-market" && <NameKey />}
+
       <div className="cx-bar">
         <SearchBox disabled={!graph || !!busy} near={nearId ? (byId.get(nearId)?.name ?? null) : null} input={search} onSearch={ask} />
         <FindBox nodes={shown.nodes} onFind={openNode} />
         <label className="cx-field cx-date">
-          <span>Draw</span>
+          <span>Draw<Tip text="Only the most connected entities are drawn, so the picture stays readable. Search and Find still cover the whole graph." /></span>
           <select className="cx-input" value={limit} onChange={(e) => pickSize(Number(e.target.value))} aria-label="How many entities to draw">
             {SIZES.map((n) => <option key={n} value={n}>top {n.toLocaleString()}</option>)}
           </select>

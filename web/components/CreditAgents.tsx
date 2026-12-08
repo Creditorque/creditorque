@@ -6,7 +6,7 @@ import { Icon, type IconName } from "./Icon";
 const LEVELS: [string, string, string, string, string][] = [
   ["1", "Agents operate", "Agents propose, build, run and report strategies through the engine; a person ran the 24 v0 trials by hand.", "Everything that touches money", "next"],
   ["2", "Agents judge inside the signal", "Agents read each issuer's filings, earnings calls and news and score what a ratio cannot see: covenant loopholes, management credibility, refinancing plans, whether a premise still holds. Each score enters the portfolio as a factor.", "Sizing, costs, limits", "planned"],
-  ["3", "Agents build the book", "An agent writes a thesis per position (stance, premises, evidence, in the Knowledge Engine's format), proposes entries and exits, and proposes an exit when a premise breaks.", "Risk and cost rails check every proposal: issuer and sector limits, liquidity, trading costs, diversification", "target"],
+  ["3", "Agents build the book", "An agent writes a thesis per position (stance, premises, evidence, in the Context Engine's format), proposes entries and exits, and proposes an exit when a premise breaks.", "Risk and cost rails check every proposal: issuer and sector limits, liquidity, trading costs, diversification", "target"],
 ];
 
 // The usual parts of a systematic investment process, and what each is in the flywheel prototype.
@@ -41,7 +41,18 @@ export function CreditAgents() {
               <span className="fw-d">{d}</span></span>
           </li>
         ))}</ol>
-        <p className="small muted">Status is that of the flywheel prototype, where each built part is deliberately simple: an equal-weight
+      </section>
+    </>
+  );
+}
+
+// The design behind the components, folded under them on the capability page (ADR-0051).
+export function CreditDetail() {
+  return (
+    <>
+      <section>
+        <span className="label">The prototype&apos;s parts</span>
+        <p>Status is that of the flywheel prototype, where each built part is deliberately simple: an equal-weight
           universe, the largest approved excess over its average rate as the view, a flat cost, a threshold rule in place of an optimizer, a
           turnover cap, and one account per signal and skill, owned by whatever opened the position and summing to the book.
           The risk model is one cap on the weight held against a macro theme: its size is a convention, it caps weight and not risk,
