@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 45 · Did not work: 17 · Mixed: 22 · Caught before it mattered: 21
+Worked: 45 · Did not work: 17 · Mixed: 22 · Caught before it mattered: 22
 
 ## Gist: worked
 
@@ -917,3 +917,11 @@ Worked: 45 · Did not work: 17 · Mixed: 22 · Caught before it mattered: 21
 - Tried: Reported as 'the graph needs a refresh to show new texts'. Reproduced with stubbed and live ingests: the reload worked on small graphs. Changed the add to redraw in place, merging the added text's own entities and facts; a review then found that a redraw never refreshed facts already drawn.
 - Result: Three live ingests on a scratch graph: new entities and facts appeared without a reload, the canvas was not rebuilt, and the text opened in the inspector. A stubbed add that ended an existing fact drew it faint and labelled ended after the second fix.
 - Evidence: `web/components/context/ContextLab.tsx`, `web/components/context/GraphCanvas.tsx`, `docs/design/09_context_layer.md`
+
+### F106 · 20261208T0110 · context — Writing the simulated market in one query per kind failed on the hosted store's memory cap; parts of 200 rows worked
+
+**Outcome: Caught before it mattered.** Bound the size of each write query, not only the total: a hosted tier can refuse one large query that a local store accepts.
+
+- Tried: simulate.py into the hosted FalkorDB free tier: first as before, one bulk query per kind of row; then each kind in parts of 200 rows, in the same order.
+- Result: One query per kind failed with the store's per-query memory error on 1,858 facts with vectors. In parts of 200 the write finished and the hosted graph held the same counts as the local one (481 texts, 622 entities, 1,858 facts, 181 ended); the three simulate tests still pass.
+- Evidence: `context_layer/context_layer/simulate.py`

@@ -79,6 +79,9 @@ BANKS, FUNDS, ADVISERS = 8, 12, 4  # F1-F8 banks, F9-F20 funds, F21-F24 advisers
 START = datetime(2026, 1, 2, 14, tzinfo=UTC)
 END = datetime(2026, 12, 4, 21, tzinfo=UTC)
 EMBED_DIM = 1024  # OpenAIEmbedderConfig's default, which the service uses
+# Rows per write query. The hosted store's free tier refuses a query over its memory cap, and
+# 1,858 facts with their vectors in one query exceeded it; 200 is about 1 MB of vectors.
+WRITE_ROWS = 200
 REASONS = [
     "higher leverage",
     "weaker cash flow",
@@ -658,7 +661,16 @@ async def load(store: Store, w: World, *, embed: bool = True, replace: bool = Fa
             e.fact_embedding = flat
     embedded = time.monotonic() - start
     d = store.driver.clone(w.graph)
-    await add_nodes_and_edges_bulk(d, w.episodes, w.mentions, nodes, w.facts, embedder=None)  # type: ignore[arg-type]
+    kinds = {
+        "episodic_nodes": w.episodes,
+        "entity_nodes": nodes,
+        "episodic_edges": w.mentions,
+        "entity_edges": w.facts,
+    }
+    for kind, rows in kinds.items():  # in this order: edges join on the nodes written before them
+        for i in range(0, len(rows), WRITE_ROWS):
+            part = {k: [] for k in kinds} | {kind: rows[i : i + WRITE_ROWS]}
+            await add_nodes_and_edges_bulk(d, **part, embedder=None)  # type: ignore[arg-type]
     return {
         "graph": w.graph,
         "entities": len(nodes),

@@ -2569,3 +2569,20 @@ Evidence: `docs/decisions/0046-context-layer-on-the-crediverse-site.md`,
 `docs/design/07_site_and_reports.md`, `web/app/context/`, `web/components/context/`.
 Tags:     decision | fix
 
+
+
+## 20261208T0110 — The hosted store refuses one big write; the simulated market is written in parts
+
+Context:  deploying the Context Layer, the simulated bond market was written into the hosted
+store (free tier) instead of the local one.
+Result:   the write failed: "Query's mem consumption exceeded capacity". `simulate.py` wrote each
+kind of row (texts, entities, mentions, facts) in one query, and 1,858 facts with their 1,024-wide
+vectors exceeded the tier's per-query memory.
+Fix:      write each kind in parts of 200 rows (`WRITE_ROWS`, about 1 MB of vectors), in the same
+order as before, since facts join on the entities written before them. The hosted store then held
+481 texts, 622 entities, 1,858 facts, 181 ended, the same counts as the local run. Three smaller
+graphs were copied from the local store as they were, with no model calls.
+Learned:  a hosted tier's limits are per query as well as per store; a bulk writer must bound its
+query size, not only its total.
+Evidence: `context_layer/context_layer/simulate.py`.
+Tags:     failure | fix

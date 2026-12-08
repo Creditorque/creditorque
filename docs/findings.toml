@@ -1168,3 +1168,14 @@ outcome = "caught"
 gist = "A view that grows by merging must also update what it already holds; and a 'top N' view needs a path for what is new but not yet top."
 evidence = ["web/components/context/ContextLab.tsx", "web/components/context/GraphCanvas.tsx", "docs/design/09_context_layer.md"]
 
+
+[[finding]]
+id = "F106"
+date = "20261208T0110"
+area = "context"
+title = "Writing the simulated market in one query per kind failed on the hosted store's memory cap; parts of 200 rows worked"
+tried = "simulate.py into the hosted FalkorDB free tier: first as before, one bulk query per kind of row; then each kind in parts of 200 rows, in the same order."
+result = "One query per kind failed with the store's per-query memory error on 1,858 facts with vectors. In parts of 200 the write finished and the hosted graph held the same counts as the local one (481 texts, 622 entities, 1,858 facts, 181 ended); the three simulate tests still pass."
+outcome = "caught"
+gist = "Bound the size of each write query, not only the total: a hosted tier can refuse one large query that a local store accepts."
+evidence = ["context_layer/context_layer/simulate.py"]
