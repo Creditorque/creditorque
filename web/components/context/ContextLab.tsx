@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, client, type Added, type Client, type Day, type GraphEdge, type GraphNode, type Payload, type TextView } from "./api";
 import { AddText, FindBox, Gate, Kpis, Legend, NewGraph, SearchBox, Timeline } from "./controls";
 import { GraphCanvas, graphKey } from "./GraphCanvas";
+import { GraphCanvas3D } from "./GraphCanvas3D";
 import { EntityPanel, FactPanel, HitsPanel, OverviewPanel, TextPanel, type Ctx } from "./panels";
 import { DAY_MS, dayOf, endOfDay, ended, known, ms, short, totalsAt } from "./time";
 
@@ -61,6 +62,7 @@ export function ContextLab({ api }: { api: string }) {
   const [note, setNote] = useState("");
   const [addError, setAddError] = useState("");
   const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const [three, setThree] = useState(false); // the 3D drawing instead of the 2D one
   const search = useRef<HTMLInputElement>(null);
   const toggle = (key: string) =>
     setHidden((h) => {
@@ -133,6 +135,7 @@ export function ContextLab({ api }: { api: string }) {
   }, []);
 
   // The chosen graph, whole, with its timeline; an ingest redraws in place (see `add`).
+  const Canvas = three ? GraphCanvas3D : GraphCanvas;
   const want = graphKey(graph, limit);
   const [loaded, setLoaded] = useState("");
   useEffect(() => {
@@ -369,8 +372,8 @@ export function ContextLab({ api }: { api: string }) {
       <div className="cx-work">
         <div className="cx-stage">
           {graph && !loading && (
-            <GraphCanvas
-              key={loaded}
+            <Canvas
+              key={`${loaded}|${three}`}
               nodes={nodes}
               edges={edges}
               at={atMs}
@@ -382,6 +385,7 @@ export function ContextLab({ api }: { api: string }) {
               onNode={openNode}
               onEdge={(id) => setSelected({ kind: "edge", id })}
               onStage={() => setSelected(null)}
+              onFlip={() => setThree((v) => !v)}
             />
           )}
           {busy.startsWith("Reading") && <div className="cx-veil" aria-hidden><span className="cx-spinner cx-spinner-big" />Adding to the graph</div>}

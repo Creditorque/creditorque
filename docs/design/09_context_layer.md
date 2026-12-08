@@ -3,7 +3,7 @@
 Status: **accepted; v0.2.0 built and run locally, not yet deployed.**    Date: 20261207T2057,
 updated 20261207T2115 ([ADR-0045](../decisions/0045-context-layer-prototype.md)) and 20261207T2345
 (v0.2.0; [ADR-0046](../decisions/0046-context-layer-on-the-crediverse-site.md): the page on the
-Crediverse site, open to read)
+Crediverse site, open to read) and 20261208T0130 ([ADR-0048](../decisions/0048-context-layer-3d-view.md): a 3D view)
 
 The Context Layer is a temporal knowledge graph that a person fills by pasting text (news,
 events, issuer and bond facts) and reads on one page. It is the first working piece of the
@@ -131,7 +131,11 @@ it in the tab until "Lock".
 - Below: search (with "near" an entity when one is selected), find an entity by name, how many
   entities to draw; a legend of entity types and fact groups, each a filter.
 - Centre: the graph. Sigma.js (WebGL) with graphology and a ForceAtlas2 layout; parallel facts
-  are curved; zoom, fit and full-screen controls. An ended fact is drawn faint.
+  are curved; zoom, fit and full-screen controls. An ended fact is drawn faint. A `3D` button
+  swaps in a three-dimensional drawing (ADR-0048): 3d-force-graph on three.js, loaded only when
+  pressed, with its own force layout. It reads the same state (date, legend, search, selection),
+  so switching keeps them; it rotates, flies to a selected entity or fact, shows names on hover
+  only, and makes everything off the selection see-through. Without WebGL it says so.
 - Right: the inspector. An entity's profile (overview, its facts in time order with what ended
   and replaced them, its source texts); a fact with its sources, dates and replacement; a text
   with the entity names marked and its facts lit; search results; or an overview of the latest
@@ -185,6 +189,7 @@ locally and in the Vercel project's settings. None is committed.
 | A date is a filter on the page | Playing a year week by week must not move anything or ask the backend 52 times; the full graph carries every fact's known and ended times | The drawn graph grows past what the browser holds |
 | A simulated bond market | A graph of 600 entities that grows over a year shows what the page does at scale with no model calls, and its planted cascades (a downgrade spreading to suppliers) give the timeline something to show | Real texts are loaded at that scale |
 | Sigma.js | WebGL draws large graphs; canvas libraries slow down in the low thousands | Never, for size; maybe for styling |
+| 3D as a second view, not the default | Depth shows how clusters sit apart and how the graph grows as the timeline plays; it also hides marks behind marks and leaves no room for fact labels, so reading a fact stays a 2D task. Loading three.js (about 416 KB compressed) only on request keeps the page as fast as before for everyone else | Readers use 3D more than 2D, or ask for labels in 3D |
 | Passcode and a daily limit | Every ingest spends model calls on the owner's keys. A hidden URL can be shared or guessed | Real users need accounts |
 
 ## 8. Known limits
@@ -210,6 +215,8 @@ locally and in the Vercel project's settings. None is committed.
 - **Texts added out of publication order.** The ender rule uses ingest (system) time; if an
   older text is added after a newer one, Graphiti can give an earlier fact an end taken from a
   later one. The page adds texts one at a time; loading history should go oldest first.
+- **The 3D view** labels facts only on hover, places entities by its own layout (an entity is
+  not where it was in 2D), and needs WebGL; on a phone, rotating and picking a mark is harder.
 - **No limit on passcode attempts.** A guessed passcode costs nothing to try; choose a long one.
 - **Model text is not checked.** Extracted facts are what the model read; each keeps its
   source episode so it can be checked by hand.
@@ -276,4 +283,5 @@ locally and in the Vercel project's settings. None is committed.
 | Timeline | What became known each day: texts, first-named entities, first-stated facts, ended facts | A diary of the graph |
 | Closeness group | A search result's distance from the chosen entity: on it, on a neighbour, or further | How close a fact is to the company you picked |
 | Embedding | A vector that places text so that similar meanings are close | Coordinates for meaning |
+| Force layout | Placing entities by simulated forces: linked ones pull together, all push apart (ForceAtlas2 in 2D, d3-force in 3D) | Dots arranged so friends sit close |
 | GraphRAG | Retrieval over a knowledge graph to give a model or a reader the relevant facts | Looking things up in the graph before answering |

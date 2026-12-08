@@ -1190,3 +1190,14 @@ result = "Every page of the site is one hover or tap from the header, where befo
 outcome = "worked"
 gist = "A menu that names each page with a note lets the reader see where a page sits before opening it."
 evidence = ["web/components/Nav.tsx", "web/app/globals.css", "docs/design/07_site_and_reports.md"]
+
+[[finding]]
+id = "F108"
+date = "20261208T0130"
+area = "context"
+title = "A 3D view of the graph, loaded on request, shows its clusters; dimmed marks had to be see-through"
+tried = "3d-force-graph (three.js, d3-force in 3D) as a second view reading the same state as the 2D drawing; dimmed marks first in the solid border colour, then translucent; the camera fitted to the graph when the layout settles, then only when nothing is selected."
+result = "On the simulated market the clusters separated in depth and the timeline read as growth. Solid grey spheres in front hid the selected entity; translucent ones did not. The first fit pulled the camera away from a selection made during the layout; skipped when something is selected. three.js costs 416 KB compressed, fetched only when 3D is pressed."
+outcome = "mixed"
+gist = "In 3D, what is dimmed must also be see-through, or it hides what is lit; and keep 3D a second view, since depth costs the labels that reading needs."
+evidence = ["web/components/context/GraphCanvas3D.tsx", "docs/decisions/0048-context-layer-3d-view.md"]

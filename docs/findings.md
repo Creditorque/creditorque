@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 46 · Did not work: 17 · Mixed: 22 · Caught before it mattered: 22
+Worked: 46 · Did not work: 17 · Mixed: 23 · Caught before it mattered: 22
 
 ## Gist: worked
 
@@ -934,3 +934,11 @@ Worked: 46 · Did not work: 17 · Mixed: 22 · Caught before it mattered: 22
 - Tried: Four menu items in the order a reader meets the work (Platform, Flywheel, Context Layer, Lab Notebook), each with a panel naming its pages and what each holds; the current item underlined and the current page marked; one sheet on a phone.
 - Result: Every page of the site is one hover or tap from the header, where before the capability pages and the notebook's sections were reached only through index pages. Checked in a browser on desktop and at 390 px in both themes; the static build passes.
 - Evidence: `web/components/Nav.tsx`, `web/app/globals.css`, `docs/design/07_site_and_reports.md`
+
+### F108 · 20261208T0130 · context — A 3D view of the graph, loaded on request, shows its clusters; dimmed marks had to be see-through
+
+**Outcome: Mixed.** In 3D, what is dimmed must also be see-through, or it hides what is lit; and keep 3D a second view, since depth costs the labels that reading needs.
+
+- Tried: 3d-force-graph (three.js, d3-force in 3D) as a second view reading the same state as the 2D drawing; dimmed marks first in the solid border colour, then translucent; the camera fitted to the graph when the layout settles, then only when nothing is selected.
+- Result: On the simulated market the clusters separated in depth and the timeline read as growth. Solid grey spheres in front hid the selected entity; translucent ones did not. The first fit pulled the camera away from a selection made during the layout; skipped when something is selected. three.js costs 416 KB compressed, fetched only when 3D is pressed.
+- Evidence: `web/components/context/GraphCanvas3D.tsx`, `docs/decisions/0048-context-layer-3d-view.md`

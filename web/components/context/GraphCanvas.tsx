@@ -7,7 +7,7 @@ import type { GraphEdge, GraphNode } from "./api";
 import { edgeKind, nodeKind, palette } from "./kinds";
 import { FRESH_MS, ms } from "./time";
 
-type Props = {
+export type CanvasProps = {
   nodes: GraphNode[];
   edges: GraphEdge[];
   at: number | null; // the time the graph is shown as of (ms); null: everything known now
@@ -19,10 +19,11 @@ type Props = {
   onNode: (id: string) => void;
   onEdge: (id: string) => void;
   onStage: () => void;
+  onFlip: () => void; // switch between the 2D and the 3D drawing
 };
 
-const label = (name: string) => name.toLowerCase().replaceAll("_", " ");
-const NEVER = Number.POSITIVE_INFINITY;
+export const label = (name: string) => name.toLowerCase().replaceAll("_", " ");
+export const NEVER = Number.POSITIVE_INFINITY;
 
 // Facts between the same two entities bend apart, so their labels do not lie on one line.
 function curvature(index: number, max: number, base: number): number {
@@ -37,14 +38,14 @@ const rgb = (hex: string) => {
   const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
   return m ? [1, 2, 3].map((i) => parseInt(m[i], 16)) : null;
 };
-const faint = (hex: string, bg: string) => {
+export const faint = (hex: string, bg: string) => {
   const a = rgb(hex), b = rgb(bg);
   if (!a || !b) return hex;
   return `#${a.map((v, i) => Math.round(v * 0.3 + b[i] * 0.7).toString(16).padStart(2, "0")).join("")}`;
 };
 
 /** The page's colours, read where the page defines them (its aliases live on `.cx`). */
-function tokens(el: Element | null) {
+export function tokens(el: Element | null) {
   const css = getComputedStyle(el ?? document.documentElement);
   const v = (k: string) => css.getPropertyValue(k).trim();
   return { text: v("--c-text"), muted: v("--c-muted"), accent: v("--c-accent"), border: v("--c-border"), surface: v("--c-surface"), bg: v("--c-bg") };
@@ -56,7 +57,7 @@ function tokens(el: Element | null) {
  * reducers, so moving the date or playing the timeline never moves an entity: a fact shows once
  * its first text is published and turns faint once the text that ended it is.
  */
-export function GraphCanvas(p: Props) {
+export function GraphCanvas(p: CanvasProps) {
   const box = useRef<HTMLDivElement>(null);
   const sigma = useRef<Sigma | null>(null);
   const graph = useRef<MultiDirectedGraph | null>(null);
@@ -326,6 +327,7 @@ export function GraphCanvas(p: Props) {
     <>
       <div ref={box} className="cx-canvas" aria-label="Knowledge graph" />
       <div className="cx-tools" role="toolbar" aria-label="View">
+        <button onClick={p.onFlip} aria-label="Show in three dimensions" title="3D" className="cx-flip">3D</button>
         <button onClick={() => cam()?.animatedZoom({ duration: 250 })} aria-label="Zoom in" title="Zoom in">+</button>
         <button onClick={() => cam()?.animatedUnzoom({ duration: 250 })} aria-label="Zoom out" title="Zoom out">−</button>
         <button onClick={() => cam()?.animatedReset({ duration: 350 })} aria-label="Fit the whole graph" title="Fit">⤢</button>

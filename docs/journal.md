@@ -2603,3 +2603,21 @@ click outside, and at 390 px in both themes with no horizontal scroll; the stati
 Evidence: `docs/decisions/0047-product-name-creditorque.md`, `web/components/Nav.tsx`,
 `web/components/Mark.tsx`, `docs/design/07_site_and_reports.md`.
 Tags:     decision | fix
+
+
+## 20261208T0130 — The Context Layer graph can be turned in 3D
+
+Context:  the owner asked for a 3D graph. Sigma.js, the page's renderer, is 2D only.
+Decision: ADR-0048. A second view, not a replacement: a `3D` button loads 3d-force-graph (three.js)
+on request and draws the same state with its own 3D force layout; 2D stays the default because
+depth hides marks and leaves no room for fact labels.
+Result:   in Chrome on the simulated market: rotation, hover names, a selection flown to, the
+timeline playing with the newest facts lit, both themes, the selection kept across a switch.
+Two faults found while checking: dimmed entities drawn as solid grey spheres hid the selection
+(now see-through), and the first fit after the layout settled pulled the camera away from a
+selection (now skipped when something is selected). A review then found that hiding an entity type left
+its facts drawn to empty space; a fact now needs both entities shown, as in 2D. three.js is 416 KB compressed, in its own
+chunk; without WebGL the view says so.
+Evidence: `docs/decisions/0048-context-layer-3d-view.md`, `web/components/context/GraphCanvas3D.tsx`,
+`docs/design/09_context_layer.md`.
+Tags:     decision | experiment | fix
