@@ -116,15 +116,19 @@ export default function HowItWorks() {
       </section>
 
       <section className="grid two">
-        <div className="card"><h3>What this shows</h3><ul>
-          <li>The five steps run as one loop.</li>
-          <li>It finds the real cause, rejects the decoys and never reads the future.</li>
-          <li>A signal that stops working is withdrawn.</li>
-        </ul></div>
+        <div className="card"><h3>What this shows</h3>
+          {ok === all ? <ul>
+            <li>The five steps run as one loop.</li>
+            <li>It finds the real cause, rejects the decoys and never reads the future.</li>
+            <li>A signal that stops working is withdrawn.</li>
+          </ul> : <p>{all - ok} of {all} tests failed in this run; see <Link href="/notebook/flywheel/">the acceptance tests</Link>.</p>}
+        </div>
         <div className="card"><h3>What it does not show</h3><ul>
           <li>The market is simulated and its causes are strong on purpose: this tests the machine, not a strategy.</li>
           <li>The PM and every agent are scripts.</li>
           <li>The charts show one market of {A.seeds}; the tests cover all {A.seeds}.</li>
+          <li>The limit on any one theme about halves the return over the {A.seeds} markets and is not shown to prevent a loss.</li>
+          <li>The check that withdraws a signal can also withdraw one that still works.</li>
         </ul>
         <Link href="/appendix/" className="cap-more">Every limit, in the appendix <Icon name="arrow" size={14} /></Link></div>
       </section>

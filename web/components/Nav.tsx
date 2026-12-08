@@ -32,8 +32,10 @@ const MENU: Group[] = [
     ] },
 ];
 
-// A page of the appendix marks the Appendix item, since the appendix lists it.
-const here = (href: string, path: string) => path === href || (href === "/appendix/" && APPENDIX.test(path));
+// A page of the appendix marks the Appendix item, and a module page (p1-p5) marks Module results,
+// since those index pages list them.
+const here = (href: string, path: string) =>
+  path === href || (href === "/appendix/" && APPENDIX.test(path)) || (href === "/notebook/" && /^\/notebook\/p\d\//.test(path));
 
 function Chevron() {
   return (

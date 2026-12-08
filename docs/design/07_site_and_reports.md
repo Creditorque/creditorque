@@ -169,7 +169,9 @@ with a three-to-five-word note, since a product name alone does not say what the
 (prototype results at `/flywheel/`, module results at `/notebook/`, what worked and what did not
 at `/notebook/journey/`, and the appendix at `/appendix/`). The brand link goes to `/`, so no
 item repeats it. The item holding the current page is underlined and the page is marked in its
-panel; a page of the appendix marks the Appendix item. A panel opens on hover or click and closes
+panel; a page of the appendix marks the Appendix item and a module page (p1-p5) marks Module
+results. A short page's claim that the prototype passes is shown only while every acceptance
+condition holds; otherwise it says how many failed. A panel opens on hover or click and closes
 on Escape (focus returns to its button), a click outside, a click on any of its links or a change
 of page. Below 760 px wide the items fold into one `Menu` sheet. The footer links the prototype
 results, the module results and the appendix.

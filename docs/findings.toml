@@ -1223,3 +1223,14 @@ result = "Types read without colour in both views. With fog and world-sized name
 outcome = "mixed"
 gist = "Give a 3D graph depth cues for the marks but not for the words: names at a fixed screen size, outside the fog."
 evidence = ["web/components/context/GraphCanvas3D.tsx", "web/components/context/shapes.ts", "docs/decisions/0050-context-layer-entity-shapes.md"]
+
+[[finding]]
+id = "F111"
+date = "20261208T0157"
+area = "site"
+title = "Shortening pages for PMs dropped two limits and froze a pass claim; both restored and tied to data"
+tried = "A review of the rewrite for PMs, read against the rule that failures are reported."
+result = "The home page and the prototype results stated that the loop passes its tests as fixed text, and two limits had moved to the appendix. The claims now depend on the acceptance conditions and the two limits are back on the short page."
+outcome = "caught"
+gist = "When shortening, keep the limits next to the claims they qualify, and make every pass claim read the result it reports."
+evidence = ["web/app/page.tsx", "web/app/flywheel/page.tsx"]

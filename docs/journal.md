@@ -2663,3 +2663,16 @@ Evidence: `docs/decisions/0050-context-layer-entity-shapes.md`,
 `docs/design/context_layer/v0.3.0.md`, `web/components/context/GraphCanvas3D.tsx`,
 `web/components/context/shapes.ts`.
 Tags:     decision | fix
+
+
+## 20261208T0157 — Short pages keep their failures: claims tied to the acceptance data
+
+Context:  a review of the PM rewrite (ADR-0049) noted that the short pages' "passes its tests"
+and "finds the real cause" were fixed text, and two limits had moved to the appendix.
+Fix:      the claims now show only while every acceptance condition holds; otherwise the page
+says how many failed. The two limits (the theme limit about halves the return and is not shown to
+prevent a loss; the withdrawal check can withdraw a working signal) are back on the prototype
+results page. A module page now marks Module results in the menu. The Context Layer timeline's
+last month label no longer pushes a phone page 2 px wide.
+Evidence: `web/app/page.tsx`, `web/app/flywheel/page.tsx`, `web/components/Nav.tsx`.
+Tags:     fix

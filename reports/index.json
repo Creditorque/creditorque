@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "git_commit": "6ee299d",
+ "git_commit": "bea618d",
  "modules": [
   {
    "id": "common",
@@ -60,7 +60,7 @@
  ],
  "findings": {
   "worked": 47,
-  "caught": 22,
+  "caught": 23,
   "failed": 17,
   "mixed": 24
  },

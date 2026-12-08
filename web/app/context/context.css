@@ -191,7 +191,7 @@
 .cx-timeline-track input[type="range"] { position: absolute; left: 0; right: 0; top: 0; height: 44px; width: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
 .cx-timeline-track input[type="range"]:focus-visible { opacity: 0.25; }
 .cx-timeline-track:has(input:focus-visible) svg { outline: 2px solid var(--c-accent); outline-offset: 2px; }
-.cx-months { position: absolute; left: 0; right: 0; bottom: 0; height: 1rem; font-size: 0.7rem; color: var(--c-muted); }
+.cx-months { position: absolute; left: 0; right: 0; bottom: 0; height: 1rem; overflow: hidden; font-size: 0.7rem; color: var(--c-muted); }
 .cx-months span { position: absolute; transform: translateX(0); white-space: nowrap; }
 
 .cx-drawer-wrap { position: fixed; inset: 0; z-index: 50; background: color-mix(in srgb, var(--c-dark) 35%, transparent); display: flex; justify-content: flex-end; }

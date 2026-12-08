@@ -50,7 +50,7 @@ export default function Home() {
       {A && (
         <section className="panel">
           <div className="panel-head">
-            <div><span className="label">Proof on a simulated market</span><h2>The whole loop runs and passes its tests</h2></div>
+            <div><span className="label">Proof on a simulated market</span><h2>{Object.values(A.conditions).every(Boolean) ? "The whole loop runs and passes its tests" : "The whole loop runs; some of its tests fail"}</h2></div>
             <Link href="/flywheel/" className="cap-more">Prototype results <Icon name="arrow" size={14} /></Link>
           </div>
           <p>We built a simulated credit market where the true causes of downgrades are known, then ran the loop on {A.seeds} of them.</p>

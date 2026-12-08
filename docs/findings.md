@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 47 · Did not work: 17 · Mixed: 24 · Caught before it mattered: 22
+Worked: 47 · Did not work: 17 · Mixed: 24 · Caught before it mattered: 23
 
 ## Gist: worked
 
@@ -959,3 +959,11 @@ Worked: 47 · Did not work: 17 · Mixed: 24 · Caught before it mattered: 22
 - Tried: Entity types by shape as well as colour in 2D, 3D and the legend; in 3D lit solids, names for the hubs and around a selection, fog for depth; names first drawn in world units with fog, then at one screen size without fog.
 - Result: Types read without colour in both views. With fog and world-sized names, names vanished (blended into the background, about 7 px at the camera's distance); at one screen size and without fog they read at any zoom while fog still gave depth to the marks.
 - Evidence: `web/components/context/GraphCanvas3D.tsx`, `web/components/context/shapes.ts`, `docs/decisions/0050-context-layer-entity-shapes.md`
+
+### F111 · 20261208T0157 · site — Shortening pages for PMs dropped two limits and froze a pass claim; both restored and tied to data
+
+**Outcome: Caught before it mattered.** When shortening, keep the limits next to the claims they qualify, and make every pass claim read the result it reports.
+
+- Tried: A review of the rewrite for PMs, read against the rule that failures are reported.
+- Result: The home page and the prototype results stated that the loop passes its tests as fixed text, and two limits had moved to the appendix. The claims now depend on the acceptance conditions and the two limits are back on the short page.
+- Evidence: `web/app/page.tsx`, `web/app/flywheel/page.tsx`
