@@ -1179,3 +1179,14 @@ result = "One query per kind failed with the store's per-query memory error on 1
 outcome = "caught"
 gist = "Bound the size of each write query, not only the total: a hosted tier can refuse one large query that a local store accepts."
 evidence = ["context_layer/context_layer/simulate.py"]
+
+[[finding]]
+id = "F107"
+date = "20261208T0117"
+area = "site"
+title = "A grouped menu with a one-line note per page replaced three flat links"
+tried = "Four menu items in the order a reader meets the work (Platform, Flywheel, Context Layer, Lab Notebook), each with a panel naming its pages and what each holds; the current item underlined and the current page marked; one sheet on a phone."
+result = "Every page of the site is one hover or tap from the header, where before the capability pages and the notebook's sections were reached only through index pages. Checked in a browser on desktop and at 390 px in both themes; the static build passes."
+outcome = "worked"
+gist = "A menu that names each page with a note lets the reader see where a page sits before opening it."
+evidence = ["web/components/Nav.tsx", "web/app/globals.css", "docs/design/07_site_and_reports.md"]

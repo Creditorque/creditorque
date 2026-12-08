@@ -4,7 +4,7 @@ import { Nav } from "@/components/Nav";
 import { LegacyHashRedirect } from "@/components/LegacyHashRedirect";
 import { site } from "@/lib/data";
 import { BRAND } from "@/lib/brand";
-import { Mark } from "@/components/Mark";
+import { Mark, Wordmark } from "@/components/Mark";
 import { ScrollRuler } from "@/components/motion";
 import "./globals.css";
 import "./motion.css";
@@ -25,7 +25,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ScrollRuler />
         <header className="top">
           <div className="top-in">
-            <Link className="brand" href="/"><Mark />{BRAND.name}</Link>
+            <Link className="brand" href="/" aria-label={`${BRAND.name}, home`}><Mark /><Wordmark /></Link>
             <Nav />
           </div>
         </header>

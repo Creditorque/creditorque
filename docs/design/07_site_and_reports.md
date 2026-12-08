@@ -161,8 +161,15 @@ flowchart BT
 | `/flywheel/` | how the prototype works, for a reader who will not open the notebook: the loop as one ring, then three strategies followed through the five stages (the real cause goes all the way round, a decoy stops at the judge, and the real cause in the market where it is switched off is retired by its own track record), then one panel per stage (its job, what it takes in and hands on, one chart from a single simulated market and one sentence saying what the chart shows; under it the stage's internal workflow as four or five numbered steps, whose constants come from the same file). Data: `reports/flywheel/demo.json` |
 | `/notebook/` and `/notebook/{journey,progress,flywheel,trials,p1,p2,p3,p4,p5,journal,decisions}/` | technical pages, as in v0; p5 added with its first run; progress added with the capability history (ADR-0032); flywheel added when the prototype's loop closed: its acceptance run from `reports/flywheel/summary.json`, one row per condition and one square per seed. The home page carries one band with four of its counts, the only build result shown there, because a reader of the target architecture should learn at once that the loop has been run. The index `/notebook/` is grouped in the order of the platform flywheel: the whole loop (the prototype's results and the walk-through), then one row per stage with its component name and the pages holding its evidence, then the record of the build (journey, trials, progress, journal, decisions); the reproduce commands sit in one collapsed table |
 
-The header menu has two items, `How it works` (`/flywheel/`) and `Lab Notebook` (`/notebook/`);
-the brand link beside it goes to `/`, so the home page needs no item of its own.
+The header menu (`web/components/Nav.tsx`, revised 20261208T0117, [ADR-0047](../decisions/0047-product-name-creditorque.md))
+has four items in the order a reader meets the work: `Platform` (the home page and the four
+capability pages), `Flywheel` (how it works, in detail, and its acceptance tests), `Context Layer`
+(a plain link marked Live, the one page that reads a live service) and `Lab Notebook` (its index,
+the five module results, and the record of the build). Each item with pages opens a panel that
+names every page with a one-line note, so a reader sees where a page sits before opening it; the
+item holding the current page is underlined and the page is marked in the panel. A panel opens on
+hover or click and closes on Escape, a click outside or a change of page. Below 760 px wide the
+items fold into one `Menu` sheet with every page listed. The brand link goes to `/`.
 
 Interactive parts (filters, expandable trial rows, the legacy hash redirect, the active tab) are
 client components; everything else renders on the server at build time. Smoke checks: the
@@ -171,7 +178,7 @@ reads a report file directly. CI type-checks and builds the app.
 
 ### 7.3 Product name and the home page as the architecture (20261121)
 
-The site is named Crediverse (`web/lib/brand.ts`). The home page shows the target architecture
+The site was named Crediverse (`web/lib/brand.ts`); since 20261208T0117 it is CrediTorque, served at creditorque.com ([ADR-0047](../decisions/0047-product-name-creditorque.md)). The home page shows the target architecture
 only: a header, the architecture diagram, one card per capability (what it does for the PM, how
 it is checked, its key risk and control), how a request flows from the PM's question to a
 portfolio, and the four design rules. Build status, results and plans are left to

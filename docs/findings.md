@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 45 · Did not work: 17 · Mixed: 22 · Caught before it mattered: 22
+Worked: 46 · Did not work: 17 · Mixed: 22 · Caught before it mattered: 22
 
 ## Gist: worked
 
@@ -55,6 +55,7 @@ Worked: 45 · Did not work: 17 · Mixed: 22 · Caught before it mattered: 22
 - **F98** A procedure that controls the share of false discoveries passes a true signal more easily when the family holds other true signals, so a part judged alone can look weaker than the same part judged in company; run the core alone to see what it does by itself.
 - **F102** When a library records that something changed but not why, its own timestamps can name the cause, as long as the order of events it saw matches the order they happened.
 - **F104** To show a graph interface at scale, generate the data by rules with the same shapes the real pipeline writes; it costs nothing and its planted causes give the reader something to find.
+- **F107** A menu that names each page with a note lets the reader see where a page sits before opening it.
 
 ## Gist: did not work
 
@@ -925,3 +926,11 @@ Worked: 45 · Did not work: 17 · Mixed: 22 · Caught before it mattered: 22
 - Tried: simulate.py into the hosted FalkorDB free tier: first as before, one bulk query per kind of row; then each kind in parts of 200 rows, in the same order.
 - Result: One query per kind failed with the store's per-query memory error on 1,858 facts with vectors. In parts of 200 the write finished and the hosted graph held the same counts as the local one (481 texts, 622 entities, 1,858 facts, 181 ended); the three simulate tests still pass.
 - Evidence: `context_layer/context_layer/simulate.py`
+
+### F107 · 20261208T0117 · site — A grouped menu with a one-line note per page replaced three flat links
+
+**Outcome: Worked.** A menu that names each page with a note lets the reader see where a page sits before opening it.
+
+- Tried: Four menu items in the order a reader meets the work (Platform, Flywheel, Context Layer, Lab Notebook), each with a panel naming its pages and what each holds; the current item underlined and the current page marked; one sheet on a phone.
+- Result: Every page of the site is one hover or tap from the header, where before the capability pages and the notebook's sections were reached only through index pages. Checked in a browser on desktop and at 390 px in both themes; the static build passes.
+- Evidence: `web/components/Nav.tsx`, `web/app/globals.css`, `docs/design/07_site_and_reports.md`

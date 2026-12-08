@@ -2586,3 +2586,20 @@ Learned:  a hosted tier's limits are per query as well as per store; a bulk writ
 query size, not only its total.
 Evidence: `context_layer/context_layer/simulate.py`.
 Tags:     failure | fix
+
+
+## 20261208T0117 — The product becomes CrediTorque at creditorque.com; the menu is grouped
+
+Context:  the owner chose a new name, CrediTorque, and bought creditorque.com. The header had
+three flat links for about twenty pages.
+Decision: ADR-0047. A new mark (an open ring that reads as a C and as a clockwise arrow around a
+hub; the same drawing is the site icon) and a wordmark. The menu has four items, Platform,
+Flywheel, Context Layer (marked Live) and Lab Notebook; each item with pages opens a panel naming
+them with a one-line note; on a phone one sheet lists every page.
+Result:   after the domain was added the Context Layer page showed no graphs: the service allowed
+only the old origin (CORS). Adding both creditorque.com origins to `CONTEXT_ALLOWED_ORIGIN` and
+redeploying the service fixed it. The menu was checked in a browser on hover, click, Escape and a
+click outside, and at 390 px in both themes with no horizontal scroll; the static build passes.
+Evidence: `docs/decisions/0047-product-name-creditorque.md`, `web/components/Nav.tsx`,
+`web/components/Mark.tsx`, `docs/design/07_site_and_reports.md`.
+Tags:     decision | fix
