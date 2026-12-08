@@ -2509,3 +2509,16 @@ Next:     a live ingest to measure calls, time and quality; then deployment.
 Evidence: `docs/decisions/0045-context-layer-prototype.md`, `docs/design/09_context_layer.md`,
 `context_layer/`.
 Tags:     decision | experiment
+
+
+## 20261207T2129 — Context Layer: two small leaks closed after the third review
+
+Context:  the third review of the Context Layer (ADR-0045) passed with one issue below the bar
+and one note: a dated request for an entity's neighbours named an entity first mentioned after
+the date (with no facts), and `Graphiti.search` writes its result count into a recipe shared by
+the process, so a dated search (100) and an undated one (20) at the same time could swap counts.
+Fix:      neighbours as of a date return the entity only through a fact known by then; search
+goes through `search_` with a private copy of the recipe. Two tests; 22 in all.
+Evidence: `context_layer/context_layer/store.py`, `context_layer/tests/test_store.py`,
+`docs/design/09_context_layer.md` (section 9).
+Tags:     fix

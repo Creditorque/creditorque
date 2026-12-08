@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 43 · Did not work: 17 · Mixed: 21 · Caught before it mattered: 19
+Worked: 43 · Did not work: 17 · Mixed: 21 · Caught before it mattered: 20
 
 ## Gist: worked
 
@@ -875,3 +875,11 @@ Worked: 43 · Did not work: 17 · Mixed: 21 · Caught before it mattered: 19
 - Tried: ADR-0045. A separate package: Graphiti with Claude Haiku for extraction and OpenRouter embeddings, FalkorDB Lite locally and FalkorDB Cloud when deployed, a FastAPI service with a passcode and daily limits, and a Sigma.js page on the institute site. A fact is known as of t when a text stating it was published by t.
 - Result: 20 tests pass on a real FalkorDB Lite file with a fake in place of the models; the page draws an invented 11-entity, 16-fact graph and its 6-fact state as of an earlier date. Two reviews found six faults, all fixed: a background index build on every read, a dated search crowded out by later facts, unlimited searches, totals that ignored the date, a deployed service missing its database client, and a dated view that still showed later sources, end dates and summaries. Not yet run with the real models or deployed.
 - Evidence: `docs/decisions/0045-context-layer-prototype.md`, `docs/design/09_context_layer.md`, `context_layer/context_layer/store.py`, `context_layer/tests/test_store.py`, `context_layer/tests/test_app.py`
+
+### F101 · 20261207T2129 · context — A dated neighbour request could name a later entity, and concurrent searches could swap their result counts
+
+**Outcome: Caught before it mattered.** A library's convenience call can keep state in module-level objects; in a server that answers requests concurrently, pass your own copy.
+
+- Tried: After the third review of ADR-0045: neighbours as of a date return the entity only through a fact known by then; search uses Graphiti's search_ with a private copy of the RRF recipe instead of search, which sets the limit on the shared recipe before awaiting.
+- Result: Two tests: a June entity is absent from an April neighbour request and present without a date; a dated and an undated search ask for 100 and 20 results and leave the shared recipe at its shipped limit of 10. 22 tests pass.
+- Evidence: `context_layer/context_layer/store.py`, `context_layer/tests/test_store.py`, `docs/design/09_context_layer.md`

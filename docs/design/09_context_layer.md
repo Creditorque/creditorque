@@ -167,6 +167,11 @@ Keys live only in `.env` locally and in the Vercel project's settings. None is c
   refuses to run takes its place.
 - Filtering the facts by date is not enough: their sources, their end dates and the entities'
   summaries carry later text too (found in the second review).
+- `Graphiti.search` writes its result count into a search recipe shared by the whole process
+  before it awaits, so two searches at once can swap counts. Search goes through `search_` with
+  a private copy of the recipe (found in the third review).
+- A dated request for an entity's neighbours returns the entity only through a fact known by
+  the date; otherwise it would name an entity first mentioned later (third review).
 - `graphiti-core` needs its `falkordb` extra for the FalkorDB client; locally the `lite` extra
   brought it in and hid its absence from the deployed dependencies (found in the second review).
 

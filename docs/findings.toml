@@ -1112,3 +1112,14 @@ result = "20 tests pass on a real FalkorDB Lite file with a fake in place of the
 outcome = "mixed"
 gist = "Time belongs to the text, not the fact: filter by when a statement was published, and make every field shown (totals, sources, end dates, summaries) obey the same date, or it leaks what came later."
 evidence = ["docs/decisions/0045-context-layer-prototype.md", "docs/design/09_context_layer.md", "context_layer/context_layer/store.py", "context_layer/tests/test_store.py", "context_layer/tests/test_app.py"]
+
+[[finding]]
+id = "F101"
+date = "20261207T2129"
+area = "context"
+title = "A dated neighbour request could name a later entity, and concurrent searches could swap their result counts"
+tried = "After the third review of ADR-0045: neighbours as of a date return the entity only through a fact known by then; search uses Graphiti's search_ with a private copy of the RRF recipe instead of search, which sets the limit on the shared recipe before awaiting."
+result = "Two tests: a June entity is absent from an April neighbour request and present without a date; a dated and an undated search ask for 100 and 20 results and leave the shared recipe at its shipped limit of 10. 22 tests pass."
+outcome = "caught"
+gist = "A library's convenience call can keep state in module-level objects; in a server that answers requests concurrently, pass your own copy."
+evidence = ["context_layer/context_layer/store.py", "context_layer/tests/test_store.py", "docs/design/09_context_layer.md"]

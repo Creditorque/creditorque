@@ -23,6 +23,7 @@ from graphiti_core.embedder.openai import OpenAIEmbedder, OpenAIEmbedderConfig
 from graphiti_core.llm_client.anthropic_client import AnthropicClient
 from graphiti_core.llm_client.config import LLMConfig
 from graphiti_core.nodes import EpisodeType
+from graphiti_core.search.search_config_recipes import EDGE_HYBRID_SEARCH_RRF
 
 from context_layer import config
 
@@ -241,7 +242,9 @@ class Store:
         await self.require(graph)
         known = await self._known(graph, as_of)
         edges = await self._q(graph, _AROUND, id=node, known=known)
-        return await self._payload(graph, edges, {node}, known)
+        # As of a date the entity itself shows only through a fact known by then: an entity
+        # first named later must not appear, even with no facts.
+        return await self._payload(graph, edges, {node} if known is None else set(), known)
 
     async def search(self, graph: str, query: str, as_of: datetime | None) -> dict:
         await self.require(graph)
@@ -249,7 +252,10 @@ class Store:
             raise ValueError("the query is empty")
         known = await self._known(graph, as_of)
         pool = SEARCH_RESULTS if known is None else SEARCH_POOL
-        found = await self.graphiti.search(query.strip(), group_ids=[graph], num_results=pool)
+        # `Graphiti.search` writes the limit into a shared config before it awaits, so two
+        # searches at once could swap limits; a private copy through `search_` cannot.
+        recipe = EDGE_HYBRID_SEARCH_RRF.model_copy(update={"limit": pool})
+        found = (await self.graphiti.search_(query.strip(), config=recipe, group_ids=[graph])).edges
         keep = [e for e in found if known is None or any(u in known for u in e.episodes)]
         keep = keep[:SEARCH_RESULTS]
         ids = sorted(e.uuid for e in keep)

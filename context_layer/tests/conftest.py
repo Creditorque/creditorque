@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
 import pytest
 from graphiti_core.edges import EntityEdge, EpisodicEdge
@@ -80,13 +81,14 @@ class FakeGraphiti:
         self.edges.append(e)
         return e
 
-    async def search(self, query, group_ids, num_results):
+    async def search_(self, query, config, group_ids):
         """Ranks the latest facts first, which is the case the as-of filter must survive."""
+        num_results = config.limit
         q = query.lower()
         hits = [e for e in self.edges if e.group_id in group_ids and q in e.fact.lower()]
         hits.sort(key=lambda e: e.reference_time, reverse=True)
         self.calls.append(("search", num_results))
-        return hits[:num_results]
+        return SimpleNamespace(edges=hits[:num_results])
 
 
 def settings(tmp_path, **kw) -> Settings:

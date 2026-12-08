@@ -153,3 +153,25 @@ async def test_search_as_of_is_not_crowded_out_by_later_facts(store):
     hits = await store.search("g1", "acme corp", at("2026-02-01T00:00:00"))
     assert [e["name"] for e in hits["edges"]] == ["ISSUED"]  # 30 later facts rank above it
     assert len((await store.search("g1", "acme corp", None))["edges"]) == 20
+
+
+async def test_a_dated_neighbour_request_does_not_reveal_a_later_entity(store):
+    await fill(store)
+    beta = next(n for n in (await store.view("g1", 300, None))["nodes"] if n["name"] == "Beta Ltd")
+    early = await store.neighbors("g1", beta["id"], at("2026-04-01T00:00:00"))
+    assert early == {"nodes": [], "edges": [], "dated": True}  # Beta Ltd is first named in June
+    now = await store.neighbors("g1", beta["id"], None)
+    assert sorted(n["name"] for n in now["nodes"]) == ["Acme Corp", "Beta Ltd"]
+
+
+async def test_each_search_asks_for_its_own_number_of_results(store):
+    await fill(store)
+    await store.search("g1", "acme", at("2026-04-01T00:00:00"))
+    await store.search("g1", "acme", None)
+    assert [c for c in store.graphiti.calls if c[0] == "search"] == [
+        ("search", 100),
+        ("search", 20),
+    ]
+    from graphiti_core.search.search_config_recipes import EDGE_HYBRID_SEARCH_RRF
+
+    assert EDGE_HYBRID_SEARCH_RRF.limit == 10  # the shared recipe is left as Graphiti ships it
