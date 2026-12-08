@@ -36,8 +36,9 @@ class FakeGraphiti:
     calls: list = field(default_factory=list)
 
     async def add_episode(self, *, name, episode_body, source, source_description,
-                          reference_time, group_id):  # fmt: skip
+                          reference_time, group_id, entity_types=None):  # fmt: skip
         self.calls.append((group_id, name, reference_time))
+        self.entity_types = entity_types
         d = self.store.driver.clone(group_id)
         ep = EpisodicNode(name=name, group_id=group_id, source=EpisodeType.text,
                           source_description=source_description, content=episode_body,
@@ -93,7 +94,7 @@ class FakeGraphiti:
 
 def settings(tmp_path, **kw) -> Settings:
     base = dict(store="lite", lite_path=str(tmp_path / "t.db"), host="", port=0, username=None,
-                password=None, passcode="open-sesame", allowed_origin="https://site.test",
+                password=None, passcode="open-sesame", allowed_origin="https://site.test, http://localhost:3100",
                 daily_writes=3, daily_searches=2, anthropic_key=None,
                 openrouter_key=None)  # fmt: skip
     return Settings(**(base | kw))

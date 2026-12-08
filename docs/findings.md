@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 43 · Did not work: 17 · Mixed: 21 · Caught before it mattered: 20
+Worked: 45 · Did not work: 17 · Mixed: 22 · Caught before it mattered: 21
 
 ## Gist: worked
 
@@ -53,6 +53,8 @@ Worked: 43 · Did not work: 17 · Mixed: 21 · Caught before it mattered: 20
 - **F93** Mock a new input by what makes it different from the old one (when it is known, how noisy it is) and give it a decoy that is independent by construction, not by hope.
 - **F95** Make a team a list of names you can refuse before it runs, and make registration the Evaluator's job whatever the team is: then the trial count cannot depend on who was picked.
 - **F98** A procedure that controls the share of false discoveries passes a true signal more easily when the family holds other true signals, so a part judged alone can look weaker than the same part judged in company; run the core alone to see what it does by itself.
+- **F102** When a library records that something changed but not why, its own timestamps can name the cause, as long as the order of events it saw matches the order they happened.
+- **F104** To show a graph interface at scale, generate the data by rules with the same shapes the real pipeline writes; it costs nothing and its planted causes give the reader something to find.
 
 ## Gist: did not work
 
@@ -883,3 +885,35 @@ Worked: 43 · Did not work: 17 · Mixed: 21 · Caught before it mattered: 20
 - Tried: After the third review of ADR-0045: neighbours as of a date return the entity only through a fact known by then; search uses Graphiti's search_ with a private copy of the RRF recipe instead of search, which sets the limit on the shared recipe before awaiting.
 - Result: Two tests: a June entity is absent from an April neighbour request and present without a date; a dated and an undated search ask for 100 and 20 results and leave the shared recipe at its shipped limit of 10. 22 tests pass.
 - Evidence: `context_layer/context_layer/store.py`, `context_layer/tests/test_store.py`, `docs/design/09_context_layer.md`
+
+### F102 · 20261207T2340 · context — Which text ended a fact can be inferred from Graphiti's system times, and a dated view shows the end only once that text was published
+
+**Outcome: Worked.** When a library records that something changed but not why, its own timestamps can name the cause, as long as the order of events it saw matches the order they happened.
+
+- Tried: Graphiti stamps a fact's expired_at while it ingests the contradicting text but does not record which text. The store takes the last episode whose created_at is at or before expired_at as the ender, shows the end as of a date only if the ender was published by then, and builds a per-day timeline (texts, entities first named, facts first stated, facts ended) from the same rule. The simulator sets both stamps to the ending text's publication time.
+- Result: Two tests: a fact ended by a June text is live and has no end as of April, and names the June text as its ender without a date; the timeline counts a March day (1 text, 3 entities, 2 facts) and a June day (1, 1, 2, 1 ended). On the simulated market the page's totals equal the store's at every date (481 texts, 622 entities, 1,858 facts, 181 ended), and 'R1 rates C1 BBB-' is shown ended by 'R1 downgrades C1'. Holds only if texts are added in publication order.
+- Evidence: `context_layer/context_layer/store.py`, `context_layer/tests/test_store.py`, `docs/design/09_context_layer.md`
+
+### F103 · 20261207T2340 · context — Search near an issuer: ordering the matches by closeness beat Graphiti's node-distance reranker and breadth-first search
+
+**Outcome: Mixed.** Rank by relevance first and add nearness as an ordering of the relevant, and make every input to the ordering obey the as-of date, not only the results.
+
+- Tried: A search with an entity selected. Graphiti's node-distance reranker; Graphiti's breadth-first search from the entity; and the matches of the ordinary hybrid search (a pool of 100) ordered in three groups (on the entity, on a neighbour, the rest), each in fused rank.
+- Result: The node-distance reranker scores a fact by its source node only, so facts pointing at the issuer ('R1 rates C1') ranked as far. Breadth-first search brought in near facts that did not answer ('C1 is an energy company'). Closeness ordering put C1's own downgrade first for 'why was it downgraded' near C1. A review then found that the neighbours were taken from all time, so a link stated after the date reordered a dated search; neighbours are now known by the date, with a test that fails without it.
+- Evidence: `context_layer/context_layer/store.py`, `context_layer/tests/test_store.py`, `docs/design/09_context_layer.md`
+
+### F104 · 20261207T2340 · context — A simulated bond market built by rules fills the graph at scale with no model calls
+
+**Outcome: Worked.** To show a graph interface at scale, generate the data by rules with the same shapes the real pipeline writes; it costs nothing and its planted causes give the reader something to find.
+
+- Tried: simulate.py: a year of profiles and events for 100 companies (rating actions, new bonds, fund trades, management changes, acquisitions, lost contracts, covenant requests, distressed exchanges, missed coupons), some causing later ones, written straight into the store as Graphiti would; names say only what a thing is (C12, P40, F3, R1).
+- Result: Seed 7: 481 texts, 622 entities, 1,858 facts, 181 ended, in about ten seconds, most of it one batch of embeddings (none with --no-embed). Three tests. The page drew it, played its year, and searched it; it showed a downgrade spreading to suppliers as planted.
+- Evidence: `context_layer/context_layer/simulate.py`, `context_layer/tests/test_simulate.py`, `context_layer/README.md`
+
+### F105 · 20261207T2345 · context — After a text was added, the page could fail to show it: a new thin entity was below the drawn top 300, and a fact it ended stayed drawn as live
+
+**Outcome: Caught before it mattered.** A view that grows by merging must also update what it already holds; and a 'top N' view needs a path for what is new but not yet top.
+
+- Tried: Reported as 'the graph needs a refresh to show new texts'. Reproduced with stubbed and live ingests: the reload worked on small graphs. Changed the add to redraw in place, merging the added text's own entities and facts; a review then found that a redraw never refreshed facts already drawn.
+- Result: Three live ingests on a scratch graph: new entities and facts appeared without a reload, the canvas was not rebuilt, and the text opened in the inspector. A stubbed add that ended an existing fact drew it faint and labelled ended after the second fix.
+- Evidence: `web/components/context/ContextLab.tsx`, `web/components/context/GraphCanvas.tsx`, `docs/design/09_context_layer.md`

@@ -2522,3 +2522,50 @@ goes through `search_` with a private copy of the recipe. Two tests; 22 in all.
 Evidence: `context_layer/context_layer/store.py`, `context_layer/tests/test_store.py`,
 `docs/design/09_context_layer.md` (section 9).
 Tags:     fix
+
+
+## 20261207T2340 — Context Layer v0.2.0: when a fact ended and why, a timeline, search near an entity
+
+Context:  the owner asked for a more professional context layer, looking back at what Graphiti
+offers. The proposal had three tiers; the first was built: a workbench page over time. Earlier
+in the same work, entity types, a sample loader and a simulated bond market (no model calls)
+were added so the page could be shown at scale.
+Decision: Graphiti does not record which text ended a fact, so the store infers it from system
+times: the last text ingested before the fact's `expired_at`. As of a date an end shows only if
+that text was published by then. Search near an entity orders the matches by closeness (on the
+entity, on a neighbour, the rest); Graphiti's node-distance reranker was rejected because it
+scores only a fact's source end, and many credit facts point at the issuer, and its
+breadth-first search because it returns near facts that do not answer. The page holds the full
+graph and filters by date in the browser, so playing a year moves nothing.
+Result:   on the simulated market (481 texts, 622 entities, 1,858 facts, 181 ended) the page's
+totals equal the store's at every date; "R1 rates C1 BBB-" is shown ended by "R1 downgrades C1"
+on 31 Aug. Three live ingests through the page took 8 to 9 seconds each. A fresh review found a
+look-ahead: a dated search near an entity took its neighbours from all time, so a link stated
+later reordered it; fixed with a test that fails without the fix. 33 tests.
+Learned:  every input to an ordering must obey the date, not only the results it orders.
+Graphiti can mark an ending event ('resigned') as ended by its own text; recorded, not handled.
+Next:     deploy (owner: domain, hosted store, two Vercel projects).
+Evidence: `docs/design/09_context_layer.md`, `docs/design/context_layer/v0.2.0.md`,
+`context_layer/context_layer/store.py`, `context_layer/tests/test_store.py`.
+Tags:     decision | experiment | fix
+
+
+## 20261207T2345 — The Context Layer page moves to the Crediverse site and opens for reading
+
+Context:  ADR-0045 put the page on another site behind a passcode for every route. The owner
+decided that the platform's pages belong on the Crediverse site at its own domain, and chose,
+among three options, that anyone may read and search while adding needs the passcode.
+Decision: ADR-0046. The page moves to `web/app/context/`, in the menu, built into the static
+export and calling the service. Design 07's rule that the site computes nothing stands for report
+pages; this page is the one exception and its footer says so. The other site's page is left
+unmerged and unpublished.
+Result:   in a browser against the local service: no passcode to read; a wrong passcode refused,
+the right one accepted, then the form; both themes. The site's static build includes the page.
+A review of the page found that a fact ended by a newly added text stayed drawn as live (the
+redraw added new facts but never refreshed old ones); fixed and checked in the browser. Before
+that, a new entity with one or two facts was not drawn after an add because only the 300
+best-connected are; the added text's own entities and facts are now merged.
+Evidence: `docs/decisions/0046-context-layer-on-the-crediverse-site.md`,
+`docs/design/07_site_and_reports.md`, `web/app/context/`, `web/components/context/`.
+Tags:     decision | fix
+

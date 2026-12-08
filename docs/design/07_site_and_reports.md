@@ -1,6 +1,6 @@
 # Design 07 — `web/` and `reports/`: results site and report exports
 
-Status: v0 built (20261120T0830; §7; p4 page 20261120T1045) · draft v0.2 (20261119T2122) revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: report JSON from every module
+Status: v0 built (20261120T0830; §7; p4 page 20261120T1045) · one live page, the Context Layer, added 20261207T2345 ([ADR-0046](../decisions/0046-context-layer-on-the-crediverse-site.md)) · draft v0.2 (20261119T2122) revised after self-critique rounds 1–3 ([reviews](reviews/README.md)) · Depends on: report JSON from every module
 
 ## In plain words
 
@@ -19,9 +19,13 @@ every number traceable to a committed report file and a reproduce command.
 
 ## 2. Principles
 
-- **The site computes nothing.** Python writes report JSON; the site renders it. A number on the
-  site that is not in a committed report file is a bug.
-- **Static only.** Plain HTML, CSS and JavaScript; charts drawn client-side from JSON; no backend.
+- **The site computes nothing.** Python writes report JSON; the site renders it. A number on a
+  report page that is not in a committed report file is a bug. One exception (ADR-0046): the
+  Context Layer page (`/context/`) shows a live graph read from its own service (design 09); it
+  computes nothing itself, and the footer says it is the exception.
+- **Static only.** Plain HTML, CSS and JavaScript; charts drawn client-side from JSON; no backend
+  of the site's own. The Context Layer page is built into the same static export and calls the
+  Context Layer service from the reader's browser.
 - **Not indexed.** Every page carries `<meta name="robots" content="noindex, nofollow">`;
   `robots.txt` disallows all crawling. Access is by link only.
 - **Neutral branding.** A generic personal research platform.
@@ -322,7 +326,7 @@ alternatives, a decision record.
 
 | Choice | Reasoning from first principles | Revisit if |
 |---|---|---|
-| The site computes nothing | A number computed in two places can disagree, and the site's version is the one readers see. One source (committed report JSON) makes every displayed number traceable to a reproduce command. | Never. |
+| The site computes nothing | A number computed in two places can disagree, and the site's version is the one readers see. One source (committed report JSON) makes every displayed number traceable to a reproduce command. | Never, for report pages. The Context Layer page reads a live service by design (ADR-0046): what it shows is a graph that grows as texts are added, which no committed file can hold. |
 | Static files, no backend (Next.js static export) | A reader needs to read, not interact with live data. A static site has no server to secure, maintain or keep running. | Interactive exploration of large data becomes a goal. |
 | Capability counted from release tags, not rerun | A tag fixes what was committed; counting its files with `git` is exact and needs no data or LLM cache from that time. Rerunning old tags would fail for reasons unrelated to the code then. End-to-end runs are logged from now on, separately. | The counts at a tag and an end-to-end run at the same commit disagree. |
 | `noindex` and link-only access | The site is for readers who were given the link; search indexing adds exposure without serving them. | The platform is meant to be public. |

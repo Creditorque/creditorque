@@ -76,13 +76,29 @@ async def test_a_fact_restated_later_is_known_from_its_first_publication(store):
     assert [s["title"] for s in issued["sources"]] == ["March note", "Repeat"]
 
 
-async def test_a_dated_view_withholds_what_later_texts_rewrite(store):
-    await fill(store)
-    d = store.driver.client.select_graph("g1")  # what Graphiti does when a later text contradicts
+async def end_issued_in_june(store):
+    """What Graphiti does when the June text contradicts the March fact: while adding that text
+    (created after the March one) it sets the fact's end and stamps when it did so."""
+    d = store.driver.client.select_graph("g1")
+    for title, made in (
+        ("March note", "2026-03-01T14:00:01"),
+        ("June news", "2026-06-15T14:30:01"),
+    ):
+        await d.query(
+            "MATCH (p:Episodic {name: $n}) SET p.created_at = $t",
+            {"n": title, "t": made + "+00:00"},
+        )
     ended = "2026-06-15T14:30:00+00:00"
     await d.query(
-        "MATCH ()-[r:RELATES_TO {name: 'ISSUED'}]->() SET r.invalid_at = $t", {"t": ended}
+        "MATCH ()-[r:RELATES_TO {name: 'ISSUED'}]->() SET r.invalid_at = $t, r.expired_at = $x",
+        {"t": ended, "x": "2026-06-15T14:30:02+00:00"},
     )
+    return d
+
+
+async def test_a_dated_view_withholds_what_later_texts_rewrite(store):
+    await fill(store)
+    d = await end_issued_in_june(store)
     await d.query("MATCH (n:Entity {name: 'Acme Corp'}) SET n.summary = 'rewritten in June'")
     early = await store.view("g1", 300, at("2026-04-01T00:00:00"))
     issued = next(e for e in early["edges"] if e["name"] == "ISSUED")
@@ -126,6 +142,22 @@ async def test_ingest_refuses_empty_or_long_text_and_stores_utc(store):
     await store.ingest("g1", "A -B-> C", "  ", at("2026-01-01"))
     group, title, t = store.graphiti.calls[-1]
     assert (group, title, t.utcoffset().total_seconds()) == ("g1", "Pasted text", 0)
+
+
+async def test_ingest_asks_for_the_five_entity_types_and_the_view_returns_their_labels(store):
+    await store.create("g1")
+    await store.ingest("g1", "A -B-> C", "", at("2026-01-01"))
+    assert set(store.graphiti.entity_types) == {
+        "Company",
+        "DebtInstrument",
+        "RatingAgency",
+        "FinancialFirm",
+        "Person",
+    }
+    await store._q("g1", "MATCH (n:Entity {name: 'A'}) SET n:Company")
+    view = await store.view("g1", 10, None)
+    labels = {n["name"]: set(n["labels"]) for n in view["nodes"]}
+    assert labels["A"] == {"Entity", "Company"} and labels["C"] == {"Entity"}
 
 
 async def test_search_returns_matching_facts_known_by_the_date_in_rank_order(store):
@@ -175,3 +207,78 @@ async def test_each_search_asks_for_its_own_number_of_results(store):
     from graphiti_core.search.search_config_recipes import EDGE_HYBRID_SEARCH_RRF
 
     assert EDGE_HYBRID_SEARCH_RRF.limit == 10  # the shared recipe is left as Graphiti ships it
+
+
+async def test_a_fact_names_the_text_that_ended_it_once_that_text_is_published(store):
+    await fill(store)
+    await end_issued_in_june(store)
+    full = await store.view("g1", 300, None)
+    issued = next(e for e in full["edges"] if e["name"] == "ISSUED")
+    assert issued["ended_by"]["title"] == "June news"
+    assert issued["ended_known_at"] == issued["ended_by"]["available_at"]
+    assert issued["known_at"] == issued["sources"][0]["available_at"]
+    july = await store.view("g1", 300, at("2026-07-01T00:00:00"))
+    issued = next(e for e in july["edges"] if e["name"] == "ISSUED")
+    assert issued["invalid_at"] == "2026-06-15T14:30:00+00:00"  # its end is public by July
+    assert issued["ended_by"]["title"] == "June news"
+    april = await store.view("g1", 300, at("2026-04-01T00:00:00"))
+    issued = next(e for e in april["edges"] if e["name"] == "ISSUED")
+    assert issued["ended_by"] is None and issued["ended_known_at"] is None
+    live = next(e for e in full["edges"] if e["name"] == "RATED_BY")
+    assert live["ended_by"] is None
+
+
+async def test_the_timeline_counts_what_became_known_each_day(store):
+    await fill(store)
+    await end_issued_in_june(store)
+    days = (await store.timeline("g1"))["days"]
+    assert days == [
+        {"day": "2026-03-01", "texts": 1, "entities": 3, "facts": 2, "ended": 0},
+        {"day": "2026-06-15", "texts": 1, "entities": 1, "facts": 2, "ended": 1},
+    ]
+
+
+async def test_one_text_shows_its_words_entities_and_facts_and_not_before_it_is_published(store):
+    await fill(store)
+    june = next(
+        s for e in (await store.view("g1", 300, None))["edges"] for s in e["sources"]
+        if s["title"] == "June news"
+    )  # fmt: skip
+    out = await store.episode("g1", june["id"], None)
+    assert out["text"]["content"] == FACTS_JUN and out["text"]["title"] == "June news"
+    assert [n["name"] for n in out["entities"]] == ["Acme Corp", "Beta Ltd", "Rating Agency"]
+    assert sorted(e["name"] for e in out["edges"]) == ["ACQUIRED", "DOWNGRADED_BY"]
+    assert (await store.episode("g1", june["id"], at("2026-07-01T00:00:00")))["dated"]
+    with pytest.raises(NotFound, match="published by then"):
+        await store.episode("g1", june["id"], at("2026-04-01T00:00:00"))
+    with pytest.raises(NotFound):
+        await store.episode("g1", "no-such-id", None)
+
+
+async def test_search_near_an_entity_ranks_its_facts_then_its_neighbours_facts_first(store):
+    await fill(store)
+    await store.ingest("g1", "Gamma Inc -SUPPLIES-> Delta Co", "Far news", at("2026-07-01"))
+    beta = next(n for n in (await store.view("g1", 300, None))["nodes"] if n["name"] == "Beta Ltd")
+    plain = await store.search("g1", "co", None)  # every fact here holds "co"
+    assert [e["name"] for e in plain["edges"]][:2] == ["SUPPLIES", "DOWNGRADED_BY"]
+    near = await store.search("g1", "co", None, center=beta["id"])
+    # On Beta itself, then on its neighbour Acme (in fused rank), then the rest.
+    assert [e["name"] for e in near["edges"]] == [
+        "ACQUIRED", "DOWNGRADED_BY", "ISSUED", "RATED_BY", "SUPPLIES",
+    ]  # fmt: skip
+    assert store.graphiti.calls[-1] == ("search", 100)  # a larger pool to order
+
+
+async def test_a_dated_search_near_an_entity_orders_by_the_links_known_by_then(store):
+    await store.create("g2")
+    # Wolf's fact outranks Yoke's (same time, written first); neither touches Centre in March.
+    march = "Centre Co -ISSUED-> Bond Co\nZulu Co -SUPPLIES-> Wolf Co\nXray Co -SELLS_TO-> Yoke Co"
+    await store.ingest("g2", march, "March", at("2026-03-01"))
+    await store.ingest("g2", "Centre Co -BUYS-> Yoke Co", "September", at("2026-09-01"))
+    view = await store.view("g2", 300, None)
+    centre = next(n["id"] for n in view["nodes"] if n["name"] == "Centre Co")
+    april = await store.search("g2", "co", at("2026-04-01"), center=centre)
+    # Yoke becomes Centre's neighbour only in September: in April Xray's fact is not near.
+    assert [e["name"] for e in april["edges"]] == ["ISSUED", "SUPPLIES", "SELLS_TO"]
+    later = await store.search("g2", "co", None, center=centre)
+    assert [e["name"] for e in later["edges"]][:3] == ["BUYS", "ISSUED", "SELLS_TO"]

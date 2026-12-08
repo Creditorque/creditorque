@@ -1,0 +1,36 @@
+{
+  "graph": "halcyon-demo",
+  "note": "Invented companies and people: one year of an invented issuer, for trying the Context Layer.",
+  "texts": [
+    {
+      "title": "Tessera Capital agrees to buy Halcyon Foods",
+      "available_at": "2026-02-10T14:00:00Z",
+      "text": "Tessera Capital, a private equity firm, agreed on Tuesday to acquire Halcyon Foods, a maker of frozen meals and snacks, for $3.2 billion including debt. The buyout will be funded with a $1.5 billion term loan arranged by Granite Harbor Bank and $900 million of new senior unsecured notes. Halcyon's existing 5.5% notes due 2029 contain a change-of-control clause that lets holders sell them back at 101% of face value. Halcyon chief executive Maria Okafor will stay on after the deal closes. Halcyon's largest customer, the grocery chain FreshWay Markets, accounts for 28% of its sales."
+    },
+    {
+      "title": "Meridian Ratings cuts Halcyon after buyout financing",
+      "available_at": "2026-03-04T14:00:00Z",
+      "text": "Meridian Ratings downgraded Halcyon Foods to B+ from BB, citing the debt taken on to fund its purchase by Tessera Capital. Meridian expects Halcyon's leverage to rise to 6.1 times EBITDA from 3.4 times. The agency also assigned a B- rating to Halcyon's new $900 million 8.75% senior notes due 2033. The outlook is negative. Meridian said a loss of business from FreshWay Markets would put further pressure on the rating."
+    },
+    {
+      "title": "FreshWay Markets drops Halcyon private-label contract",
+      "available_at": "2026-05-19T14:00:00Z",
+      "text": "FreshWay Markets said it will not renew its private-label supply contract with Halcyon Foods when it expires in September, moving the business to Brightfield Kitchens. The contract brought Halcyon about $410 million of yearly revenue. Halcyon's 8.75% notes due 2033 fell to 84 cents on the dollar after the news. Halcyon chief financial officer Leon Brandt said the company would cut costs at its Dayton plant and expects to stay within the terms of its loan agreement with Granite Harbor Bank."
+    },
+    {
+      "title": "Halcyon replaces CEO and seeks covenant relief",
+      "available_at": "2026-07-08T14:00:00Z",
+      "text": "Halcyon Foods named Rafael Duarte, a former operating partner at Tessera Capital, as chief executive, replacing Maria Okafor, who stepped down. The company also asked lenders led by Granite Harbor Bank to loosen the leverage covenant on its $1.5 billion term loan, raising the maximum to 7.5 times EBITDA from 6.5 times. Halcyon hired Lindqvist Partners as a restructuring adviser. Meridian Ratings placed Halcyon's B+ rating on review for downgrade."
+    },
+    {
+      "title": "Halcyon offers distressed exchange; Meridian cuts to CCC+",
+      "available_at": "2026-09-22T14:00:00Z",
+      "text": "Halcyon Foods offered holders of its 8.75% notes due 2033 new secured notes worth 70 cents per dollar of face value, maturing in 2031. Meridian Ratings said it would treat the offer as a distressed exchange and cut Halcyon to CCC+ from B+. Tessera Capital agreed to put $150 million of new equity into the company if at least 90% of noteholders accept. A group of noteholders advised by the law firm Carver & Hale said it opposes the terms."
+    },
+    {
+      "title": "Halcyon completes exchange, wins new contract; outlook stable",
+      "available_at": "2026-11-30T14:00:00Z",
+      "text": "Halcyon Foods completed its debt exchange after 93% of noteholders accepted, and Tessera Capital invested the promised $150 million. Halcyon also signed a five-year supply agreement with Northgate Grocers worth about $300 million a year, partly replacing the FreshWay Markets business it lost. Meridian Ratings raised Halcyon to B- from CCC+ with a stable outlook, saying leverage should fall to 5.8 times EBITDA by the end of 2027. The noteholder group advised by Carver & Hale dropped its objection."
+    }
+  ]
+}

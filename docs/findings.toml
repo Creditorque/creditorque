@@ -1123,3 +1123,48 @@ result = "Two tests: a June entity is absent from an April neighbour request and
 outcome = "caught"
 gist = "A library's convenience call can keep state in module-level objects; in a server that answers requests concurrently, pass your own copy."
 evidence = ["context_layer/context_layer/store.py", "context_layer/tests/test_store.py", "docs/design/09_context_layer.md"]
+
+[[finding]]
+id = "F102"
+date = "20261207T2340"
+area = "context"
+title = "Which text ended a fact can be inferred from Graphiti's system times, and a dated view shows the end only once that text was published"
+tried = "Graphiti stamps a fact's expired_at while it ingests the contradicting text but does not record which text. The store takes the last episode whose created_at is at or before expired_at as the ender, shows the end as of a date only if the ender was published by then, and builds a per-day timeline (texts, entities first named, facts first stated, facts ended) from the same rule. The simulator sets both stamps to the ending text's publication time."
+result = "Two tests: a fact ended by a June text is live and has no end as of April, and names the June text as its ender without a date; the timeline counts a March day (1 text, 3 entities, 2 facts) and a June day (1, 1, 2, 1 ended). On the simulated market the page's totals equal the store's at every date (481 texts, 622 entities, 1,858 facts, 181 ended), and 'R1 rates C1 BBB-' is shown ended by 'R1 downgrades C1'. Holds only if texts are added in publication order."
+outcome = "worked"
+gist = "When a library records that something changed but not why, its own timestamps can name the cause, as long as the order of events it saw matches the order they happened."
+evidence = ["context_layer/context_layer/store.py", "context_layer/tests/test_store.py", "docs/design/09_context_layer.md"]
+
+[[finding]]
+id = "F103"
+date = "20261207T2340"
+area = "context"
+title = "Search near an issuer: ordering the matches by closeness beat Graphiti's node-distance reranker and breadth-first search"
+tried = "A search with an entity selected. Graphiti's node-distance reranker; Graphiti's breadth-first search from the entity; and the matches of the ordinary hybrid search (a pool of 100) ordered in three groups (on the entity, on a neighbour, the rest), each in fused rank."
+result = "The node-distance reranker scores a fact by its source node only, so facts pointing at the issuer ('R1 rates C1') ranked as far. Breadth-first search brought in near facts that did not answer ('C1 is an energy company'). Closeness ordering put C1's own downgrade first for 'why was it downgraded' near C1. A review then found that the neighbours were taken from all time, so a link stated after the date reordered a dated search; neighbours are now known by the date, with a test that fails without it."
+outcome = "mixed"
+gist = "Rank by relevance first and add nearness as an ordering of the relevant, and make every input to the ordering obey the as-of date, not only the results."
+evidence = ["context_layer/context_layer/store.py", "context_layer/tests/test_store.py", "docs/design/09_context_layer.md"]
+
+[[finding]]
+id = "F104"
+date = "20261207T2340"
+area = "context"
+title = "A simulated bond market built by rules fills the graph at scale with no model calls"
+tried = "simulate.py: a year of profiles and events for 100 companies (rating actions, new bonds, fund trades, management changes, acquisitions, lost contracts, covenant requests, distressed exchanges, missed coupons), some causing later ones, written straight into the store as Graphiti would; names say only what a thing is (C12, P40, F3, R1)."
+result = "Seed 7: 481 texts, 622 entities, 1,858 facts, 181 ended, in about ten seconds, most of it one batch of embeddings (none with --no-embed). Three tests. The page drew it, played its year, and searched it; it showed a downgrade spreading to suppliers as planted."
+outcome = "worked"
+gist = "To show a graph interface at scale, generate the data by rules with the same shapes the real pipeline writes; it costs nothing and its planted causes give the reader something to find."
+evidence = ["context_layer/context_layer/simulate.py", "context_layer/tests/test_simulate.py", "context_layer/README.md"]
+
+[[finding]]
+id = "F105"
+date = "20261207T2345"
+area = "context"
+title = "After a text was added, the page could fail to show it: a new thin entity was below the drawn top 300, and a fact it ended stayed drawn as live"
+tried = "Reported as 'the graph needs a refresh to show new texts'. Reproduced with stubbed and live ingests: the reload worked on small graphs. Changed the add to redraw in place, merging the added text's own entities and facts; a review then found that a redraw never refreshed facts already drawn."
+result = "Three live ingests on a scratch graph: new entities and facts appeared without a reload, the canvas was not rebuilt, and the text opened in the inspector. A stubbed add that ended an existing fact drew it faint and labelled ended after the second fix."
+outcome = "caught"
+gist = "A view that grows by merging must also update what it already holds; and a 'top N' view needs a path for what is new but not yet top."
+evidence = ["web/components/context/ContextLab.tsx", "web/components/context/GraphCanvas.tsx", "docs/design/09_context_layer.md"]
+

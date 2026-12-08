@@ -13,6 +13,8 @@ used for this.
 from __future__ import annotations
 
 import re
+from bisect import bisect_right
+from collections import Counter
 from datetime import UTC, datetime
 from typing import Any
 
@@ -26,6 +28,7 @@ from graphiti_core.nodes import EpisodeType
 from graphiti_core.search.search_config_recipes import EDGE_HYBRID_SEARCH_RRF
 
 from context_layer import config
+from context_layer.kinds import ENTITY_TYPES
 
 NAME = re.compile(r"^[a-z0-9][a-z0-9_-]{0,47}$")
 META = "_meta"  # the store's own graph: the daily write count
@@ -56,6 +59,36 @@ def iso(t: datetime) -> str:
     return t.astimezone(UTC).isoformat()
 
 
+def _time(v: Any) -> datetime:
+    t = v if isinstance(v, datetime) else datetime.fromisoformat(v)
+    return t if t.tzinfo else t.replace(tzinfo=UTC)
+
+
+def _day(v: Any) -> str:
+    return _time(v).date().isoformat()
+
+
+class _Enders:
+    """Which text ended a fact. Graphiti ends a fact while it adds the text that contradicts it:
+    it stamps the fact's `expired_at` with the wall-clock time after it stamped that text's
+    `created_at`, and texts are added one at a time. So the text that ended a fact is the last
+    one created at or before the fact's `expired_at`. (The simulator stamps both with the
+    publication time of the ending text, which keeps the rule.)"""
+
+    def __init__(self, episodes: list[dict]):
+        self.eps = sorted(episodes, key=lambda p: _time(p["created_at"]))
+        self.keys = [_time(p["created_at"]) for p in self.eps]
+
+    def __call__(self, expired_at: Any) -> dict | None:
+        if not expired_at:
+            return None
+        i = bisect_right(self.keys, _time(expired_at))
+        if not i:
+            return None
+        p = self.eps[i - 1]
+        return {"id": p["id"], "title": p["title"], "available_at": p["available_at"]}
+
+
 def _driver(s: config.Settings) -> FalkorDriver:
     if s.store == "lite":
         from redislite.async_falkordb_client import AsyncFalkorDB  # the `lite` extra
@@ -72,9 +105,18 @@ class _NoReranker(CrossEncoderClient):
         raise RuntimeError("no cross-encoder is configured: search with reciprocal rank fusion")
 
 
+def require_models(s: config.Settings) -> None:
+    missing = [k for k, v in (("ANTHROPIC_API_KEY", s.anthropic_key),
+                              ("OPENROUTER_API_KEY", s.openrouter_key)) if not v]  # fmt: skip
+    if missing:
+        raise NotConfigured(
+            f"the backend has no {' or '.join(missing)}, so it cannot read text into the graph "
+            "or search it; set the key(s) where the backend runs and restart it"
+        )
+
+
 def _graphiti(s: config.Settings, driver: FalkorDriver) -> Graphiti:
-    if not (s.anthropic_key and s.openrouter_key):
-        raise NotConfigured("ingest and search need ANTHROPIC_API_KEY and OPENROUTER_API_KEY")
+    require_models(s)
     return Graphiti(
         graph_driver=driver,
         llm_client=AnthropicClient(
@@ -95,7 +137,8 @@ def _graphiti(s: config.Settings, driver: FalkorDriver) -> Graphiti:
 _KNOWN = "MATCH (p:Episodic) WHERE p.valid_at <= $t RETURN collect(p.uuid) AS known"
 _EDGE = (
     "r.uuid AS id, a.uuid AS source, b.uuid AS target, r.name AS name, r.fact AS fact, "
-    "r.valid_at AS valid_at, r.invalid_at AS invalid_at, r.episodes AS episodes"
+    "r.valid_at AS valid_at, r.invalid_at AS invalid_at, r.expired_at AS expired_at, "
+    "r.episodes AS episodes"
 )
 _SEEN = "($known IS NULL OR any(u IN r.episodes WHERE u IN $known))"
 _TOP = (
@@ -130,6 +173,28 @@ _EPISODES = (
     "MATCH (p:Episodic) WHERE p.uuid IN $ids "
     "RETURN p.uuid AS id, p.name AS title, p.valid_at AS available_at"
 )
+_ALL_EPISODES = (
+    "MATCH (p:Episodic) RETURN p.uuid AS id, p.name AS title, p.valid_at AS available_at, "
+    "p.created_at AS created_at"
+)
+_ALL_FACTS = (
+    "MATCH (:Entity)-[r:RELATES_TO]->(:Entity) "
+    "RETURN r.episodes AS episodes, r.expired_at AS expired_at"
+)
+_FIRST_MENTIONS = "MATCH (p:Episodic)-[:MENTIONS]->(n:Entity) RETURN n.uuid AS id, p.valid_at AS at"
+_ONE_EPISODE = (
+    "MATCH (p:Episodic {uuid: $id}) RETURN p.uuid AS id, p.name AS title, "
+    "p.valid_at AS available_at, p.content AS content, p.source_description AS source"
+)
+_MENTIONED = (
+    "MATCH (p:Episodic {uuid: $id})-[:MENTIONS]->(n:Entity) "
+    "RETURN n.uuid AS id, n.name AS name, labels(n) AS labels ORDER BY n.name"
+)
+_NEIGHBOURS = (  # as of a date, only through facts known by then
+    f"MATCH (c:Entity {{uuid: $id}})-[r:RELATES_TO]-(n:Entity) WHERE {_SEEN} "
+    "RETURN collect(DISTINCT n.uuid) AS ids"
+)
+_STATED = f"MATCH (a:Entity)-[r:RELATES_TO]->(b:Entity) WHERE $id IN r.episodes RETURN {_EDGE}"
 _BUMP = "MERGE (c:Usage {day: $day, kind: $kind}) SET c.n = coalesce(c.n, 0) + 1 RETURN c.n AS n"
 SEARCH_RESULTS = 20  # facts a search returns
 SEARCH_POOL = 100  # fetched before the as-of filter, so that later facts do not crowd out earlier
@@ -189,6 +254,7 @@ class Store:
             source_description="text pasted on the Context Layer page",
             reference_time=available_at.astimezone(UTC),
             group_id=graph,
+            entity_types=ENTITY_TYPES,
         )
         return {
             "episode": out.episode.uuid,
@@ -204,18 +270,32 @@ class Store:
         return rows[0]["known"] if rows else []
 
     async def _payload(self, graph: str, edges: list[dict], ids: set[str], known) -> dict:
-        """Shapes nodes and facts for the page. As of a date (`known` is a list) nothing written
-        later may show: sources are only the texts published by then, and two fields that later
-        texts rewrite are withheld, a fact's end (`invalid_at`, set when a later text contradicts
-        it) and an entity's summary (rewritten by each text that mentions it)."""
+        """Shapes nodes and facts for the page. Each fact carries its sources (the texts that
+        state it, oldest first), `known_at` (when the first was published) and, once a later
+        text contradicted it, `ended_by` (that text) and `ended_known_at` (its publication).
+
+        As of a date (`known` is a list) nothing written later may show: sources are only the
+        texts published by then; a fact's end (`invalid_at`) shows only if the text that ended
+        it was published by then; an entity's summary, rewritten by each text that mentions
+        it, is withheld."""
         ids |= {e["source"] for e in edges} | {e["target"] for e in edges}
         nodes = await self._q(graph, _NODES, ids=sorted(ids), known=known) if ids else []
         seen = None if known is None else set(known)
         eps = sorted({u for e in edges for u in e["episodes"] if seen is None or u in seen})
         sources = {r["id"]: r for r in await self._q(graph, _EPISODES, ids=eps)} if eps else {}
+        ended = any(e["expired_at"] for e in edges)
+        enders = _Enders(await self._q(graph, _ALL_EPISODES)) if ended else None
         for e in edges:
-            e["sources"] = [sources[u] for u in e.pop("episodes") if u in sources]
-            if seen is not None:
+            found = [sources[u] for u in e.pop("episodes") if u in sources]
+            e["sources"] = sorted(found, key=lambda r: _time(r["available_at"]))
+            e["known_at"] = e["sources"][0]["available_at"] if e["sources"] else None
+            expired = e.pop("expired_at")  # internal: the ender is shown, not the stamp
+            end = enders(expired) if enders else None
+            if end and seen is not None and end["id"] not in seen:
+                end = None
+            e["ended_by"] = end
+            e["ended_known_at"] = end["available_at"] if end else None
+            if seen is not None and end is None:
                 e["invalid_at"] = None
         if seen is not None:
             for n in nodes:
@@ -246,20 +326,88 @@ class Store:
         # first named later must not appear, even with no facts.
         return await self._payload(graph, edges, {node} if known is None else set(), known)
 
-    async def search(self, graph: str, query: str, as_of: datetime | None) -> dict:
+    async def search(
+        self, graph: str, query: str, as_of: datetime | None, center: str | None = None
+    ) -> dict:
+        """Hybrid search over facts: words (BM25) and meaning (embeddings), fused by rank.
+
+        With `center` (an entity), a larger pool of matches is ordered by closeness first: facts
+        on the entity, then facts on its neighbours, then the rest, each group in fused rank.
+        Only matches are ranked: a walk from the entity (Graphiti's breadth-first search) would
+        bring in facts that are near but say nothing about the question. Graphiti's own
+        node-distance reranker measures only a fact's source end, and in credit text many facts
+        point at the issuer ('R1 rates C1'), so it would rank them as far."""
         await self.require(graph)
         if not query.strip():
             raise ValueError("the query is empty")
         known = await self._known(graph, as_of)
-        pool = SEARCH_RESULTS if known is None else SEARCH_POOL
+        pool = SEARCH_POOL if known is not None or center else SEARCH_RESULTS
         # `Graphiti.search` writes the limit into a shared config before it awaits, so two
         # searches at once could swap limits; a private copy through `search_` cannot.
         recipe = EDGE_HYBRID_SEARCH_RRF.model_copy(update={"limit": pool})
         found = (await self.graphiti.search_(query.strip(), config=recipe, group_ids=[graph])).edges
         keep = [e for e in found if known is None or any(u in known for u in e.episodes)]
+        if center:
+            rows = await self._q(graph, _NEIGHBOURS, id=center, known=known)
+            near = set(rows[0]["ids"]) if rows else set()
+
+            def closeness(e) -> int:
+                ends = {e.source_node_uuid, e.target_node_uuid}
+                return 0 if center in ends else 1 if ends & near else 2
+
+            keep.sort(key=closeness)  # stable: fused rank within each group
         keep = keep[:SEARCH_RESULTS]
         ids = sorted(e.uuid for e in keep)
         edges = await self._q(graph, _BY_ID, ids=ids) if ids else []
         order = {e.uuid: i for i, e in enumerate(keep)}
         edges.sort(key=lambda e: order[e["id"]])
         return await self._payload(graph, edges, set(), known)
+
+    async def timeline(self, graph: str) -> dict:
+        """What became known each day (UTC): texts published, entities first mentioned, facts
+        first stated and facts ended. The page sums these up to any date for its totals and
+        draws the texts as a bar per week."""
+        await self.require(graph)
+        eps = await self._q(graph, _ALL_EPISODES)
+        published = {p["id"]: p["available_at"] for p in eps}
+        enders = _Enders(eps)
+        days: dict[str, Counter] = {}
+
+        def count(day: str, what: str) -> None:
+            days.setdefault(day, Counter())[what] += 1
+
+        for p in eps:
+            count(_day(p["available_at"]), "texts")
+        first: dict[str, datetime] = {}
+        for r in await self._q(graph, _FIRST_MENTIONS):
+            t = _time(r["at"])
+            if r["id"] not in first or t < first[r["id"]]:
+                first[r["id"]] = t
+        for t in first.values():
+            count(t.date().isoformat(), "entities")
+        for r in await self._q(graph, _ALL_FACTS):
+            stated = [_time(published[u]) for u in r["episodes"] if u in published]
+            if stated:
+                count(min(stated).date().isoformat(), "facts")
+            end = enders(r["expired_at"])
+            if end:
+                count(_day(end["available_at"]), "ended")
+        keys = ("texts", "entities", "facts", "ended")
+        return {"days": [{"day": d, **{k: c[k] for k in keys}} for d, c in sorted(days.items())]}
+
+    async def episode(self, graph: str, episode: str, as_of: datetime | None) -> dict:
+        """One text: its words, the entities it mentions and the facts it states."""
+        await self.require(graph)
+        rows = await self._q(graph, _ONE_EPISODE, id=episode)
+        if not rows or (as_of is not None and _time(rows[0]["available_at"]) > as_of):
+            raise NotFound(f"no text {episode!r}" + (" published by then" if rows else ""))
+        known = await self._known(graph, as_of)
+        facts = await self._q(graph, _STATED, id=episode)
+        out = await self._payload(graph, facts, set(), known)
+        return {
+            "text": rows[0],
+            "entities": await self._q(graph, _MENTIONED, id=episode),
+            "edges": out["edges"],
+            "nodes": out["nodes"],
+            "dated": out["dated"],
+        }

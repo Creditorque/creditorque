@@ -18,19 +18,24 @@ async def client(store):
         yield c
 
 
-async def test_every_route_but_health_needs_the_passcode(client):
+async def test_anyone_may_read_but_only_the_passcode_may_write(client):
     assert (await client.get("/api/health")).json()["ok"]
+    assert (await client.get("/api/graphs")).json() == {"graphs": []}
     for headers in ({}, {"X-Passcode": "wrong"}, {"X-Passcode": "open-sesame "}):
-        assert (await client.get("/api/graphs", headers=headers)).status_code == 401
+        assert (await client.get("/api/unlock", headers=headers)).status_code == 401
+        r = await client.post("/api/graphs", json={"name": "g"}, headers=headers)
+        assert r.status_code == 401
         r = await client.post("/api/graphs/g/episodes", json={"text": "a"}, headers=headers)
         assert r.status_code == 401
-    assert (await client.get("/api/graphs", headers=KEY)).json() == {"graphs": []}
+    assert (await client.get("/api/unlock", headers=KEY)).json() == {"ok": True}
+    assert (await client.get("/api/graphs")).json() == {"graphs": []}  # nothing was created
 
 
-async def test_only_the_site_origin_may_call_from_a_browser(client):
+async def test_only_the_listed_origins_may_call_from_a_browser(client):
     pre = {"Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "x-passcode"}
-    ok = await client.options("/api/graphs", headers=pre | {"Origin": "https://site.test"})
-    assert ok.headers["access-control-allow-origin"] == "https://site.test"
+    for site in ("https://site.test", "http://localhost:3100"):
+        ok = await client.options("/api/graphs", headers=pre | {"Origin": site})
+        assert ok.headers["access-control-allow-origin"] == site
     bad = await client.options("/api/graphs", headers=pre | {"Origin": "https://elsewhere.test"})
     assert "access-control-allow-origin" not in bad.headers
 
@@ -138,3 +143,40 @@ async def test_without_model_keys_reads_work_and_search_says_why_it_cannot(tmp_p
         assert (await c.get("/api/graphs/news/view", headers=KEY)).status_code == 200
         r = await c.post("/api/graphs/news/search", json={"query": "a"}, headers=KEY)
         assert r.status_code == 503 and "OPENROUTER_API_KEY" in r.json()["detail"]
+        r = await c.post("/api/graphs/news/episodes", json={"text": "A -B-> C"}, headers=KEY)
+        assert r.status_code == 503 and "ANTHROPIC_API_KEY" in r.json()["detail"]
+        for _ in range(5):  # refused before counting: the daily limit (3) is never reached
+            r = await c.post("/api/graphs/news/episodes", json={"text": "A"}, headers=KEY)
+            assert r.status_code == 503
+
+
+def test_a_key_can_come_from_a_file(monkeypatch, tmp_path):
+    from context_layer import config
+
+    monkeypatch.setattr(config, "load_dotenv", lambda *a, **k: None)
+    monkeypatch.setenv("CONTEXT_PASSCODE", "x")
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    (tmp_path / "k.txt").write_text("\n  sk-or-test-value  \n")
+    monkeypatch.setenv("OPENROUTER_API_KEY_FILE", str(tmp_path / "k.txt"))
+    assert config.load().openrouter_key == "sk-or-test-value"
+    monkeypatch.setenv("OPENROUTER_API_KEY", "from-env")  # the variable wins over the file
+    assert config.load().openrouter_key == "from-env"
+
+
+async def test_timeline_and_one_text_round_trip(client):
+    await client.post("/api/graphs", json={"name": "news"}, headers=KEY)
+    body = {"text": "Acme Corp -ISSUED-> Acme Notes", "title": "t",
+            "available_at": "2026-03-01T09:00:00-05:00"}  # fmt: skip
+    out = (await client.post("/api/graphs/news/episodes", json=body, headers=KEY)).json()
+    days = (await client.get("/api/graphs/news/timeline", headers=KEY)).json()["days"]
+    assert days == [{"day": "2026-03-01", "texts": 1, "entities": 2, "facts": 1, "ended": 0}]
+    r = await client.get(f"/api/graphs/news/episodes/{out['episode']}", headers=KEY)
+    assert r.json()["text"]["content"] == body["text"]
+    r = await client.get(
+        f"/api/graphs/news/episodes/{out['episode']}?as_of=2026-02-28", headers=KEY
+    )
+    assert r.status_code == 404
+    v = (await client.get("/api/graphs/news/view", headers=KEY)).json()
+    near = {"query": "acme", "center": v["nodes"][0]["id"]}
+    hits = await client.post("/api/graphs/news/search", json=near, headers=KEY)
+    assert [e["name"] for e in hits.json()["edges"]] == ["ISSUED"]

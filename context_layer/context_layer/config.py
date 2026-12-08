@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
+from pathlib import Path
 
 from dotenv import find_dotenv, load_dotenv
 
@@ -32,6 +33,19 @@ class Settings:
     openrouter_key: str | None
 
 
+def secret(name: str) -> str | None:
+    """A key from `NAME`, or else from the file named by `NAME_FILE` (its first non-empty line),
+    so that a key kept in a file need not be copied into the environment."""
+    value = os.environ.get(name)
+    if value:
+        return value.strip()
+    path = os.environ.get(f"{name}_FILE")
+    if not path:
+        return None
+    lines = [x.strip() for x in Path(path).expanduser().read_text().splitlines() if x.strip()]
+    return lines[0] if lines else None
+
+
 def load() -> Settings:
     load_dotenv(find_dotenv(usecwd=True))
     env = os.environ.get
@@ -49,9 +63,9 @@ def load() -> Settings:
         username=env("FALKORDB_USERNAME") or None,
         password=env("FALKORDB_PASSWORD") or None,
         passcode=passcode,
-        allowed_origin=env("CONTEXT_ALLOWED_ORIGIN", "http://localhost:3000"),
+        allowed_origin=env("CONTEXT_ALLOWED_ORIGIN", "http://localhost:3100"),
         daily_writes=int(env("CONTEXT_DAILY_WRITES", "200")),
         daily_searches=int(env("CONTEXT_DAILY_SEARCHES", "1000")),
-        anthropic_key=env("ANTHROPIC_API_KEY") or None,
-        openrouter_key=env("OPENROUTER_API_KEY") or None,
+        anthropic_key=secret("ANTHROPIC_API_KEY"),
+        openrouter_key=secret("OPENROUTER_API_KEY"),
     )

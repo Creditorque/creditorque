@@ -1,7 +1,9 @@
 # 09 — Context Layer prototype
 
-Status: **accepted; v0.1.0 built and run locally, not yet deployed.**    Date: 20261207T2057,
-updated 20261207T2115 ([ADR-0045](../decisions/0045-context-layer-prototype.md))
+Status: **accepted; v0.2.0 built and run locally, not yet deployed.**    Date: 20261207T2057,
+updated 20261207T2115 ([ADR-0045](../decisions/0045-context-layer-prototype.md)) and 20261207T2345
+(v0.2.0; [ADR-0046](../decisions/0046-context-layer-on-the-crediverse-site.md): the page on the
+Crediverse site, open to read)
 
 The Context Layer is a temporal knowledge graph that a person fills by pasting text (news,
 events, issuer and bond facts) and reads on one page. It is the first working piece of the
@@ -10,16 +12,17 @@ Knowledge Engine: facts in, entities and relations out, each with the moment it 
 It is a separate package. It imports nothing from `common`, `p1`-`p5` or `flywheel`, and
 nothing imports it. The flywheel is not touched.
 
-## 1. Scope of v0.1.0
+## 1. Scope
 
-| In | Out (decided later, one at a time) |
-|---|---|
-| Paste text, ingest at once into a named graph | PDF and other files (Docling), see section 7 |
-| Several graphs: list, create, switch | Custom entity types (issuer, bond, rating) |
-| A graph view: nodes and edges with their text, large graphs drawn in parts | An answer written by a model from the retrieved facts |
-| Search: the facts that match a question, highlighted on the graph | Users and roles; one shared passcode only |
-| "Known as of" a date: only facts published by then | Links to the flywheel's world or any other module |
-| A passcode and a daily write limit | |
+| In (v0.1.0) | Added in v0.2.0 | Out (decided later, one at a time) |
+|---|---|---|
+| Paste text, ingest at once into a named graph | Five entity types the extraction sorts into (`kinds.py`), coloured on the page | PDF and other files (Docling), see section 7 |
+| Several graphs: list, create, switch | A timeline: what became known each day, played week by week on the page | An answer written by a model from the retrieved facts |
+| A graph view: nodes and edges with their text, large graphs drawn in parts | Which text ended a fact, and when that became known | Users and roles; one shared passcode only |
+| Search: the facts that match a question, highlighted on the graph | Search near an entity: its facts first, then its neighbours' | Links to the flywheel's world or any other module |
+| "Known as of" a date: only facts published by then | One text: its words, the entities it names, the facts it states | Communities, sagas, typed facts (Graphiti has them; not used yet) |
+| A passcode and a daily write limit | Reads open, the passcode only to write (ADR-0046) | |
+| | A simulated bond market with no model calls (`simulate.py`) and a sample loader (`seed.py`) | |
 
 ## 2. Architecture
 
@@ -35,7 +38,7 @@ graph BT
   end
   G["Graphiti<br/>episodes, entities, facts, hybrid search"]
   API["context_layer API (FastAPI)<br/>separate Vercel project"]
-  PAGE["Page on the institute site<br/>hidden path, passcode, Sigma.js view"]
+  PAGE["Context Layer page on the Crediverse site (web/)<br/>open to read, passcode to add, Sigma.js view"]
   LITE --> G
   CLOUD --> G
   CLAUDE --> G
@@ -50,17 +53,26 @@ environment variable picks which.
 
 ## 3. The API
 
-Every request carries the passcode in a header (`X-Passcode`), compared in constant time
-with `CONTEXT_PASSCODE`. Cross-origin requests are allowed only from `CONTEXT_ALLOWED_ORIGIN`.
+Reads and searches are open. Creating a graph, adding a text and `unlock` carry the passcode in
+a header (`X-Passcode`), compared in constant time with `CONTEXT_PASSCODE` (ADR-0046; in v0.1.0
+every route but health needed it). Cross-origin requests are allowed only from the origins listed
+in `CONTEXT_ALLOWED_ORIGIN` (comma-separated).
 
 | Method and path | Does |
 |---|---|
+| `GET /api/unlock` | Checks the passcode; writes nothing (needs the passcode) |
 | `GET /api/graphs` | Lists the graphs |
-| `POST /api/graphs` `{name}` | Creates a graph (its indices) |
-| `POST /api/graphs/{g}/episodes` `{text, title, available_at}` | Ingests one text as one Graphiti episode; returns the entities and facts it added |
+| `POST /api/graphs` `{name}` | Creates a graph (its indices); needs the passcode |
+| `POST /api/graphs/{g}/episodes` `{text, title, available_at}` | Ingests one text as one Graphiti episode; returns the episode id and the entities and facts it added; needs the passcode |
 | `GET /api/graphs/{g}/view?limit=&as_of=` | The `limit` best-connected entities and the facts among them |
 | `GET /api/graphs/{g}/nodes/{id}/neighbors?as_of=` | One entity's neighbours, to grow the view by a click |
-| `POST /api/graphs/{g}/search` `{query, as_of}` | Graphiti hybrid search; returns facts and the ids to highlight |
+| `POST /api/graphs/{g}/search` `{query, as_of, center}` | Graphiti hybrid search; returns facts and the ids to highlight; with `center`, facts on that entity first, then on its neighbours (section 4) |
+| `GET /api/graphs/{g}/timeline` | Per day (UTC): texts published, entities first named, facts first stated, facts ended |
+| `GET /api/graphs/{g}/episodes/{id}?as_of=` | One text: its words, the entities it names, the facts it states; 404 if published after `as_of` |
+
+Every fact carries its sources (oldest first), `known_at` (when the first was published) and,
+once a later text contradicted it, `ended_by` (that text) and `ended_known_at` (when it was
+published).
 
 Limits: at most 8,000 characters per text; at most `CONTEXT_DAILY_WRITES` ingests a day
 (default 200) and `CONTEXT_DAILY_SEARCHES` searches a day (default 1,000; each spends an
@@ -68,7 +80,7 @@ embedding), counted in a small metadata graph in the same store, so that every s
 instance sees the same count. A request for a graph that does not exist is refused before it
 is counted.
 
-Errors: 401 wrong passcode, 404 no such graph, 422 a bad value (with the reason), 429 a daily
+Errors: 401 wrong passcode (writes only), 404 no such graph, 422 a bad value (with the reason), 429 a daily
 limit reached, 503 the model keys are not set (reads still work).
 
 ## 4. Time
@@ -90,16 +102,48 @@ Graphiti rewrites with each text that mentions it). A fact's sentence is kept: G
 it from the first text and keeps it when the fact is stated again. It does not use `valid_at`: a fact can have been true long before anyone
 published it, and the platform's rule is about what could be known (CLAUDE.md, rule 1).
 
+**Which text ended a fact.** Graphiti stamps a fact's `expired_at` (system time) while it ingests
+the text that contradicts it, and sets `invalid_at` (event time) from that text. Graphiti does not
+record which text it was, so the store infers it: the ender is the last episode whose
+`created_at` is at or before the fact's `expired_at`. As of a date, a fact shows as ended only if
+its ender was published by then; otherwise its end is withheld, as before. The simulator sets both
+stamps to the ending text's publication time, so the rule holds there too.
+
+**The timeline** counts, per day of publication, the texts, the entities first named (first
+mention), the facts first stated (earliest published source) and the facts ended (the day the
+ender was published). The page sums these up to any date for its totals, so moving the date
+asks the backend nothing.
+
+**Search near an entity and time.** A search centred on an entity ranks the matches known by
+the date, in three groups (on the entity, on a neighbour, the rest), each in fused rank. The
+neighbours are taken through facts known by the date as well: a link first stated later must not
+move an earlier fact up (found in review, v0.2.0).
+
 ## 5. The page
 
-A path on the institute site that is not in its menu, not in its sitemap, and marked
-`noindex`. The hidden path is not protection; the passcode is.
+`/context/` on the Crediverse site (`web/app/context/`, components in `web/components/context/`),
+in its menu (ADR-0046; in v0.1.0 it was a hidden path on another site). Anyone can read and
+search; "New graph" and "Add a text" ask for the passcode first, check it with `unlock`, and keep
+it in the tab until "Lock".
 
-- Left: graph picker and "new graph"; a text box, a title, a date, "Add to graph".
-- Centre: the graph. Sigma.js (WebGL) with graphology and a ForceAtlas2 layout. Entity names
-  on nodes, relation names on edges; a click on an edge shows its fact sentence, dates and
-  source episode; a click on a node shows its summary and loads its neighbours.
-- Top: search box and the "known as of" date. Matching facts are highlighted, others dimmed.
+- Top: graph picker, "New graph", "Add a text" (each opens a side drawer); totals (texts,
+  entities, facts, ended facts) as of the date shown.
+- Below: search (with "near" an entity when one is selected), find an entity by name, how many
+  entities to draw; a legend of entity types and fact groups, each a filter.
+- Centre: the graph. Sigma.js (WebGL) with graphology and a ForceAtlas2 layout; parallel facts
+  are curved; zoom, fit and full-screen controls. An ended fact is drawn faint.
+- Right: the inspector. An entity's profile (overview, its facts in time order with what ended
+  and replaced them, its source texts); a fact with its sources, dates and replacement; a text
+  with the entity names marked and its facts lit; search results; or an overview of the latest
+  texts and the most connected entities.
+- Bottom: the timeline, a bar per week of texts published; drag it or press play. The date is a
+  filter on what is already loaded, so nothing moves while it plays; facts first known in the
+  last ten days are lit.
+
+After a text is added the page redraws in place: the view and timeline are reloaded, the new
+text's own entities and facts are merged even if too thinly linked to rank among the drawn
+entities, the times of facts already drawn are refreshed (a new text can end one), and the text
+opens in the inspector.
 
 Large graphs: the browser never asks for the whole graph. It loads the best-connected
 `limit` entities (default 300) and grows by clicks. Sigma.js draws tens of thousands of
@@ -112,12 +156,14 @@ elements; the limit is set by what a person can read, not by the renderer.
 | `ANTHROPIC_API_KEY` | backend | Claude for extraction |
 | `OPENROUTER_API_KEY` | backend | Embeddings |
 | `CONTEXT_STORE` | backend | `lite` (with `FALKORDB_LITE_PATH`) or `cloud` (with `FALKORDB_HOST`, `FALKORDB_PORT`, `FALKORDB_USERNAME`, `FALKORDB_PASSWORD`) |
-| `CONTEXT_PASSCODE` | backend | The shared passcode |
-| `CONTEXT_ALLOWED_ORIGIN` | backend | The institute site's origin |
+| `CONTEXT_PASSCODE` | backend | The passcode for creating graphs and adding texts |
+| `CONTEXT_ALLOWED_ORIGIN` | backend | The Crediverse site's origins, comma-separated |
 | `CONTEXT_DAILY_WRITES` | backend | Ingest limit a day |
-| `NEXT_PUBLIC_CONTEXT_API` | page | The backend's URL |
+| `CONTEXT_DAILY_SEARCHES` | backend | Search limit a day (each spends an embedding) |
+| `NEXT_PUBLIC_CONTEXT_API` | page, at build time | The backend's URL |
 
-Keys live only in `.env` locally and in the Vercel project's settings. None is committed.
+Keys live only in `.env` (or a file named by `ANTHROPIC_API_KEY_FILE`, `OPENROUTER_API_KEY_FILE`)
+locally and in the Vercel project's settings. None is committed.
 
 ## 7. Why these choices
 
@@ -131,7 +177,13 @@ Keys live only in `.env` locally and in the Vercel project's settings. None is c
 | Search by reciprocal rank fusion, no cross-encoder | Graphiti's default edge search fuses keyword and vector ranks without another model call. Its default reranker needs an OpenAI key, so a stub that refuses to run is passed in its place | Results are poorly ordered |
 | No Docling | Pasted text needs no parsing. Docling brings PyTorch and layout models (GB), which do not fit a Vercel Python function (250 MB) | PDFs are wanted: parse them outside the function and send the text |
 | One text, one episode, 8,000 characters at most | Graphiti extracts per episode; one model pass per text keeps the time inside a function's limit and the facts traceable to one source | Long articles are common: split by paragraph |
-| Separate Vercel project, FastAPI | Graphiti is Python and the institute site is Next.js. A plain HTTP API keeps the two independent | Latency between the two matters |
+| Separate Vercel project, FastAPI | Graphiti is Python and the site is Next.js. A plain HTTP API keeps the two independent | Latency between the two matters |
+| Page on the Crediverse site, open to read (ADR-0046) | The platform's pages belong on one site. What costs money is extraction (several model calls a text); reading costs nothing and a search one embedding, capped a day | The graphs must hold text that is not public |
+| Five entity types | What a credit reader tells apart in a news item: who borrows, what is borrowed, who rates it, who lends, invests or advises, and who runs it. More types make the model's choice harder; fewer merge things a reader separates | Many entities fall into none of them |
+| The ender inferred from system times | Graphiti does not record which text ended a fact; the text ingested last before the fact's `expired_at` is the one whose ingest stamped it | Texts are ingested in parallel into one graph |
+| Search near an entity by closeness groups, not Graphiti's node-distance reranker or breadth-first search | The node-distance reranker scores a fact by its source end only, and many credit facts point at the issuer ('R1 rates C1'), so they rank as far. A breadth-first walk brings in facts that are near but do not answer the question. Ordering the matches keeps relevance and adds nearness | Neighbours two steps away matter |
+| A date is a filter on the page | Playing a year week by week must not move anything or ask the backend 52 times; the full graph carries every fact's known and ended times | The drawn graph grows past what the browser holds |
+| A simulated bond market | A graph of 600 entities that grows over a year shows what the page does at scale with no model calls, and its planted cascades (a downgrade spreading to suppliers) give the timeline something to show | Real texts are loaded at that scale |
 | Sigma.js | WebGL draws large graphs; canvas libraries slow down in the low thousands | Never, for size; maybe for styling |
 | Passcode and a daily limit | Every ingest spends model calls on the owner's keys. A hidden URL can be shared or guessed | Real users need accounts |
 
@@ -148,8 +200,16 @@ Keys live only in `.env` locally and in the Vercel project's settings. None is c
 - **Search with a date.** Graphiti ranks over all facts; the date filter comes after. To keep
   later facts from crowding out earlier ones, a dated search takes the best 100 and keeps the
   best 20 known by the date. If more than 100 later facts outrank an earlier one, it is missed.
-- **Parallel facts overlap.** Two facts between the same two entities are drawn on one line,
-  and their labels overlap. Curved parallel edges need one more package (`@sigma/edge-curve`).
+- **Parallel facts overlap** (v0.1.0): fixed in v0.2.0 with curved parallel edges
+  (`@sigma/edge-curve`).
+- **Open reads.** Anyone with the link reads every graph in the store and can spend searches up
+  to the daily cap (ADR-0046).
+- **An event can end itself.** Graphiti may give a fact that is itself an ending ('P99 resigned
+  from Q7 Holdings') an `invalid_at` equal to its `valid_at`, so the page shows it as ended by its
+  own text (seen in a live ingest, v0.2.0). Not handled.
+- **Texts added out of publication order.** The ender rule uses ingest (system) time; if an
+  older text is added after a newer one, Graphiti can give an earlier fact an end taken from a
+  later one. The page adds texts one at a time; loading history should go oldest first.
 - **No limit on passcode attempts.** A guessed passcode costs nothing to try; choose a long one.
 - **Model text is not checked.** Extracted facts are what the model read; each keeps its
   source episode so it can be checked by hand.
@@ -175,15 +235,28 @@ Keys live only in `.env` locally and in the Vercel project's settings. None is c
 - `graphiti-core` needs its `falkordb` extra for the FalkorDB client; locally the `lite` extra
   brought it in and hid its absence from the deployed dependencies (found in the second review).
 
+- (v0.2.0) The node-distance reranker in Graphiti scores only a fact's source node, and the
+  breadth-first search returns facts that are near without matching; neither suited a search
+  near an issuer.
+- (v0.2.0) The curved-edge program of Sigma draws a translucent colour as white; an ended fact
+  is drawn in a solid colour mixed toward the background instead.
+- (v0.2.0) The page drew only the 300 best-connected entities, so a new entity from an added
+  text, with one or two facts, was not drawn; the text's own entities and facts are now merged
+  after an add. A redraw also has to refresh facts already drawn, or one a new text ended stays
+  drawn as live (found in review).
+- (v0.2.0) A search near an entity first took the entity's neighbours from all time, so a link
+  stated after the date reordered a dated search (found in review).
+
 ## 10. Build plan
 
 1. Backend locally on FalkorDB Lite, tests with no network and no model calls (fake LLM and
    embedder; real FalkorDB Lite file).
 2. One live ingest of a short public news text, to measure calls, time and tokens.
-3. The page on the institute site, run locally against the local backend.
+3. The page, run locally against the local backend (v0.1.0 on another site; v0.2.0 on the
+   Crediverse site, ADR-0046).
 4. Deploy: the owner creates the FalkorDB Cloud instance and the backend's Vercel project
    and sets the variables; the backend is deployed, then the page.
-5. Version report v0.1.0.
+5. Version reports: v0.2.0 in [context_layer/v0.2.0.md](context_layer/v0.2.0.md).
 
 ## Glossary
 
@@ -198,5 +271,9 @@ Keys live only in `.env` locally and in the Vercel project's settings. None is c
 | Group id | Graphiti's partition key; here each graph is one group and one FalkorDB graph | Which notebook the note goes in |
 | Hybrid search | Retrieval that combines keyword match, vector similarity and graph structure | Finding facts by words, by meaning and by neighbours |
 | Reciprocal rank fusion | Combining ranked lists by summing 1 / (k + rank) for each item | Agreement between several rankings |
+| Ender | The text that ended a fact: the last one ingested before Graphiti stamped the fact expired | The news that made it untrue |
+| `expired_at` | Graphiti's system time at which a fact was marked contradicted, as opposed to `invalid_at`, the event time it stopped being true | When the system learned it ended |
+| Timeline | What became known each day: texts, first-named entities, first-stated facts, ended facts | A diary of the graph |
+| Closeness group | A search result's distance from the chosen entity: on it, on a neighbour, or further | How close a fact is to the company you picked |
 | Embedding | A vector that places text so that similar meanings are close | Coordinates for meaning |
 | GraphRAG | Retrieval over a knowledge graph to give a model or a reader the relevant facts | Looking things up in the graph before answering |

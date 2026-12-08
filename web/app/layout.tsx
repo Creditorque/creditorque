@@ -32,7 +32,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <main>{children}</main>
         <footer id="foot">
           Built {S.built_at} on top of commit <span className="mono">{S.git_commit}</span>. Every
-          number on this site is read from a committed report file; the site computes nothing.
+          number on the report pages is read from a committed report file; those pages compute
+          nothing. The Context Layer page is the exception: it reads a live graph from its own service.
         </footer>
       </body>
     </html>

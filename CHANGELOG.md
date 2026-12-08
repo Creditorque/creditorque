@@ -4,6 +4,14 @@ Version format: `<compact timestamp>_v<semver>` (US Eastern).
 
 ## Unreleased
 
+- **context_layer** v0.2.0 (F102-F105; design 09, report `docs/design/context_layer/v0.2.0.md`):
+  five entity types; which text ended a fact and when; a per-day timeline; search near an
+  entity; one text's view; a simulated bond market built with no model calls and a sample
+  loader. Reads and searches are open; creating a graph or adding a text needs the passcode
+  (ADR-0046). Not yet deployed.
+- **site**: the Context Layer page moves to the Crediverse site at `/context/` (ADR-0046), with a
+  timeline that plays, an entity profile, fact and text views, a search list and a drawer to add
+  texts. The footer names it as the one page that reads a live service.
 - **context_layer** v0.1.0 (ADR-0045, F100; design 09): a separate service that turns pasted
   text into a dated knowledge graph (Graphiti on FalkorDB, Claude extraction, OpenRouter
   embeddings), with several graphs, a view that grows by neighbours, search, a "known as of"
