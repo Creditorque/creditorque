@@ -19,31 +19,29 @@ simulated credit market whose true causes are known.
 ## The loop
 
 ```mermaid
-flowchart LR
+flowchart TB
     K["<b>1 · Know</b><br/>Context Engine"]
     S["<b>2 · Signal</b><br/>Signal Forge"]
     T["<b>3 · Test</b><br/>Agent Studio"]
     I["<b>4 · Invest</b><br/>Systematic Credit"]
     L["<b>5 · Learn</b><br/>Outcomes"]
-    TEAM(["<b>AI team</b> runs the loop"])
 
     K -->|facts| S -->|forecasts| T -->|approved ideas| I -->|trades| L
-    L -->|outcomes| K
-    TEAM -.- T
+    L -->|"outcomes feed the next turn"| K
 
     classDef know fill:#e3f4f0,stroke:#0d8a72,color:#0f172a
     classDef sig fill:#efe8fb,stroke:#7a48d4,color:#0f172a
     classDef test fill:#e6ecfb,stroke:#2f5bd3,color:#0f172a
     classDef inv fill:#fbeee2,stroke:#c25e0c,color:#0f172a
     classDef learn fill:#eceff3,stroke:#55657a,color:#0f172a
-    classDef team fill:#0f172a,stroke:#0f172a,color:#ffffff
     class K know
     class S sig
     class T test
     class I inv
     class L learn
-    class TEAM team
 ```
+
+The AI team runs the loop; PMs tell it what they know, ask it questions and sign off limits.
 
 | Step | What AI does in it |
 |---|---|
