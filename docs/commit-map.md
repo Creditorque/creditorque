@@ -163,3 +163,5 @@ decision records cite the original hashes; this table gives the hash each became
 | `fb7f58a` | `7a7e487` |
 | `fd225fd` | `a0ecb62` |
 | `fd40624` | `b7a6b09` |
+| `9260f95` | `e6d7226` |
+| `fc05c53` | `e6d7226` (the README commit; the merge was not copied) |
