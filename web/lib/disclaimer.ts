@@ -2,9 +2,9 @@
 // footer and the disclaimer slide. One source, so the wording cannot drift between them.
 export const NOTICE_SHORT = "Research prototype · results from a simulated market · not investment advice";
 
-// Where the code lives; null until the repository has a public address (the title slide and the
-// evidence slide show it only when set).
-export const REPO: string | null = null;
+// Where the code lives: the public repository (the title slide and the evidence slide show it;
+// null hides it).
+export const REPO: string | null = "https://github.com/Creditorque/creditorque";
 
 export const NOTICE: [string, string][] = [
   ["A personal learning project",
