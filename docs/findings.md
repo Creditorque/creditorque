@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 50 · Did not work: 17 · Mixed: 25 · Caught before it mattered: 23
+Worked: 52 · Did not work: 17 · Mixed: 25 · Caught before it mattered: 23
 
 ## Gist: worked
 
@@ -60,6 +60,8 @@ Worked: 50 · Did not work: 17 · Mixed: 25 · Caught before it mattered: 23
 - **F112** Do not move what the reader must click; show what a click will hit before it lands.
 - **F113** When a page answers three questions, name them as tabs; a fold hides what a reader does not know is there.
 - **F114** Rename what readers see and keep what code and records use; explain a term where it is used, not on another page.
+- **F116** Make a deck a page that reads the same data as the site, and print the PDF from it; check overflow by measuring, not by eye.
+- **F117** A slide title is the claim, not the topic; a chart earns its place when the claim is a count or a comparison, and its labels must say exactly what was measured.
 
 ## Gist: did not work
 
@@ -1002,3 +1004,19 @@ Worked: 50 · Did not work: 17 · Mixed: 25 · Caught before it mattered: 23
 - Tried: A page at /lessons/: the outcome counts of every finding, five lessons for everyone, then tabs for leadership, engineering and the AI team, five takeaways each with the findings behind them folded; an unknown id fails the build.
 - Result: The build failed at once on a stale site.json (105 findings) and passed after make site. A draft claim that failures outnumbered successes was false (40 against 47) and was rewritten to more than a third.
 - Evidence: `web/app/lessons/page.tsx`, `docs/decisions/0051-capability-pages-in-three-tabs.md`
+
+### F116 · 20261209T0607 · site — Slides as a page of the site read every count from the data and print to a 21-page PDF
+
+**Outcome: Worked.** Make a deck a page that reads the same data as the site, and print the PDF from it; check overflow by measuring, not by eye.
+
+- Tried: Ten slides and a nine-slide technical appendix at /deck/, sizes in em of a font that follows the slide's width, a present mode, and a PDF printed by headless Chrome from the static export.
+- Result: The PDF has 21 pages of 1280 x 720 px (about 1 MB), the last an important notice. A check of every slide's footer position found four slides whose content pushed the footer off the slide at the first text size; denser cards and shorter role lines fixed them. No count on a slide is typed by hand.
+- Evidence: `web/app/deck/page.tsx`, `scripts/deck_pdf.sh`, `docs/decisions/0053-slides-on-the-site.md`
+
+### F117 · 20261209T0745 · site — Slide titles that state the conclusion, and five charts drawn from the data
+
+**Outcome: Worked.** A slide title is the claim, not the topic; a chart earns its place when the claim is a count or a comparison, and its labels must say exactly what was measured.
+
+- Tried: A self-critique of the 21-slide deck, then every title rewritten as its conclusion, a summary slide added up front, and five charts in plain HTML and SVG: one square per referee trial, gross against net Sharpe for the eight factor composites, twenty simulated markets as dots against the pre-set bar, the smallest p-value by number of time periods, and before and after bars for break-even entry.
+- Result: The deck has 24 pages; the titles alone read as the argument. The first render had seven slides whose content pushed the footer off the slide, and one chart key that pointed at red rows with no red dot in them; both were found by measuring and looking, and fixed. A label said the book beat the market where the measure is against an equal-weight book, and was corrected. A second pass put AI in the titles (what language models and agents do in the team's day); three titles first said agents ran the simulated loop, where its agents are scripted stand-ins, and were reworded to the loop agents plug into.
+- Evidence: `web/app/deck/page.tsx`, `web/components/DeckCharts.tsx`, `docs/decisions/0053-slides-on-the-site.md`

@@ -68,3 +68,4 @@ Status: proposed | accepted | superseded by NNNN    Date: YYYYMMDDTHHMM ET
 | [0050](0050-context-layer-entity-shapes.md) | Context Layer v0.3.0: entity types by shape as well as colour (2D, 3D, legend), a back trail in the inspector, a richer legend, the 3D view redrawn with solids, fixed-size names and fog | accepted |
 | [0051](0051-capability-pages-in-three-tabs.md) | Capability pages in three tabs (Methodology, Experiments, Evaluation); the home page names PMs, quant researchers and leadership, with the AI team as operator; a lessons page split by role | accepted |
 | [0052](0052-one-name-context-engine.md) | One name for capability 1, the Context Engine, with a fact graph and decision memory; code names and records unchanged | accepted |
+| [0053](0053-slides-on-the-site.md) | Slides at /deck/: ten slides and a technical appendix read from the site data, a present mode, and a PDF printed by headless Chrome (`make deck`) | accepted |
