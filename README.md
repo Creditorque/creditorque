@@ -20,24 +20,16 @@ simulated credit market whose true causes are known.
 
 ```mermaid
 flowchart LR
-    K["<b>1 · Know</b><br/>Context Engine<br/>LLMs file every fact with its<br/>source and the day it became public"]
-    S["<b>2 · Signal</b><br/>Signal Forge<br/>prices, filings and news<br/>into forecasts"]
-    T["<b>3 · Test</b><br/>Agent Studio<br/>agents propose ideas;<br/>one referee, in code, approves few"]
-    I["<b>4 · Invest</b><br/>Systematic Credit<br/>trades approved ideas after<br/>costs, within signed-off limits"]
-    L["<b>5 · Learn</b><br/>Outcomes<br/>each result is graded<br/>and kept, failures included"]
-    TEAM(["<b>AI team</b><br/>runs the loop;<br/>PMs tell, ask and sign off"])
+    K["<b>1 · Know</b><br/>Context Engine"]
+    S["<b>2 · Signal</b><br/>Signal Forge"]
+    T["<b>3 · Test</b><br/>Agent Studio"]
+    I["<b>4 · Invest</b><br/>Systematic Credit"]
+    L["<b>5 · Learn</b><br/>Outcomes"]
+    TEAM(["<b>AI team</b> runs the loop"])
 
-    subgraph top[" "]
-        direction LR
-        K -->|facts| S -->|forecasts| T
-    end
-    subgraph bottom[" "]
-        direction RL
-        I -->|trades| L
-    end
-    T -->|approved ideas| I
+    K -->|facts| S -->|forecasts| T -->|approved ideas| I -->|trades| L
     L -->|outcomes| K
-    TEAM ~~~ top
+    TEAM -.- T
 
     classDef know fill:#e3f4f0,stroke:#0d8a72,color:#0f172a
     classDef sig fill:#efe8fb,stroke:#7a48d4,color:#0f172a
@@ -51,9 +43,15 @@ flowchart LR
     class I inv
     class L learn
     class TEAM team
-    style top fill:none,stroke:none
-    style bottom fill:none,stroke:none
 ```
+
+| Step | What AI does in it |
+|---|---|
+| 1 · Know | LLMs file every fact with its source and the day it became public; PMs tell the team what they know in their own words |
+| 2 · Signal | Models turn bond prices, filings and news into forecasts, such as the chance of a downgrade |
+| 3 · Test | Agents propose ideas; one referee, in code, approves few, with bars set before the run |
+| 4 · Invest | Approved ideas are traded after costs, within limits the PM signs off |
+| 5 · Learn | Each outcome is graded and kept, failures included, and feeds the next turn |
 
 Every idea, from a person or an agent, goes through the same referee with its pass bar written
 down before the run, and every attempt is counted, so a lucky result cannot pass for skill.
@@ -79,13 +77,13 @@ the run turns a miss into a clean answer.
 
 ```mermaid
 flowchart BT
-    SRC["<b>Public data</b><br/>SEC EDGAR · FRED · public prices"]
-    MOCK["<b>Simulated credit market</b><br/>200 issuers · planted cause · decoys<br/>a world with no cause"]
-    FW["<b>flywheel/</b><br/>the five-stage loop, its own referee (judge.py),<br/>scripted PM and agent teams, one LLM Idea agent"]
-    CL["<b>context_layer/</b><br/>Context Engine service: Graphiti on FalkorDB,<br/>Claude extraction, dated facts · live"]
-    OLD["<b>common/ · p1–p5</b><br/>first build on public data: point-in-time store,<br/>referee (p2), factors, signals, knowledge, research agent<br/>frozen at v1.1.0"]
-    REP["<b>reports/ · docs/</b><br/>committed results, 117 findings,<br/>journal, 53 decision records"]
-    WEB["<b>web/</b><br/>site and slides (Next.js, static export);<br/>every number read from committed reports"]
+    SRC["<b>Public data</b><br/>EDGAR · FRED · prices"]
+    MOCK["<b>Simulated market</b><br/>planted cause, decoys"]
+    FW["<b>flywheel/</b><br/>the loop and its referee"]
+    CL["<b>context_layer/</b><br/>Context Engine, live"]
+    OLD["<b>common/ · p1–p5</b><br/>first build, frozen"]
+    REP["<b>reports/ · docs/</b><br/>results, findings, journal"]
+    WEB["<b>web/</b><br/>site and slides"]
 
     SRC ==> OLD
     MOCK ==> FW
