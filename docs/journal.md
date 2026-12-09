@@ -2754,3 +2754,20 @@ has 24 pages.
 Evidence: `docs/decisions/0053-slides-on-the-site.md`, `web/app/deck/page.tsx`,
 `web/components/DeckCharts.tsx`, `scripts/deck_pdf.sh`.
 Tags:     decision
+
+## 20261209T0836 — The live Context Engine on a slide
+
+Context:  the owner asked for the Context Engine, which is live, to have a place in the slides
+with pictures of its graph, not only the appendix slide on how it is built.
+Decision: a main slide after Capabilities: two images captured from the live page (the whole
+year's graph; one issuer, C67, with its ratings, customers and bonds lit and its timeline open)
+beside four things a reader can do: read a text, ask in plain words, follow an issuer, rewind
+to a day. `scripts/context_shots.py` (`make deck-shots`) captures them with headless Chrome at
+twice the pixel density; the images are committed under `web/public/deck/`, like the PDF, and
+are redone when the live graph changes.
+Result:   the gstack headless browser timed out on the moving graph and once saved a blank image;
+a fixed-region capture after a wait worked. The first layout (two images above four cards) pushed
+the footer off the slide; one row with image columns in proportion to their shapes fits. The deck
+has 26 pages. The force layout differs on each load, so a new capture places nodes differently.
+Evidence: F118, `scripts/context_shots.py`, `web/app/deck/page.tsx`, `web/app/deck/deck.css`.
+Tags:     site

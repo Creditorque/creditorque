@@ -92,6 +92,18 @@
 .sl-roles > div { padding: 0.6em 0.9em; border-left: 0.2em solid var(--accent); background: var(--bg); border-radius: 0 0.5em 0.5em 0; }
 .sl-roles p { font-size: 0.86em; }
 
+/* Context Engine, live: two captures of the graph (columns in proportion to their shapes, so
+   both images have the same height) and what a reader can do with it. */
+.sl-cx { display: grid; grid-template-columns: 1.15fr 1.98fr 1.05fr; gap: 0.9em; align-items: start; }
+.sl-cx figure { margin: 0; min-width: 0; }
+.sl-cx img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 0.5em; background: #f6f4ef; }
+.sl-cx figcaption { margin-top: 0.35em; font-size: 0.7em; color: var(--ink-2); line-height: 1.35; }
+.sl-cx-can { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4em; min-width: 0; }
+.sl-cx-can li { display: flex; gap: 0.45em; align-items: flex-start; font-size: 0.7em; line-height: 1.3; color: var(--ink-2); padding: 0.45em 0.6em; background: var(--bg); border: 1px solid var(--line); border-left: 0.25em solid var(--c-knowledge); border-radius: 0.4em; }
+.sl-cx-can svg { flex: none; color: var(--c-knowledge); margin-top: 0.1em; }
+.sl-cx-can b { color: var(--ink); }
+.sl-cx + .sl-note { font-size: 0.68em; margin-top: 0.6em; }
+
 /* Next */
 .sl-try { border-color: var(--accent); }
 .sl-url { margin-top: 0.6em !important; font-weight: 650; color: var(--accent) !important; font-family: var(--f-mono); font-size: 0.95em !important; }
@@ -122,7 +134,7 @@
   .slide { aspect-ratio: auto; }
   .sl-in { font-size: 15px; padding: 18px 16px 12px; }
   .slide h2 { font-size: 1.45em; } .slide.cover h2 { font-size: 1.8em; }
-  .cols-2, .cols-2.wide-l, .cols-3, .cols-4, .sl-loop, .sl-toc { grid-template-columns: 1fr; }
+  .cols-2, .cols-2.wide-l, .cols-3, .cols-4, .sl-loop, .sl-toc, .sl-cx { grid-template-columns: 1fr; }
   .sl-tiles { grid-template-columns: 1fr 1fr; }
   .sl-hbars > div { grid-template-columns: 1fr 3em; } .sl-hbars > div > span { grid-column: 1 / -1; }
 }

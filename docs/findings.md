@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 52 · Did not work: 17 · Mixed: 25 · Caught before it mattered: 23
+Worked: 53 · Did not work: 17 · Mixed: 25 · Caught before it mattered: 23
 
 ## Gist: worked
 
@@ -62,6 +62,7 @@ Worked: 52 · Did not work: 17 · Mixed: 25 · Caught before it mattered: 23
 - **F114** Rename what readers see and keep what code and records use; explain a term where it is used, not on another page.
 - **F116** Make a deck a page that reads the same data as the site, and print the PDF from it; check overflow by measuring, not by eye.
 - **F117** A slide title is the claim, not the topic; a chart earns its place when the claim is a count or a comparison, and its labels must say exactly what was measured.
+- **F118** A picture of a live tool shows what it does faster than a description; capture it by a committed script so it can be redone when the tool changes.
 
 ## Gist: did not work
 
@@ -1020,3 +1021,11 @@ Worked: 52 · Did not work: 17 · Mixed: 25 · Caught before it mattered: 23
 - Tried: A self-critique of the 21-slide deck, then every title rewritten as its conclusion, a summary slide added up front, and five charts in plain HTML and SVG: one square per referee trial, gross against net Sharpe for the eight factor composites, twenty simulated markets as dots against the pre-set bar, the smallest p-value by number of time periods, and before and after bars for break-even entry.
 - Result: The deck has 24 pages; the titles alone read as the argument. The first render had seven slides whose content pushed the footer off the slide, and one chart key that pointed at red rows with no red dot in them; both were found by measuring and looking, and fixed. A label said the book beat the market where the measure is against an equal-weight book, and was corrected. A second pass put AI in the titles (what language models and agents do in the team's day); three titles first said agents ran the simulated loop, where its agents are scripted stand-ins, and were reworded to the loop agents plug into.
 - Evidence: `web/app/deck/page.tsx`, `web/components/DeckCharts.tsx`, `docs/decisions/0053-slides-on-the-site.md`
+
+### F118 · 20261209T0836 · site — The live Context Engine on a slide, as two images captured from the live page
+
+**Outcome: Worked.** A picture of a live tool shows what it does faster than a description; capture it by a committed script so it can be redone when the tool changes.
+
+- Tried: A main slide for the Context Engine with pictures of its graph: the whole year's graph and one issuer's profile with its timeline, captured from the live page by a script (headless Chrome, two times pixel density), beside four things a reader can do (read, ask, follow, rewind).
+- Result: The first capture tool timed out on the graph, whose drawing keeps moving, and once returned a blank image; capturing a fixed region of the page after a wait worked. The first layout, two images above a row of four cards, pushed the footer off the slide; one row with the images in columns sized to their shapes and the four capabilities as a narrow column fits. The force layout differs on each load, so each capture places the nodes differently.
+- Evidence: `scripts/context_shots.py`, `web/app/deck/page.tsx`, `web/public/deck/context-issuer.webp`

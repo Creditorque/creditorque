@@ -1300,3 +1300,14 @@ result = "The deck has 24 pages; the titles alone read as the argument. The firs
 outcome = "worked"
 gist = "A slide title is the claim, not the topic; a chart earns its place when the claim is a count or a comparison, and its labels must say exactly what was measured."
 evidence = ["web/app/deck/page.tsx", "web/components/DeckCharts.tsx", "docs/decisions/0053-slides-on-the-site.md"]
+
+[[finding]]
+id = "F118"
+date = "20261209T0836"
+area = "site"
+title = "The live Context Engine on a slide, as two images captured from the live page"
+tried = "A main slide for the Context Engine with pictures of its graph: the whole year's graph and one issuer's profile with its timeline, captured from the live page by a script (headless Chrome, two times pixel density), beside four things a reader can do (read, ask, follow, rewind)."
+result = "The first capture tool timed out on the graph, whose drawing keeps moving, and once returned a blank image; capturing a fixed region of the page after a wait worked. The first layout, two images above a row of four cards, pushed the footer off the slide; one row with the images in columns sized to their shapes and the four capabilities as a narrow column fits. The force layout differs on each load, so each capture places the nodes differently."
+outcome = "worked"
+gist = "A picture of a live tool shows what it does faster than a description; capture it by a committed script so it can be redone when the tool changes."
+evidence = ["scripts/context_shots.py", "web/app/deck/page.tsx", "web/public/deck/context-issuer.webp"]

@@ -1,4 +1,4 @@
-.PHONY: setup test flywheel-test context-test lint fmt site site-build site-dev site-serve deck capability e2e flywheel-version flywheel-component
+.PHONY: setup test flywheel-test context-test lint fmt site site-build site-dev site-serve deck deck-shots capability e2e flywheel-version flywheel-component
 
 setup:
 	uv sync
@@ -45,6 +45,11 @@ site-dev: site
 deck: site-build
 	sh scripts/deck_pdf.sh
 	cd web && npm run build
+
+# The two Context Engine images on the slides, captured from the live page (committed; rerun
+# when the live graph changes, then `make deck`).
+deck-shots:
+	uv run --no-project --with playwright --with pillow python scripts/context_shots.py
 
 site-serve: site-build
 	@echo "http://localhost:8000"

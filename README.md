@@ -6,8 +6,8 @@ and trades only the ones an independent referee approves, after costs. Built on 
 simulated credit market whose true causes are known.
 
 - Site: [www.creditorque.com](https://www.creditorque.com), with the live [Context Engine](https://www.creditorque.com/context/)
-- Slides: [www.creditorque.com/deck/](https://www.creditorque.com/deck/) (25 slides, [PDF](https://www.creditorque.com/creditorque-deck.pdf))
-- What worked and what did not: [`docs/findings.md`](docs/findings.md), 117 findings
+- Slides: [www.creditorque.com/deck/](https://www.creditorque.com/deck/) (26 slides, [PDF](https://www.creditorque.com/creditorque-deck.pdf))
+- What worked and what did not: [`docs/findings.md`](docs/findings.md), 118 findings
 
 > **Important notice.** A personal learning project: one independent attempt to build what a
 > credit research team could use, based on a personal understanding of credit research. Not
@@ -65,7 +65,7 @@ Every fact keeps the moment it became public, and no decision may read it earlie
 | Look-ahead | **69,328** decision traces checked, **0** read a fact before it was public | acceptance run |
 | Strategies on public bond data (factor composites, an LLM agent's proposals, event forecasts) | **1 of 56** passed the referee; every rejection is kept with its reason | [`/notebook/trials/`](https://www.creditorque.com/notebook/trials/) |
 | Trading costs | turned all 8 factor composites from a positive to a negative Sharpe ratio; entering only above break-even cut the share of return lost to costs from 72% to 35% (simulated) | F20, F82, F84 |
-| The build itself | 117 ideas recorded: 52 worked, 25 mixed, 17 failed, 23 caught by a check | [`docs/findings.md`](docs/findings.md) |
+| The build itself | 118 ideas recorded: 53 worked, 25 mixed, 17 failed, 23 caught by a check | [`docs/findings.md`](docs/findings.md) |
 
 The short version of what this taught: costs decide a credit idea before the signal does;
 evidence is counted in independent time periods, not in rows or names; and a rule fixed before

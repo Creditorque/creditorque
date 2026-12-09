@@ -131,6 +131,27 @@ export default function DeckPage() {
         </div>
       ))}</div>],
 
+    ["Context Engine · live", "The Context Engine is live: LLMs turn dated news into a graph a PM can search, follow by issuer and rewind to any day", undefined, undefined,
+      <>
+        <div className="sl-cx">
+          <figure>
+            <img src="/deck/context-graph.webp" alt="The whole graph: companies, bonds, rating agencies and lenders, linked by the facts the texts stated" />
+            <figcaption><b>The whole year.</b> Dots are entities, lines are facts, coloured by topic: ratings, debt, ownership, customers.</figcaption>
+          </figure>
+          <figure>
+            <img src="/deck/context-issuer.webp" alt="One issuer, C67: its rating agencies, customers and bonds lit on the graph, and its timeline of facts with dates" />
+            <figcaption><b>One issuer and its history.</b> Two downgrades, an outlook cut tied to a major customer, a new bond; a link a later text contradicted is ended, not erased.</figcaption>
+          </figure>
+          <ul className="sl-cx-can">
+            <li><Icon name="book" size={16} /><span><b>Read</b> a news item or filing; an LLM files each fact with its source quote and date</span></li>
+            <li><Icon name="search" size={16} /><span><b>Ask</b> in plain words, such as &ldquo;why was the issuer downgraded?&rdquo;</span></li>
+            <li><Icon name="user" size={16} /><span><b>Follow</b> an issuer: what holds now, its timeline, the texts behind it</span></li>
+            <li><Icon name="refresh" size={16} /><span><b>Rewind</b> to any day and see only what was known then</span></li>
+          </ul>
+        </div>
+        <p className="sl-note">Captured from creditorque.com/context: a simulated year of bond-market news, names as codes. Anyone may read; a passcode adds text.</p>
+      </>],
+
     ["Discipline", <>Agents generate ideas fast, so the referee is strict: {V.PASS ?? 0} of {T} strategies on public data passed, agent proposals included</>, undefined, undefined,
       <>
         <TrialUnits rows={units} />
