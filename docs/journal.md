@@ -2710,3 +2710,47 @@ pointer lights and a click opens it in the inspector.
 Evidence: `docs/decisions/0052-one-name-context-engine.md`,
 `web/components/context/GraphCanvas3D.tsx`, `web/components/context/controls.tsx`.
 Tags:     decision | fix
+
+
+## 20261209T0607 — Slides at /deck/, with a PDF
+
+Context:  the owner asked for slides condensing CrediTorque for leadership, PMs and quant
+researchers, with technical detail in a second part, as a web page with a downloadable PDF.
+Decision: ADR-0053. Ten slides and a nine-slide appendix as a page of the site; counts read from
+`site.json`, other numbers cite findings, unknown ids fail the build. `make deck` prints the PDF
+with headless Chrome. The lesson text moves to `web/lib/lessons.ts`, shared with `/lessons/`.
+An important notice (prototype, simulated market, public data only, not investment advice)
+sits above the deck, on the cover, in every slide's footer, on a last slide and in the site footer.
+The limits slide became "Scope of the evidence": each limit is kept, paired with the step that
+addresses it; the agent lesson now leads with what agents did (the planted cause in every market,
+no false pass) and names discovery on unseen years as the next test.
+Slides is a top-level menu item, a plain link between Context Engine and Evidence.
+A self-critique of the deck found topic titles ("Discipline", "What we learned") that a reader
+skimming the titles learns nothing from, a story with no summary up front, and claims made in
+words that a chart would show at a glance. Every title now states its conclusion; a summary slide
+gives four numbers and the next step; five charts were added (trials as squares, gross against
+net Sharpe, twenty markets as dots against the pre-set bar, the p-value floor by time periods,
+before and after break-even entry); costs and the time-period lesson moved into the main part.
+The deck is now 13 slides, a divider, a nine-slide appendix and the notice: 24 pages.
+A second pass made the titles say what AI does in the team's day: language models file what the
+team knows, agents propose ideas, code referees them. The first wording said AI agents ran the
+simulated loop; its agents are scripted stand-ins (only the idea agent of F81 calls a model), so
+those titles now name the loop agents plug into.
+The problem slide read as a criticism of how credit teams work; it became "The opportunity": the
+team's judgement is the edge, and AI keeps its facts, tests more of its ideas and records each result.
+A title slide and a disclaimer slide now open the deck; the disclaimer (one source,
+`web/lib/disclaimer.ts`) adds that this is a personal learning project, not affiliated with or
+endorsed by any firm, and provided as is. The last-slide notice was folded into it: 25 pages.
+The code link waits on a public repository address (`REPO` in the same file).
+The loop slide now shows the home page's flywheel ring (the same `Flywheel` component, sized in
+em for the slide) beside one line per step that names the AI in it; the deck says "LLM" rather
+than "language model", the word readers know.
+Site wording made generic: "the AI team" for the team that runs the loop, and the step after the
+prototype described as the next test on real data rather than a pilot.
+Result:   in Chrome, present mode steps through all 21 slides; a measured check found four slides
+overflowing at the first text size, fixed; the PDF has 21 pages at 16:9. After the rewrite the
+same measure found seven slides overflowing; shorter labels and bullets fixed them, and the PDF
+has 24 pages.
+Evidence: `docs/decisions/0053-slides-on-the-site.md`, `web/app/deck/page.tsx`,
+`web/components/DeckCharts.tsx`, `scripts/deck_pdf.sh`.
+Tags:     decision

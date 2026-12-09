@@ -1278,3 +1278,25 @@ result = "The build failed at once on a stale site.json (105 findings) and passe
 outcome = "mixed"
 gist = "Tie every takeaway to its findings and let the build check the ids; then check each summary claim against the counts it summarises."
 evidence = ["web/app/lessons/page.tsx", "docs/decisions/0051-capability-pages-in-three-tabs.md"]
+
+[[finding]]
+id = "F116"
+date = "20261209T0607"
+area = "site"
+title = "Slides as a page of the site read every count from the data and print to a 21-page PDF"
+tried = "Ten slides and a nine-slide technical appendix at /deck/, sizes in em of a font that follows the slide's width, a present mode, and a PDF printed by headless Chrome from the static export."
+result = "The PDF has 21 pages of 1280 x 720 px (about 1 MB), the last an important notice. A check of every slide's footer position found four slides whose content pushed the footer off the slide at the first text size; denser cards and shorter role lines fixed them. No count on a slide is typed by hand."
+outcome = "worked"
+gist = "Make a deck a page that reads the same data as the site, and print the PDF from it; check overflow by measuring, not by eye."
+evidence = ["web/app/deck/page.tsx", "scripts/deck_pdf.sh", "docs/decisions/0053-slides-on-the-site.md"]
+
+[[finding]]
+id = "F117"
+date = "20261209T0745"
+area = "site"
+title = "Slide titles that state the conclusion, and five charts drawn from the data"
+tried = "A self-critique of the 21-slide deck, then every title rewritten as its conclusion, a summary slide added up front, and five charts in plain HTML and SVG: one square per referee trial, gross against net Sharpe for the eight factor composites, twenty simulated markets as dots against the pre-set bar, the smallest p-value by number of time periods, and before and after bars for break-even entry."
+result = "The deck has 24 pages; the titles alone read as the argument. The first render had seven slides whose content pushed the footer off the slide, and one chart key that pointed at red rows with no red dot in them; both were found by measuring and looking, and fixed. A label said the book beat the market where the measure is against an equal-weight book, and was corrected. A second pass put AI in the titles (what language models and agents do in the team's day); three titles first said agents ran the simulated loop, where its agents are scripted stand-ins, and were reworded to the loop agents plug into."
+outcome = "worked"
+gist = "A slide title is the claim, not the topic; a chart earns its place when the claim is a count or a comparison, and its labels must say exactly what was measured."
+evidence = ["web/app/deck/page.tsx", "web/components/DeckCharts.tsx", "docs/decisions/0053-slides-on-the-site.md"]

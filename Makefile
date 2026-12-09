@@ -1,4 +1,4 @@
-.PHONY: setup test flywheel-test context-test lint fmt site site-build site-dev site-serve capability e2e flywheel-version flywheel-component
+.PHONY: setup test flywheel-test context-test lint fmt site site-build site-dev site-serve deck capability e2e flywheel-version flywheel-component
 
 setup:
 	uv sync
@@ -39,6 +39,12 @@ site-build: site
 
 site-dev: site
 	cd web && npm ci --no-audit --no-fund && npm run dev
+
+# The slides as a PDF (ADR-0053): build the site, print /deck/ with headless Chrome into
+# web/public/, then build again so the export carries the new PDF.
+deck: site-build
+	sh scripts/deck_pdf.sh
+	cd web && npm run build
 
 site-serve: site-build
 	@echo "http://localhost:8000"

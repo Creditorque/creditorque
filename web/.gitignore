@@ -3,3 +3,6 @@ node_modules/
 out/
 next-env.d.ts
 *.tsbuildinfo
+
+# The slides PDF is served as a static file (ADR-0053); the root ignores every other PDF.
+!public/creditorque-deck.pdf

@@ -163,9 +163,9 @@ flowchart BT
 
 The header menu (`web/components/Nav.tsx`, revised 20261208T0150,
 [ADR-0049](../decisions/0049-site-for-pm-readers.md), superseding the four items of ADR-0047)
-has three items for a PM or a AI team lead: `Capabilities` (the four capability pages, each
+has four items for a PM or a AI team lead: `Capabilities` (the four capability pages, each
 with a three-to-five-word note, since a product name alone does not say what the page is),
-`Context Engine` (a plain link marked Live, the one page that reads a live service) and `Evidence`
+`Context Engine` (a plain link marked Live, the one page that reads a live service), `Slides` (a plain link to `/deck/`, added 20261209, [ADR-0053](../decisions/0053-slides-on-the-site.md)) and `Evidence`
 (what we learned at `/lessons/`, added 20261208T1215, prototype results at `/flywheel/`, module results at `/notebook/`, what worked and what did not
 at `/notebook/journey/`, and the appendix at `/appendix/`). The brand link goes to `/`, so no
 item repeats it. The item holding the current page is underlined and the page is marked in its
@@ -183,6 +183,7 @@ Routes since ADR-0049 (every earlier address still serves a page, so no redirect
 | `/` | what the platform gives PMs, quant researchers and leadership (one line each; the AI team runs the loop), the loop in five one-line steps, the proof on a simulated market (four counts and what it does not show), a pointer to the Context Engine; about 350 words | PM, quant researcher, leadership |
 | `/capabilities/{knowledge,signals,studio,credit}/` | what the PM gets, the problem and the status; then three tabs, one shown at a time and named in the URL hash ([ADR-0051](../decisions/0051-capability-pages-in-three-tabs.md)): Methodology (components, the steps inside the prototype stage, design detail folded), Experiments (on the simulated market, then on public data), Evaluation (every measure, every risk and its control, the honest limit, next) | PM, team lead |
 | `/lessons/` | Evidence · what we learned: the outcome counts of every finding, five lessons for everyone, then a tab per role (leadership, engineering, AI team) with five takeaways each; every takeaway is a claim, what we do about it, and its findings folded beneath; an unknown finding id fails the build | leadership, engineering, AI team |
+| `/deck/` | Slides, a top-level menu item ([ADR-0053](../decisions/0053-slides-on-the-site.md)): ten slides (problem, loop, readers, capabilities, referee, proof, lessons, scope of the evidence, next), a nine-slide technical appendix and an important notice (also above the deck, in every slide's footer and, as one sentence, in every page's footer; text in `web/lib/disclaimer.ts`), 16:9, counts from `site.json`, unknown finding ids fail the build; a present mode (arrows, Escape) and a PDF at `/creditorque-deck.pdf` printed by `make deck` (headless Chrome on the static export, committed, rerun when the data changes) | leadership, PM, quant researcher; appendix for quant, AI and engineering |
 | `/flywheel/` | Evidence · prototype results: the loop on a simulated market, one sentence, one chart and one result per stage, the PM's rules through the Evaluator, what it shows and does not | PM, team lead |
 | `/notebook/` | Evidence · module results: one row per step with what was built on public data and the page holding its numbers (`/notebook/p1/` to `/notebook/p5/`) | team lead |
 | `/notebook/journey/` | Evidence · what worked, what did not | team lead |

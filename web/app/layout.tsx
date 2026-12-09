@@ -6,6 +6,7 @@ import { site } from "@/lib/data";
 import { BRAND } from "@/lib/brand";
 import { Mark, Wordmark } from "@/components/Mark";
 import { ScrollRuler } from "@/components/motion";
+import { NOTICE_FOOT } from "@/lib/disclaimer";
 import "./globals.css";
 import "./motion.css";
 
@@ -39,6 +40,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           Built {S.built_at} on top of commit <span className="mono">{S.git_commit}</span>. Every
           number on the report pages is read from a committed report file; those pages compute
           nothing. The Context Engine page is the exception: it reads a live graph from its own service.
+          <p className="foot-notice"><b>Important notice.</b> {NOTICE_FOOT}</p>
         </footer>
       </body>
     </html>

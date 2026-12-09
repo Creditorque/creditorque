@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-// The menu (ADR-0049): three places for a PM or a team lead. The brand link goes home. Notes
+// The menu (ADR-0049, ADR-0053): four places for a PM or a team lead; Slides is the gist in one page. The brand link goes home. Notes
 // appear only where a name alone does not say what the page is.
 type Item = { href: string; label: string; note?: string };
 type Part = { title?: string; items: Item[] };
@@ -20,6 +20,7 @@ const MENU: Group[] = [
       { href: "/capabilities/credit/", label: "Systematic Credit", note: "Trading within costs and limits" },
     ] }] },
   { id: "context", label: "Context Engine", href: "/context/", live: true, on: (p) => p.startsWith("/context") },
+  { id: "deck", label: "Slides", href: "/deck/", on: (p) => p.startsWith("/deck") },
   { id: "evidence", label: "Evidence", href: "/flywheel/",
     on: (p) => p.startsWith("/lessons") || p.startsWith("/flywheel") || p.startsWith("/notebook") || p.startsWith("/appendix"),
     parts: [
