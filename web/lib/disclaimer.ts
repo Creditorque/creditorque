@@ -6,6 +6,9 @@ export const NOTICE_SHORT = "Research prototype · results from a simulated mark
 // null hides it).
 export const REPO: string | null = "https://github.com/Creditorque/creditorque";
 
+// The author named on the title slide.
+export const AUTHOR = "August Sun";
+
 export const NOTICE: [string, string][] = [
   ["A personal learning project",
     "One independent attempt to build what a credit research team could use, based on a personal understanding of credit research and made for learning and discussion. It is not affiliated with, sponsored or endorsed by any firm, and the views in it are the author's own."],

@@ -6,7 +6,7 @@ import { Icon, type IconName } from "@/components/Icon";
 import { Flywheel } from "@/components/Flywheel";
 import { Deck } from "@/components/Deck";
 import { TrialUnits, Dumbbell, SeedStrip, PFloor, PairBars } from "@/components/DeckCharts";
-import { NOTICE, NOTICE_SHORT, REPO } from "@/lib/disclaimer";
+import { NOTICE, NOTICE_SHORT, REPO, AUTHOR } from "@/lib/disclaimer";
 import { BRAND } from "@/lib/brand";
 import "./deck.css";
 
@@ -397,6 +397,7 @@ export default function DeckPage() {
           <p className="sl-sub">AI for credit research: agents, LLMs and one referee in a single research loop</p>
           <p className="sl-tag">{BRAND.tagline}</p>
           <dl className="sl-meta">
+            <div><dt>Author</dt><dd>{AUTHOR}</dd></div>
             <div><dt>Website</dt><dd><a href="https://www.creditorque.com">www.creditorque.com</a></dd></div>
             {REPO && <div><dt>Code</dt><dd><a href={REPO}>{REPO.replace("https://", "")}</a></dd></div>}
             <div><dt>Status</dt><dd>A personal learning project; results from a simulated market; not investment advice</dd></div>

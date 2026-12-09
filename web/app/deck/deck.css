@@ -360,3 +360,5 @@
 .sl-loop-list .sl-cap { display: inline; margin-left: 0.6em; font-size: 0.72em; }
 .sl-loop-list { gap: 0.55em; margin: 0; }
 .slide .fw-hub { width: 25%; }
+.slide.title .sl-meta { margin-top: 1em; gap: 0.35em; } .slide.title .sl-meta > div { padding-top: 0.35em; }
+.slide.title h2 { margin-top: 0.25em; }
