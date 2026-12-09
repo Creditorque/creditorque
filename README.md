@@ -6,7 +6,7 @@ and trades only the ones an independent referee approves, after costs. Built on 
 simulated credit market whose true causes are known.
 
 - Site: [www.creditorque.com](https://www.creditorque.com), with the live [Context Engine](https://www.creditorque.com/context/)
-- Slides: [www.creditorque.com/deck/](https://www.creditorque.com/deck/) (26 slides, [PDF](https://www.creditorque.com/creditorque-deck.pdf))
+- Slides: [www.creditorque.com/deck/](https://www.creditorque.com/deck/) (27 slides, [PDF](https://www.creditorque.com/creditorque-deck.pdf))
 - What worked and what did not: [`docs/findings.md`](docs/findings.md), 118 findings
 
 > **Important notice.** A personal learning project: one independent attempt to build what a

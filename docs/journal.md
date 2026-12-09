@@ -2771,3 +2771,22 @@ the footer off the slide; one row with image columns in proportion to their shap
 has 26 pages. The force layout differs on each load, so a new capture places nodes differently.
 Evidence: F118, `scripts/context_shots.py`, `web/app/deck/page.tsx`, `web/app/deck/deck.css`.
 Tags:     site
+
+## 20261209T0850 — A risk slide
+
+Context:  the owner asked the slides to show how the framework handles risk, with the word.
+Decision: a main slide after Costs first, in three stages, each with one measured number read
+from the acceptance run: before a trade (model risk: bars set before the run, every try counted,
+decoys and a no-cause market; 0 / 20 false finds), in the book (portfolio risk: underweights only,
+at most one name's weight, 5% of the book traded a turn, entry above break-even, a 2.5% cap per
+theme because issuers tied to one theme fail together; largest theme weight 2.5%, and the cap
+halves the return and stays, F97), after a trade (live risk: each signal's own account, withdrawn
+after three periods at or below zero; 20 / 20 dead signals withdrawn, a working one by mistake in
+2 / 20, F86; the first stop rule that cut the true signal in 10 of 20 markets, F83, is named).
+The title says the PM signs off the limits and no agent can change them: the agents' output is a
+hypothesis for the referee, and the limits are constants of Invest. The loop's Invest step now
+says "risk limits".
+Result:   the first draft overflowed the slide by 190 px; two bullets per stage and a shorter
+title fit it. The deck has 27 pages.
+Evidence: `web/app/deck/page.tsx`, `flywheel/invest.py`, F83, F86, F97.
+Tags:     site

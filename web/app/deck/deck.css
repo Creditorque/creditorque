@@ -104,6 +104,14 @@
 .sl-cx-can b { color: var(--ink); }
 .sl-cx + .sl-note { font-size: 0.68em; margin-top: 0.6em; }
 
+/* Risk: three stages, each with its rules and one measured number. */
+.sl-risk .card-s { display: flex; flex-direction: column; gap: 0.3em; padding: 0.85em 1em; border-top: 0.3em solid var(--accent); }
+.sl-risk h3 { margin: 0; font-size: 0.95em; }
+.sl-risk ul { margin: 0; padding-left: 1.05em; display: grid; gap: 0.3em; font-size: 0.75em; color: var(--ink-2); }
+.sl-risk ul li::marker { color: var(--accent); }
+.sl-risk-n { margin-top: auto !important; padding-top: 0.45em; border-top: 1px solid var(--line); font-size: 0.74em !important; }
+.sl-risk-n b { display: block; font-size: 1.55em; color: var(--ink); font-variant-numeric: tabular-nums; }
+
 /* Next */
 .sl-try { border-color: var(--accent); }
 .sl-url { margin-top: 0.6em !important; font-weight: 650; color: var(--accent) !important; font-family: var(--f-mono); font-size: 0.95em !important; }

@@ -22,7 +22,7 @@ const LOOP: [string, IconName, string, string, string][] = [
   ["knowledge", "book", "Know", "Context Engine", "LLMs file every fact with its source and the day it became public"],
   ["signals", "activity", "Signal", "Signal Forge", "Models turn prices, filings and news into forecasts, such as a downgrade"],
   ["studio", "bot", "Test", "Agent Studio", "Agents propose ideas; one referee, in code, approves few"],
-  ["credit", "briefcase", "Invest", "Systematic Credit", "Trades approved ideas after costs, within limits the PM signs off"],
+  ["credit", "briefcase", "Invest", "Systematic Credit", "Trades approved ideas after costs, within risk limits the PM signs off"],
   ["learn", "refresh", "Learn", "Outcomes", "What happened is graded and feeds the next turn"],
 ];
 
@@ -179,6 +179,37 @@ export default function DeckPage() {
           <li>Turnover of 5 to 6.6 times a year cost about 3.5% a year, against a gross spread of about 0.4%. {cite("F20")}</li>
           <li><b>So:</b> every idea is judged after costs, and the prototype trades only above break-even.</li>
         </ul>
+      </div>],
+
+    ["Risk", "Risk is controlled before, in and after every trade, within limits the PM signs off and no agent can change", undefined, undefined,
+      <div className="cols-3 sl-risk">
+        <div className="card-s">
+          <span className="sl-cap">Before a trade · model risk</span>
+          <h3>An idea must prove itself first</h3>
+          <ul>
+            <li>Pass bars set before the run; every try counted, so luck cannot pass for skill.</li>
+            <li>Decoys and a market with no cause test the referee itself; no fact is read before it was public.</li>
+          </ul>
+          {A && <p className="sl-risk-n"><b>{A.null_seeds_with_a_pass} / {A.seeds}</b> false finds in markets with no cause</p>}
+        </div>
+        <div className="card-s">
+          <span className="sl-cap">In the book · portfolio risk</span>
+          <h3>Limits bound every position</h3>
+          <ul>
+            <li>Underweights only, at most one name&apos;s weight; at most 5% of the book traded a turn, and only above the break-even of costs.</li>
+            <li>Issuers tied to one theme fail together, so a theme is capped at 2.5% of the book.</li>
+          </ul>
+          {A && <p className="sl-risk-n"><b>{(A.largest_theme_weight * 100).toFixed(1)}%</b> largest theme weight at any turn; the cap halves the return and stays {cite("F97")}</p>}
+        </div>
+        <div className="card-s">
+          <span className="sl-cap">After a trade · live risk</span>
+          <h3>A signal that stops working is withdrawn</h3>
+          <ul>
+            <li>Each signal has its own account after costs; three periods in a row at or below zero withdraw it.</li>
+            <li>A first stop rule cut the true signal in 10 of 20 markets; it was caught and replaced. {cite("F83")}</li>
+          </ul>
+          {A && <p className="sl-risk-n"><b>{A.cause_stops_seeds_with_factor_suspended} / {A.seeds}</b> dead signals withdrawn; a working one by mistake in {A.seeds_with_factor_suspended} / {A.seeds} {cite("F86")}</p>}
+        </div>
       </div>],
 
     ["Proof on a simulated market", all
