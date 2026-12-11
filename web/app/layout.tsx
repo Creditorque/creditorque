@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Analytics } from "@vercel/analytics/next";
 import Link from "next/link";
 import { Nav } from "@/components/Nav";
 import { LegacyHashRedirect } from "@/components/LegacyHashRedirect";
@@ -41,7 +42,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           number on the report pages is read from a committed report file; those pages compute
           nothing. The Context Engine page is the exception: it reads a live graph from its own service.
           <p className="foot-notice"><b>Important notice.</b> {NOTICE_FOOT}</p>
+          <p className="foot-notice">Page views are counted by Vercel Web Analytics, which sets no cookies.</p>
         </footer>
+        <Analytics />
       </body>
     </html>
   );

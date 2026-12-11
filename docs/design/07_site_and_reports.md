@@ -79,6 +79,9 @@ Report files are small (target < 1 MB each) and committed; raw data never is.
 every JSON file referenced by a page exists and that every page has the `noindex` tag.
 (As built since 20261121: `make site` writes `web/data/site.json`, `make site-build` writes the
 static export to `web/out/`; see §7.2.)
+Page views are counted by Vercel Web Analytics (`@vercel/analytics`, the `<Analytics />`
+component in the root layout, added 20261210): it counts visits per page without cookies, so the
+owner can see whether the shared links are opened; the site footer says so.
 
 ## 6. Open decisions
 
@@ -354,6 +357,7 @@ alternatives, a decision record.
 
 | Choice | Reasoning from first principles | Revisit if |
 |---|---|---|
+| Vercel Web Analytics for page views | The site is shared by link, so the one question is whether a link was opened and which pages were read; the host's own counter answers it with one component, no cookies and no consent banner, and keeps no data on the site itself | visitors need to be told more than a footer line, or a page-level count is not enough |
 | The site computes nothing | A number computed in two places can disagree, and the site's version is the one readers see. One source (committed report JSON) makes every displayed number traceable to a reproduce command. | Never, for report pages. The Context Engine page reads a live service by design (ADR-0046): what it shows is a graph that grows as texts are added, which no committed file can hold. |
 | Static files, no backend (Next.js static export) | A reader needs to read, not interact with live data. A static site has no server to secure, maintain or keep running. | Interactive exploration of large data becomes a goal. |
 | Capability counted from release tags, not rerun | A tag fixes what was committed; counting its files with `git` is exact and needs no data or LLM cache from that time. Rerunning old tags would fail for reasons unrelated to the code then. End-to-end runs are logged from now on, separately. | The counts at a tag and an end-to-end run at the same commit disagree. |

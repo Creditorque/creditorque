@@ -2790,3 +2790,14 @@ Result:   the first draft overflowed the slide by 190 px; two bullets per stage 
 title fit it. The deck has 27 pages.
 Evidence: `web/app/deck/page.tsx`, `flywheel/invest.py`, F83, F86, F97.
 Tags:     site
+
+## 20261210T2038 — Page views counted with Vercel Web Analytics
+
+Context:  the owner wants to see whether the links shared to the site are opened.
+Decision: `@vercel/analytics` 2.0.1 (pinned) and its `<Analytics />` component in the root
+layout, as the host's setup page describes; it counts page views without cookies, and the site
+footer now says so. The slides' PDF is unchanged (it prints slides only).
+Result:   the type check and the static build pass; counts appear in the Vercel dashboard after
+the next deploy.
+Evidence: `web/app/layout.tsx`, `web/package.json`, design 07 §5.
+Tags:     site

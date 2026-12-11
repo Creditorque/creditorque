@@ -10,6 +10,7 @@
   "dependencies": {
     "@sigma/edge-curve": "3.1.0",
     "@sigma/node-image": "3.0.0",
+    "@vercel/analytics": "2.0.1",
     "3d-force-graph": "1.80.2",
     "graphology": "0.26.0",
     "graphology-layout-forceatlas2": "0.10.1",
