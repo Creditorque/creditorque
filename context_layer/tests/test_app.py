@@ -180,3 +180,17 @@ async def test_timeline_and_one_text_round_trip(client):
     near = {"query": "acme", "center": v["nodes"][0]["id"]}
     hits = await client.post("/api/graphs/news/search", json=near, headers=KEY)
     assert [e["name"] for e in hits.json()["edges"]] == ["ISSUED"]
+
+
+async def test_only_the_passcode_may_delete_a_graph_and_browsers_may_not(client):
+    assert (await client.post("/api/graphs", json={"name": "old"}, headers=KEY)).status_code == 200
+    assert (await client.delete("/api/graphs/old")).status_code == 401
+    assert (await client.delete("/api/graphs/old", headers={"X-Passcode": "x"})).status_code == 401
+    assert (await client.get("/api/graphs")).json() == {"graphs": ["old"]}
+    r = await client.delete("/api/graphs/old", headers=KEY)
+    assert r.json() == {"deleted": "old"}
+    assert (await client.get("/api/graphs")).json() == {"graphs": []}
+    assert (await client.delete("/api/graphs/old", headers=KEY)).status_code == 404
+    pre = {"Access-Control-Request-Method": "DELETE", "Origin": "http://localhost:3100"}
+    r = await client.options("/api/graphs/old", headers=pre)
+    assert "DELETE" not in r.headers.get("access-control-allow-methods", "")

@@ -1,2 +1,15 @@
+# Link previews: the bots that fetch a shared link's title and image for a chat or social post.
+# They read only what a person who opened the link would see; the pages stay noindex.
+User-agent: Twitterbot
+User-agent: LinkedInBot
+User-agent: Slackbot
+User-agent: Slackbot-LinkExpanding
+User-agent: facebookexternalhit
+User-agent: WhatsApp
+User-agent: Discordbot
+User-agent: TelegramBot
+Allow: /
+
+# Everyone else, search engines included: no crawling.
 User-agent: *
 Disallow: /

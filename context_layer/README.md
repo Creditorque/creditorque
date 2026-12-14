@@ -89,6 +89,7 @@ rating agency, financial firm, person); the type is stored as a label and the pa
 | `GET /api/unlock` | Checks the passcode; writes nothing |
 | `GET /api/graphs` | The graphs |
 | `POST /api/graphs` `{name}` | Creates a graph |
+| `DELETE /api/graphs/{g}` | Deletes a graph and all it holds; passcode; not callable from a browser (CORS) |
 | `POST /api/graphs/{g}/episodes` `{text, title, available_at}` | Adds one text |
 | `GET /api/graphs/{g}/view?limit=&as_of=YYYY-MM-DD` | The best-connected entities and their facts |
 | `GET /api/graphs/{g}/nodes/{id}/neighbors?as_of=` | One entity's neighbours |

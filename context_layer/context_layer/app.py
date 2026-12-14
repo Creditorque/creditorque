@@ -1,5 +1,5 @@
-"""The Context Layer's HTTP API (design 09, section 3). Anyone may read and search; creating a
-graph or adding a text needs the passcode."""
+"""The Context Layer's HTTP API (design 09, section 3). Anyone may read and search; creating or
+deleting a graph or adding a text needs the passcode."""
 
 from __future__ import annotations
 
@@ -87,6 +87,12 @@ def create_app(store: Store) -> FastAPI:
     @app.post("/api/graphs", dependencies=guard)
     async def create(body: NewGraph) -> dict:
         return {"graph": await run(store.create(body.name))}
+
+    # No page offers this, and CORS allows browsers GET and POST only: deleting is done by
+    # hand, with the passcode, by whoever runs the service.
+    @app.delete("/api/graphs/{graph}", dependencies=guard)
+    async def delete(graph: str) -> dict:
+        return {"deleted": await run(store.delete(graph))}
 
     @app.post("/api/graphs/{graph}/episodes", dependencies=guard)
     async def ingest(graph: str, body: Text) -> dict:

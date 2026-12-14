@@ -71,6 +71,7 @@ in `CONTEXT_ALLOWED_ORIGIN` (comma-separated).
 | `GET /api/unlock` | Checks the passcode; writes nothing (needs the passcode) |
 | `GET /api/graphs` | Lists the graphs |
 | `POST /api/graphs` `{name}` | Creates a graph (its indices); needs the passcode |
+| `DELETE /api/graphs/{g}` | Deletes a graph and everything in it; needs the passcode. No page offers it and CORS allows browsers GET and POST only, so it is run by hand (added 20261213, when two test graphs had to be removed and the store password was no longer at hand: the deployed service holds it) |
 | `POST /api/graphs/{g}/episodes` `{text, title, available_at}` | Ingests one text as one Graphiti episode; returns the episode id and the entities and facts it added; needs the passcode |
 | `GET /api/graphs/{g}/view?limit=&as_of=` | The `limit` best-connected entities and the facts among them |
 | `GET /api/graphs/{g}/nodes/{id}/neighbors?as_of=` | One entity's neighbours, to grow the view by a click |
@@ -195,6 +196,8 @@ locally and in the Vercel project's settings. None is committed.
 |---|---|---|
 | Graphiti | A context engine needs three things together: entities and relations extracted from text, the time each became known, and retrieval over both meaning and structure. Graphiti does all three in one library (episodes, bi-temporal facts, hybrid search) | It cannot extract credit facts well enough, measured on pasted samples |
 | FalkorDB Lite locally, FalkorDB Cloud deployed | Vercel functions keep nothing between requests, so the deployed graph must live outside them. The same database in both places means one code path and one query language; Lite is a pip install with no server or container | The free cloud tier (100 MB) fills, or TLS is needed: upgrade the tier |
+| A keep-alive every six hours (`.github/workflows/context-keepalive.yml`) | The free tier stops an instance after one day without use and deletes it, with no backup, after seven; on 20261213 the store was found stopped and every route failed at start-up. A scheduled read of the graph list keeps it in use at no cost, and a failed run shows the outage before a reader does | The instance stops despite the reads (then reads do not count as use), or the store holds data that cannot be rebuilt: upgrade the tier |
+| Delete by hand with the passcode, not from the page | Deleting loses data the store keeps no copy of, so it should take a deliberate act by the operator; the passcode already guards writes, and the deployed service holds the store password, so no one needs it at hand | Readers need to remove their own graphs |
 | Claude for extraction | The owner's choice. Graphiti ships an Anthropic client | Extraction quality or cost per episode is poor |
 | Embeddings through OpenRouter | Anthropic has no embedding model. OpenRouter serves `openai/text-embedding-3-small` on an OpenAI-shaped endpoint, which Graphiti's OpenAI embedder accepts with a different base URL | OpenRouter's embedding endpoint changes shape |
 | 1,024 dimensions | Graphiti's default; text-embedding-3 vectors keep most of their quality when cut. A convention, not measured here | Search misses facts that a full vector finds |

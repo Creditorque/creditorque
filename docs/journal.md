@@ -2801,3 +2801,31 @@ Result:   the type check and the static build pass; counts appear in the Vercel 
 the next deploy.
 Evidence: `web/app/layout.tsx`, `web/package.json`, design 07 §5.
 Tags:     site
+
+## 20261213T1410 — A preview card for shared links; the live Context Engine found down
+
+Context:  the site travels as a link in chat and email, where it showed as a bare address. Before
+sharing it again, every live address it leads to was checked.
+Decision: Open Graph and Twitter card tags in the root layout with `web/public/og.png`
+(1200 x 630: brand, tagline, three lines on what the site holds, the Context Engine graph from
+the slides), rendered by `scripts/share_card.py` (`make share-card`) and committed. `robots.txt`
+now allows the link-preview bots by name, since some obey it; every other crawler stays
+disallowed and every page stays `noindex`. The robots test now parses the groups: `*` disallows
+everything and only preview bots are allowed.
+Result:   the built pages carry the tags with the absolute image address. The check found the
+site, the slides and the analytics script answering, and every route of the Context Engine
+service (`crediverse-api`) returning 500: at import its database driver cannot resolve the
+database host (`getaddrinfo` fails), so the service never starts and the Context page shows no
+graph. The cause: the store's free tier stops an instance after one day without use (and
+deletes it, with no backup, after seven); nothing had read it since the 10th.
+Fix:      the owner started the instance; its name resolved again after about two minutes and
+every graph was intact. A GitHub Actions job now reads the graph list through the live service
+every six hours, so the store stays in use and a failed run shows an outage before a reader does.
+The store also held two graphs added by hand on the 9th as tests; they are removed through a new
+`DELETE /api/graphs/{g}` (passcode; no page offers it, and browsers may not call it), because the
+store password was no longer at hand and the deployed service holds it.
+Learned:  a free tier's idle rules are an outage waiting for a quiet week; whatever a shared link
+depends on needs a scheduled check that fails loudly.
+Evidence: `scripts/share_card.py`, `web/app/layout.tsx`, `web/public/robots.txt`,
+`.github/workflows/context-keepalive.yml`, `context_layer/context_layer/app.py`, F119.
+Tags:     site, context, failure, fix

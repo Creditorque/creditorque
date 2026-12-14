@@ -27,7 +27,8 @@ every number traceable to a committed report file and a reproduce command.
   of the site's own. The Context Engine page is built into the same static export and calls the
   Context Engine service from the reader's browser.
 - **Not indexed.** Every page carries `<meta name="robots" content="noindex, nofollow">`;
-  `robots.txt` disallows all crawling. Access is by link only.
+  `robots.txt` disallows all crawling except by link-preview bots (since 20261213, below).
+  Access is by link only.
 - **Neutral branding.** A generic personal research platform.
 - **Data licensing.** Exporters refuse fields from tables flagged `restricted` (Design 01 §6);
   only derived statistics are published. Quotes ≤ 25 words.
@@ -83,6 +84,13 @@ Page views are counted by Vercel Web Analytics (`@vercel/analytics`, the `<Analy
 component in the root layout, added 20261210): it counts visits per page without cookies, so the
 owner can see whether the shared links are opened; the site footer says so.
 
+A shared link shows a preview card (added 20261213): the root layout sets Open Graph and Twitter
+card tags with `web/public/og.png`, a 1200 x 630 image of the brand, the tagline, what the site
+holds and the Context Engine graph from the slides, rendered by `scripts/share_card.py`
+(`make share-card`) and committed. `robots.txt` allows only the bots that fetch a link's preview
+(Twitterbot, LinkedInBot, Slackbot, facebookexternalhit, WhatsApp, Discordbot, TelegramBot);
+every other crawler is still disallowed and every page stays `noindex`.
+
 ## 6. Open decisions
 
 - Chart library: decided in v0 (§7): none; charts are hand-written SVG. Revisit when a chart
@@ -118,7 +126,7 @@ Deviations from §3–§5, all simplifications for the prototype:
 
 Smoke checks (`tests/site/`): the committed site data equals a fresh export (ignoring build time
 and commit), `docs/findings.md` is current, every evidence path exists, every page has `noindex`,
-`robots.txt` disallows all.
+`robots.txt` disallows every crawler but the link-preview bots.
 
 ### 7.1 Capability story (20261121)
 
@@ -361,6 +369,7 @@ alternatives, a decision record.
 | The site computes nothing | A number computed in two places can disagree, and the site's version is the one readers see. One source (committed report JSON) makes every displayed number traceable to a reproduce command. | Never, for report pages. The Context Engine page reads a live service by design (ADR-0046): what it shows is a graph that grows as texts are added, which no committed file can hold. |
 | Static files, no backend (Next.js static export) | A reader needs to read, not interact with live data. A static site has no server to secure, maintain or keep running. | Interactive exploration of large data becomes a goal. |
 | Capability counted from release tags, not rerun | A tag fixes what was committed; counting its files with `git` is exact and needs no data or LLM cache from that time. Rerunning old tags would fail for reasons unrelated to the code then. End-to-end runs are logged from now on, separately. | The counts at a tag and an end-to-end run at the same commit disagree. |
+| A preview card for shared links, preview bots allowed in `robots.txt` | The site travels as a link in chat and email; without title and image tags the link shows as a bare address and says nothing until opened. Preview bots fetch only what the person given the link would open, and some (Twitterbot, LinkedInBot) obey `robots.txt`, so they are allowed by name while search engines stay disallowed | a preview bot is found indexing pages, or the card misstates what the site holds |
 | `noindex` and link-only access | The site is for readers who were given the link; search indexing adds exposure without serving them. | The platform is meant to be public. |
 | Findings register separate from the journal | A lesson buried in a dated narrative entry is hard to compare across the build; one line per tried idea with a fixed outcome vocabulary makes "what worked, what did not" a list. The journal stays the evidence. | Findings and journal start to disagree; then generate one from the other. |
 | System fonts, no external requests | A link-only site should not send each visitor's address to a third party; system font stacks cost nothing to load. | A typeface is needed that system stacks lack; then host it with the site. |
@@ -393,6 +402,7 @@ alternatives, a decision record.
 | Build-time rendering | Pages and charts turned into HTML when the site is built, from the exported data (since §7.2; v0 drew them in the browser) | The pages are drawn once, before anyone opens them |
 | JSON | Text format for structured data | The data files the pages read |
 | `noindex` / `robots.txt` | Instructions telling search engines not to index or crawl | "Search engines, please ignore this" |
+| Open Graph card | Title, description and image tags (`og:*`) that chat apps and social sites read to draw a preview of a shared link | The picture and title shown under a pasted link |
 | Schema version | Version number of a file's structure | Lets old pages detect new file formats |
 | Smoke check | Quick test that basic things work | Does every page load its data? |
 | CDN | Content delivery network serving shared files; the site uses none (system fonts, no third-party requests) | A shared file server the site does not need |

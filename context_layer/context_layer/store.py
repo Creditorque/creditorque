@@ -230,6 +230,12 @@ class Store:
         await (d._init_task or d.build_indices_and_constraints())  # once, and awaited
         return name
 
+    async def delete(self, name: str) -> str:
+        """Removes a graph and everything in it; the store keeps no copy."""
+        await self.require(name)
+        await self.driver.client.select_graph(name).delete()
+        return name
+
     async def require(self, name: str) -> str:
         if check_name(name) not in await self.graphs():
             raise NotFound(f"no graph {name!r}")

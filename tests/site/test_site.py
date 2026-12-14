@@ -55,8 +55,38 @@ def test_pages_are_noindex():
     assert "robots: { index: false, follow: false }" in layout
 
 
-def test_robots_disallows_all():
-    assert "Disallow: /" in (ROOT / "web/public/robots.txt").read_text()
+PREVIEW_BOTS = {
+    "Twitterbot",
+    "LinkedInBot",
+    "Slackbot",
+    "Slackbot-LinkExpanding",
+    "facebookexternalhit",
+    "WhatsApp",
+    "Discordbot",
+    "TelegramBot",
+}
+
+
+def test_robots_disallows_all_but_link_previews():
+    # Groups: consecutive User-agent lines, then their rules. Only link-preview bots may fetch;
+    # every other crawler, search engines included, is disallowed everything.
+    groups, agents, rules = [], [], []
+    for line in (ROOT / "web/public/robots.txt").read_text().splitlines():
+        line = line.split("#")[0].strip()
+        if not line:
+            continue
+        key, _, value = (part.strip() for part in line.partition(":"))
+        if key == "User-agent":
+            if rules:
+                groups.append((agents, rules))
+                agents, rules = [], []
+            agents.append(value)
+        else:
+            rules.append((key, value))
+    groups.append((agents, rules))
+    assert (["*"], [("Disallow", "/")]) in groups
+    allowed = {a for agents, rules in groups if ("Allow", "/") in rules for a in agents}
+    assert allowed <= PREVIEW_BOTS
 
 
 def test_every_page_route_reads_exported_data_only():

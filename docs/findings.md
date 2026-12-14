@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 53 · Did not work: 17 · Mixed: 25 · Caught before it mattered: 23
+Worked: 53 · Did not work: 17 · Mixed: 25 · Caught before it mattered: 24
 
 ## Gist: worked
 
@@ -1029,3 +1029,11 @@ Worked: 53 · Did not work: 17 · Mixed: 25 · Caught before it mattered: 23
 - Tried: A main slide for the Context Engine with pictures of its graph: the whole year's graph and one issuer's profile with its timeline, captured from the live page by a script (headless Chrome, two times pixel density), beside four things a reader can do (read, ask, follow, rewind).
 - Result: The first capture tool timed out on the graph, whose drawing keeps moving, and once returned a blank image; capturing a fixed region of the page after a wait worked. The first layout, two images above a row of four cards, pushed the footer off the slide; one row with the images in columns sized to their shapes and the four capabilities as a narrow column fits. The force layout differs on each load, so each capture places the nodes differently.
 - Evidence: `scripts/context_shots.py`, `web/app/deck/page.tsx`, `web/public/deck/context-issuer.webp`
+
+### F119 · 20261213T1410 · site — A preview card for shared links, and a health check that found the live Context Engine down
+
+**Outcome: Caught before it mattered.** Check every live address a shared link leads to before sharing it; a service that connects to its database at import fails on every route, its health check included.
+
+- Tried: Open Graph and Twitter card tags with a 1200 x 630 image rendered by a committed script from the brand and the slides' graph picture; robots.txt opened to link-preview bots by name; before that, a check of every live address the shared links lead to.
+- Result: The built pages carry the card tags with an absolute image address. The check found the site, the slides and the analytics script answering, but every route of the Context Engine service failing at start-up: its database host name no longer resolved, so the service could not import and the Context page showed no graph. The store's free tier had stopped the idle instance; started again, it held every graph. A keep-alive job now reads the store every six hours and fails loudly.
+- Evidence: `scripts/share_card.py`, `web/app/layout.tsx`, `.github/workflows/context-keepalive.yml`

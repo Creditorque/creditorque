@@ -1,4 +1,4 @@
-.PHONY: setup test flywheel-test context-test lint fmt site site-build site-dev site-serve deck deck-shots capability e2e flywheel-version flywheel-component
+.PHONY: setup test flywheel-test context-test lint fmt site site-build site-dev site-serve deck deck-shots share-card capability e2e flywheel-version flywheel-component
 
 setup:
 	uv sync
@@ -50,6 +50,10 @@ deck: site-build
 # when the live graph changes, then `make deck`).
 deck-shots:
 	uv run --no-project --with playwright --with pillow python scripts/context_shots.py
+
+# The link-preview image (web/public/og.png, committed); rerun after the brand or the graph changes.
+share-card:
+	uv run --no-project --with playwright python scripts/share_card.py
 
 site-serve: site-build
 	@echo "http://localhost:8000"
