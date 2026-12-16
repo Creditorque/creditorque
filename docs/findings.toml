@@ -1322,3 +1322,14 @@ result = "The built pages carry the card tags with an absolute image address. Th
 outcome = "caught"
 gist = "Check every live address a shared link leads to before sharing it; a service that connects to its database at import fails on every route, its health check included."
 evidence = ["scripts/share_card.py", "web/app/layout.tsx", ".github/workflows/context-keepalive.yml"]
+
+[[finding]]
+id = "F120"
+date = "20261216T0440"
+area = "context"
+title = "The keep-alive asked for every six hours ran once a day, and the store stopped again"
+tried = "A GitHub Actions job scheduled every six hours to read the hosted store's graph list, so its free tier would never see a day without use."
+result = "GitHub ran the schedule once a day in both repositories, around 02:00 UTC. Two runs 24.6 hours apart left the store idle just over a day; it was stopped, its host name stopped resolving, and the run at 02:19 on the 16th failed with a 500, as designed. The reads did count as use: a 22.8-hour gap before it had kept the store running. The fix asks GitHub hourly and adds a daily Vercel cron at 14:00 UTC on the service itself, half a day from GitHub's runs."
+outcome = "failed"
+gist = "A best-effort scheduler is not a guarantee: keep the worst-case gap, not the asked-for interval, under the deadline, and use two independent schedulers."
+evidence = [".github/workflows/context-keepalive.yml", "context_layer/vercel.json", "docs/design/09_context_layer.md"]

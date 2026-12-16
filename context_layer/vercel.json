@@ -1,4 +1,5 @@
 {
   "functions": { "api/index.py": { "maxDuration": 300 } },
-  "rewrites": [{ "source": "/(.*)", "destination": "/api/index" }]
+  "rewrites": [{ "source": "/(.*)", "destination": "/api/index" }],
+  "crons": [{ "path": "/api/graphs", "schedule": "0 14 * * *" }]
 }

@@ -1,12 +1,15 @@
 # Keeps the hosted Context Engine store in use. Its free tier stops an instance after one day
 # without use and deletes it, with no backup, after seven (docs.falkordb.com/cloud/tiers/free).
-# Every six hours this lists the graphs through the live service, which queries the store; a
-# failure turns the run red, so an outage shows in the Actions tab instead of on the page.
+# Every hour this lists the graphs through the live service, which queries the store; a failure
+# turns the run red, so an outage shows in the Actions tab instead of on the page. GitHub runs
+# scheduled jobs best effort: from a six-hour schedule it ran one a day, and a 24.6 h gap let the
+# store stop (20261216). Asking hourly gives it more chances; a daily Vercel cron at 14:00 UTC
+# (context_layer/vercel.json) reads the store too, half a day away from these runs.
 name: Context keep-alive
 
 on:
   schedule:
-    - cron: "17 */6 * * *"
+    - cron: "17 * * * *"
   workflow_dispatch:
 
 permissions: {}

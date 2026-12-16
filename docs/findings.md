@@ -6,7 +6,7 @@ Every idea tried in this project, including the ones that failed. Failures are k
 are as much a result as the successes. Full narrative: [journal](journal.md); decisions:
 [decision records](decisions/README.md).
 
-Worked: 53 · Did not work: 17 · Mixed: 25 · Caught before it mattered: 24
+Worked: 53 · Did not work: 18 · Mixed: 25 · Caught before it mattered: 24
 
 ## Gist: worked
 
@@ -83,6 +83,7 @@ Worked: 53 · Did not work: 17 · Mixed: 25 · Caught before it mattered: 24
 - **F83** One decision date is one time block whatever the number of issuers: a rule that acts on it is a coin toss, and a 12-turn run never holds more than two. Count a rule's errors over every turn it acts in, not at the end.
 - **F89** A world of ten downgrades a year cannot carry two diffuse causes; and a rule must be compared with the same cases when it did not fire, or membership of a group passes for skill.
 - **F96** An event rule is tested by the number of events, not the number of rows: a large effect on ten names and eight shocks is still eight noisy observations.
+- **F120** A best-effort scheduler is not a guarantee: keep the worst-case gap, not the asked-for interval, under the deadline, and use two independent schedulers.
 
 ## All findings
 
@@ -1037,3 +1038,11 @@ Worked: 53 · Did not work: 17 · Mixed: 25 · Caught before it mattered: 24
 - Tried: Open Graph and Twitter card tags with a 1200 x 630 image rendered by a committed script from the brand and the slides' graph picture; robots.txt opened to link-preview bots by name; before that, a check of every live address the shared links lead to.
 - Result: The built pages carry the card tags with an absolute image address. The check found the site, the slides and the analytics script answering, but every route of the Context Engine service failing at start-up: its database host name no longer resolved, so the service could not import and the Context page showed no graph. The store's free tier had stopped the idle instance; started again, it held every graph. A keep-alive job now reads the store every six hours and fails loudly.
 - Evidence: `scripts/share_card.py`, `web/app/layout.tsx`, `.github/workflows/context-keepalive.yml`
+
+### F120 · 20261216T0440 · context — The keep-alive asked for every six hours ran once a day, and the store stopped again
+
+**Outcome: Did not work.** A best-effort scheduler is not a guarantee: keep the worst-case gap, not the asked-for interval, under the deadline, and use two independent schedulers.
+
+- Tried: A GitHub Actions job scheduled every six hours to read the hosted store's graph list, so its free tier would never see a day without use.
+- Result: GitHub ran the schedule once a day in both repositories, around 02:00 UTC. Two runs 24.6 hours apart left the store idle just over a day; it was stopped, its host name stopped resolving, and the run at 02:19 on the 16th failed with a 500, as designed. The reads did count as use: a 22.8-hour gap before it had kept the store running. The fix asks GitHub hourly and adds a daily Vercel cron at 14:00 UTC on the service itself, half a day from GitHub's runs.
+- Evidence: `.github/workflows/context-keepalive.yml`, `context_layer/vercel.json`, `docs/design/09_context_layer.md`

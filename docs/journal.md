@@ -2829,3 +2829,21 @@ depends on needs a scheduled check that fails loudly.
 Evidence: `scripts/share_card.py`, `web/app/layout.tsx`, `web/public/robots.txt`,
 `.github/workflows/context-keepalive.yml`, `context_layer/context_layer/app.py`, F119.
 Tags:     site, context, failure, fix
+
+## 20261216T0440 — The keep-alive skipped most of its runs; the store stopped again
+
+Context:  the keep-alive job (20261213T1410) was scheduled every six hours. Its run at 02:19 UTC
+on the 16th failed: the service returned 500 and the store's host name no longer resolved.
+Result:   GitHub had run the schedule once a day in each repository (about 02:00 UTC), not four
+times. The runs before the failure were 24.6 hours apart, just over the free tier's one day
+without use; the gap before that, 22.8 hours, had not stopped the store, so reads through the
+service do count as use. The job did its other duty: it turned red before a reader saw the outage.
+Fix:      two independent schedulers. GitHub is asked hourly, so a skipped run costs an hour, not
+six; a daily Vercel cron on the service (`context_layer/vercel.json`, 14:00 UTC) reads the graph
+list half a day away from GitHub's observed runs. The owner starts the stopped instance again;
+data survives a stop for seven days.
+Learned:  a scheduler's asked-for interval is not its worst-case gap; size the gap against the
+deadline and do not rely on one best-effort scheduler.
+Evidence: `.github/workflows/context-keepalive.yml`, `context_layer/vercel.json`, F120;
+failed run 49700479383.
+Tags:     context, failure, fix
